@@ -280,6 +280,28 @@ private:
     /** 允许发 MOVE 时会写 subject.last_present_ms / aoi，与外推 rec 对齐（C1c/C1d）。 */
     bool AllowMoveAoi(InstanceState *st, const MapEntity &watcher, MapEntity &subject,
                       int64_t now_ms);
+    // 阶段 2：Move / AllowMoveAoi 拆出的私有步骤（不改变锁范围与调用顺序）
+    struct MoveWork {
+        float want_x = 0, want_y = 0, want_z = 0, yaw = 0;
+        float old_x = 0, old_z = 0, step_dist = 0, dt = 0;
+        int64_t t1 = 0;
+        bool route = false, clamped = false, walked_slide = false, glide = false, displaced = false;
+        int old_cx = 0, old_cz = 0, new_cx = 0, new_cz = 0;
+    };
+    bool AllowMoveAoiByExtrapolation(InstanceState *st, const MapEntity &watcher, MapEntity &subject,
+                                     int64_t now_ms, float dist2);
+    bool AllowMoveAoiByInterval(MapEntity &subject, InstanceState::MoveNotify &rec, int64_t now,
+                                float dist2);
+    MapMoveReject ResolveMoveDestination(InstanceState *st, MapEntity &e, float x, float y, float z,
+                                         float yaw, bool ignore_speed, int64_t t1,
+                                         int64_t client_time_ms, MoveWork *work, std::string *err_code);
+    void ApplyAcceptedMovePose(InstanceState *st, MapEntity &e, uint64_t client_seq,
+                               int64_t client_time_ms, MoveWork *work);
+    bool EvaluateMembershipStable(InstanceState *st, MapEntity &e, uint64_t player_id,
+                                  const MoveWork &work, std::vector<uint64_t> *neigh);
+    void PublishMoveAoiEvents(InstanceState *st, MapEntity &e, uint64_t map_instance_id,
+                              uint64_t player_id, const MoveWork &work, bool membership_stable,
+                              const std::vector<uint64_t> &neigh, AoiPushBatch *pushes);
 
     int ResolvedRadius(const InstanceState &st) const;
     /** 锁等待记在构造前，持锁时间记在析构。调用方只把它当作用域锁。 */
