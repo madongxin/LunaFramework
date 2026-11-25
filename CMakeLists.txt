@@ -97,6 +97,11 @@ aux_source_directory(http SRC_LIST3)
 aux_source_directory(timer SRC_LIST4)
 aux_source_directory(log SRC_LIST5)
 
+set(GAME_TCP_GATEWAY_SRCS
+  game/GameTcpGateway.cpp
+  game/GameTcpGatewayInternal.cpp
+  game/GameTcpGatewayOnMessage.cpp)
+
 set(MAP_RUNTIME_SRCS
   runtime/MapRuntime.cpp
   runtime/MapRuntimeInternal.cpp
@@ -117,7 +122,7 @@ if(ENABLE_GAME_PROTOBUF)
     game/GameLogic.cpp
     game/FriendService.cpp
     game/GameService.cpp
-    game/GameTcpGateway.cpp
+    ${GAME_TCP_GATEWAY_SRCS}
     game/GatewayConnRegistry.cpp
     game/GatewayAuthPolicy.cpp
     game/CommandPolicy.cpp
