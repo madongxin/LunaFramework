@@ -10,16 +10,12 @@
 #include "ServerStats.h"
 #include "game.pb.h"
 
-#ifdef WEBSERVER_ENABLE_BRPC
 #include "BrpcGameDbRepository.h"
 #include "GatewayPushClient.h"
 #include "gamedb.pb.h"
 #include "gateway_push.pb.h"
-#endif
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "PushReplayStore.h"
 #include "SessionStore.h"
-#endif
 
 #include <atomic>
 #include <chrono>
@@ -36,7 +32,6 @@
 
 namespace {
 
-#ifdef WEBSERVER_ENABLE_BRPC
 int64_t NowMs() {
     return static_cast<int64_t>(
         std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -55,9 +50,7 @@ void CopyBrief(const gdb::FriendBriefDb &in, game::FriendBrief *out) {
     out->set_last_online_time(in.last_online_time());
     out->set_remark(in.remark());
 }
-#endif
 
-#if defined(WEBSERVER_ENABLE_REDIS) && defined(WEBSERVER_ENABLE_BRPC)
 void AttachOnline(std::vector<game::FriendBrief *> briefs) {
     std::vector<uint64_t> ids;
     ids.reserve(briefs.size());
@@ -99,9 +92,7 @@ void AttachOnline(std::vector<game::FriendBrief *> briefs) {
         }
     }
 }
-#endif
 
-#ifdef WEBSERVER_ENABLE_BRPC
 int FriendPageLimit() {
     const char *e = std::getenv("LUNASERVER_FRIEND_MAX_COUNT");
     int v = (e && *e) ? std::atoi(e) : 100;
@@ -208,7 +199,6 @@ bool RejectOperationId(const std::string &operation_id, game::GameResponse *rsp)
 
 void PushToPlayer(uint64_t player_id, const std::string &message_type, bool reliable,
                   const game::GameResponse &inner) {
-#ifdef WEBSERVER_ENABLE_REDIS
     SessionRecord rec;
     if (!SessionStore::Instance().PeekSession(player_id, &rec) || rec.session_id.empty())
         return;
@@ -250,14 +240,7 @@ void PushToPlayer(uint64_t player_id, const std::string &message_type, bool reli
         LOG_WARN << "[friend] PushBatch failed type=" << message_type << " player=" << player_id
                  << " msg=" << prsp.message();
     }
-#else
-    (void)player_id;
-    (void)message_type;
-    (void)reliable;
-    (void)inner;
-#endif
 }
-#endif
 
 void FillFail(game::GameResponse *rsp, const char *code, const char *msg) {
     rsp->set_ok(false);
@@ -272,7 +255,6 @@ FriendService &FriendService::Instance() {
     return g;
 }
 
-#ifdef WEBSERVER_ENABLE_REDIS
 namespace {
 struct FriendPresenceInstall {
     FriendPresenceInstall() {
@@ -282,63 +264,7 @@ struct FriendPresenceInstall {
     }
 } g_friend_presence_install;
 }  // namespace
-#endif
 
-#ifndef WEBSERVER_ENABLE_BRPC
-namespace {
-bool FriendUnavailable(game::GameResponse *rsp) {
-    FillFail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "gamedb unavailable");
-    return false;
-}
-}  // namespace
-bool FriendService::HandleList(const game::FriendListReq &, game::GameResponse *rsp) {
-    rsp->mutable_friend_list()->set_error_code("ERR_DEPENDENCY_UNAVAILABLE");
-    return FriendUnavailable(rsp);
-}
-bool FriendService::HandleSearch(const game::FriendSearchReq &, game::GameResponse *rsp) {
-    rsp->mutable_friend_search()->set_error_code("ERR_DEPENDENCY_UNAVAILABLE");
-    return FriendUnavailable(rsp);
-}
-bool FriendService::HandleApply(const game::FriendApplyReq &, game::GameResponse *rsp) {
-    rsp->mutable_friend_apply()->set_error_code("ERR_DEPENDENCY_UNAVAILABLE");
-    return FriendUnavailable(rsp);
-}
-bool FriendService::HandleRequestList(const game::FriendRequestListReq &, game::GameResponse *rsp) {
-    rsp->mutable_friend_request_list()->set_error_code("ERR_DEPENDENCY_UNAVAILABLE");
-    return FriendUnavailable(rsp);
-}
-bool FriendService::HandleAccept(const game::FriendAcceptReq &, game::GameResponse *rsp) {
-    rsp->mutable_friend_accept()->set_error_code("ERR_DEPENDENCY_UNAVAILABLE");
-    return FriendUnavailable(rsp);
-}
-bool FriendService::HandleReject(const game::FriendRejectReq &, game::GameResponse *rsp) {
-    rsp->mutable_friend_reject()->set_error_code("ERR_DEPENDENCY_UNAVAILABLE");
-    return FriendUnavailable(rsp);
-}
-bool FriendService::HandleDelete(const game::FriendDeleteReq &, game::GameResponse *rsp) {
-    rsp->mutable_friend_delete()->set_error_code("ERR_DEPENDENCY_UNAVAILABLE");
-    return FriendUnavailable(rsp);
-}
-bool FriendService::HandleBlock(const game::FriendBlockReq &, game::GameResponse *rsp) {
-    rsp->mutable_friend_block()->set_error_code("ERR_DEPENDENCY_UNAVAILABLE");
-    return FriendUnavailable(rsp);
-}
-bool FriendService::HandleUnblock(const game::FriendUnblockReq &, game::GameResponse *rsp) {
-    rsp->mutable_friend_unblock()->set_error_code("ERR_DEPENDENCY_UNAVAILABLE");
-    return FriendUnavailable(rsp);
-}
-bool FriendService::HandleBlockList(const game::FriendBlockListReq &, game::GameResponse *rsp) {
-    rsp->mutable_friend_block_list()->set_error_code("ERR_DEPENDENCY_UNAVAILABLE");
-    return FriendUnavailable(rsp);
-}
-void FriendService::FanoutPresence(uint64_t, bool) {}
-void FriendService::StopPresenceFanout() {}
-FriendWhisperGate FriendService::GateWhisper(uint64_t, uint64_t, std::string *error_code) {
-    if (error_code)
-        *error_code = "ERR_DEPENDENCY_UNAVAILABLE";
-    return FriendWhisperGate::Reject;
-}
-#else
 
 bool FriendService::HandleList(const game::FriendListReq &req, game::GameResponse *rsp) {
     auto *body = rsp->mutable_friend_list();
@@ -363,14 +289,11 @@ bool FriendService::HandleList(const game::FriendListReq &req, game::GameRespons
     body->set_friend_n(orsp.friend_n());
     body->set_friend_cap(orsp.friend_cap());
     std::vector<game::FriendBrief *> ptrs;
-#ifdef WEBSERVER_ENABLE_BRPC
     for (int i = 0; i < orsp.friends_size(); ++i) {
         auto *b = body->add_friends();
         CopyBrief(orsp.friends(i), b);
         ptrs.push_back(b);
     }
-#endif
-#ifdef WEBSERVER_ENABLE_REDIS
     AttachOnline(ptrs);
     if (orsp.ok() && req.cursor().empty() && orsp.next_cursor().empty()) {
         std::vector<uint64_t> ids;
@@ -379,7 +302,6 @@ bool FriendService::HandleList(const game::FriendListReq &req, game::GameRespons
                 ids.push_back(p->player_id());
         SessionStore::Instance().ReplaceFriendIdCache(req.player_id(), ids);
     }
-#endif
     rsp->set_ok(orsp.ok());
     rsp->set_error_code(orsp.error_code());
     rsp->set_message(orsp.message());
@@ -390,7 +312,6 @@ namespace {
 // 角色表没有区服列。这里只比较双方都在线时的会话 server_id。
 // 任一方离线、会话没有 server_id、或 Redis 不可用时保持放行，避免把离线玩家全部拒绝。
 bool SameRealm(uint64_t actor, uint64_t target) {
-#ifdef WEBSERVER_ENABLE_REDIS
     if (!SessionStore::Instance().Available() || actor == 0 || target == 0)
         return true;
     SessionRecord actor_rec;
@@ -401,11 +322,6 @@ bool SameRealm(uint64_t actor, uint64_t target) {
     if (actor_rec.server_id == 0 || target_rec.server_id == 0)
         return true;
     return actor_rec.server_id == target_rec.server_id;
-#else
-    (void)actor;
-    (void)target;
-    return true;
-#endif
 }
 }  // namespace
 
@@ -437,13 +353,9 @@ bool FriendService::HandleSearch(const game::FriendSearchReq &req, game::GameRes
     body->set_error_code(orsp.error_code());
     body->set_message(orsp.message());
     if (orsp.has_player()) {
-#ifdef WEBSERVER_ENABLE_BRPC
         CopyBrief(orsp.player(), body->mutable_player());
-#ifdef WEBSERVER_ENABLE_REDIS
         std::vector<game::FriendBrief *> ptrs{body->mutable_player()};
         AttachOnline(ptrs);
-#endif
-#endif
     }
     body->set_relation(static_cast<game::FriendRelationState>(orsp.relation()));
     rsp->set_ok(orsp.ok());
@@ -473,7 +385,6 @@ bool FriendService::HandleApply(const game::FriendApplyReq &req, game::GameRespo
         FillFail(rsp, "ERR_PLAYER_NOT_FOUND", "player not found");
         return false;
     }
-#ifdef WEBSERVER_ENABLE_REDIS
     if (!SessionStore::Instance().ConsumeFriendApplyQuota(req.player_id())) {
         body->set_ok(false);
         body->set_error_code("ERR_OPERATION_TOO_FREQUENT");
@@ -483,7 +394,6 @@ bool FriendService::HandleApply(const game::FriendApplyReq &req, game::GameRespo
         ServerStats::friend_request_denied.fetch_add(1, std::memory_order_relaxed);
         return false;
     }
-#endif
     gdb::FriendOpReq op;
     op.set_op("APPLY");
     op.set_actor_player_id(req.player_id());
@@ -500,7 +410,6 @@ bool FriendService::HandleApply(const game::FriendApplyReq &req, game::GameRespo
     rsp->set_ok(orsp.ok());
     rsp->set_error_code(orsp.error_code());
     rsp->set_message(orsp.message());
-#ifdef WEBSERVER_ENABLE_BRPC
     if (orsp.ok() && orsp.notify_kind() == "request" && orsp.peer_player_id() != 0) {
         game::GameResponse inner;
         inner.set_ok(true);
@@ -518,13 +427,10 @@ bool FriendService::HandleApply(const game::FriendApplyReq &req, game::GameRespo
         }
         if (p->applicant().player_id() == 0)
             p->mutable_applicant()->set_player_id(req.player_id());
-#ifdef WEBSERVER_ENABLE_REDIS
         std::vector<game::FriendBrief *> ptrs{p->mutable_applicant()};
         AttachOnline(ptrs);
-#endif
         PushToPlayer(orsp.peer_player_id(), "friend.request.v1", true, inner);
     }
-#endif
     if (orsp.ok())
         ServerStats::friend_request_ok.fetch_add(1, std::memory_order_relaxed);
     else if (orsp.error_code() == "ERR_DEPENDENCY_UNAVAILABLE")
@@ -549,7 +455,6 @@ bool FriendService::HandleRequestList(const game::FriendRequestListReq &req, gam
     body->set_error_code(orsp.error_code());
     body->set_message(orsp.message());
     body->set_next_cursor(orsp.next_cursor());
-#ifdef WEBSERVER_ENABLE_BRPC
     std::vector<game::FriendBrief *> ptrs;
     for (int i = 0; i < orsp.requests_size(); ++i) {
         auto *it = body->add_requests();
@@ -559,10 +464,7 @@ bool FriendService::HandleRequestList(const game::FriendRequestListReq &req, gam
         CopyBrief(orsp.requests(i).applicant(), it->mutable_applicant());
         ptrs.push_back(it->mutable_applicant());
     }
-#ifdef WEBSERVER_ENABLE_REDIS
     AttachOnline(ptrs);
-#endif
-#endif
     rsp->set_ok(orsp.ok());
     rsp->set_error_code(orsp.error_code());
     rsp->set_message(orsp.message());
@@ -587,13 +489,10 @@ bool FriendService::HandleAccept(const game::FriendAcceptReq &req, game::GameRes
     body->set_ok(orsp.ok());
     body->set_error_code(orsp.error_code());
     body->set_message(orsp.message());
-#ifdef WEBSERVER_ENABLE_BRPC
     if (orsp.has_player()) {
         CopyBrief(orsp.player(), body->mutable_peer());
-#ifdef WEBSERVER_ENABLE_REDIS
         std::vector<game::FriendBrief *> ptrs{body->mutable_peer()};
         AttachOnline(ptrs);
-#endif
     }
     if (orsp.ok() && orsp.notify_kind() == "added" && orsp.peer_player_id() != 0) {
         game::GameResponse inner;
@@ -605,15 +504,12 @@ bool FriendService::HandleAccept(const game::FriendAcceptReq &req, game::GameRes
             p->mutable_peer()->set_player_id(req.player_id());
         if (p->peer().player_id() == 0)
             p->mutable_peer()->set_player_id(req.player_id());
-#ifdef WEBSERVER_ENABLE_REDIS
         std::vector<game::FriendBrief *> ptrs{p->mutable_peer()};
         AttachOnline(ptrs);
         SessionStore::Instance().AddFriendIdCache(req.player_id(), orsp.peer_player_id());
         SessionStore::Instance().AddFriendIdCache(orsp.peer_player_id(), req.player_id());
-#endif
         PushToPlayer(orsp.peer_player_id(), "friend.added.v1", true, inner);
     }
-#endif
     rsp->set_ok(orsp.ok());
     rsp->set_error_code(orsp.error_code());
     rsp->set_message(orsp.message());
@@ -666,18 +562,14 @@ bool FriendService::HandleDelete(const game::FriendDeleteReq &req, game::GameRes
     body->set_ok(orsp.ok());
     body->set_error_code(orsp.error_code());
     body->set_message(orsp.message());
-#ifdef WEBSERVER_ENABLE_BRPC
     if (orsp.ok() && orsp.notify_kind() == "removed" && orsp.peer_player_id() != 0) {
         game::GameResponse inner;
         inner.set_ok(true);
         inner.mutable_friend_removed_push()->set_friend_player_id(req.player_id());
         PushToPlayer(orsp.peer_player_id(), "friend.removed.v1", true, inner);
-#ifdef WEBSERVER_ENABLE_REDIS
         SessionStore::Instance().RemoveFriendIdCache(req.player_id(), orsp.peer_player_id());
         SessionStore::Instance().RemoveFriendIdCache(orsp.peer_player_id(), req.player_id());
-#endif
     }
-#endif
     rsp->set_ok(orsp.ok());
     rsp->set_error_code(orsp.error_code());
     rsp->set_message(orsp.message());
@@ -705,24 +597,18 @@ bool FriendService::HandleBlock(const game::FriendBlockReq &req, game::GameRespo
     body->set_ok(orsp.ok());
     body->set_error_code(orsp.error_code());
     body->set_message(orsp.message());
-#ifdef WEBSERVER_ENABLE_BRPC
     if (orsp.ok() && orsp.notify_kind() == "removed" && orsp.peer_player_id() != 0) {
         game::GameResponse inner;
         inner.set_ok(true);
         inner.mutable_friend_removed_push()->set_friend_player_id(req.player_id());
         PushToPlayer(orsp.peer_player_id(), "friend.removed.v1", true, inner);
-#ifdef WEBSERVER_ENABLE_REDIS
         SessionStore::Instance().RemoveFriendIdCache(req.player_id(), orsp.peer_player_id());
         SessionStore::Instance().RemoveFriendIdCache(orsp.peer_player_id(), req.player_id());
-#endif
     }
-#ifdef WEBSERVER_ENABLE_REDIS
     if (orsp.ok()) {
         SessionStore::Instance().InvalidateBlockCache(req.player_id());
         SessionStore::Instance().InvalidateBlockCache(req.target_player_id());
     }
-#endif
-#endif
     rsp->set_ok(orsp.ok());
     rsp->set_error_code(orsp.error_code());
     rsp->set_message(orsp.message());
@@ -753,12 +639,10 @@ bool FriendService::HandleUnblock(const game::FriendUnblockReq &req, game::GameR
     rsp->set_ok(orsp.ok());
     rsp->set_error_code(orsp.error_code());
     rsp->set_message(orsp.message());
-#ifdef WEBSERVER_ENABLE_REDIS
     if (orsp.ok()) {
         SessionStore::Instance().InvalidateBlockCache(req.player_id());
         SessionStore::Instance().InvalidateBlockCache(req.target_player_id());
     }
-#endif
     LogFriend("unblock", req.player_id(), req.target_player_id(), 0, orsp.error_code());
     return orsp.ok();
 }
@@ -777,10 +661,8 @@ bool FriendService::HandleBlockList(const game::FriendBlockListReq &req, game::G
     body->set_error_code(orsp.error_code());
     body->set_message(orsp.message());
     body->set_next_cursor(orsp.next_cursor());
-#ifdef WEBSERVER_ENABLE_BRPC
     for (int i = 0; i < orsp.friends_size(); ++i)
         CopyBrief(orsp.friends(i), body->add_blocked());
-#endif
     rsp->set_ok(orsp.ok());
     rsp->set_error_code(orsp.error_code());
     rsp->set_message(orsp.message());
@@ -792,14 +674,12 @@ bool LoadBlockSet(uint64_t player_id, std::unordered_set<uint64_t> *out) {
     if (!out || player_id == 0)
         return false;
     out->clear();
-#ifdef WEBSERVER_ENABLE_REDIS
     std::vector<uint64_t> cached;
     if (SessionStore::Instance().ListBlockedIdsFromCache(player_id, &cached)) {
         ServerStats::friend_block_gate_cache_hit.fetch_add(1, std::memory_order_relaxed);
         out->insert(cached.begin(), cached.end());
         return true;
     }
-#endif
     ServerStats::friend_block_gate_cache_miss.fetch_add(1, std::memory_order_relaxed);
     std::vector<uint64_t> ids;
     std::string cursor;
@@ -839,10 +719,8 @@ bool LoadBlockSet(uint64_t player_id, std::unordered_set<uint64_t> *out) {
     if (!complete)
         return false;
     out->insert(ids.begin(), ids.end());
-#ifdef WEBSERVER_ENABLE_REDIS
     if (!SessionStore::Instance().ReplaceBlockCache(player_id, ids))
         SessionStore::Instance().InvalidateBlockCache(player_id);
-#endif
     return true;
 }
 }  // namespace
@@ -888,7 +766,6 @@ int64_t SteadyMs() {
 }
 
 void RunPresenceFanout(uint64_t player_id, bool online) {
-#ifdef WEBSERVER_ENABLE_REDIS
     if (player_id == 0)
         return;
     const uint64_t now = static_cast<uint64_t>(NowMs() / 1000);
@@ -969,10 +846,6 @@ void RunPresenceFanout(uint64_t player_id, bool online) {
                      << " n=" << preq.messages_size();
         }
     }
-#else
-    (void)player_id;
-    (void)online;
-#endif
 }
 
 struct PresenceFanoutQueue {
@@ -1061,7 +934,6 @@ void FriendService::StopPresenceFanout() { StopPresenceWorker(); }
 
 /** 查在线好友 gateway，分批 Push presence；停服后 no-op。 */
 void FriendService::FanoutPresence(uint64_t player_id, bool online) {
-#ifdef WEBSERVER_ENABLE_REDIS
     if (player_id == 0)
         return;
     EnsurePresenceFanoutThread();
@@ -1086,10 +958,5 @@ void FriendService::FanoutPresence(uint64_t player_id, bool online) {
         q.pending.emplace(player_id, item);
     }
     q.cv.notify_one();
-#else
-    (void)player_id;
-    (void)online;
-#endif
 }
 
-#endif  // WEBSERVER_ENABLE_BRPC

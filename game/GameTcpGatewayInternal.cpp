@@ -55,23 +55,17 @@
 #include "TcpReplySink.h"
 #include "TcpServer.h"
 #include "game.pb.h"
-#ifdef WEBSERVER_ENABLE_BRPC
 #include <atomic>
 #include <bthread/countdown_event.h>
 #include <butil/time.h>
-#endif
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "PushReplayStore.h"
 #include "SessionStore.h"
-#ifdef WEBSERVER_ENABLE_BRPC
 #include "GatewayAuthClients.h"
 #include "GatewayEnterMapOrchestrator.h"
 #include "GatewayLoginOrchestrator.h"
 #include "GatewayLogoutPolicy.h"
 #include "SessionRpcClient.h"
-#endif
-#endif
 
 #include <algorithm>
 #include <atomic>
@@ -839,7 +833,6 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
                 };
                 if (c->loop()->IsInLoopThread())
                     return do_send();
-#ifdef WEBSERVER_ENABLE_BRPC
                 // 等的是入队结果，不是 TCP ACK。不能在连接自己的 EventLoop 上等，否则死锁。
                 // 超时后不取消回调：序号已经写入回放，取消会在 TCP 仍存活时留下跳号。
                 // 回调按入队顺序执行，后到的推送排在这一帧后面。
@@ -860,10 +853,6 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
                     return 1;
                 }
                 return queued->load(std::memory_order_acquire);
-#else
-                c->loop()->QueueOneFunc([do_send]() { (void)do_send(); });
-                return 0;
-#endif
             };
         };
         auto send_move_now = make_try_send(false);
@@ -1071,18 +1060,14 @@ public:
                     }
                     if (!token.empty()) {
                         RememberBind(conn_id_, player_id_, token, session_id, generation, inner_);
-#ifdef WEBSERVER_ENABLE_REDIS
-#ifdef WEBSERVER_ENABLE_BRPC
                         if (SessionRpcClient::Instance().ready()) {
                             SessionRpcClient::Instance().BindConnection(player_id_, token,
                                                                        g_gateway_id, conn_id_);
                         } else
-#endif
                             if (SessionStore::Instance().Available()) {
                             SessionStore::Instance().BindConnection(player_id_, token, g_gateway_id,
                                                                    conn_id_);
                         }
-#endif
                         LOG_INFO << "Gateway bind conn#" << conn_id_ << " player_id=" << player_id_
                                  << " generation=" << generation;
                     }

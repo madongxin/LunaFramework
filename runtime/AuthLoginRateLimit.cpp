@@ -30,7 +30,6 @@ int64_t NowSec() {
 }
 
 bool EnsureRedis() {
-#ifdef WEBSERVER_ENABLE_REDIS
     if (RedisPool::Instance().ready())
         return true;
     std::string host = "127.0.0.1";
@@ -65,9 +64,6 @@ bool EnsureRedis() {
         }
     }
     return RedisPool::Instance().Init(host, port, password, 4);
-#else
-    return false;
-#endif
 }
 
 std::string FailKey(const std::string &prefix, uint64_t player_id) {
@@ -120,7 +116,6 @@ void AuthLoginRateLimit::Configure(const std::string &key_prefix, int window_sec
 bool AuthLoginRateLimit::IsLimited(uint64_t player_id) {
     if (player_id == 0)
         return false;
-#ifdef WEBSERVER_ENABLE_REDIS
     if (EnsureRedis()) {
         auto lease = RedisPool::Instance().Acquire();
         if (lease) {
@@ -134,14 +129,12 @@ bool AuthLoginRateLimit::IsLimited(uint64_t player_id) {
             }
         }
     }
-#endif
     return LocalLimited(player_id, window_sec_, max_fails_);
 }
 
 void AuthLoginRateLimit::RecordFail(uint64_t player_id) {
     if (player_id == 0)
         return;
-#ifdef WEBSERVER_ENABLE_REDIS
     if (EnsureRedis()) {
         auto lease = RedisPool::Instance().Acquire();
         if (lease) {
@@ -155,20 +148,17 @@ void AuthLoginRateLimit::RecordFail(uint64_t player_id) {
             LOG_WARN << "AuthLoginRateLimit Redis INCR failed; local fallback";
         }
     }
-#endif
     LocalRecord(player_id, window_sec_);
 }
 
 void AuthLoginRateLimit::Clear(uint64_t player_id) {
     if (player_id == 0)
         return;
-#ifdef WEBSERVER_ENABLE_REDIS
     if (EnsureRedis()) {
         auto lease = RedisPool::Instance().Acquire();
         if (lease) {
             lease->Del(FailKey(key_prefix_, player_id));
         }
     }
-#endif
     LocalClear(player_id);
 }

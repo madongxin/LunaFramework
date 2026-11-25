@@ -16,7 +16,6 @@
 namespace {
 
 bool EnsurePool() {
-#ifdef WEBSERVER_ENABLE_REDIS
     if (RedisPool::Instance().ready())
         return true;
     std::string host = "127.0.0.1";
@@ -51,9 +50,6 @@ bool EnsurePool() {
         }
     }
     return RedisPool::Instance().Init(host, port, password, 4);
-#else
-    return false;
-#endif
 }
 
 }  // namespace
@@ -69,15 +65,10 @@ void RedisServiceRegistry::Configure(const std::string &key_prefix) {
 }
 
 bool RedisServiceRegistry::InitFromRedisConfig() {
-#ifdef WEBSERVER_ENABLE_REDIS
     ready_ = EnsurePool();
     if (ready_)
         LOG_INFO << "RedisServiceRegistry ready prefix=" << key_prefix_;
     return ready_;
-#else
-    ready_ = false;
-    return false;
-#endif
 }
 
 std::string RedisServiceRegistry::InstanceKey(const std::string &service,
@@ -90,7 +81,6 @@ std::string IndexKey(const std::string &prefix, const std::string &service) {
 }
 
 bool RedisServiceRegistry::RegisterInstance(const ServiceInstance &inst, int ttl_sec) {
-#ifdef WEBSERVER_ENABLE_REDIS
     if (!ready_ && !InitFromRedisConfig())
         return false;
     std::string err;
@@ -123,16 +113,10 @@ bool RedisServiceRegistry::RegisterInstance(const ServiceInstance &inst, int ttl
     static const char *kSadd = "return redis.call('SADD', KEYS[1], ARGV[1])";
     lease->Eval(kSadd, {IndexKey(key_prefix_, inst.service)}, {inst.instance_id}, &out);
     return true;
-#else
-    (void)inst;
-    (void)ttl_sec;
-    return false;
-#endif
 }
 
 bool RedisServiceRegistry::UnregisterInstance(const std::string &service,
                                               const std::string &instance_id) {
-#ifdef WEBSERVER_ENABLE_REDIS
     if (!ready_ && !InitFromRedisConfig())
         return false;
     auto lease = RedisPool::Instance().Acquire();
@@ -142,17 +126,11 @@ bool RedisServiceRegistry::UnregisterInstance(const std::string &service,
     static const char *kSrem = "return redis.call('SREM', KEYS[1], ARGV[1])";
     lease->Eval(kSrem, {IndexKey(key_prefix_, service)}, {instance_id}, &out);
     return lease->Del(InstanceKey(service, instance_id));
-#else
-    (void)service;
-    (void)instance_id;
-    return false;
-#endif
 }
 
 bool RedisServiceRegistry::SetInstanceStatus(const std::string &service,
                                              const std::string &instance_id,
                                              const std::string &status) {
-#ifdef WEBSERVER_ENABLE_REDIS
     if (!ready_ && !InitFromRedisConfig())
         return false;
     auto lease = RedisPool::Instance().Acquire();
@@ -160,16 +138,9 @@ bool RedisServiceRegistry::SetInstanceStatus(const std::string &service,
         return false;
     std::map<std::string, std::string> fields{{"status", status}};
     return lease->HSet(InstanceKey(service, instance_id), fields);
-#else
-    (void)service;
-    (void)instance_id;
-    (void)status;
-    return false;
-#endif
 }
 
 bool RedisServiceRegistry::Discover(const std::string &service, std::vector<ServiceInstance> *out) {
-#ifdef WEBSERVER_ENABLE_REDIS
     if (!out)
         return false;
     out->clear();
@@ -211,11 +182,6 @@ bool RedisServiceRegistry::Discover(const std::string &service, std::vector<Serv
         out->push_back(std::move(in));
     }
     return true;
-#else
-    (void)service;
-    (void)out;
-    return false;
-#endif
 }
 
 bool RedisServiceRegistry::DiscoverAddrs(const std::string &service,
@@ -233,7 +199,6 @@ bool RedisServiceRegistry::DiscoverAddrs(const std::string &service,
 
 bool RedisServiceRegistry::RenewInstance(const std::string &service,
                                          const std::string &instance_id, int ttl_sec) {
-#ifdef WEBSERVER_ENABLE_REDIS
     if (ttl_sec <= 0)
         return false;
     if (!ready_ && !InitFromRedisConfig())
@@ -242,10 +207,4 @@ bool RedisServiceRegistry::RenewInstance(const std::string &service,
     if (!lease)
         return false;
     return lease->Expire(InstanceKey(service, instance_id), ttl_sec);
-#else
-    (void)service;
-    (void)instance_id;
-    (void)ttl_sec;
-    return false;
-#endif
 }

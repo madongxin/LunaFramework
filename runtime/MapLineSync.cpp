@@ -12,14 +12,10 @@
 #include "SceneKind.h"
 #include "SessionStore.h"
 
-#ifdef WEBSERVER_ENABLE_BRPC
 #include "GatewayPushClient.h"
 #include "gateway_push.pb.h"
-#endif
 
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
 #include "game.pb.h"
-#endif
 
 #include <chrono>
 #include <cstdlib>
@@ -67,7 +63,6 @@ void Install() {
 }
 
 void NotifyTemplate(uint32_t realm_id, uint64_t map_template_id) {
-#if defined(WEBSERVER_ENABLE_BRPC) && defined(WEBSERVER_ENABLE_GAME_PROTOBUF)
     if (map_template_id == 0)
         return;
     MapScenePolicy pol;
@@ -143,10 +138,6 @@ void NotifyTemplate(uint32_t realm_id, uint64_t map_template_id) {
                      << " n=" << kv.second.messages_size();
         }
     }
-#else
-    (void)realm_id;
-    (void)map_template_id;
-#endif
 }
 
 }  // namespace MapLineSync

@@ -12,9 +12,7 @@
 
 #include <cstring>
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "SessionStore.h"
-#endif
 
 namespace {
 
@@ -32,7 +30,6 @@ bool InternalDeliverTokenOk(const std::string &presented) {
 }
 
 bool RequireToken(uint64_t player_id, const std::string &token, std::string *err) {
-#ifdef WEBSERVER_ENABLE_REDIS
     if (!SessionStore::Instance().Available()) {
         if (MailDevSkipSession())
             return true;
@@ -46,15 +43,6 @@ bool RequireToken(uint64_t player_id, const std::string &token, std::string *err
         return false;
     }
     return SessionStore::Instance().ValidateToken(player_id, token, err);
-#else
-    (void)player_id;
-    (void)token;
-    if (MailDevSkipSession())
-        return true;
-    if (err)
-        *err = "session unavailable";
-    return false;
-#endif
 }
 
 template <typename AuthedReq, typename RspBody>
@@ -84,17 +72,12 @@ void MailBrpcServiceImpl::Login(::google::protobuf::RpcController *controller,
         }
         return;
     }
-#ifdef WEBSERVER_ENABLE_REDIS
     if (!SessionStore::Instance().Available()) {
         response->set_ok(false);
         response->set_message("redis session not available");
         return;
     }
     SessionStore::Instance().Login(*request, response);
-#else
-    response->set_ok(false);
-    response->set_message("redis not enabled");
-#endif
 }
 
 void MailBrpcServiceImpl::MailboxSummary(::google::protobuf::RpcController *controller,

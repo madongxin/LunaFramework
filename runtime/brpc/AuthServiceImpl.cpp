@@ -163,7 +163,6 @@ bool LookupViaGameDb(uint64_t player_id, const std::string &device_id, AuthLooku
 
 bool LookupLocal(uint64_t player_id, AuthLookup *out) {
     *out = AuthLookup{};
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (!PlayerAccountStore::Instance().Available())
         PlayerAccountStore::Instance().EnsureTable();
     AccountAuthRow row;
@@ -180,11 +179,6 @@ bool LookupLocal(uint64_t player_id, AuthLookup *out) {
     out->password_iters = row.password_iters;
     out->has_password = row.has_password;
     return true;
-#else
-    (void)player_id;
-    out->err = "mysql not enabled";
-    return false;
-#endif
 }
 
 bool LookupAccount(uint64_t player_id, const std::string &device_id, AuthLookup *out) {
@@ -389,7 +383,6 @@ void AuthServiceImpl::Register(::google::protobuf::RpcController *controller,
                     done->Run();
                 return;
             }
-#ifdef WEBSERVER_ENABLE_MYSQL
             uint64_t pid = 0;
             std::string err;
             if (!PlayerAccountStore::Instance().RegisterWithPassword(
@@ -410,14 +403,6 @@ void AuthServiceImpl::Register(::google::protobuf::RpcController *controller,
             if (done)
                 done->Run();
             return;
-#else
-            rsp->set_ok(false);
-            rsp->set_error_code("MYSQL_DISABLED");
-            rsp->set_message("mysql not enabled");
-            if (done)
-                done->Run();
-            return;
-#endif
         }
         gdb::GameDbService_Stub stub(ch);
         gdb::RegisterAccountReq req;

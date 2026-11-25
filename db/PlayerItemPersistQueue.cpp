@@ -10,9 +10,7 @@
 #include "Logging.h"
 #include "PlayerItemStore.h"
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "SessionStore.h"
-#endif
 
 #include <chrono>
 #include <mutex>
@@ -176,14 +174,10 @@ void PlayerItemPersistQueue::FlushOnlinePlayers() {
         if (online_ids.count(e.player_id))
             continue;
         bool online = false;
-#ifdef WEBSERVER_ENABLE_REDIS
         if (SessionStore::Instance().Available())
             online = SessionStore::Instance().IsPlayerOnline(e.player_id);
         else
             online = local_online.count(e.player_id) > 0;
-#else
-        online = local_online.count(e.player_id) > 0;
-#endif
         if (online)
             online_ids.insert(e.player_id);
     }

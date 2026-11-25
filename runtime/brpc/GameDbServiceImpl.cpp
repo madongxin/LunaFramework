@@ -69,7 +69,6 @@ void GameDbServiceImpl::LookupAccount(::google::protobuf::RpcController *control
         return;
     }
     (void)request->device_id();
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (!PlayerAccountStore::Instance().Available())
         PlayerAccountStore::Instance().EnsureTable();
     AccountAuthRow row;
@@ -91,11 +90,6 @@ void GameDbServiceImpl::LookupAccount(::google::protobuf::RpcController *control
     response->set_message(row.exists ? "ok" : "not found");
     if (!row.exists)
         response->set_error_code("ACCOUNT_NOT_FOUND");
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-    response->set_message("mysql not enabled");
-#endif
 }
 
 void GameDbServiceImpl::RegisterAccount(::google::protobuf::RpcController *controller,
@@ -112,7 +106,6 @@ void GameDbServiceImpl::RegisterAccount(::google::protobuf::RpcController *contr
         response->set_message("device_id and password hash fields required");
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     uint64_t player_id = 0;
     std::string err;
     bool replayed = false;
@@ -129,11 +122,6 @@ void GameDbServiceImpl::RegisterAccount(::google::protobuf::RpcController *contr
     response->set_message(replayed ? "ok replay" : "ok");
     response->set_player_id(player_id);
     response->set_account_id(player_id);
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-    response->set_message("mysql not enabled");
-#endif
 }
 
 void GameDbServiceImpl::LoadPlayer(::google::protobuf::RpcController *controller,
@@ -149,7 +137,6 @@ void GameDbServiceImpl::LoadPlayer(::google::protobuf::RpcController *controller
         response->set_message("player_id required");
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     uint64_t ver = 0;
     bool exists = false;
     if (!GameDbAssetStore::Instance().LoadMeta(request->player_id(), &ver, &exists)) {
@@ -163,11 +150,6 @@ void GameDbServiceImpl::LoadPlayer(::google::protobuf::RpcController *controller
     response->set_exists(exists);
     response->set_asset_version(exists ? ver : 0);
     response->set_message("ok");
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-    response->set_message("mysql not enabled");
-#endif
 }
 
 void GameDbServiceImpl::LoadInventory(::google::protobuf::RpcController *controller,
@@ -183,7 +165,6 @@ void GameDbServiceImpl::LoadInventory(::google::protobuf::RpcController *control
         response->set_message("player_id required");
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     std::map<uint32_t, uint32_t> bag;
     uint64_t ver = 0;
     if (!GameDbAssetStore::Instance().LoadInventory(request->player_id(), &bag, &ver)) {
@@ -201,11 +182,6 @@ void GameDbServiceImpl::LoadInventory(::google::protobuf::RpcController *control
         e->set_item_id(kv.first);
         e->set_count(kv.second);
     }
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-    response->set_message("mysql not enabled");
-#endif
 }
 
 void GameDbServiceImpl::ApplyAssetMutation(::google::protobuf::RpcController *controller,
@@ -220,7 +196,6 @@ void GameDbServiceImpl::ApplyAssetMutation(::google::protobuf::RpcController *co
         response->set_error_code("INVALID_ARG");
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     (void)request->trace_id();
     GameDbAssetStore::MutationResult r;
     if (!GameDbAssetStore::Instance().ApplyMutation(
@@ -251,11 +226,6 @@ void GameDbServiceImpl::ApplyAssetMutation(::google::protobuf::RpcController *co
     response->set_message(r.message);
     response->set_asset_version(r.asset_version);
     response->set_remain_count(r.remain_count);
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-    response->set_message("mysql not enabled");
-#endif
 }
 
 void GameDbServiceImpl::SavePlayerSnapshot(::google::protobuf::RpcController *controller,
@@ -270,7 +240,6 @@ void GameDbServiceImpl::SavePlayerSnapshot(::google::protobuf::RpcController *co
         response->set_error_code("INVALID_ARG");
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     std::map<uint32_t, uint32_t> bag;
     for (int i = 0; i < request->bag_size(); ++i)
         bag[request->bag(i).item_id()] = request->bag(i).count();
@@ -288,11 +257,6 @@ void GameDbServiceImpl::SavePlayerSnapshot(::google::protobuf::RpcController *co
     response->set_idempotent_hit(sr.idempotent_hit);
     response->set_asset_version(sr.asset_version);
     response->set_message(sr.message.empty() ? "ok" : sr.message);
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-    response->set_message("mysql not enabled");
-#endif
 }
 
 void GameDbServiceImpl::QueryOperationResult(::google::protobuf::RpcController *controller,
@@ -307,7 +271,6 @@ void GameDbServiceImpl::QueryOperationResult(::google::protobuf::RpcController *
         response->set_error_code("INVALID_ARG");
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     GameDbAssetStore::OperationQuery q;
     if (!GameDbAssetStore::Instance().QueryOperationResult(
             request->player_id(), request->idempotency_key(), request->operation_type(), &q)) {
@@ -327,10 +290,6 @@ void GameDbServiceImpl::QueryOperationResult(::google::protobuf::RpcController *
     response->set_status(q.status.empty() ? (q.found ? (q.completed_ok ? "SUCCEEDED" : "FAILED")
                                                      : "NOT_FOUND")
                                           : q.status);
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-#endif
 }
 
 void GameDbServiceImpl::FlushPlayer(::google::protobuf::RpcController *controller,
@@ -345,7 +304,6 @@ void GameDbServiceImpl::FlushPlayer(::google::protobuf::RpcController *controlle
         response->set_error_code("INVALID_ARG");
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     (void)request->reason();
     uint64_t ver = 0;
     bool exists = false;
@@ -358,11 +316,6 @@ void GameDbServiceImpl::FlushPlayer(::google::protobuf::RpcController *controlle
     response->set_ok(true);
     response->set_asset_version(exists ? ver : 0);
     response->set_message("flushed");
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-    response->set_message("mysql not enabled");
-#endif
 }
 
 namespace {
@@ -423,7 +376,6 @@ void GameDbServiceImpl::LoadPlayerProfile(::google::protobuf::RpcController *con
         response->set_message("player_id required");
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     PlayerProfileStore::Instance().EnsureTable();
     PlayerProfileRow row;
     std::string err;
@@ -466,11 +418,6 @@ void GameDbServiceImpl::LoadPlayerProfile(::google::protobuf::RpcController *con
         response->set_error_code("ERR_PROFILE_NOT_FOUND");
     else
         RowToGdb(row, response->mutable_profile());
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-    response->set_message("mysql not enabled");
-#endif
 }
 
 void GameDbServiceImpl::SavePlayerProfile(::google::protobuf::RpcController *controller,
@@ -486,7 +433,6 @@ void GameDbServiceImpl::SavePlayerProfile(::google::protobuf::RpcController *con
         response->set_message("profile.player_id required");
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     PlayerProfileRow row = GdbToRow(request->profile());
     uint64_t ver = 0;
     std::string err, code;
@@ -500,11 +446,6 @@ void GameDbServiceImpl::SavePlayerProfile(::google::protobuf::RpcController *con
     response->set_ok(true);
     response->set_message("ok");
     response->set_stats_version(ver);
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-    response->set_message("mysql not enabled");
-#endif
 }
 
 void GameDbServiceImpl::LoadLastSafePosition(::google::protobuf::RpcController *controller,
@@ -520,7 +461,6 @@ void GameDbServiceImpl::LoadLastSafePosition(::google::protobuf::RpcController *
         response->set_message("player_id required");
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     LastSafePositionStore::Instance().EnsureTable();
     LastSafePositionRow row;
     std::string err;
@@ -544,11 +484,6 @@ void GameDbServiceImpl::LoadLastSafePosition(::google::protobuf::RpcController *
         p->set_yaw(row.yaw);
         p->set_position_version(row.position_version);
     }
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-    response->set_message("mysql not enabled");
-#endif
 }
 
 void GameDbServiceImpl::SaveLastSafePosition(::google::protobuf::RpcController *controller,
@@ -564,7 +499,6 @@ void GameDbServiceImpl::SaveLastSafePosition(::google::protobuf::RpcController *
         response->set_message("pos.player_id required");
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     LastSafePositionRow row;
     row.player_id = request->pos().player_id();
     row.realm_id = request->pos().realm_id() != 0 ? request->pos().realm_id() : 1;
@@ -588,11 +522,6 @@ void GameDbServiceImpl::SaveLastSafePosition(::google::protobuf::RpcController *
     response->set_message("ok");
     response->set_position_version(ver);
     response->set_skipped(false);
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-    response->set_message("mysql not enabled");
-#endif
 }
 
 void GameDbServiceImpl::LoadPlayerBrief(::google::protobuf::RpcController *controller,
@@ -608,7 +537,6 @@ void GameDbServiceImpl::LoadPlayerBrief(::google::protobuf::RpcController *contr
         response->set_message("player_id or player_name required");
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     PlayerProfileStore::Instance().EnsureTable();
     PlayerProfileRow row;
     std::string err, code;
@@ -650,11 +578,6 @@ void GameDbServiceImpl::LoadPlayerBrief(::google::protobuf::RpcController *contr
     response->set_player_name(row.player_name);
     response->set_max_hp(row.max_hp);
     response->set_max_mp(row.max_mp);
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-    response->set_message("mysql not enabled");
-#endif
 }
 
 void GameDbServiceImpl::HandleGameFrame(::google::protobuf::RpcController *controller,
@@ -669,18 +592,12 @@ void GameDbServiceImpl::HandleGameFrame(::google::protobuf::RpcController *contr
         response->set_message("empty payload");
         return;
     }
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
     std::string out;
     const bool ok = gameproto::HandleFrame(request->request_payload(), &out);
     response->set_ok(ok);
     response->set_message(ok ? "ok" : "handle_frame_failed");
     if (!out.empty())
         response->set_response_frame(out);
-#else
-    (void)request;
-    response->set_ok(false);
-    response->set_message("protobuf disabled");
-#endif
 }
 
 void GameDbServiceImpl::FriendOp(::google::protobuf::RpcController *controller,
@@ -695,11 +612,5 @@ void GameDbServiceImpl::FriendOp(::google::protobuf::RpcController *controller,
         response->set_message("null request");
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     FriendStore::Instance().Execute(*request, response);
-#else
-    response->set_ok(false);
-    response->set_error_code("MYSQL_DISABLED");
-    response->set_message("mysql not enabled");
-#endif
 }

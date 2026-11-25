@@ -17,9 +17,7 @@
 #include "MapRuntime.h"
 #include "PlayerSerialQueue.h"
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "PlacementStore.h"
-#endif
 
 #include <brpc/server.h>
 #include <bthread/bthread.h>
@@ -121,9 +119,7 @@ void GameLogicBrpcServer::LoadMapRuntimeFromConfig() {
     MapCatalog::Instance().SetAoiViewRadiusCells(aoi_radius);
     MapCatalog::Instance().SetMapTickHz(tick_hz);
     MapRuntime::Instance().SetViewRadiusCells(aoi_radius);
-#ifdef WEBSERVER_ENABLE_REDIS
     PlacementStore::Instance().SetPublicMapCapacity(capacity);
-#endif
     std::string merr;
     if (!MapCatalog::Instance().EnsureDefault(&merr))
         LOG_WARN << "MapCatalog load failed: " << merr;
@@ -143,9 +139,7 @@ bool GameLogicBrpcServer::StartFromConfig() {
         LOG_WARN << "GameLogicBrpcServer: use default listen, cannot parse " << LogicCnfPath();
     MapInstanceRegistry::Instance().SetLocalInstanceId(instance_id);
     LoadMapRuntimeFromConfig();
-#ifdef WEBSERVER_ENABLE_BRPC
     // FormalMode.h 轻量；避免循环依赖时仅 env
-#endif
     {
         const char *v = std::getenv("LUNASERVER_FORMAL");
         if (v && (std::strcmp(v, "1") == 0 || std::strcmp(v, "true") == 0))

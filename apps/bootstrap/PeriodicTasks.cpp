@@ -14,31 +14,19 @@
 #include "PacketTiming.h"
 #include "ServiceHealth.h"
 
-#ifdef WEBSERVER_ENABLE_BRPC
 #include "GatewayPushClient.h"
 #include "IServiceRegistry.h"
 #include "RedisServiceRegistry.h"
 #include "HealthyLogicOwners.h"
-#endif
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
 #include "GameLogic.h"
 #include "MapCatalog.h"
 #include "MapLeaseKeeper.h"
-#ifdef WEBSERVER_ENABLE_BRPC
 #include "MapLineSync.h"
-#endif
-#endif
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "PlacementRecoveryScheduler.h"
 #include "PlacementStore.h"
 #include "SessionStore.h"
-#endif
-#ifdef WEBSERVER_ENABLE_MYSQL
 #include "GameDbOutbox.h"
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
 #include "FriendStore.h"
-#endif
-#endif
 
 #include <algorithm>
 #include <cstdlib>
@@ -54,7 +42,6 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
     if (role == "session" || role == "gamelogic" || role == "globalservice" || role == "gamedb") {
         loop->RunEvery(5.0, []() { LocalRegistry::RenewAll(); });
     }
-#ifdef WEBSERVER_ENABLE_REDIS
     // Session / Gateway：动态刷新健康 GameLogic Owner 列表
     if (role == "session" || role == "gateway" || role == "all") {
         if (RedisServiceRegistry::Get().ready())
@@ -65,8 +52,6 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
             RefreshHealthyLogicOwners(true);
         });
     }
-#endif
-#ifdef WEBSERVER_ENABLE_BRPC
     // GameLogic / GlobalService / GameDB / Session：Push 与 KickConnection 都走 gateway_push
     if (role == "gamelogic" || role == "globalservice" || role == "gamedb" || role == "session" ||
         role == "all") {
@@ -82,15 +67,11 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
             }
         });
     }
-#endif
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
     // GameLogic：Owner lease 续租（默认 lease/3，至少 5s）
     if (role == "gamelogic" || role == "all") {
         uint32_t lease_sec = 30;
-#ifdef WEBSERVER_ENABLE_REDIS
         if (PlacementStore::Instance().Available())
             lease_sec = static_cast<uint32_t>(PlacementStore::Instance().default_lease_sec());
-#endif
         MapLeaseKeeper::Instance().SetLeaseSec(lease_sec);
         const double hb = std::max(5.0, static_cast<double>(lease_sec) / 3.0);
         loop->RunEvery(hb, []() { MapLeaseKeeper::Instance().Tick(); });
@@ -98,17 +79,14 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
         loop->RunEvery(5.0, []() { GameLogic::Instance().SweepDisconnected(); });
         LOG_INFO << "MapLeaseKeeper interval_sec=" << hb << " lease_sec=" << lease_sec;
     }
-#ifdef WEBSERVER_ENABLE_REDIS
     // Session：空线/空本回收（正式常开；与实验热迁恢复解耦）
     if (role == "session" || role == "all") {
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
         std::string map_err;
         if (!MapCatalog::Instance().EnsureDefault(&map_err))
             LOG_WARN << "MapCatalog load on session: " << map_err;
         // 故意不在 Session 安装 MapLineSync：Park/Resume 风暴下会 O(occupants) PushBatch
         // 把 Session CPU 打满（本轮压测 sess ~100%），拖死 MarkDisconnected → ONLINE/分线幽灵。
         // 分线推送只由 GameLogic 侧 MapLineSync 负责。
-#endif
         if (const char *pfx = std::getenv("LUNASERVER_REDIS_PREFIX"))
             PlacementRecoveryScheduler::Instance().SetKeyPrefix(pfx);
         // 双 Session 时仅 leader 跑 idle/grace/orphan 清扫，避免双倍 Redis 扫描。
@@ -162,9 +140,7 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
         }
     }
     if (role == "gamelogic" || role == "all") {
-#if defined(WEBSERVER_ENABLE_GAME_PROTOBUF) && defined(WEBSERVER_ENABLE_BRPC)
         MapLineSync::Install();
-#endif
     }
     // Session：Placement 自动恢复（experimental；正式稳定版默认关闭）
     if ((role == "session" || role == "all") &&
@@ -186,24 +162,18 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
         loop->RunEvery(iv, []() { PlacementRecoveryScheduler::Instance().Tick(); });
         LOG_INFO << "PlacementRecoveryScheduler (experimental) interval_sec=" << iv;
     }
-#endif
-#endif
 
     // EventLoop 心跳：刷新 /health/live
     loop->RunEvery(1.0, []() { ServiceHealth::Instance().MarkAlive(); });
     loop->RunEvery(10.0, []() { PacketTimingLogWindow(); });
     loop->RunEvery(2.0, [role]() { HealthProbeStore::Instance().Refresh(role); });
     HealthProbeStore::Instance().Refresh(role);
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (role == "gamedb" || role == "all") {
         loop->RunEvery(5.0, []() {
             OpsMetrics::Instance().SetOutboxBacklog(
                 static_cast<int64_t>(GameDbOutbox::Instance().CountUnpublished()));
         });
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
         loop->RunEvery(60.0, []() { FriendStore::Instance().ExpireStaleRequests(200); });
-#endif
     }
-#endif
 
 }

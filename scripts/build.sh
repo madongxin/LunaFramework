@@ -4,9 +4,8 @@
 #   ./scripts/build.sh Debug
 #   ./scripts/build.sh Release
 #   ./scripts/build.sh clean
-#   ENABLE_BRPC=OFF ./scripts/build.sh Debug   # 低层单测构建
-#   ./scripts/build.sh Debug --lowlevel
 #   LUNASERVER_JOBS=2 ./scripts/build.sh Debug  # 手动指定并行度
+# 注：MYSQL/GAME_PROTOBUF/REDIS/BRPC 恒开；--lowlevel 已不再关闭 brpc。
 #
 # 并行度：默认按 MemAvailable 估算（约 1GiB/job），避免小内存机 -j$(nproc) OOM。
 # 覆盖：LUNASERVER_JOBS / MMO_JOBS；单 job 预算 LUNASERVER_JOB_MEM_MB（默认 1024）。
@@ -90,18 +89,20 @@ if [[ "${BUILD_TYPE}" == "clean" ]]; then
   exit 0
 fi
 
-if [[ "$LOWLEVEL" -eq 1 ]]; then
-  : "${ENABLE_BRPC:=OFF}"
-  : "${ENABLE_MYSQL:=ON}"
-  : "${ENABLE_GAME_PROTOBUF:=ON}"
-  : "${ENABLE_REDIS:=ON}"
-else
-  : "${ENABLE_MYSQL:=ON}"
-  : "${ENABLE_GAME_PROTOBUF:=ON}"
-  : "${ENABLE_REDIS:=ON}"
-  : "${ENABLE_BRPC:=ON}"
-fi
+# 与 CMake 一致：四件套恒 ON（源码已去除对应 WEBSERVER_ENABLE_* 裁剪）
+: "${ENABLE_MYSQL:=ON}"
+: "${ENABLE_GAME_PROTOBUF:=ON}"
+: "${ENABLE_REDIS:=ON}"
+: "${ENABLE_BRPC:=ON}"
 : "${ENABLE_ROCKSDB:=OFF}"
+if [[ "$LOWLEVEL" -eq 1 ]]; then
+  echo "WARN: --lowlevel no longer disables brpc/mysql; stack is always-on." >&2
+fi
+if [[ "${ENABLE_BRPC}" != "ON" || "${ENABLE_MYSQL}" != "ON" || \
+      "${ENABLE_GAME_PROTOBUF}" != "ON" || "${ENABLE_REDIS}" != "ON" ]]; then
+  echo "ERROR: ENABLE_MYSQL/GAME_PROTOBUF/REDIS/BRPC must all be ON." >&2
+  exit 1
+fi
 if [[ "${LUNASERVER_WERROR:-}" == "1" || "${LUNASERVER_WERROR:-}" == "ON" ]]; then
   LUNASERVER_WERROR=ON
 else
@@ -121,7 +122,7 @@ if [[ "${ENABLE_BRPC}" == "ON" ]]; then
   if [[ ! -f /usr/local/include/brpc/server.h && ! -f /usr/include/brpc/server.h && \
         ! -f "$DEPS_PREFIX/include/brpc/server.h" ]]; then
     echo "ERROR: ENABLE_BRPC=ON but brpc headers not found." >&2
-    echo "       Install via ./scripts/install_deps.sh --build-brpc, or: ./scripts/build.sh ${BUILD_TYPE} --lowlevel" >&2
+    echo "       Install via ./scripts/install_deps.sh --build-brpc" >&2
     exit 1
   fi
   if [[ -f "$DEPS_PREFIX/include/brpc/server.h" ]]; then

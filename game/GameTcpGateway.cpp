@@ -56,23 +56,17 @@
 #include "TcpReplySink.h"
 #include "TcpServer.h"
 #include "game.pb.h"
-#ifdef WEBSERVER_ENABLE_BRPC
 #include <atomic>
 #include <bthread/countdown_event.h>
 #include <butil/time.h>
-#endif
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "PushReplayStore.h"
 #include "SessionStore.h"
-#ifdef WEBSERVER_ENABLE_BRPC
 #include "GatewayAuthClients.h"
 #include "GatewayEnterMapOrchestrator.h"
 #include "GatewayLoginOrchestrator.h"
 #include "GatewayLogoutPolicy.h"
 #include "SessionRpcClient.h"
-#endif
-#endif
 
 #include <algorithm>
 #include <atomic>
@@ -131,9 +125,7 @@ void GameTcpGateway::RequestQuit() {
 void GameTcpGateway::Run() {
     InProcessTransport::Instance().EnsureStarted(0);
     RpcOffloadPool::Instance().Start(0);
-#ifdef WEBSERVER_ENABLE_REDIS
     GatewayDisconnectAsync::Instance().Start(4096);
-#endif
 
     EventLoop loop;
     auto server = std::make_unique<TcpServer>(&loop, ip_.c_str(), port_);
@@ -180,16 +172,11 @@ void GameTcpGateway::Run() {
                 g_conn_bind.erase(it);
             }
         }
-#ifdef WEBSERVER_ENABLE_BRPC
         GatewayConnRegistry::Bind reg;
         const bool taken_over =
             GatewayConnRegistry::Instance().HasNewerBinding(c->id(), bind.player_id);
         const bool has_reg =
             !taken_over && GatewayConnRegistry::Instance().FindByConnection(c->id(), &reg);
-#else
-        const bool taken_over =
-            GatewayConnRegistry::Instance().HasNewerBinding(c->id(), bind.player_id);
-#endif
         // 必须在 g_bind_mu 之外 Forget：ForgetBind 会再锁同一把非递归 mutex。
         // 未绑定连接（Register 超时后客户端断开）走旧 early-return 会把 acceptor EventLoop 卡死，
         // listen backlog 堆满后所有新登录 no_response。
@@ -209,21 +196,17 @@ void GameTcpGateway::Run() {
         }
 
         if (bind.player_id != 0) {
-#ifdef WEBSERVER_ENABLE_REDIS
-#ifdef WEBSERVER_ENABLE_BRPC
             if (SessionRpcClient::Instance().ready()) {
                 SessionRpcClient::Instance().MarkDisconnectedAsync(bind.player_id, bind.token,
                                                                    bind.generation);
                 OpsMetrics::Instance().IncDisconnectAccepted();
             } else
-#endif
                 if (SessionStore::Instance().Available()) {
                 // 本地 Redis 兜底：后台队列，禁止在 Reactor 同步访问 Redis
                 if (GatewayDisconnectAsync::Instance().EnqueueMarkDisconnected(
                         bind.player_id, bind.token, bind.generation)) {
                     OpsMetrics::Instance().IncDisconnectAccepted();
                 } else {
-#ifdef WEBSERVER_ENABLE_BRPC
                     if (SessionRpcClient::Instance().ready()) {
                         SessionRpcClient::Instance().MarkDisconnectedAsync(
                             bind.player_id, bind.token, bind.generation);
@@ -231,7 +214,6 @@ void GameTcpGateway::Run() {
                         OpsMetrics::Instance().IncDisconnectAccepted();
                         LOG_WARN << "disconnect queue full, rpc fallback player=" << bind.player_id;
                     } else
-#endif
                     {
                         OpsMetrics::Instance().IncDisconnectDropped();
                         OpsMetrics::Instance().IncDisconnectFailed();
@@ -239,8 +221,6 @@ void GameTcpGateway::Run() {
                     }
                 }
             }
-#endif
-#ifdef WEBSERVER_ENABLE_BRPC
             if (has_reg && !reg.gamelogic_instance_id.empty() &&
                 GatewayAuthClients::Instance().ready()) {
                 glrpc::UnbindPlayerRequest ureq;
@@ -251,7 +231,6 @@ void GameTcpGateway::Run() {
                 ureq.set_reason("tcp_disconnect");
                 GatewayAuthClients::Instance().UnbindPlayerAsync(reg.gamelogic_instance_id, ureq);
             }
-#endif
             game::GameRequest flush_req;
             flush_req.set_seq(0);
             flush_req.set_session_token(bind.token);
@@ -270,7 +249,6 @@ void GameTcpGateway::Run() {
                 h.generation = bind.generation;
                 h.session_id = bind.session_id;
                 h.fence_token = bind.token;
-#ifdef WEBSERVER_ENABLE_BRPC
                 if (has_reg) {
                     h.gamelogic_instance_id = reg.gamelogic_instance_id;
                     h.map_instance_id = reg.map_instance_id;
@@ -281,7 +259,6 @@ void GameTcpGateway::Run() {
                     if (h.fence_token.empty())
                         h.fence_token = reg.token;
                 }
-#endif
                 // 无 sticky 时跳过 flush，避免 BrpcTransport missing sticky 刷屏。
                 if (!h.gamelogic_instance_id.empty()) {
                     GameRequestTransport::Get().PostPlayerRequest(
@@ -334,8 +311,6 @@ void GameTcpGateway::Run() {
     HealthProbeStore::SetGatewayTcpListening(false);
     server_.store(nullptr);
     loop_.store(nullptr);
-#ifdef WEBSERVER_ENABLE_REDIS
     GatewayDisconnectAsync::Instance().Stop(std::chrono::milliseconds(2000));
-#endif
     RpcOffloadPool::Instance().Stop();
 }

@@ -16,9 +16,7 @@
 #include "ServerStats.h"
 #include "TimeStamp.h"
 #include "Logging.h"
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
 #include "AoiStrip.h"
-#endif
 #include <algorithm>
 #include <unordered_set>
 #include <chrono>
@@ -452,7 +450,6 @@ TcpConnection::ControlSendResult TcpConnection::TrySendControl(const char *msg, 
         return Closed;
     if (SendBufV2Enabled()) {
         InstallSendBufV2Callback();
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
         if (!strip_entities.empty() && !MoveBytesAlreadyEntered()) {
             auto piece = send_v2_.DetachMove();
             if (!piece.frame.empty()) {
@@ -484,7 +481,6 @@ TcpConnection::ControlSendResult TcpConnection::TrySendControl(const char *msg, 
                 }
             }
         }
-#endif
         bool strip_buffered = false;
         if (!strip_entities.empty() && move_commit_pending_ && !MoveBytesAlreadyEntered() &&
             !send_move_sticky_) {

@@ -3,16 +3,14 @@
  * @brief GatewayDisconnectAsync 实现：有界队列、worker 生命周期与默认 SessionStore 执行
  *
  * Start/Stop 经 life_mu_ 管理 thread 交换与 join；Enqueue 仅推任务。
- * RunDefault 在 WEBSERVER_ENABLE_REDIS 下调用 SessionStore::MarkDisconnected。
+ * RunDefault 调用 SessionStore::MarkDisconnected。
  */
 
 #include "GatewayDisconnectAsync.h"
 
 #include "Logging.h"
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "SessionStore.h"
-#endif
 
 GatewayDisconnectAsync &GatewayDisconnectAsync::Instance() {
     static GatewayDisconnectAsync inst;
@@ -129,12 +127,8 @@ void GatewayDisconnectAsync::SetExecutorForTest(std::function<void(const Task &)
 void GatewayDisconnectAsync::RunDefault(const std::shared_ptr<State> &st, const Task &t) {
     if (!st || st->stop.load(std::memory_order_acquire))
         return;
-#ifdef WEBSERVER_ENABLE_REDIS
     if (SessionStore::Instance().Available())
         SessionStore::Instance().MarkDisconnected(t.player_id, t.token, t.generation);
-#else
-    (void)t;
-#endif
 }
 
 void GatewayDisconnectAsync::WorkerLoop(std::shared_ptr<State> st) {

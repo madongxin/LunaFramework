@@ -12,10 +12,8 @@
 #include <unordered_map>
 #include <utility>
 
-#ifdef WEBSERVER_ENABLE_BRPC
 #include <bthread/countdown_event.h>
 #include <butil/time.h>
-#endif
 
 namespace {
 
@@ -188,7 +186,6 @@ int ReliableOutboxHub::Accept(Order &order, uint64_t seq, std::string frame) {
             *order.flushing = false;
         return code;
     } else if (bind.queue_on_loop) {
-#ifdef WEBSERVER_ENABLE_BRPC
         auto done = std::make_shared<bthread::CountdownEvent>();
         auto stored = std::make_shared<int>(1);
         bind.queue_on_loop([conn_id, done, stored]() {
@@ -201,13 +198,6 @@ int ReliableOutboxHub::Accept(Order &order, uint64_t seq, std::string frame) {
         } else {
             code = *stored;
         }
-#else
-        auto stored = std::make_shared<int>(1);
-        bind.queue_on_loop([conn_id, stored]() {
-            *stored = ReliableOutboxHub::Instance().Drain(conn_id);
-        });
-        code = *stored;
-#endif
     }
     order.lk.lock();
     return code;

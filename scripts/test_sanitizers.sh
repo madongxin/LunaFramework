@@ -9,7 +9,7 @@ run_asan() {
   echo "== ASan =="
   local b="$ROOT/build-asan"
   rm -rf "$b"
-  ENABLE_ASAN=ON ENABLE_BRPC=OFF ENABLE_MYSQL=OFF ENABLE_REDIS=ON \
+  ENABLE_ASAN=ON \
     LUNASERVER_BUILD_DIR="$b" ./scripts/build.sh Debug
   ASAN_OPTIONS=detect_leaks=0 "$b/test/reactor_unit_test"
   ASAN_OPTIONS=detect_leaks=0 "$b/test/gateway_conn_race_test"
@@ -23,7 +23,7 @@ run_ubsan() {
   echo "== UBSan =="
   local b="$ROOT/build-ubsan"
   rm -rf "$b"
-  ENABLE_UBSAN=ON ENABLE_BRPC=OFF ENABLE_MYSQL=OFF ENABLE_REDIS=ON \
+  ENABLE_UBSAN=ON \
     LUNASERVER_BUILD_DIR="$b" ./scripts/build.sh Debug
   UBSAN_OPTIONS=print_stacktrace=1 "$b/test/reactor_unit_test"
   UBSAN_OPTIONS=print_stacktrace=1 "$b/test/password_hash_test"
@@ -42,22 +42,14 @@ run_tsan() {
         -f "$deps/include/brpc/server.h" ]]; then
     has_brpc=1
   fi
-  if [[ "$has_brpc" -eq 1 ]]; then
-    ENABLE_TSAN=ON ENABLE_BRPC=ON ENABLE_MYSQL=ON ENABLE_REDIS=ON \
-      LUNASERVER_BUILD_DIR="$b" ./scripts/build.sh Debug
-    TSAN_OPTIONS="$tsan_opts" "$b/test/channel_snapshot_race_test"
-    TSAN_OPTIONS="$tsan_opts" "$b/test/player_serial_async_test"
-  else
-    if [[ "${LUNASERVER_REQUIRE_BRPC_TSAN:-0}" == "1" ]]; then
-      echo "ERROR: brpc required for TSan channel_snapshot_race_test (LUNASERVER_REQUIRE_BRPC_TSAN=1)" >&2
-      exit 1
-    fi
-    ENABLE_TSAN=ON ENABLE_BRPC=OFF ENABLE_MYSQL=OFF ENABLE_REDIS=ON \
-      LUNASERVER_BUILD_DIR="$b" ./scripts/build.sh Debug
-    TSAN_OPTIONS="$tsan_opts" "$b/test/player_serial_async_test"
-    TSAN_OPTIONS="$tsan_opts" "$b/test/gateway_conn_race_test"
-    echo "WARN: brpc missing — TSan channel_snapshot_race_test skipped"
+  if [[ "$has_brpc" -ne 1 ]]; then
+    echo "ERROR: brpc required (stack always-on). Install via ./scripts/install_deps.sh --build-brpc" >&2
+    exit 1
   fi
+  ENABLE_TSAN=ON \
+    LUNASERVER_BUILD_DIR="$b" ./scripts/build.sh Debug
+  TSAN_OPTIONS="$tsan_opts" "$b/test/channel_snapshot_race_test"
+  TSAN_OPTIONS="$tsan_opts" "$b/test/player_serial_async_test"
   rm -rf "$b"
   echo "TSan PASS"
 }

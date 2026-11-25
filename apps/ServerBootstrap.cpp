@@ -30,14 +30,8 @@
 #include <sys/stat.h>
 #include <thread>
 
-#ifdef WEBSERVER_ENABLE_BRPC
 #include "BrpcGameServer.h"
-#endif
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
 #include "GameTcpGateway.h"
-#else
-class GameTcpGateway;
-#endif
 
 // ---------------------------------------------------------------------------
 // 进程级共享状态（管理 HTTP / 日志 / 信号回调需要跨函数可见）
@@ -272,13 +266,11 @@ int RunServer(const LaunchOpts &launch) {
     if (!BootstrapStartGameTcp(role, game_port, port, &game_tcp_gw))
         return fail_startup("Game TCP");
 
-#ifdef WEBSERVER_ENABLE_BRPC
     // 单进程 all：额外尝试拉起邮件等旧 BrpcGameServer（多进程拓扑下各角色已有独立 brpc）
     if (role == "all") {
         if (!BrpcGameServer::Instance().StartFromConfig())
             LOG_WARN << "brpc MailBrpcService disabled (config/brpc.cnf or bind failed)";
     }
-#endif
 
     // ----- 管理 HTTP：业务就绪后再绑端口/起 IO，避免失败路径空挂线程 -----
     std::string http_bind;

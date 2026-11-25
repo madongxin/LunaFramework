@@ -31,21 +31,13 @@
 #include <memory>
 #include <string>
 
-#ifdef WEBSERVER_ENABLE_MYSQL
 #include "ConnectionPool.h"
 #include "MetricsDbWriter.h"
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
 #include "MailService.h"
 #include "MailTypes.h"
-#endif
-#endif
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
 #include "GatewayConnRegistry.h"
-#endif
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "PlacementStore.h"
 #include "SessionStore.h"
-#endif
 
 
 // ---------------------------------------------------------------------------
@@ -113,13 +105,10 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
     // ----- 本进程指标与诊断 -----
     if (url == "/metrics") {
         if (g_process_role == "gateway" || g_process_role == "all") {
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
             OpsMetrics::Instance().SetOnlinePlayers(
                 GatewayConnRegistry::Instance().BoundPlayerCount());
-#endif
         }
         if (g_process_role == "session" || g_process_role == "all") {
-#ifdef WEBSERVER_ENABLE_REDIS
             if (SessionStore::Instance().Available()) {
                 const int64_t online = SessionStore::Instance().OnlinePlayerCount();
                 OpsMetrics::Instance().SetSessionOnlinePlayers(online);
@@ -129,7 +118,6 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
                     OpsMetrics::Instance().SetGhostOccupancy(occ > online ? occ - online : 0);
                 }
             }
-#endif
         }
         SendPrometheusMetrics(response, BuildPrometheusMetricsText(), head_only);
         return;
@@ -160,7 +148,6 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
         HandlePrometheusRange(request, response, head_only);
         return;
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (url == "/api/db/ping") {
         Json::Value j;
         auto *pool = ConnectionPool::getconnectionPool();
@@ -227,7 +214,6 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
         SendJson(response, j);
         return;
     }
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
     if (url == "/api/gm/mail/deliver" && request.method() == HttpRequest::Method::kPost) {
         const std::string sid = GmSidFromRequest(request);
         if (!GmSessionValid(sid)) {
@@ -292,8 +278,6 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
                                    : HttpResponse::HttpStatusCode::k400BadRequest);
         return;
     }
-#endif
-#endif
     // /health/live|/api/liveness|/api/health：进程 EventLoop 心跳存活
 
     // ----- 存活/就绪/版本/集群/观察页 JSON -----
@@ -366,7 +350,6 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
         SendJson(response, j);
         return;
     }
-#ifdef WEBSERVER_ENABLE_REDIS
     if (url == "/api/redis/status") {
         Json::Value j;
         j["enabled"] = true;
@@ -374,7 +357,6 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
         SendJson(response, j);
         return;
     }
-#endif
     if (url == "/api/echo") {
         Json::Value j;
         j["url"] = url;

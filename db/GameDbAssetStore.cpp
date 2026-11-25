@@ -85,7 +85,6 @@ GameDbAssetStore &GameDbAssetStore::Instance() {
 }
 
 bool GameDbAssetStore::EnsureTables() {
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (tables_ready_)
         return available_;
     auto pool = ConnectionPool::getconnectionPool();
@@ -160,14 +159,9 @@ bool GameDbAssetStore::EnsureTables() {
         LOG_INFO << "GameDbAssetStore tables ready";
     PlayerItemStore::Instance().EnsureTable();
     return available_;
-#else
-    available_ = false;
-    return false;
-#endif
 }
 
 bool GameDbAssetStore::LoadMeta(uint64_t player_id, uint64_t *version, bool *exists) {
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (!EnsureTables() || !version || !exists)
         return false;
     auto conn = ConnectionPool::getconnectionPool()->getConnection();
@@ -191,17 +185,10 @@ bool GameDbAssetStore::LoadMeta(uint64_t player_id, uint64_t *version, bool *exi
     *version = std::strtoull(row[0], nullptr, 10);
     mysql_free_result(res);
     return true;
-#else
-    (void)player_id;
-    (void)version;
-    (void)exists;
-    return false;
-#endif
 }
 
 bool GameDbAssetStore::LoadInventory(uint64_t player_id, std::map<uint32_t, uint32_t> *bag,
                                      uint64_t *version) {
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (!EnsureTables() || !bag)
         return false;
     bag->clear();
@@ -251,12 +238,6 @@ bool GameDbAssetStore::LoadInventory(uint64_t player_id, std::map<uint32_t, uint
     if (version)
         *version = ver;
     return true;
-#else
-    (void)player_id;
-    (void)bag;
-    (void)version;
-    return false;
-#endif
 }
 
 bool GameDbAssetStore::GrantItemsOnConnection(Connection *conn, uint64_t player_id,
@@ -264,7 +245,6 @@ bool GameDbAssetStore::GrantItemsOnConnection(Connection *conn, uint64_t player_
                                               const std::map<uint32_t, uint32_t> &grants,
                                               int64_t soft_cap, uint64_t *new_version,
                                               std::string *err_code, std::string *err_msg) {
-#ifdef WEBSERVER_ENABLE_MYSQL
     auto fail = [&](const char *code, const char *msg) -> bool {
         if (err_code)
             *err_code = code;
@@ -364,25 +344,11 @@ bool GameDbAssetStore::GrantItemsOnConnection(Connection *conn, uint64_t player_
     if (err_msg)
         err_msg->clear();
     return true;
-#else
-    (void)conn;
-    (void)player_id;
-    (void)expected_version;
-    (void)grants;
-    (void)soft_cap;
-    (void)new_version;
-    if (err_code)
-        *err_code = "MYSQL_DISABLED";
-    if (err_msg)
-        *err_msg = "mysql disabled";
-    return false;
-#endif
 }
 
 bool GameDbAssetStore::ApplyMutation(uint64_t player_id, const std::string &idempotency_key,
                                      uint64_t expected_version, const std::string &mutation_type,
                                      uint32_t item_id, uint32_t count, MutationResult *out) {
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (!out)
         return false;
     *out = MutationResult{};
@@ -694,25 +660,11 @@ bool GameDbAssetStore::ApplyMutation(uint64_t player_id, const std::string &idem
     out->asset_version = new_ver;
     out->remain_count = remain;
     return true;
-#else
-    (void)player_id;
-    (void)idempotency_key;
-    (void)expected_version;
-    (void)mutation_type;
-    (void)item_id;
-    (void)count;
-    if (out) {
-        out->error_code = "MYSQL_DISABLED";
-        out->message = "mysql not enabled";
-    }
-    return false;
-#endif
 }
 
 bool GameDbAssetStore::SaveSnapshot(uint64_t player_id, uint64_t expected_version,
                                     const std::map<uint32_t, uint32_t> &bag,
                                     const std::string &idempotency_key, SnapshotResult *out) {
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (!out)
         return false;
     *out = SnapshotResult{};
@@ -916,23 +868,11 @@ bool GameDbAssetStore::SaveSnapshot(uint64_t player_id, uint64_t expected_versio
     out->asset_version = nv;
     out->message = "ok";
     return true;
-#else
-    (void)player_id;
-    (void)expected_version;
-    (void)bag;
-    (void)idempotency_key;
-    if (out) {
-        out->error_code = "MYSQL_DISABLED";
-        out->message = "mysql not enabled";
-    }
-    return false;
-#endif
 }
 
 bool GameDbAssetStore::QueryOperationResult(uint64_t player_id, const std::string &idempotency_key,
                                             const std::string &operation_type,
                                             OperationQuery *out) {
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (!out)
         return false;
     *out = OperationQuery{};
@@ -986,14 +926,4 @@ bool GameDbAssetStore::QueryOperationResult(uint64_t player_id, const std::strin
     }
     mysql_free_result(res);
     return true;
-#else
-    (void)player_id;
-    (void)idempotency_key;
-    (void)operation_type;
-    if (out) {
-        out->found = false;
-        out->status = "NOT_FOUND";
-    }
-    return false;
-#endif
 }

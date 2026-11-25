@@ -15,7 +15,6 @@
 #include "LunaServerPaths.h"
 #include "Logging.h"
 
-#ifdef WEBSERVER_ENABLE_BRPC
 #include "BrpcChannelManager.h"
 #include "BrpcGameDbRepository.h"
 #include "BrpcTransport.h"
@@ -32,14 +31,9 @@
 #include "RedisServiceRegistry.h"
 #include "SessionBrpcServer.h"
 #include "SessionRpcClient.h"
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
 #include "MapInstanceRegistry.h"
-#ifdef WEBSERVER_ENABLE_MYSQL
 #include "MailExpireScanner.h"
 #include "MailService.h"
-#endif
-#endif
-#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -52,11 +46,6 @@
 // 入口：可选 etcd，再按 role 分支
 // ---------------------------------------------------------------------------
 int BootstrapStartRoleServices(EventLoop *loop, const RoleStartOpts &opts) {
-#if !defined(WEBSERVER_ENABLE_BRPC)
-    (void)loop;
-    (void)opts;
-    return 0;
-#else
     const std::string &role = opts.role;
     const int port = opts.http_port;
     const int game_port = opts.game_port;
@@ -459,14 +448,10 @@ int BootstrapStartRoleServices(EventLoop *loop, const RoleStartOpts &opts) {
             }
         }
         ApplyGatewayPushAddrsFromConfig();
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
-#ifdef WEBSERVER_ENABLE_MYSQL
         if (MailService::Instance().Init())
             MailExpireScanner::Instance().StartPeriodic(loop, 0.0);
         else
             LOG_WARN << "MailService init failed";
-#endif
-#endif
         if (!GlobalServiceBrpcServer::Instance().StartFromConfig()) {
             LOG_ERROR << "GlobalServiceBrpcServer start failed";
             return 1;
@@ -496,5 +481,4 @@ int BootstrapStartRoleServices(EventLoop *loop, const RoleStartOpts &opts) {
     }
 
     return 0;
-#endif
 }

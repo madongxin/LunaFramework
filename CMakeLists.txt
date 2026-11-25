@@ -19,11 +19,19 @@ set(LUNASERVER_BASE_INCLUDES
     ${CMAKE_SOURCE_DIR}/apps
 )
 
+# 正式栈四件套恒开：源码已去掉 WEBSERVER_ENABLE_{MYSQL,GAME_PROTOBUF,REDIS,BRPC} 条件编译。
+# 勿再设 OFF（会 FATAL）。RocksDB 仍可选。
 option(ENABLE_MYSQL "Build MySQL connection pool (libmysqlclient)" ON)
 option(ENABLE_GAME_PROTOBUF "Game TCP gateway (protobuf)" ON)
 option(ENABLE_REDIS "Game session store (hiredis)" ON)
 option(ENABLE_ROCKSDB "Local RocksDB KV store (protobuf values)" OFF)
-option(ENABLE_BRPC "baidu brpc mail dual-stack (MailBrpcService)" OFF)
+option(ENABLE_BRPC "baidu brpc (Auth/Session/Logic/Push/GameDB)" ON)
+if(NOT ENABLE_MYSQL OR NOT ENABLE_GAME_PROTOBUF OR NOT ENABLE_REDIS OR NOT ENABLE_BRPC)
+  message(FATAL_ERROR
+    "ENABLE_MYSQL/GAME_PROTOBUF/REDIS/BRPC must all be ON "
+    "(source no longer supports WEBSERVER_ENABLE_* feature cuts). "
+    "Only ENABLE_ROCKSDB remains optional.")
+endif()
 
 file(SHA256 "${CMAKE_SOURCE_DIR}/proto/game.proto" LUNASERVER_SCHEMA_SHA256)
 execute_process(
@@ -684,68 +692,14 @@ if(ENABLE_GAME_PROTOBUF)
   target_link_libraries(message_route_test ${Protobuf_LIBRARIES})
 
   add_executable(auth_session_boundary_test
-    test/auth_session_boundary_test.cpp
-    game/GameLogic.cpp
-    game/FriendService.cpp
-    game/CommandSpec.cpp
-    game/GatewayConnRegistry.cpp
-    game/game.pb.cc
-    runtime/OpsMetrics.cpp
-    runtime/MessageRoute.cpp
-    runtime/ForwardMetaContext.cpp
-    runtime/MapInstanceRegistry.cpp
-    runtime/MapPlacement.cpp
-    runtime/MapStaticData.cpp
-    runtime/MapCatalog.cpp
-    ${MAP_RUNTIME_SRCS}
-    runtime/discovery/IServiceRegistry.cpp
-    runtime/discovery/EtcdDiscovery.cpp
-    base/FileHash.cpp
-    base/LogicMetrics.cpp
-    base/PacketTiming.cpp
-    base/EventLoopMetrics.cpp
-    base/CurrentThread.cpp
-    log/Logging.cpp
-    log/LogStream.cpp
-    log/LogFile.cpp
-    log/AsyncLogging.cpp)
-  target_compile_definitions(auth_session_boundary_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
-  target_include_directories(auth_session_boundary_test PRIVATE
-    ${Protobuf_INCLUDE_DIRS} runtime game runtime/discovery base log timer ${OPENSSL_INCLUDE_DIR})
-  target_link_libraries(auth_session_boundary_test ${Protobuf_LIBRARIES} ${CMAKE_THREAD_LIBS_INIT}
-                        ${OPENSSL_CRYPTO_LIB} ${JSONCPP_LIBRARIES})
+    test/auth_session_boundary_test.cpp)
+  target_link_libraries(auth_session_boundary_test lunaserver_core)
+  lunaserver_apply_target_options(auth_session_boundary_test)
 
   add_executable(asset_dirty_consistency_test
-    test/asset_dirty_consistency_test.cpp
-    game/GameLogic.cpp
-    game/FriendService.cpp
-    game/CommandSpec.cpp
-    game/GatewayConnRegistry.cpp
-    game/game.pb.cc
-    runtime/OpsMetrics.cpp
-    runtime/MessageRoute.cpp
-    runtime/ForwardMetaContext.cpp
-    runtime/MapInstanceRegistry.cpp
-    runtime/MapPlacement.cpp
-    runtime/MapStaticData.cpp
-    runtime/MapCatalog.cpp
-    ${MAP_RUNTIME_SRCS}
-    runtime/discovery/IServiceRegistry.cpp
-    runtime/discovery/EtcdDiscovery.cpp
-    base/FileHash.cpp
-    base/LogicMetrics.cpp
-    base/PacketTiming.cpp
-    base/EventLoopMetrics.cpp
-    base/CurrentThread.cpp
-    log/Logging.cpp
-    log/LogStream.cpp
-    log/LogFile.cpp
-    log/AsyncLogging.cpp)
-  target_compile_definitions(asset_dirty_consistency_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
-  target_include_directories(asset_dirty_consistency_test PRIVATE
-    ${Protobuf_INCLUDE_DIRS} runtime game runtime/discovery base log timer ${OPENSSL_INCLUDE_DIR})
-  target_link_libraries(asset_dirty_consistency_test ${Protobuf_LIBRARIES} ${CMAKE_THREAD_LIBS_INIT}
-                        ${OPENSSL_CRYPTO_LIB} ${JSONCPP_LIBRARIES})
+    test/asset_dirty_consistency_test.cpp)
+  target_link_libraries(asset_dirty_consistency_test lunaserver_core)
+  lunaserver_apply_target_options(asset_dirty_consistency_test)
 
   add_executable(phase1_gateway_boundary_test
     test/phase1_gateway_boundary_test.cpp
@@ -765,39 +719,10 @@ if(ENABLE_GAME_PROTOBUF)
     ${Protobuf_INCLUDE_DIRS} runtime game base log timer)
   target_link_libraries(phase1_gateway_boundary_test ${Protobuf_LIBRARIES} ${CMAKE_THREAD_LIBS_INIT})
 
-  # 不启用 WEBSERVER_ENABLE_BRPC：避免拉齐 SessionRpcClient/Push 全依赖；Channel 持有测见下方可选 target
   add_executable(phase1_correctness_test
-    test/phase1_correctness_test.cpp
-    game/GameLogic.cpp
-    game/FriendService.cpp
-    game/CommandSpec.cpp
-    game/GatewayConnRegistry.cpp
-    game/game.pb.cc
-    runtime/OpsMetrics.cpp
-    runtime/MessageRoute.cpp
-    runtime/ForwardMetaContext.cpp
-    runtime/MapInstanceRegistry.cpp
-    runtime/MapPlacement.cpp
-    runtime/MapStaticData.cpp
-    runtime/MapCatalog.cpp
-    ${MAP_RUNTIME_SRCS}
-    runtime/PlayerSerialQueue.cpp
-    runtime/discovery/IServiceRegistry.cpp
-    runtime/discovery/EtcdDiscovery.cpp
-    base/FileHash.cpp
-    base/LogicMetrics.cpp
-    base/PacketTiming.cpp
-    base/EventLoopMetrics.cpp
-    base/CurrentThread.cpp
-    log/Logging.cpp
-    log/LogStream.cpp
-    log/LogFile.cpp
-    log/AsyncLogging.cpp)
-  target_compile_definitions(phase1_correctness_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
-  target_include_directories(phase1_correctness_test PRIVATE
-    ${Protobuf_INCLUDE_DIRS} runtime game runtime/discovery base log timer ${OPENSSL_INCLUDE_DIR})
-  target_link_libraries(phase1_correctness_test ${Protobuf_LIBRARIES} ${CMAKE_THREAD_LIBS_INIT}
-                        ${OPENSSL_CRYPTO_LIB} ${JSONCPP_LIBRARIES})
+    test/phase1_correctness_test.cpp)
+  target_link_libraries(phase1_correctness_test lunaserver_core)
+  lunaserver_apply_target_options(phase1_correctness_test)
 
   add_executable(trusted_player_id_test
     test/trusted_player_id_test.cpp
@@ -880,66 +805,14 @@ if(ENABLE_GAME_PROTOBUF)
   target_link_libraries(gateway_overload_test ${CMAKE_THREAD_LIBS_INIT})
 
   add_executable(phase2_transfer_snapshot_test
-    test/phase2_transfer_snapshot_test.cpp
-    game/GameLogic.cpp
-    game/FriendService.cpp
-    game/CommandSpec.cpp
-    game/game.pb.cc
-    runtime/MessageRoute.cpp
-    runtime/ForwardMetaContext.cpp
-    runtime/MapInstanceRegistry.cpp
-    runtime/MapPlacement.cpp
-    runtime/MapStaticData.cpp
-    runtime/MapCatalog.cpp
-    ${MAP_RUNTIME_SRCS}
-    runtime/OpsMetrics.cpp
-    runtime/discovery/IServiceRegistry.cpp
-    runtime/discovery/EtcdDiscovery.cpp
-    base/FileHash.cpp
-    base/LogicMetrics.cpp
-    base/PacketTiming.cpp
-    base/EventLoopMetrics.cpp
-    base/CurrentThread.cpp
-    log/Logging.cpp
-    log/LogStream.cpp
-    log/LogFile.cpp
-    log/AsyncLogging.cpp)
-  target_compile_definitions(phase2_transfer_snapshot_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
-  target_include_directories(phase2_transfer_snapshot_test PRIVATE
-    ${Protobuf_INCLUDE_DIRS} runtime game runtime/discovery base log timer ${OPENSSL_INCLUDE_DIR})
-  target_link_libraries(phase2_transfer_snapshot_test ${Protobuf_LIBRARIES} ${CMAKE_THREAD_LIBS_INIT}
-                        ${OPENSSL_CRYPTO_LIB} ${JSONCPP_LIBRARIES})
+    test/phase2_transfer_snapshot_test.cpp)
+  target_link_libraries(phase2_transfer_snapshot_test lunaserver_core)
+  lunaserver_apply_target_options(phase2_transfer_snapshot_test)
 
   add_executable(world_snapshot_test
-    test/world_snapshot_test.cpp
-    game/GameLogic.cpp
-    game/FriendService.cpp
-    game/CommandSpec.cpp
-    game/game.pb.cc
-    runtime/OpsMetrics.cpp
-    runtime/MessageRoute.cpp
-    runtime/ForwardMetaContext.cpp
-    runtime/MapInstanceRegistry.cpp
-    runtime/MapPlacement.cpp
-    runtime/MapStaticData.cpp
-    runtime/MapCatalog.cpp
-    ${MAP_RUNTIME_SRCS}
-    runtime/discovery/IServiceRegistry.cpp
-    runtime/discovery/EtcdDiscovery.cpp
-    base/FileHash.cpp
-    base/LogicMetrics.cpp
-    base/PacketTiming.cpp
-    base/EventLoopMetrics.cpp
-    base/CurrentThread.cpp
-    log/Logging.cpp
-    log/LogStream.cpp
-    log/LogFile.cpp
-    log/AsyncLogging.cpp)
-  target_compile_definitions(world_snapshot_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
-  target_include_directories(world_snapshot_test PRIVATE
-    ${Protobuf_INCLUDE_DIRS} runtime game runtime/discovery base log timer ${OPENSSL_INCLUDE_DIR})
-  target_link_libraries(world_snapshot_test ${Protobuf_LIBRARIES} ${CMAKE_THREAD_LIBS_INIT}
-                        ${OPENSSL_CRYPTO_LIB} ${JSONCPP_LIBRARIES})
+    test/world_snapshot_test.cpp)
+  target_link_libraries(world_snapshot_test lunaserver_core)
+  lunaserver_apply_target_options(world_snapshot_test)
 
   if(ENABLE_BRPC)
     add_executable(phase1_channel_hold_test
@@ -1609,45 +1482,8 @@ target_include_directories(reactor_integration_test PRIVATE
 target_link_libraries(reactor_integration_test
   ${CMAKE_THREAD_LIBS_INIT} ${OPENSSL_CRYPTO_LIB} ${JSONCPP_LIBRARIES})
 
-# 邮件领取并发集成测试（需 MySQL）
+# 邮件/资产相关集成测试（需 MySQL；GameLogic 路径经 lunaserver_core）
 if(ENABLE_MYSQL AND ENABLE_GAME_PROTOBUF)
-  set(SRC_GAMEDB_MAIL_TEST
-    game/MailTypes.cpp
-    game/MailConfig.cpp
-    game/MailStore.cpp
-    game/MailService.cpp
-    game/GameLogic.cpp
-    game/FriendService.cpp
-    game/CommandSpec.cpp
-    game/game.pb.cc
-    db/Connection.cpp
-    db/ConnectionPool.cpp
-    db/PlayerItemStore.cpp
-    db/PlayerItemPersistQueue.cpp
-    db/GameDbRepository.cpp
-    db/GameDbOutbox.cpp
-    db/AsyncMysqlGameDbRepository.cpp
-    db/PlayerAccountStore.cpp
-    db/PlayerProfileStore.cpp
-    db/PlayerProfileDefaults.cpp
-    db/LastSafePositionStore.cpp
-    db/GameDbAssetStore.cpp
-    runtime/OpsMetrics.cpp
-    runtime/PlayerSerialQueue.cpp
-    runtime/discovery/NatsThinClient.cpp
-    runtime/MapPlacement.cpp
-    runtime/MapInstanceRegistry.cpp
-    runtime/MapStaticData.cpp
-    runtime/MapCatalog.cpp
-    ${MAP_RUNTIME_SRCS}
-    runtime/ForwardMetaContext.cpp
-    runtime/MessageRoute.cpp
-    ${SRC_LIST1}
-    ${SRC_LIST2}
-    ${SRC_LIST3}
-    ${SRC_LIST4}
-    ${SRC_LIST5})
-
   add_executable(phase3_gamedb_asset_test
     test/phase3_gamedb_asset_test.cpp
     db/Connection.cpp
@@ -1744,48 +1580,14 @@ if(ENABLE_MYSQL AND ENABLE_GAME_PROTOBUF)
     ${CMAKE_THREAD_LIBS_INIT} ${MYSQL_CLIENT_LIB})
 
   add_executable(mail_claim_integration_test
-    test/mail_claim_integration_test.cpp
-    ${SRC_GAMEDB_MAIL_TEST})
-  if(ENABLE_REDIS)
-    target_sources(mail_claim_integration_test PRIVATE redis/RedisClient.cpp redis/RedisPool.cpp
-                    game/SessionStore.cpp game/PlacementStore.cpp runtime/MapLineView.cpp
-                    game/PushReplayStore.cpp
-                    runtime/SecureRandom.cpp runtime/HealthyLogicSnapshot.cpp)
-    target_compile_definitions(mail_claim_integration_test PRIVATE WEBSERVER_ENABLE_REDIS)
-    target_include_directories(mail_claim_integration_test PRIVATE ${HIREDIS_INCLUDE_DIR})
-    target_link_libraries(mail_claim_integration_test ${HIREDIS_LIB})
-  endif()
-  target_compile_definitions(mail_claim_integration_test PRIVATE
-    WEBSERVER_ENABLE_MYSQL WEBSERVER_ENABLE_GAME_PROTOBUF)
-  target_include_directories(mail_claim_integration_test PRIVATE
-    ${MYSQL_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS} game db redis base tcp log timer http runtime
-    runtime/discovery)
-  target_include_directories(mail_claim_integration_test PRIVATE ${OPENSSL_INCLUDE_DIR})
-  target_link_libraries(mail_claim_integration_test
-    ${CMAKE_THREAD_LIBS_INIT} ${MYSQL_CLIENT_LIB} ${Protobuf_LIBRARIES} ${JSONCPP_LIBRARIES}
-    ${OPENSSL_CRYPTO_LIB})
+    test/mail_claim_integration_test.cpp)
+  target_link_libraries(mail_claim_integration_test lunaserver_core)
+  lunaserver_apply_target_options(mail_claim_integration_test)
 
   add_executable(gamedb_mail_claim_test
-    test/gamedb_mail_claim_test.cpp
-    ${SRC_GAMEDB_MAIL_TEST})
-  if(ENABLE_REDIS)
-    target_sources(gamedb_mail_claim_test PRIVATE redis/RedisClient.cpp redis/RedisPool.cpp
-                    game/SessionStore.cpp game/PlacementStore.cpp runtime/MapLineView.cpp
-                    game/PushReplayStore.cpp
-                    runtime/SecureRandom.cpp runtime/HealthyLogicSnapshot.cpp)
-    target_compile_definitions(gamedb_mail_claim_test PRIVATE WEBSERVER_ENABLE_REDIS)
-    target_include_directories(gamedb_mail_claim_test PRIVATE ${HIREDIS_INCLUDE_DIR})
-    target_link_libraries(gamedb_mail_claim_test ${HIREDIS_LIB})
-  endif()
-  target_compile_definitions(gamedb_mail_claim_test PRIVATE
-    WEBSERVER_ENABLE_MYSQL WEBSERVER_ENABLE_GAME_PROTOBUF)
-  target_include_directories(gamedb_mail_claim_test PRIVATE
-    ${MYSQL_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS} game db redis base tcp log timer http runtime
-    runtime/discovery)
-  target_include_directories(gamedb_mail_claim_test PRIVATE ${OPENSSL_INCLUDE_DIR})
-  target_link_libraries(gamedb_mail_claim_test
-    ${CMAKE_THREAD_LIBS_INIT} ${MYSQL_CLIENT_LIB} ${Protobuf_LIBRARIES} ${JSONCPP_LIBRARIES}
-    ${OPENSSL_CRYPTO_LIB})
+    test/gamedb_mail_claim_test.cpp)
+  target_link_libraries(gamedb_mail_claim_test lunaserver_core)
+  lunaserver_apply_target_options(gamedb_mail_claim_test)
 
   add_executable(player_profile_store_test
     test/player_profile_store_test.cpp
@@ -1841,26 +1643,9 @@ if(ENABLE_MYSQL AND ENABLE_GAME_PROTOBUF)
     ${CMAKE_THREAD_LIBS_INIT} ${MYSQL_CLIENT_LIB})
 
   add_executable(player_mail_send_test
-    test/player_mail_send_test.cpp
-    ${SRC_GAMEDB_MAIL_TEST})
-  if(ENABLE_REDIS)
-    target_sources(player_mail_send_test PRIVATE redis/RedisClient.cpp redis/RedisPool.cpp
-                    game/SessionStore.cpp game/PlacementStore.cpp runtime/MapLineView.cpp
-                    game/PushReplayStore.cpp
-                    runtime/SecureRandom.cpp runtime/HealthyLogicSnapshot.cpp)
-    target_compile_definitions(player_mail_send_test PRIVATE WEBSERVER_ENABLE_REDIS)
-    target_include_directories(player_mail_send_test PRIVATE ${HIREDIS_INCLUDE_DIR})
-    target_link_libraries(player_mail_send_test ${HIREDIS_LIB})
-  endif()
-  target_compile_definitions(player_mail_send_test PRIVATE
-    WEBSERVER_ENABLE_MYSQL WEBSERVER_ENABLE_GAME_PROTOBUF)
-  target_include_directories(player_mail_send_test PRIVATE
-    ${MYSQL_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS} game db redis base tcp log timer http runtime
-    runtime/discovery)
-  target_include_directories(player_mail_send_test PRIVATE ${OPENSSL_INCLUDE_DIR})
-  target_link_libraries(player_mail_send_test
-    ${CMAKE_THREAD_LIBS_INIT} ${MYSQL_CLIENT_LIB} ${Protobuf_LIBRARIES} ${JSONCPP_LIBRARIES}
-    ${OPENSSL_CRYPTO_LIB})
+    test/player_mail_send_test.cpp)
+  target_link_libraries(player_mail_send_test lunaserver_core)
+  lunaserver_apply_target_options(player_mail_send_test)
 endif()
 
 add_executable(egress_frame_metrics_test

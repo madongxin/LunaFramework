@@ -7,18 +7,15 @@
 #include "FormalMode.h"
 #include "Logging.h"
 
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
 #include "GameTcpGateway.h"
 #include "GatewayIdentity.h"
 #include "InProcessTransport.h"
 #include "MapCatalog.h"
 #include "MapInstanceRegistry.h"
 #include "MapPlacement.h"
-#endif
 
 bool BootstrapStartGameTcp(const std::string &role, int game_port, int http_port,
                            GameTcpGateway **out_gw) {
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
     if (out_gw)
         *out_gw = nullptr;
     // 仅 gateway / all 对外开 Game TCP；其它角色直接成功跳过
@@ -59,20 +56,12 @@ bool BootstrapStartGameTcp(const std::string &role, int game_port, int http_port
     if (out_gw)
         *out_gw = gw;
     return true;
-#else
-    (void)role; (void)game_port; (void)http_port; (void)out_gw;
-    return true;
-#endif
 }
 
 void BootstrapStopGameTcp(GameTcpGateway *&gw) {
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
     if (!gw)
         return;
     gw->RequestQuit();
     delete gw;
     gw = nullptr;
-#else
-    (void)gw;
-#endif
 }

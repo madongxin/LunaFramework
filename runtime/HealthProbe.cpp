@@ -7,32 +7,20 @@
 
 #include "FormalMode.h"
 
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
 #include "MapCatalog.h"
-#endif
 
 #include <atomic>
 #include <chrono>
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "HealthyLogicSnapshot.h"
 #include "RedisPool.h"
-#endif
-#ifdef WEBSERVER_ENABLE_MYSQL
 #include "Connection.h"
 #include "ConnectionPool.h"
-#endif
-#ifdef WEBSERVER_ENABLE_BRPC
 #include "AuthServiceImpl.h"
 #include "BrpcGameDbRepository.h"
 #include "GatewayAuthClients.h"
-#endif
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "ServiceHealth.h"
-#endif
-#ifdef WEBSERVER_ENABLE_BRPC
 #include "IServiceRegistry.h"
-#endif
 
 namespace {
 
@@ -80,7 +68,6 @@ void HealthProbeStore::Refresh(const std::string &role) {
     const int prev_fail = prev ? prev->consecutive_failures : 0;
     const int prev_ok = prev ? prev->consecutive_successes : 0;
 
-#ifdef WEBSERVER_ENABLE_REDIS
     const bool need_redis =
         (role == "session" || role == "gateway" || role == "gamelogic" || role == "all");
     if (need_redis) {
@@ -93,12 +80,10 @@ void HealthProbeStore::Refresh(const std::string &role) {
             bool logic_ok = logic && logic->version != 0 &&
                             logic->state != HealthyLogicSnapshot::State::kEmpty &&
                             logic->state != HealthyLogicSnapshot::State::kBootstrap;
-#ifdef WEBSERVER_ENABLE_BRPC
             if (!logic_ok && role == "gateway") {
                 auto cs = GatewayAuthClients::Instance().CurrentSnapshot();
                 logic_ok = cs && !cs->logic.empty();
             }
-#endif
             if (!logic_ok) {
                 next->ok = false;
                 if (!logic || logic->version == 0)
@@ -110,9 +95,7 @@ void HealthProbeStore::Refresh(const std::string &role) {
             }
         }
     }
-#endif
 
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (next->ok && (role == "gamedb" || (role == "all" && FormalModeAllowsMysql("all")))) {
         auto *pool = ConnectionPool::getconnectionPool();
         if (!pool || !pool->isInitialized()) {
@@ -134,9 +117,7 @@ void HealthProbeStore::Refresh(const std::string &role) {
             }
         }
     }
-#endif
 
-#ifdef WEBSERVER_ENABLE_BRPC
     if (next->ok && role == "gateway") {
         if (!HealthProbeStore::GatewayTcpListening()) {
             next->ok = false;
@@ -159,9 +140,7 @@ void HealthProbeStore::Refresh(const std::string &role) {
             next->detail = "auth gamedb unreachable";
         }
     }
-#endif
 
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
     if (next->ok && FormalModeEnabled() &&
         (role == "gateway" || role == "gamelogic" || role == "all")) {
         std::string merr;
@@ -171,7 +150,6 @@ void HealthProbeStore::Refresh(const std::string &role) {
             next->detail = merr.empty() ? "map catalog missing" : merr;
         }
     }
-#endif
 
     if (next->ok) {
         next->consecutive_successes = prev_ok + 1;
@@ -185,8 +163,6 @@ void HealthProbeStore::Refresh(const std::string &role) {
         next->consecutive_successes = 0;
     }
 
-#ifdef WEBSERVER_ENABLE_REDIS
-#ifdef WEBSERVER_ENABLE_BRPC
     if (next->consecutive_failures >= 2 && (!prev || prev->ok || prev->consecutive_failures < 2)) {
         const std::string svc = ServiceHealth::Instance().service();
         const std::string sid = ServiceHealth::Instance().server_id();
@@ -203,8 +179,6 @@ void HealthProbeStore::Refresh(const std::string &role) {
             StaticServiceRegistry::Get().SetInstanceStatus(svc, sid, "UP");
         }
     }
-#endif
-#endif
 
     std::atomic_store_explicit(&snap_, std::shared_ptr<const HealthProbeSnapshot>(next),
                                std::memory_order_release);

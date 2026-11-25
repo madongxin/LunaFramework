@@ -14,9 +14,7 @@
 #include "PushReplayCache.h"
 #include "ReliableOutbox.h"
 #include "game.pb.h"
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "PushReplayStore.h"
-#endif
 #include <brpc/controller.h>
 #include <brpc/server.h>
 #include <bthread/bthread.h>
@@ -28,12 +26,10 @@ namespace {
 uint64_t SeqAfterSessionMatch(const ::gwpush::PushMessage &m) {
     if (!m.reliable() || m.server_seq() != 0)
         return m.server_seq();
-#ifdef WEBSERVER_ENABLE_REDIS
     if (PushReplayStore::Instance().Available()) {
         return PushReplayStore::Instance().AppendReliable(m.player_id(), m.session_id(),
                                                           m.message_type(), m.payload());
     }
-#endif
     const uint64_t seq = PushReplayCache::Instance().NextSeq(m.player_id());
     if (seq == 0)
         return 0;

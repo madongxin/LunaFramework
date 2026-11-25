@@ -56,23 +56,17 @@
 #include "TcpReplySink.h"
 #include "TcpServer.h"
 #include "game.pb.h"
-#ifdef WEBSERVER_ENABLE_BRPC
 #include <atomic>
 #include <bthread/countdown_event.h>
 #include <butil/time.h>
-#endif
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "PushReplayStore.h"
 #include "SessionStore.h"
-#ifdef WEBSERVER_ENABLE_BRPC
 #include "GatewayAuthClients.h"
 #include "GatewayEnterMapOrchestrator.h"
 #include "GatewayLoginOrchestrator.h"
 #include "GatewayLogoutPolicy.h"
 #include "SessionRpcClient.h"
-#endif
-#endif
 
 #include <algorithm>
 #include <atomic>
@@ -393,7 +387,6 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
             continue;
         }
 
-#ifdef WEBSERVER_ENABLE_BRPC
         // 登录前白名单；未绑定业务命令 fail-closed
         if (!bound && !gameproto::IsPreAuthWhitelistPayload(frame) &&
             !gameproto::IsGatewayOwnedAuthPayload(frame)) {
@@ -587,7 +580,6 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
             }
             continue;
         }
-#endif
 
         // 公网命令策略：Formal 封闭 GrantItem/MailDeliver；未登记 body 默认拒绝
         {
@@ -634,7 +626,6 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
             handle.player_id = gameproto::ExtractPlayerIdFromRequestPayload(frame);
         }
 
-#ifdef WEBSERVER_ENABLE_BRPC
         if (bound) {
             game::GameRequest peek;
             if (peek.ParseFromString(frame) && peek.has_push_ack()) {
@@ -660,7 +651,6 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
                 if (pid == sticky.player_id && aseq > 0 && ack_sid == sticky.session_id &&
                     (ack_fence.empty() || ack_fence == sticky.token) &&
                     (ack_gen == 0 || ack_gen == sticky.generation)) {
-#ifdef WEBSERVER_ENABLE_REDIS
                     if (PushReplayStore::Instance().Available()) {
                         auto ar = PushReplayStore::Instance().Ack(pid, ack_sid, aseq);
                         ok_ack = ar.ok();
@@ -686,9 +676,6 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
                     } else {
                         ack_msg = "ERR_ACK_UNAVAILABLE";
                     }
-#else
-                    ack_msg = "ERR_ACK_UNAVAILABLE";
-#endif
                 } else {
                     OpsMetrics::Instance().IncPushAckStaleRejected();
                     ack_msg = "ERR_ACK_STALE";
@@ -877,7 +864,6 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
                 continue;
             }
         }
-#endif
 
         ReplyStage::Inc(pkt_kind, ReplyStage::LogicDispatchStarted);
         GameRequestTransport::Get().PostPlayerRequest(handle, std::move(frame),

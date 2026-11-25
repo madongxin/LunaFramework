@@ -19,9 +19,7 @@
 #include "SessionRpcClient.h"
 #include "game.pb.h"
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "PushReplayStore.h"
-#endif
 #include "session.pb.h"
 
 #include <atomic>
@@ -486,7 +484,6 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
     const uint64_t last_seq = req.reconnect().last_server_seq();
     bool need_snap = false;
     std::vector<PushReplayEntry> replay;
-#ifdef WEBSERVER_ENABLE_REDIS
     const std::string &sid = crsp.session_id();
     if (PushReplayStore::Instance().Available()) {
         if (!PushReplayStore::Instance().ReplayAfter(req.reconnect().player_id(), sid, last_seq,
@@ -495,7 +492,6 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
                 need_snap = true;
         }
     } else
-#endif
     {
         if (!PushReplayCache::Instance().ReplayAfter(req.reconnect().player_id(), last_seq, &replay,
                                                      &need_snap) &&
@@ -577,7 +573,6 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
             std::string snap_payload;
             uint64_t seq = 0;
             bool stored = true;
-#ifdef WEBSERVER_ENABLE_REDIS
             if (PushReplayStore::Instance().Available()) {
                 seq = PushReplayStore::Instance().ReserveSeq(req.reconnect().player_id(), sid);
                 if (seq == 0) {
@@ -608,13 +603,6 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
                 body->set_message("reconnect ok; full_snapshot_encode_failed_retry");
                 stored = false;
             }
-#else
-            if (!snap_rsp.SerializeToString(&snap_payload)) {
-                body->set_need_full_snapshot(true);
-                body->set_message("reconnect ok; full_snapshot_encode_failed_retry");
-                stored = false;
-            }
-#endif
             if (stored) {
                 game::GameResponse env;
                 env.set_ok(true);

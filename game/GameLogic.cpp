@@ -22,14 +22,11 @@
 #include "PublicError.h"
 #include "SceneKind.h"
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "MapLineView.h"
 #include "PlacementAuthority.h"
 #include "PlacementStore.h"
 #include "PushReplayStore.h"
 #include "SessionStore.h"
-#endif
-#ifdef WEBSERVER_ENABLE_BRPC
 #include "AoiRecipientGate.h"
 #include "BrpcGameDbRepository.h"
 #include "GameLogicPush.h"
@@ -39,8 +36,6 @@
 #include "RpcOffloadPool.h"
 #include "SessionRpcClient.h"
 #include "session.pb.h"
-#endif
-#ifdef WEBSERVER_ENABLE_MYSQL
 #include "ConnectionPool.h"
 #include "GameDbAssetStore.h"
 #include "MailService.h"
@@ -48,7 +43,6 @@
 #include "PlayerItemPersistQueue.h"
 #include "PlayerItemStore.h"
 #include "PlayerProfileStore.h"
-#endif
 
 #include "Logging.h"
 #include "SocialText.h"
@@ -114,7 +108,6 @@ bool PinObserverSpawn(uint64_t player_id, uint64_t map_template_id, float *x, fl
     return true;
 }
 
-#ifdef WEBSERVER_ENABLE_REDIS
 bool FetchAuthorityPlacement(uint64_t map_instance_id, PlacementRecord *out, std::string *err) {
     if (!out || map_instance_id == 0) {
         if (err)
@@ -131,7 +124,6 @@ bool FetchAuthorityPlacement(uint64_t map_instance_id, PlacementRecord *out, std
         }
         return true;
     }
-#ifdef WEBSERVER_ENABLE_BRPC
     if (SessionRpcClient::Instance().ready()) {
         sess::GetPlacementResponse grsp;
         if (SessionRpcClient::Instance().GetPlacement(map_instance_id, &grsp) && grsp.ok() &&
@@ -156,7 +148,6 @@ bool FetchAuthorityPlacement(uint64_t map_instance_id, PlacementRecord *out, std
             return true;
         }
     }
-#endif
     if (err)
         *err = "ERR_PLACEMENT_NOT_FOUND";
     return false;
@@ -169,7 +160,6 @@ bool ValidateLocalAuthorityWrite(const PlacementRecord &auth, uint64_t req_epoch
                                   MapInstanceRegistry::Instance().local_instance_id(), err_code, 0,
                                   require_complete_fence);
 }
-#endif
 
 void FillEntitySnapshot(const MapEntity &e, game::EntitySnapshot *out) {
     if (!out)
@@ -190,7 +180,6 @@ void FillEntitySnapshot(const MapEntity &e, game::EntitySnapshot *out) {
     }
 }
 
-#ifdef WEBSERVER_ENABLE_BRPC
 void FillMoveSnapshot(const MapEntity &e, game::EntitySnapshot *out) {
     if (!out)
         return;
@@ -485,7 +474,6 @@ void PublishAoiBatch(const AoiPushBatch &batch) {
         }
     }
 }
-#endif
 
 }  // namespace
 
@@ -521,21 +509,14 @@ void GameLogic::SweepDisconnected() {
 
 /** 锁外投递 AOI 发布队列；持 MapRuntime 锁时禁止调用。 */
 void GameLogic::EmitAoi(const AoiPushBatch &batch) {
-#ifdef WEBSERVER_ENABLE_BRPC
     EnqueueAoi(batch);
-#else
-    (void)batch;
-#endif
 }
 
 void GameLogic::StopAoiPublisher() {
-#ifdef WEBSERVER_ENABLE_BRPC
     StopAoiWorker();
-#endif
 }
 
 void GameLogic::SetAoiHold(uint64_t player_id, bool hold) {
-#ifdef WEBSERVER_ENABLE_BRPC
     if (player_id == 0)
         return;
     if (hold) {
@@ -552,10 +533,6 @@ void GameLogic::SetAoiHold(uint64_t player_id, bool hold) {
         }
         EnqueueAoi(std::move(flushed));
     });
-#else
-    (void)player_id;
-    (void)hold;
-#endif
 }
 
 bool GameLogic::EnsurePlayerLoaded(uint64_t player_id, std::string *err) {
@@ -579,7 +556,6 @@ bool GameLogic::EnsurePlayerLoaded(uint64_t player_id, std::string *err) {
     bool failed = false;
     std::string load_err;
     bool from_mysql = false;
-#if defined(WEBSERVER_ENABLE_BRPC)
     if (FormalModeEnabled()) {
         if (!BrpcGameDbRepository::Instance().started()) {
             failed = true;
@@ -591,16 +567,10 @@ bool GameLogic::EnsurePlayerLoaded(uint64_t player_id, std::string *err) {
                 load_err = "gamedb load failed";
         }
     }
-#endif
     if (!failed && !FormalModeEnabled()) {
-#ifdef WEBSERVER_ENABLE_MYSQL
         from_mysql = true;
         if (!PlayerItemStore::Instance().LoadInventoryAggregate(player_id, &loaded))
             loaded.clear();
-#else
-        loaded[1001] = 10;
-        loaded[1002] = 5;
-#endif
     }
 
     std::lock_guard<std::mutex> lk(mu_);
@@ -689,7 +659,6 @@ bool GameLogic::LoadAssetsFromGameDbUnlocked(uint64_t player_id, std::map<uint32
     }
     bag->clear();
     *ver = 0;
-#if defined(WEBSERVER_ENABLE_BRPC)
     if (FormalModeEnabled() && BrpcGameDbRepository::Instance().started()) {
         std::string load_err;
         if (!BrpcGameDbRepository::Instance().LoadInventory(player_id, bag, ver, &load_err)) {
@@ -701,8 +670,6 @@ bool GameLogic::LoadAssetsFromGameDbUnlocked(uint64_t player_id, std::map<uint32
             *ver = 1;
         return true;
     }
-#endif
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (GameDbAssetStore::Instance().Available() || GameDbAssetStore::Instance().EnsureTables()) {
         if (!GameDbAssetStore::Instance().LoadInventory(player_id, bag, ver)) {
             LOG_WARN << "LoadAssetsFromGameDb mysql fail player=" << player_id;
@@ -712,7 +679,6 @@ bool GameLogic::LoadAssetsFromGameDbUnlocked(uint64_t player_id, std::map<uint32
             *ver = 1;
         return true;
     }
-#endif
     (void)player_id;
     return false;
 }
@@ -954,9 +920,7 @@ bool GameLogic::BuildFullStateSnapshot(uint64_t player_id, uint64_t baseline_ser
     if (!view.ready && std::string(view.step) == "viewer_not_online") {
         lk.unlock();
         std::string gw, sid;
-#ifdef WEBSERVER_ENABLE_BRPC
         GameLogicGetBoundMeta(player_id, &gw, &sid, nullptr, nullptr);
-#endif
         AoiPushBatch pushes;
         MapEntity self;
         std::vector<MapEntity> snap;
@@ -965,7 +929,6 @@ bool GameLogic::BuildFullStateSnapshot(uint64_t player_id, uint64_t baseline_ser
         MapRuntime::Instance().CollectFullView(player_id, &view);
         lk.lock();
     }
-#ifdef WEBSERVER_ENABLE_REDIS
     PlacementRecord live_place;
     bool have_live_place = false;
     if (!view.ready && std::string(view.step) == "not_on_map") {
@@ -979,7 +942,6 @@ bool GameLogic::BuildFullStateSnapshot(uint64_t player_id, uint64_t baseline_ser
         }
         lk.lock();
     }
-#endif
     // 与 MapRuntime 可见上限 200 对齐。128 会在密集视野里直接 ERR_SNAPSHOT_TOO_LARGE，恢复不了周围的人。
     uint32_t aoi_max = 200;
     if (const char *e = std::getenv("LUNASERVER_SNAPSHOT_AOI_MAX")) {
@@ -1021,14 +983,12 @@ bool GameLogic::BuildFullStateSnapshot(uint64_t player_id, uint64_t baseline_ser
                 out->set_map_template_id(sit->second.map_template_id);
             out->set_route_version(0);
         }
-#ifdef WEBSERVER_ENABLE_BRPC
         if (const ForwardRouteMeta *m = ForwardMetaContext::Get()) {
             if (m->route_version != 0)
                 out->set_route_version(m->route_version);
             if (m->owner_epoch != 0)
                 out->set_owner_epoch(m->owner_epoch);
         }
-#endif
         out->set_recovery_reason("INSTANCE_LIVE");
     } else if (std::string(view.step) != "not_on_map") {
         out->set_ok(false);
@@ -1058,7 +1018,6 @@ bool GameLogic::BuildFullStateSnapshot(uint64_t player_id, uint64_t baseline_ser
             if (sit->second.map_instance_id != 0)
                 out->set_map_instance_id(sit->second.map_instance_id);
         }
-#ifdef WEBSERVER_ENABLE_REDIS
         // 人已经在线上时，本逻辑的 MapRuntime 可能还没有他（登录绑到了另一台 GameLogic）。
         // 快照不带真实 map_instance_id 的话，客户端只能再发一次 EnterMap。
         if (have_live_place) {
@@ -1074,7 +1033,6 @@ bool GameLogic::BuildFullStateSnapshot(uint64_t player_id, uint64_t baseline_ser
             if (!live_place.owner_logic_server_id.empty())
                 out->set_gamelogic_instance_id(live_place.owner_logic_server_id);
         }
-#endif
         // 这个逻辑上没有该玩家的权威视野。ok=true 加空 aoi_entities 会被客户端当成全量替换，把周围的人删掉。
         out->set_ok(false);
         out->clear_aoi_entities();
@@ -1146,7 +1104,6 @@ void GameLogic::MaybePersistLastSafe(uint64_t player_id, const MapEntity &e,
         mem = slot;
     }
     (void)mem;
-#ifdef WEBSERVER_ENABLE_BRPC
     // 权威坐标已经写进 MapRuntime。节流落库走卸载池，避免同步 GameDB 占住这条线的 MoveRsp。
     if (!force) {
         if (RpcOffloadPool::Instance().TryPost([player_id] {
@@ -1160,7 +1117,6 @@ void GameLogic::MaybePersistLastSafe(uint64_t player_id, const MapEntity &e,
         last_safe_[player_id].last_flush_ms = 0;
         return;
     }
-#endif
     FlushLastSafe(player_id, force ? "force" : "throttle");
 }
 
@@ -1173,7 +1129,6 @@ void GameLogic::FlushLastSafe(uint64_t player_id, const char *reason) {
             return;
         mem = it->second;
     }
-#ifdef WEBSERVER_ENABLE_BRPC
     if (BrpcGameDbRepository::Instance().started()) {
         BrpcGameDbRepository::LastSafePos pos;
         pos.player_id = player_id;
@@ -1198,9 +1153,6 @@ void GameLogic::FlushLastSafe(uint64_t player_id, const char *reason) {
         if (!err.empty())
             LOG_WARN << "FlushLastSafe failed player=" << player_id << " err=" << err;
     }
-#else
-    (void)reason;
-#endif
     std::lock_guard<std::mutex> lk(mu_);
     last_safe_[player_id].last_flush_ms = NowMs();
 }
@@ -1281,7 +1233,6 @@ bool GameLogic::HandleConsumeItem(const game::ConsumeItemReq &req, game::GameRes
         body->set_message("STATE_SYNC_REQUIRED");
         return false;
     }
-#if defined(WEBSERVER_ENABLE_BRPC)
     if (FormalModeEnabled()) {
         if (!BrpcGameDbRepository::Instance().started()) {
             rsp->set_ok(false);
@@ -1326,7 +1277,6 @@ bool GameLogic::HandleConsumeItem(const game::ConsumeItemReq &req, game::GameRes
         body->set_ok(true);
         body->set_message("ok");
         body->set_remain_count(mr.remain_count);
-#if defined(WEBSERVER_ENABLE_BRPC)
         game::GameResponse notify;
         notify.set_ok(true);
         notify.set_message("item_changed");
@@ -1335,10 +1285,8 @@ bool GameLogic::HandleConsumeItem(const game::ConsumeItemReq &req, game::GameRes
         if (notify.SerializeToString(&payload))
             GameLogicPush::PushToBoundGateway("", req.player_id(), "", "item_changed", payload, true,
                                               true, 0);
-#endif
         return true;
     }
-#endif
     const std::string consume_idem =
         ItemIdemKey("consume", req.player_id(), req.item_id(), req.count());
     uint32_t recalled = 0;
@@ -1374,7 +1322,6 @@ bool GameLogic::HandleConsumeItem(const game::ConsumeItemReq &req, game::GameRes
         ++asset_version_[req.player_id()];
         remain = inv[req.item_id()];
     }
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (ConnectionPool::getconnectionPool()->isInitialized()) {
         if (!PlayerItemStore::Instance().SetCount(req.player_id(), req.item_id(), remain)) {
             std::lock_guard<std::mutex> lk(mu_);
@@ -1396,7 +1343,6 @@ bool GameLogic::HandleConsumeItem(const game::ConsumeItemReq &req, game::GameRes
         snap.snapshot = true;
         PlayerItemPersistQueue::Instance().Enqueue(snap);
     }
-#endif
     StoreItemIdem(consume_idem, remain);
     rsp->set_ok(true);
     rsp->set_message("item consumed");
@@ -1406,7 +1352,6 @@ bool GameLogic::HandleConsumeItem(const game::ConsumeItemReq &req, game::GameRes
     body->set_remain_count(remain);
     LOG_INFO << "[consume_item] ok player_id=" << req.player_id() << " item_id=" << req.item_id()
              << " remain=" << remain;
-#if defined(WEBSERVER_ENABLE_BRPC)
     game::GameResponse notify;
     notify.set_ok(true);
     notify.set_message("item_changed");
@@ -1415,7 +1360,6 @@ bool GameLogic::HandleConsumeItem(const game::ConsumeItemReq &req, game::GameRes
     if (notify.SerializeToString(&payload))
         GameLogicPush::PushToBoundGateway("", req.player_id(), "", "item_changed", payload, true,
                                           true, 0);
-#endif
     return true;
 }
 
@@ -1513,7 +1457,6 @@ bool GameLogic::HandleGrantItem(const game::GrantItemReq &req, game::GameRespons
         return true;
     }
 
-#if defined(WEBSERVER_ENABLE_BRPC)
     if (FormalModeEnabled()) {
         if (!BrpcGameDbRepository::Instance().started()) {
             rsp->set_ok(false);
@@ -1559,7 +1502,6 @@ bool GameLogic::HandleGrantItem(const game::GrantItemReq &req, game::GameRespons
         body->set_message(mr.idempotent_hit ? "idempotent" : "ok");
         body->set_instance_id(0);
         body->set_bag_total(bag_total);
-#if defined(WEBSERVER_ENABLE_BRPC)
         game::GameResponse notify;
         notify.set_ok(true);
         notify.set_message("item_changed");
@@ -1568,12 +1510,9 @@ bool GameLogic::HandleGrantItem(const game::GrantItemReq &req, game::GameRespons
         if (notify.SerializeToString(&payload))
             GameLogicPush::PushToBoundGateway("", req.player_id(), "", "item_changed", payload, true,
                                               true, 0);
-#endif
         return true;
     }
-#endif
 
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (!ConnectionPool::getconnectionPool()->isInitialized()) {
         rsp->set_ok(false);
         rsp->set_message("mysql pool not initialized");
@@ -1613,14 +1552,6 @@ bool GameLogic::HandleGrantItem(const game::GrantItemReq &req, game::GameRespons
     PlayerItemPersistQueue::Instance().Enqueue(pending);
     StoreItemIdem(grant_idem, bag_total);
     PlayerItemPersistQueue::Instance().MarkOnline(req.player_id());
-#else
-    (void)item_id;
-    rsp->set_ok(false);
-    rsp->set_message("mysql not enabled");
-    body->set_ok(false);
-    body->set_message(rsp->message());
-    return false;
-#endif
 
     rsp->set_ok(true);
     rsp->set_message("item granted (queued, persist every 5min)");
@@ -1630,7 +1561,6 @@ bool GameLogic::HandleGrantItem(const game::GrantItemReq &req, game::GameRespons
     body->set_bag_total(bag_total);
     LOG_INFO << "[grant_item] ok player_id=" << req.player_id() << " item_id=" << item_id
              << " bag_total=" << bag_total << " (db queued)";
-#if defined(WEBSERVER_ENABLE_BRPC)
     game::GameResponse notify;
     notify.set_ok(true);
     notify.set_message("item_changed");
@@ -1639,7 +1569,6 @@ bool GameLogic::HandleGrantItem(const game::GrantItemReq &req, game::GameRespons
     if (notify.SerializeToString(&payload))
         GameLogicPush::PushToBoundGateway("", req.player_id(), "", "item_changed", payload, true,
                                           true, 0);
-#endif
     return true;
 }
 
@@ -1773,9 +1702,7 @@ bool GameLogic::RequireSessionToken(const game::GameRequest &req, uint64_t playe
                                     game::GameResponse *rsp) {
     if (LookupTokenCache(player_id, req.session_token()))
         return true;
-#ifdef WEBSERVER_ENABLE_REDIS
     std::string err;
-#ifdef WEBSERVER_ENABLE_BRPC
     if (SessionRpcClient::Instance().ready()) {
         if (!SessionRpcClient::Instance().ValidateToken(player_id, req.session_token(), &err)) {
             const std::string why = err.empty() ? "session invalid" : err;
@@ -1795,7 +1722,6 @@ bool GameLogic::RequireSessionToken(const game::GameRequest &req, uint64_t playe
         RememberTokenCache(player_id, req.session_token());
         return true;
     }
-#endif
     if (!SessionStore::Instance().Available())
         return true;
     if (!SessionStore::Instance().ValidateToken(player_id, req.session_token(), &err)) {
@@ -1814,11 +1740,6 @@ bool GameLogic::RequireSessionToken(const game::GameRequest &req, uint64_t playe
         return false;
     }
     RememberTokenCache(player_id, req.session_token());
-#else
-    (void)req;
-    (void)player_id;
-    (void)rsp;
-#endif
     RememberTokenCache(player_id, req.session_token());
     return true;
 }
@@ -1836,7 +1757,6 @@ bool GameLogic::HandleLogin(const game::LoginReq &req, game::GameResponse *rsp) 
 
 namespace {
 
-#ifdef WEBSERVER_ENABLE_MYSQL
 void RowToAttributes(const PlayerProfileRow &row, game::PlayerAttributes *out) {
     if (!out)
         return;
@@ -1856,7 +1776,6 @@ void RowToAttributes(const PlayerProfileRow &row, game::PlayerAttributes *out) {
     out->set_attack_speed(row.attack_speed);
     out->set_stats_version(row.stats_version);
 }
-#endif
 
 void FillCompiledDefaultProfile(uint64_t player_id, game::PlayerAttributes *out) {
     if (!out)
@@ -1888,7 +1807,6 @@ bool GameLogic::LoadProfileUnlocked(uint64_t player_id, game::PlayerAttributes *
             *err = "bad arg";
         return false;
     }
-#if defined(WEBSERVER_ENABLE_BRPC)
     if (FormalModeEnabled() && BrpcGameDbRepository::Instance().started()) {
         if (!BrpcGameDbRepository::Instance().LoadPlayerProfile(player_id, true, out, err)) {
             if (err && err->empty())
@@ -1897,8 +1815,6 @@ bool GameLogic::LoadProfileUnlocked(uint64_t player_id, game::PlayerAttributes *
         }
         return true;
     }
-#endif
-#ifdef WEBSERVER_ENABLE_MYSQL
     if (PlayerProfileStore::Instance().Available() || PlayerProfileStore::Instance().EnsureTable()) {
         PlayerProfileRow row;
         std::string load_err;
@@ -1923,7 +1839,6 @@ bool GameLogic::LoadProfileUnlocked(uint64_t player_id, game::PlayerAttributes *
         RowToAttributes(row, out);
         return true;
     }
-#endif
     if (FormalModeEnabled()) {
         if (err)
             *err = "ERR_PLAYER_LOAD_FAILED";
@@ -1960,10 +1875,8 @@ bool GameLogic::BindAuthenticatedPlayer(uint64_t player_id, std::string *err,
         if (it != profiles_.end()) {
             if (profile_out)
                 *profile_out = it->second;
-#ifdef WEBSERVER_ENABLE_MYSQL
             if (!FormalModeEnabled())
                 PlayerItemPersistQueue::Instance().MarkOnline(player_id);
-#endif
             return true;
         }
     }
@@ -1976,14 +1889,11 @@ bool GameLogic::BindAuthenticatedPlayer(uint64_t player_id, std::string *err,
     {
         std::lock_guard<std::mutex> lk(mu_);
         profiles_[player_id] = prof;
-#ifdef WEBSERVER_ENABLE_MYSQL
         if (!FormalModeEnabled())
             PlayerItemPersistQueue::Instance().MarkOnline(player_id);
-#endif
     }
     if (profile_out)
         *profile_out = prof;
-#ifdef WEBSERVER_ENABLE_BRPC
     if (BrpcGameDbRepository::Instance().started()) {
         BrpcGameDbRepository::LastSafePos pos;
         std::string lerr;
@@ -2001,7 +1911,6 @@ bool GameLogic::BindAuthenticatedPlayer(uint64_t player_id, std::string *err,
             slot.dirty = false;
         }
     }
-#endif
     return true;
 }
 
@@ -2014,88 +1923,56 @@ bool GameLogic::FlushBag(uint64_t player_id, const std::string &reason) {
 }
 
 bool GameLogic::HandleReconnect(const game::ReconnectReq &req, game::GameResponse *rsp) {
-#ifdef WEBSERVER_ENABLE_REDIS
     auto *body = rsp->mutable_reconnect();
-#ifdef WEBSERVER_ENABLE_BRPC
     if (SessionRpcClient::Instance().ready()) {
         if (!SessionRpcClient::Instance().Reconnect(req, body)) {
             body->set_ok(false);
             body->set_message("session rpc failed");
         }
     } else
-#endif
         SessionStore::Instance().Reconnect(req, body);
     rsp->set_ok(body->ok());
     rsp->set_message(body->message());
     if (body->ok()) {
-#ifdef WEBSERVER_ENABLE_MYSQL
         PlayerItemPersistQueue::Instance().MarkOnline(req.player_id());
-#endif
     }
     return body->ok();
-#else
-    (void)req;
-    rsp->set_ok(false);
-    rsp->set_message("redis not enabled");
-    return false;
-#endif
 }
 
 bool GameLogic::HandleValidateSession(const game::ValidateSessionReq &req, game::GameResponse *rsp) {
-#ifdef WEBSERVER_ENABLE_REDIS
     auto *body = rsp->mutable_validate_session();
     SessionStore::Instance().Validate(req, body);
     rsp->set_ok(body->ok());
     rsp->set_message(body->message());
     return body->ok();
-#else
-    (void)req;
-    rsp->set_ok(false);
-    rsp->set_message("redis not enabled");
-    return false;
-#endif
 }
 
 bool GameLogic::HandleCheckOnline(const game::CheckOnlineReq &req, game::GameResponse *rsp) {
-#ifdef WEBSERVER_ENABLE_REDIS
     auto *body = rsp->mutable_check_online();
     SessionStore::Instance().CheckOnline(req, body);
     rsp->set_ok(body->ok());
     rsp->set_message(body->message());
     return body->ok();
-#else
-    (void)req;
-    rsp->set_ok(false);
-    rsp->set_message("redis not enabled");
-    return false;
-#endif
 }
 
 bool GameLogic::HandleLogout(const game::LogoutReq &req, game::GameResponse *rsp) {
-#ifdef WEBSERVER_ENABLE_REDIS
     auto *body = rsp->mutable_logout();
-#ifdef WEBSERVER_ENABLE_BRPC
     if (SessionRpcClient::Instance().ready()) {
         if (!SessionRpcClient::Instance().Logout(req, body)) {
             body->set_ok(false);
             body->set_message("session rpc failed");
         }
     } else
-#endif
         SessionStore::Instance().Logout(req, body);
     rsp->set_ok(body->ok());
     rsp->set_message(body->message());
     if (body->ok()) {
         InvalidateSessionTokenCache(req.player_id());
-#ifdef WEBSERVER_ENABLE_MYSQL
         PlayerItemPersistQueue::Instance().MarkOffline(req.player_id());
-#endif
         AoiPushBatch pushes;
         MapRuntime::Instance().LeaveAll(req.player_id(), &pushes);
         MapInstanceRegistry::Instance().RemovePlayerFromAll(req.player_id());
-#ifdef WEBSERVER_ENABLE_REDIS
         PlacementStore::Instance().ReleaseByPlayer(req.player_id());
-#endif
         EmitAoi(pushes);
         FlushLastSafe(req.player_id(), "logout");
         std::lock_guard<std::mutex> lk(mu_);
@@ -2104,12 +1981,6 @@ bool GameLogic::HandleLogout(const game::LogoutReq &req, game::GameResponse *rsp
         profiles_.erase(req.player_id());
     }
     return body->ok();
-#else
-    (void)req;
-    rsp->set_ok(false);
-    rsp->set_message("redis not enabled");
-    return false;
-#endif
 }
 
 bool GameLogic::HandleRegister(const game::RegisterReq &req, game::GameResponse *rsp) {
@@ -2124,7 +1995,6 @@ bool GameLogic::HandleRegister(const game::RegisterReq &req, game::GameResponse 
 }
 
 bool GameLogic::HandleFlushBag(const game::FlushBagReq &req, game::GameResponse *rsp) {
-#ifdef WEBSERVER_ENABLE_MYSQL
     auto *body = rsp->mutable_flush_bag();
     PlayerItemPersistQueue::Instance().MarkOffline(req.player_id());
     body->set_ok(true);
@@ -2133,12 +2003,6 @@ bool GameLogic::HandleFlushBag(const game::FlushBagReq &req, game::GameResponse 
     rsp->set_message(body->message());
     LOG_INFO << "FlushBag player_id=" << req.player_id() << " reason=" << req.reason();
     return true;
-#else
-    (void)req;
-    rsp->set_ok(false);
-    rsp->set_message("mysql not enabled");
-    return false;
-#endif
 }
 
 bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse *rsp) {
@@ -2164,7 +2028,6 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
 
     if (have_meta && meta_snap.map_instance_id != 0) {
         if (formalish) {
-#ifdef WEBSERVER_ENABLE_REDIS
             PlacementRecord auth;
             std::string ferr;
             if (!FetchAuthorityPlacement(meta_snap.map_instance_id, &auth, &ferr)) {
@@ -2193,12 +2056,6 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
             place.line_no = auth.line_no;
             place.soft_cap = auth.soft_cap;
             place.hard_cap = auth.hard_cap;
-#else
-            body->set_message("ERR_PLACEMENT_UNAVAILABLE");
-            rsp->set_ok(false);
-            rsp->set_message(body->message());
-            return false;
-#endif
         } else {
             if (!meta_snap.gamelogic_instance_id.empty() &&
                 meta_snap.gamelogic_instance_id !=
@@ -2214,7 +2071,6 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
             place.owner_gamelogic_id = meta_snap.gamelogic_instance_id;
             place.map_template_id = req.map_template_id();
             place.realm_id = req.realm_id();
-#ifdef WEBSERVER_ENABLE_REDIS
             PlacementRecord prec;
             std::string ignore;
             if (FetchAuthorityPlacement(place.map_instance_id, &prec, &ignore)) {
@@ -2224,11 +2080,9 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
                 place.soft_cap = prec.soft_cap;
                 place.hard_cap = prec.hard_cap;
             }
-#endif
         }
     } else if (formalish) {
         // Formal：GameLogic 不得 ResolveOrCreate 隐式 Claim；必须已有权威实例
-#ifdef WEBSERVER_ENABLE_REDIS
         if (req.map_instance_id() == 0) {
             body->set_message("ERR_PLACEMENT_REQUIRED");
             rsp->set_ok(false);
@@ -2262,14 +2116,7 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
         place.line_no = auth.line_no;
         place.soft_cap = auth.soft_cap;
         place.hard_cap = auth.hard_cap;
-#else
-        body->set_message("ERR_PLACEMENT_UNAVAILABLE");
-        rsp->set_ok(false);
-        rsp->set_message(body->message());
-        return false;
-#endif
     } else {
-#ifdef WEBSERVER_ENABLE_REDIS
         if (PlacementStore::Instance().Available()) {
             ResolveOrCreateInput in;
             in.realm_id = req.realm_id();
@@ -2294,7 +2141,6 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
             place.soft_cap = pout.placement.soft_cap;
             place.hard_cap = pout.placement.hard_cap;
         } else
-#endif
         {
             if (MapPlacement::Instance().owners().empty())
                 MapPlacement::Instance().ConfigureOwners(
@@ -2336,7 +2182,6 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
     }
     MapInstanceRegistry::Instance().AddPlayer(place.map_instance_id, req.player_id());
 
-#ifdef WEBSERVER_ENABLE_REDIS
     // Redis occ 是分线权威。GameLogic 进程内 entity 在宽限过期后可能仍在，
     // 进图快照会把已下线 bot 同步给客户端（监控 1 人、画面几十个模型）。
     if (PlacementStore::Instance().Available()) {
@@ -2354,13 +2199,10 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
             }
         }
     }
-#endif
 
     auto rollback_enter = [&]() {
         MapInstanceRegistry::Instance().RemovePlayer(place.map_instance_id, req.player_id());
-#ifdef WEBSERVER_ENABLE_REDIS
         PlacementStore::Instance().ReleaseByPlayer(req.player_id());
-#endif
     };
 
     std::shared_ptr<const MapStaticData> static_data =
@@ -2393,7 +2235,6 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
     // Session 路由：Gateway 编排路径（meta 已带 map）由 Gateway Update/Transfer 写权威；
     // Logic 仅在无 meta 直连路径上自行 Update，避免 brpc yield 后二次 fence 校验踩踏。
     uint64_t route_ver = place.route_version;
-#ifdef WEBSERVER_ENABLE_REDIS
     const bool gateway_routed = have_meta && meta_snap.map_instance_id != 0;
     const std::string fence = have_meta ? meta_snap.fence_token : std::string();
     if (!gateway_routed && !fence.empty()) {
@@ -2402,7 +2243,6 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
         bool route_ok = false;
         const uint64_t pid = (have_meta && meta_snap.player_id != 0) ? meta_snap.player_id
                                                                      : req.player_id();
-#ifdef WEBSERVER_ENABLE_BRPC
         if (SessionRpcClient::Instance().ready()) {
             sess::UpdatePlayerRouteRequest ureq;
             ureq.set_player_id(pid);
@@ -2418,7 +2258,6 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
             else
                 err = ursp.message();
         } else
-#endif
             if (SessionStore::Instance().Available()) {
             route_ok = SessionStore::Instance().UpdatePlayerRoute(
                 pid, fence, MapInstanceRegistry::Instance().local_instance_id(),
@@ -2438,7 +2277,6 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
     } else if (gateway_routed && meta_snap.route_version != 0) {
         route_ver = meta_snap.route_version;
     }
-#endif
 
     body->set_ok(true);
     body->set_message("entered");
@@ -2451,11 +2289,9 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
     body->set_line_no(place.line_no);
     body->set_soft_cap(place.soft_cap);
     body->set_hard_cap(place.hard_cap);
-#ifdef WEBSERVER_ENABLE_REDIS
     body->set_occupancy(PlacementStore::Instance().Occupancy(place.map_instance_id));
     if (body->kind() == "LINE")
         MapLineView::FillLines(req.realm_id(), place.map_template_id, body->mutable_lines());
-#endif
 
     if (static_data) {
         body->set_map_data_version(static_data->data_version());
@@ -2475,9 +2311,7 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
             if (MapRuntime::Instance().SnapshotView(req.player_id(), &self_now, &aoi_now, &mid_now)) {
                 if (!self_now.connected) {
                     std::string gw, sid;
-#ifdef WEBSERVER_ENABLE_BRPC
                     GameLogicGetBoundMeta(req.player_id(), &gw, &sid, nullptr, nullptr);
-#endif
                     if (have_meta && !meta_snap.session_id.empty())
                         sid = meta_snap.session_id;
                     AoiPushBatch pushes;
@@ -2496,12 +2330,10 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
                 body->set_line_no(place.line_no);
                 body->set_soft_cap(place.soft_cap);
                 body->set_hard_cap(place.hard_cap);
-#ifdef WEBSERVER_ENABLE_REDIS
                 body->set_occupancy(PlacementStore::Instance().Occupancy(place.map_instance_id));
                 if (body->kind() == "LINE")
                     MapLineView::FillLines(req.realm_id(), place.map_template_id,
                                           body->mutable_lines());
-#endif
                 body->mutable_spawn_position()->set_x(self_now.x);
                 body->mutable_spawn_position()->set_y(self_now.y);
                 body->mutable_spawn_position()->set_z(self_now.z);
@@ -2511,9 +2343,7 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
                 FillEntitySnapshot(self_now, body->mutable_self());
                 for (const auto &e : aoi_now)
                     FillEntitySnapshot(e, body->add_aoi_snapshot());
-#ifdef WEBSERVER_ENABLE_REDIS
                 PlacementStore::Instance().ConfirmSlot(req.player_id(), place.map_instance_id);
-#endif
                 rsp->set_ok(true);
                 rsp->set_message("entered");
                 return true;
@@ -2529,7 +2359,6 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
                 have_cached = true;
             }
         }
-#ifdef WEBSERVER_ENABLE_BRPC
         if (!have_cached && BrpcGameDbRepository::Instance().started()) {
             BrpcGameDbRepository::LastSafePos pos;
             std::string lerr;
@@ -2545,7 +2374,6 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
                 have_cached = true;
             }
         }
-#endif
         if (have_cached && static_data->InBounds(cached.x, cached.y, cached.z) &&
             static_data->IsWalkable(cached.x, cached.z)) {
             sx = cached.x;
@@ -2612,10 +2440,8 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
         me.hp = attrs.hp();
         me.max_hp = attrs.max_hp();
         me.move_speed = attrs.move_speed() > 0.f ? attrs.move_speed() : 10.f;
-#ifdef WEBSERVER_ENABLE_BRPC
         GameLogicGetBoundMeta(req.player_id(), &me.gateway_instance_id, &me.session_id, nullptr,
                               nullptr);
-#endif
         if (have_meta && !meta_snap.session_id.empty())
             me.session_id = meta_snap.session_id;
         MapEntity self;
@@ -2659,9 +2485,7 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
             LOG_INFO << "[enter_map] recovery=" << recovery << " player=" << req.player_id();
         }
     }
-#ifdef WEBSERVER_ENABLE_REDIS
     PlacementStore::Instance().ConfirmSlot(req.player_id(), place.map_instance_id);
-#endif
     rsp->set_ok(true);
     rsp->set_message("entered");
     static std::atomic<uint32_t> enter_ok_logs{0};
@@ -2734,9 +2558,7 @@ bool GameLogic::HandleLeaveMap(const game::LeaveMapReq &req, game::GameResponse 
     MapRuntime::Instance().SnapshotView(req.player_id(), &self, nullptr, &mid);
     MapRuntime::Instance().Leave(req.map_instance_id(), req.player_id(), &pushes);
     MapInstanceRegistry::Instance().RemovePlayer(req.map_instance_id(), req.player_id());
-#ifdef WEBSERVER_ENABLE_REDIS
     PlacementStore::Instance().ReleaseByPlayer(req.player_id());
-#endif
     EmitAoi(pushes);
     if (self.player_id != 0)
         MaybePersistLastSafe(req.player_id(), self, mid != 0 ? mid : req.map_instance_id(), true);
@@ -2768,7 +2590,6 @@ bool GameLogic::HandleMapPing(const game::MapPingReq &req, game::GameResponse *r
             rsp->set_message(body->message());
             return false;
         }
-#ifdef WEBSERVER_ENABLE_REDIS
         if (formalish) {
             PlacementRecord auth;
             std::string ferr;
@@ -2787,9 +2608,6 @@ bool GameLogic::HandleMapPing(const game::MapPingReq &req, game::GameResponse *r
                 return false;
             }
         }
-#else
-        (void)formalish;
-#endif
     }
     if (!MapInstanceRegistry::Instance().PlayerOnMap(req.map_instance_id(), req.player_id())) {
         body->set_message("not on map");
@@ -2842,18 +2660,12 @@ bool GameLogic::HandleChatSend(const game::ChatSendReq &req, game::GameResponse 
         }
         hide_whisper = gate == FriendWhisperGate::Hide;
     }
-#ifndef WEBSERVER_ENABLE_BRPC
-    (void)hide_whisper;
-#endif
     const size_t max_cp = static_cast<size_t>(EnvBoundedInt("LUNASERVER_CHAT_MAX_CP", 200, 8, 2000));
     const size_t max_bytes =
         static_cast<size_t>(EnvBoundedInt("LUNASERVER_CHAT_MAX_BYTES", 800, 16, 4096));
     std::string tec;
     if (!social::ValidWorldChatText(req.text(), max_cp, max_bytes, &tec))
         return fail(tec.empty() ? "ERR_TEXT_LENGTH" : tec.c_str(), "invalid chat text");
-#ifndef WEBSERVER_ENABLE_REDIS
-    return fail("ERR_DEPENDENCY_UNAVAILABLE", "chat requires redis");
-#else
     if (!SessionStore::Instance().Available())
         return fail("ERR_DEPENDENCY_UNAVAILABLE", "chat requires redis");
     const int limit = EnvBoundedInt("LUNASERVER_CHAT_PER_PLAYER", 5, 1, 60);
@@ -2877,7 +2689,6 @@ bool GameLogic::HandleChatSend(const game::ChatSendReq &req, game::GameResponse 
     const std::string channel =
         req.channel().empty() ? (whisper ? "whisper" : "world") : req.channel();
     const int64_t now = NowMs();
-#ifdef WEBSERVER_ENABLE_BRPC
     game::GameResponse inner;
     inner.set_ok(true);
     inner.set_seq(0);
@@ -2933,7 +2744,6 @@ bool GameLogic::HandleChatSend(const game::ChatSendReq &req, game::GameResponse 
             }
         }
     }
-#endif
     body->set_ok(true);
     body->set_error_code("OK");
     body->set_message("ok");
@@ -2943,7 +2753,6 @@ bool GameLogic::HandleChatSend(const game::ChatSendReq &req, game::GameResponse 
     rsp->set_ok(true);
     rsp->set_message("ok");
     return true;
-#endif
 }
 
 bool GameLogic::HandleFriendList(const game::FriendListReq &req, game::GameResponse *rsp) {
@@ -2954,13 +2763,10 @@ static bool FillPublicBrief(uint64_t player_id, const std::string &exact_name, g
                      std::string *err_code, std::string *err) {
     if (!out)
         return false;
-#ifdef WEBSERVER_ENABLE_BRPC
     if (BrpcGameDbRepository::Instance().started()) {
         return BrpcGameDbRepository::Instance().LoadPlayerBrief(player_id, exact_name, out, err_code,
                                                                 err);
     }
-#endif
-#ifdef WEBSERVER_ENABLE_MYSQL
     PlayerProfileRow row;
     std::string code, msg;
     if (player_id != 0) {
@@ -2999,15 +2805,6 @@ static bool FillPublicBrief(uint64_t player_id, const std::string &exact_name, g
     out->set_max_hp(row.max_hp);
     out->set_max_mp(row.max_mp);
     return true;
-#else
-    (void)player_id;
-    (void)exact_name;
-    if (err_code)
-        *err_code = "ERR_DEPENDENCY_UNAVAILABLE";
-    if (err)
-        *err = "profile store unavailable";
-    return false;
-#endif
 }
 
 bool GameLogic::HandleGetPlayerBrief(const game::GetPlayerBriefReq &req, game::GameResponse *rsp) {
@@ -3030,13 +2827,11 @@ bool GameLogic::HandleGetPlayerBrief(const game::GetPlayerBriefReq &req, game::G
         std::string nec;
         if (!social::NormalizePlayerName(req.player_name(), &name, &nec))
             return fail(nec.empty() ? "ERR_TEXT_LENGTH" : nec.c_str(), "invalid player_name");
-#ifdef WEBSERVER_ENABLE_REDIS
         const int limit = EnvBoundedInt("LUNASERVER_NAME_QUERY_PER_PLAYER", 8, 1, 60);
         const int win = EnvBoundedInt("LUNASERVER_NAME_QUERY_WINDOW_SEC", 10, 1, 120);
         if (!SessionStore::Instance().Available() ||
             !SessionStore::Instance().ConsumeNameQueryQuota(querier, limit, win))
             return fail("ERR_RATE_LIMITED", "name query rate limited");
-#endif
     } else if (target_id == 0) {
         return fail("ERR_INVALID_ARGUMENT", "target_player_id or player_name required");
     }
@@ -3070,7 +2865,6 @@ bool GameLogic::HandleQueryOnlineState(const game::QueryOnlineStateReq &req,
         return fail("ERR_UNAUTHENTICATED", "querier required");
     const uint64_t target = req.target_player_id() != 0 ? req.target_player_id() : req.player_id();
     std::string state = "offline";
-#ifdef WEBSERVER_ENABLE_REDIS
     SessionStore::PublicPresence pres;
     if (!SessionStore::Instance().QueryPublicPresence(target, &pres))
         return fail("ERR_DEPENDENCY_UNAVAILABLE", "session unavailable");
@@ -3087,10 +2881,6 @@ bool GameLogic::HandleQueryOnlineState(const game::QueryOnlineStateReq &req,
                 body->set_gamelogic_instance_id(rec.owner_logic_server_id);
         }
     }
-#else
-    (void)target;
-    return fail("ERR_DEPENDENCY_UNAVAILABLE", "session unavailable");
-#endif
     body->set_ok(true);
     body->set_error_code("OK");
     body->set_message("ok");
@@ -3293,14 +3083,10 @@ bool GameLogic::HandleMove(const game::MoveReq &req, game::GameResponse *rsp) {
 bool GameLogic::HandleWorldSnapshot(const game::WorldSnapshotReq &req, game::GameResponse *rsp) {
     auto *fs = rsp->mutable_full_snapshot();
     uint64_t baseline = 0;
-#ifdef WEBSERVER_ENABLE_REDIS
     if (const ForwardRouteMeta *m = ForwardMetaContext::Get()) {
         if (PushReplayStore::Instance().Available() && !m->session_id.empty())
             baseline = PushReplayStore::Instance().CurrentSeq(req.player_id(), m->session_id);
     }
-#else
-    (void)req;
-#endif
     if (req.last_applied_server_seq() > 0 && baseline == 0)
         baseline = req.last_applied_server_seq();
     if (!BuildFullStateSnapshot(req.player_id(), baseline, fs) || !fs->ok()) {
@@ -3312,7 +3098,6 @@ bool GameLogic::HandleWorldSnapshot(const game::WorldSnapshotReq &req, game::Gam
         rsp->set_message(msg);
         return false;
     }
-#ifdef WEBSERVER_ENABLE_REDIS
     if (fs->baseline_server_seq() > 0) {
         if (const ForwardRouteMeta *m = ForwardMetaContext::Get()) {
             if (PushReplayStore::Instance().Available() && !m->session_id.empty() &&
@@ -3323,7 +3108,6 @@ bool GameLogic::HandleWorldSnapshot(const game::WorldSnapshotReq &req, game::Gam
             }
         }
     }
-#endif
     rsp->set_ok(true);
     rsp->set_error_code("OK");
     rsp->set_message("ok");
@@ -3427,31 +3211,19 @@ bool GameLogic::Handle(const game::GameRequest &req, game::GameResponse *rsp) {
         return false;
     rsp->Clear();
     rsp->set_seq(req.seq());  // 与请求 seq 对齐，便于客户端匹配异步响应
-#ifdef WEBSERVER_ENABLE_MYSQL
     // Redis/Session 不可用时拒绝邮件。只有非正式环境显式 LUNASERVER_MAIL_DEV_SKIP_SESSION=1 才放行。
     auto mail_session = [&](uint64_t player_id) -> bool {
         if (!MailDevSkipSession()) {
-#if defined(WEBSERVER_ENABLE_BRPC)
             if (!SessionRpcClient::Instance().ready()) {
-#endif
-#if defined(WEBSERVER_ENABLE_REDIS)
                 if (!SessionStore::Instance().Available()) {
                     rsp->set_ok(false);
                     rsp->set_message("session unavailable");
                     return false;
                 }
-#else
-                rsp->set_ok(false);
-                rsp->set_message("session unavailable");
-                return false;
-#endif
-#if defined(WEBSERVER_ENABLE_BRPC)
             }
-#endif
         }
         return true;
     };
-#endif
     switch (req.body_case()) {
     case game::GameRequest::kFriendList:
     case game::GameRequest::kFriendSearch:
@@ -3498,15 +3270,11 @@ bool GameLogic::Handle(const game::GameRequest &req, game::GameResponse *rsp) {
             return HandleFlushBag(req.flush_bag(), rsp);
         case game::GameRequest::kConsumeItem:
             LOG_INFO << "[game] dispatch consume_item seq=" << req.seq();
-#ifdef WEBSERVER_ENABLE_MYSQL
             PlayerItemPersistQueue::Instance().MarkOnline(req.consume_item().player_id());
-#endif
             return HandleConsumeItem(req.consume_item(), rsp);
         case game::GameRequest::kReleaseSkill:
             LOG_INFO << "[game] dispatch release_skill seq=" << req.seq();
-#ifdef WEBSERVER_ENABLE_MYSQL
             PlayerItemPersistQueue::Instance().MarkOnline(req.release_skill().player_id());
-#endif
             return HandleReleaseSkill(req.release_skill(), rsp);
         case game::GameRequest::kGrantItem:
             LOG_INFO << "[game] dispatch grant_item seq=" << req.seq();
@@ -3573,7 +3341,6 @@ bool GameLogic::Handle(const game::GameRequest &req, game::GameResponse *rsp) {
             return HandleWorldSnapshot(req.world_snapshot(), rsp);
         case game::GameRequest::kRespawn:
             return HandleRespawn(req.respawn(), rsp);
-#ifdef WEBSERVER_ENABLE_MYSQL
         case game::GameRequest::kMailboxSummary:
             if (!mail_session(req.mailbox_summary().player_id()))
                 return false;
@@ -3624,7 +3391,6 @@ bool GameLogic::Handle(const game::GameRequest &req, game::GameResponse *rsp) {
             if (!RequireSessionToken(req, req.mail_deliver().receiver_id(), rsp))
                 return false;
             return MailService::Instance().HandleMailDeliver(req.mail_deliver(), rsp);
-#endif
         default:
             rsp->set_ok(false);
             rsp->set_message("unknown or empty request body");

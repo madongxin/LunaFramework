@@ -9,10 +9,8 @@
 #include "PacketTiming.h"
 #include "ProcessMetricsSnapshot.h"
 
-#if defined(WEBSERVER_ENABLE_REDIS) && defined(WEBSERVER_ENABLE_GAME_PROTOBUF)
 #include "MapInstanceRegistry.h"
 #include "MapLineView.h"
-#endif
 
 #include <cstdlib>
 #include <cstring>
@@ -169,7 +167,6 @@ std::string BuildPrometheusMetricsText() {
 
     os << OpsMetrics::Instance().PrometheusText();
     os << PacketTimingPrometheus();
-#if defined(WEBSERVER_ENABLE_REDIS) && defined(WEBSERVER_ENABLE_GAME_PROTOBUF)
     {
         std::string owner_only;
         if (const char *id = std::getenv("LUNASERVER_INSTANCE_ID")) {
@@ -183,6 +180,5 @@ std::string BuildPrometheusMetricsText() {
         }
         os << MapLineView::PrometheusText(owner_only);
     }
-#endif
     return os.str();
 }

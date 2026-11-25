@@ -19,9 +19,7 @@
 #include <chrono>
 #include <unordered_map>
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "PushReplayStore.h"
-#endif
 
 namespace GameLogicPush {
 
@@ -74,10 +72,8 @@ void LogRejectSample(uint64_t player_id, int reason, uint64_t seq, int send_code
 void StoreLocalReplay(const GatewayPushItem &item) {
     if (item.server_seq == 0)
         return;
-#ifdef WEBSERVER_ENABLE_REDIS
     if (PushReplayStore::Instance().Available())
         return;
-#endif
     PushReplayEntry e;
     e.server_seq = item.server_seq;
     e.message_type = item.message_type;

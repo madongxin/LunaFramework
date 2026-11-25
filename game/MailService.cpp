@@ -19,15 +19,11 @@
 #include "PlayerSerialQueue.h"
 #include "Utf8Text.h"
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "RedisPool.h"
 #include "SessionStore.h"
-#endif
-#ifdef WEBSERVER_ENABLE_BRPC
 #include "GameLogicPush.h"
 #include "SessionRpcClient.h"
 #include "session.pb.h"
-#endif
 
 #include <algorithm>
 #include <chrono>
@@ -1655,7 +1651,6 @@ namespace {
 bool ConsumePlayerMailQuota(uint64_t sender_id, int limit, int window_sec) {
     if (sender_id == 0 || limit <= 0)
         return true;
-#ifdef WEBSERVER_ENABLE_REDIS
     if (RedisPool::Instance().ready()) {
         auto lease = RedisPool::Instance().Acquire();
         if (lease) {
@@ -1672,12 +1667,10 @@ bool ConsumePlayerMailQuota(uint64_t sender_id, int limit, int window_sec) {
             }
         }
     }
-#endif
     return true;
 }
 
 void BestEffortMailboxChanged(uint64_t receiver_id) {
-#ifdef WEBSERVER_ENABLE_BRPC
     if (receiver_id == 0)
         return;
     sess::GetPlayerRouteResponse rrsp;
@@ -1687,7 +1680,6 @@ void BestEffortMailboxChanged(uint64_t receiver_id) {
         rreq.set_player_id(receiver_id);
         got = SessionRpcClient::Instance().GetPlayerRoute(rreq, &rrsp) && rrsp.ok();
     }
-#ifdef WEBSERVER_ENABLE_REDIS
     if (!got && SessionStore::Instance().Available()) {
         SessionRecord rec;
         std::string route_state, transfer_id, err;
@@ -1702,7 +1694,6 @@ void BestEffortMailboxChanged(uint64_t receiver_id) {
             got = true;
         }
     }
-#endif
     if (!got || !rrsp.ok())
         return;
     if (rrsp.gateway_instance_id().empty() || rrsp.session_id().empty())
@@ -1727,9 +1718,6 @@ void BestEffortMailboxChanged(uint64_t receiver_id) {
     GameLogicPush::PushToBoundGateway(rrsp.gateway_instance_id(), receiver_id, rrsp.session_id(),
                                       "mailbox.changed.v1", payload, true, false, 0,
                                       rrsp.fence_token(), rrsp.generation());
-#else
-    (void)receiver_id;
-#endif
 }
 
 }  // namespace

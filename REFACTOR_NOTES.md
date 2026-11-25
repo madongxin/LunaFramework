@@ -227,3 +227,13 @@
 
 5. **luna-main 无 git / 无既有 .meta**：partial 拆分仅落在该工作树；合入完整 Unity 工程时需自行对齐 GUID，勿覆盖工程内已有 `GameMeshClient.cs.meta`。
 6. **GameTcpGatewayInternal 仍偏大（~1100 行）**：MOVE 合并与 Bind 可再拆，留待需要时单独 commit（阶段 1 已达“按职责拆开 OnMessage/生命周期”）。
+
+---
+
+## 附：去掉 WEBSERVER_ENABLE_* 裁剪（2026-11-25，用户要求可读性）
+
+- 源码删除 `WEBSERVER_ENABLE_{BRPC,REDIS,GAME_PROTOBUF,MYSQL}` 条件编译（当作恒开）；**保留** `WEBSERVER_ENABLE_ROCKSDB`（仍默认 OFF）。
+- CMake：四件套必须 ON，否则 FATAL；`ENABLE_BRPC` 默认改为 ON。
+- `build.sh` / `test_sanitizers.sh`：不再支持关 brpc/mysql 的 lowlevel 裁剪。
+- 依赖 GameLogic 的若干单测改为链接 `lunaserver_core`（含 `player_mail_send_test`，顺带消除基线链接失败）。
+- 编译：`gateway` / `phase1_correctness_test` / `aoi_present_slice_test` / `player_mail_send_test` 通过；`map_runtime_aoi_test` 仍 FAIL（与基线同）。

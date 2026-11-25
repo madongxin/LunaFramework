@@ -15,9 +15,7 @@
 #include <fstream>
 #include <sstream>
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "RedisPool.h"
-#endif
 
 namespace {
 
@@ -147,7 +145,6 @@ bool GatewayIdentity::ClaimOrFail(std::string *err) {
             *err = "gateway_instance_id not resolved";
         return false;
     }
-#ifdef WEBSERVER_ENABLE_REDIS
     if (!RedisPool::Instance().ready()) {
         LOG_WARN << "GatewayIdentity: Redis unavailable; skip duplicate claim for " << id_;
         return true;
@@ -180,16 +177,12 @@ return {'0'}
         return false;
     }
     LOG_INFO << "GatewayIdentity claimed " << key << " ttl_sec=" << kClaimTtlSec;
-#else
-    (void)err;
-#endif
     return true;
 }
 
 bool GatewayIdentity::RenewClaim() {
     if (id_.empty())
         return false;
-#ifdef WEBSERVER_ENABLE_REDIS
     if (!RedisPool::Instance().ready())
         return false;
     const std::string key = ClaimKey();
@@ -216,7 +209,4 @@ return {'1', 'RENEWED'}
         return false;
     }
     return true;
-#else
-    return false;
-#endif
 }

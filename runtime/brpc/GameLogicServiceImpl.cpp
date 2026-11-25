@@ -20,9 +20,7 @@
 #include "PlayerSerialQueue.h"
 #include "game.pb.h"
 
-#ifdef WEBSERVER_ENABLE_REDIS
 #include "PlacementStore.h"
-#endif
 
 #include <brpc/controller.h>
 #include <bthread/countdown_event.h>
@@ -486,11 +484,9 @@ void GameLogicServiceImpl::BindPlayer(::google::protobuf::RpcController *control
                 on_map = true;
             rsp->set_on_map(on_map);
             rsp->set_map_instance_id(req_copy.map_instance_id());
-#ifdef WEBSERVER_ENABLE_REDIS
             // 仅在真正回到地图时 Resume；on_map=false 时保持 parked，避免幽灵占 softcap。
             if (on_map && req_copy.map_instance_id() != 0)
                 PlacementStore::Instance().ResumeParked(player_id);
-#endif
             LOG_INFO << "BindPlayer ok player_id=" << player_id
                      << " session=" << req_copy.session_id() << " gen=" << req_copy.generation()
                      << " gw=" << req_copy.gateway_instance_id() << " on_map=" << on_map;
@@ -687,9 +683,7 @@ void GameLogicServiceImpl::UnbindPlayer(::google::protobuf::RpcController *contr
             } else {
                 MapRuntime::Instance().LeaveAll(pid, &pushes);
                 MapInstanceRegistry::Instance().RemovePlayerFromAll(pid);
-#ifdef WEBSERVER_ENABLE_REDIS
                 PlacementStore::Instance().ReleaseByPlayer(pid);
-#endif
             }
             GameLogic::Instance().EmitAoi(pushes);
             GameLogic::Instance().FlushLastSafe(pid, reason.c_str());

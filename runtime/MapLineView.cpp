@@ -18,7 +18,6 @@ uint32_t EffectiveRealm(uint32_t realm_id) {
     return realm_id == 0 ? 1 : realm_id;
 }
 
-#ifdef WEBSERVER_ENABLE_GAME_PROTOBUF
 void CopyLine(const MapLineInfo &src, game::MapLineInfo *dst) {
     if (!dst)
         return;
@@ -66,7 +65,6 @@ bool FillQueryRsp(uint32_t realm_id, uint64_t map_template_id, game::QueryMapLin
     out->set_message("ok");
     return true;
 }
-#endif
 
 namespace {
 
