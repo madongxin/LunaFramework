@@ -157,7 +157,7 @@
 ### 待确认（阶段 0 起）
 
 1. **ParkForGrace**：`PlacementStore::ParkForGrace` 仅有声明/定义（`game/PlacementStore.h` / `.cpp`），全仓库 `ParkForGrace(` 无其它调用点；文档 `docs/perf_audit/36_*`、`37_*` 有叙述。阶段 4 删除前再全仓确认（含客户端/脚本）。
-2. **ServerBootstrap.cpp（313 行）**：阶段 1 是否仍需按“进程角色”再拆，或视为已拆完只整理 `apps/bootstrap/`。
+2. **ServerBootstrap.cpp（313 行）**：~~阶段 1 是否再拆~~ → **已关闭**：视为已拆完（见阶段 1）。
 3. **全量 build 的 `player_mail_send_test` 链接失败**：是否算历史债/CMake 漏链；阶段 0–5 **不修**，只要求整理不扩大失败面。
 4. **函数行数启发式**：多行签名/宏/头文件内联可能导致遗漏或偏差；阶段 2 以人工打开文件为准。
 
@@ -166,3 +166,64 @@
 - 未修任何失败测试 / 链接错误（基线如实记录）。
 - 未跑 Unity EditMode（无编辑器）。
 - 未开始拆文件或提取函数（等待“现在做阶段 N”）。
+
+---
+
+## 阶段 1：拆大文件（仅搬迁，2026-11-25）
+
+### 做了什么
+
+1. **`runtime/MapRuntime.cpp`**（commit `e342c10`）
+   - 新增：`MapRuntimeInternal.{h,cpp}`、`MapRuntimePresent.cpp`、`MapRuntimeMove.cpp`、`MapRuntimeEnterLeave.cpp`、`MapRuntimeAoiPending.cpp`
+   - 公开 `MapRuntime.h` 未改；函数签名未改；匿名命名空间辅助迁到 `map_runtime_internal`
+   - CMake：`MAP_RUNTIME_SRCS`，原 `runtime/MapRuntime.cpp` 引用处替换
+   - 行数：原 2898 → 主文件约 1165 + 各职责文件
+
+2. **`game/GameTcpGateway.cpp`**（commit `18d522c`）
+   - 新增：`GameTcpGatewayInternal.{h,cpp}`、`GameTcpGatewayOnMessage.cpp`
+   - 公开 `GameTcpGateway.h` 未改；原匿名命名空间迁到 `game_tcp_gateway_internal`；`OnMessage` 单独 TU
+   - CMake：`GAME_TCP_GATEWAY_SRCS`
+   - 行数：原 2163 → 主文件约 342 + Internal ~1110 + OnMessage ~887
+
+3. **`apps/ServerBootstrap.cpp`**
+   - **未再拆**。当前 313 行，进程角色逻辑已在 `apps/bootstrap/`（StartRoles/StartDeps/GameTcpStart 等）。
+   - 关闭阶段 0 待确认项 2：视为已拆完。
+
+4. **客户端 `GameMeshClient.cs`**（路径 `luna-main/...`，该树无 git）
+   - `sealed class` → `sealed partial class`（类名/公共 API 不变）
+   - 新增：`GameMeshClient.Auth.cs`、`GameMeshClient.Map.cs`、`GameMeshClient.Reconnect.cs` 及对应 `.meta`（新 GUID）
+   - **未**为原 `GameMeshClient.cs`  invent `.meta`（本树原先无任何 `.meta`；避免与完整 Unity 工程已有 GUID 冲突）
+   - EditMode：**仍 NOT RUN**（无 Unity）
+
+### 编译与测试（对照基线）
+
+- `lunaserver_core` / `gateway`：编译通过
+- 指定/续跑对照：
+  - `map_runtime_aoi_test` FAIL（与基线同）
+  - `aoi_present_slice_test` / `aoi_leave_slot_test` / `aoi_extrapolate_tick_test` / `reconnect_transaction_test` / `login_admission_test` PASS
+  - `leave_pending_audit_test` / `aoi200_subscription_test` FAIL（与基线同；完整 FAIL 列表长于阶段 0 摘录，属同一失败用例）
+  - `phase1_gateway_boundary_test` / `gateway_logout_policy_test` PASS
+- 全量 `build.sh Debug` 仍因基线 `player_mail_send_test` 链接失败而失败（未修）
+- **未声称行为不变**；仅：编译通过且现有测试结果与基线一致
+
+### 行数变化（手写源，约）
+
+| 文件 | 阶段0 | 阶段1后 |
+|------|-------|---------|
+| runtime/MapRuntime.cpp | 2898 | ~1165（+5 个伴生 .cpp/.h） |
+| game/GameTcpGateway.cpp | 2163 | ~342（+Internal/OnMessage） |
+| apps/ServerBootstrap.cpp | 313 | 313（未改） |
+| GameMeshClient.cs | 3582 | ~1616（+Auth/Map/Reconnect partial） |
+
+### 阶段 1 未改及原因
+
+- 未提取长函数（属阶段 2）
+- 未改协议/环境变量/指标/锁顺序
+- 未修基线失败测试与 `player_mail_send_test` 链接
+- ServerBootstrap 不再拆（已拆到 bootstrap/）
+- 客户端无 Unity，未跑 EditMode
+
+### 待确认（追加）
+
+5. **luna-main 无 git / 无既有 .meta**：partial 拆分仅落在该工作树；合入完整 Unity 工程时需自行对齐 GUID，勿覆盖工程内已有 `GameMeshClient.cs.meta`。
+6. **GameTcpGatewayInternal 仍偏大（~1100 行）**：MOVE 合并与 Bind 可再拆，留待需要时单独 commit（阶段 1 已达“按职责拆开 OnMessage/生命周期”）。
