@@ -9,6 +9,7 @@
  * 与 SessionStore 共用 RedisPool；在 Session 启动时 InitFromSessionPrefix。
  */
 
+#include "MapLineTypes.h"
 #include "SceneKind.h"
 
 #include <cstdint>
@@ -92,27 +93,6 @@ struct ResolveOrCreateResult {
     PlacementRecord placement;
     uint32_t occupancy = 0;
     bool idempotent_hit = false;
-};
-
-struct MapLineInfo {
-    uint32_t line_no = 0;
-    uint64_t map_instance_id = 0;
-    uint32_t occupancy = 0;
-    uint32_t soft_cap = 0;
-    uint32_t hard_cap = 0;
-    std::string state;
-    std::string owner_logic_server_id;
-};
-
-struct MapDungeonInfo {
-    uint64_t map_instance_id = 0;
-    uint64_t map_template_id = 0;
-    uint32_t occupancy = 0;
-    uint32_t members_n = 0;
-    uint32_t soft_cap = 0;
-    uint32_t hard_cap = 0;
-    std::string state;
-    std::string owner_logic_server_id;
 };
 
 struct SwitchLineInput {

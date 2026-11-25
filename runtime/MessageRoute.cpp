@@ -6,6 +6,7 @@
 #include "MessageRoute.h"
 
 #include "CommandSpec.h"
+#include "game.pb.h"
 
 namespace gameproto {
 

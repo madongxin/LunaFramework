@@ -10,7 +10,9 @@
  * 协作：Gateway 转发与 GameLogic Forward；Formal 下邮件最终落 GameDB（MailStore）。
  */
 
-#include "game.pb.h"
+namespace game {
+class GameRequest;
+}
 
 namespace gameproto {
 

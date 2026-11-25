@@ -296,7 +296,7 @@
 | `runtime/LoginAdmissionConfig.h` | LOGIN_*_INFLIGHT |
 | `runtime/FailpointEnvConfig.h` | FAILPOINT_* |
 | `game/GameLogicEnvConfig.h` | SNAPSHOT_AOI / SAFE_POS / CHAT_* / NAME_QUERY_* |
-| `game/FriendEnvConfig.h` | FRIEND_* 上限与 presence / rate |
+| `runtime/FriendEnvConfig.h`（阶段 5 自 game/ 迁入） | FRIEND_* 上限与 presence / rate |
 | `apps/bootstrap/BootstrapEnvConfig.h` | HTTP_BIND / DRAIN / DISCOVERY_POLL / PLACEMENT_* / ASAN_CRASH |
 | `log/LogEnvConfig.h` | LOG_JSON（不依赖 runtime，避免 log→runtime） |
 
@@ -377,7 +377,50 @@ GatewayIdentity / PeriodicTasks / ServerBootstrap / GracefulShutdown / StartRole
 
 ### 待确认（追加）
 
-7. **`GameLogicForward`**：正式路径注释写「不再走 Forward」，但仍在 `GameLogicBrpcServer` 注册；是否可删留给阶段 5/后续单独确认（本阶段不删）。
+7. **`GameLogicForward`**：正式路径注释写「不再走 Forward」，但仍在 `GameLogicBrpcServer` 注册；是否可删留给后续单独确认（阶段 5 不改类层次，未删）。
+
+---
+
+## 阶段 5：模块边界（2026-11-25）
+
+只做「减少 include / 前置声明 / 配置头下沉」；不调整类层次。
+
+### 反向依赖修复
+
+| 原问题 | 改动 |
+|--------|------|
+| `db` → `game`（`FriendEnvConfig.h`） | `FriendEnvConfig.h` 迁到 `runtime/`（db/game 共用） |
+| `redis` → `runtime`（`RedisCmdTimeoutMsFromEnv`） | 新建 `redis/RedisEnvConfig.h`，从 `NetIoEnvConfig` 挪出 |
+| `db` → `runtime`（`ForbidMysqlFromEnv`） | 新建 `db/DbEnvConfig.h`，从 `NetIoEnvConfig` 挪出 |
+
+### 头文件减负
+
+| 文件 | 改动 |
+|------|------|
+| `runtime/MapLineTypes.h`（新） | 抽出 `MapLineInfo` / `MapDungeonInfo` |
+| `runtime/MapLineView.h` | 不再 include 整份 `PlacementStore.h`；`.cpp` 再包含 |
+| `game/PlacementStore.h` | include `MapLineTypes.h`，去掉内联结构体定义 |
+| `runtime/MessageRoute.h` | 前置声明 `game::GameRequest`，`game.pb.h` 移到 `.cpp` |
+
+### 仍保留的跨层耦合（本阶段不改）
+
+- `runtime` → `game`：编排/AOI/协议大量依赖（改类层次超出范围）
+- `tcp` → `runtime`：`TcpConnection` 值成员 `SendBufV2`、以及 `MoveSendConfig`/`AoiStrip`（改布局有行为风险）
+- `db` → `game`：`AsyncMysqlGameDbRepository`→`MailStore`/`MailTypes`；`PlayerItemPersistQueue`→`SessionStore`；`BrpcGameDbRepository.h`→`game.pb.h`
+- `db` → `runtime`：`IGameDbRepository` / `gamedb.pb` / NATS 等仓储接口仍在 runtime
+- `GameLogicForward`：见待确认项 7
+
+### 编译与测试（对照基线）
+
+- `lunaserver_core` / `gateway`：编译通过
+- `message_route_test` / `map_line_test` / `formal_mysql_boundary_test` / `placement_store_test` / `login_admission_test` / `reconnect_transaction_test` / AOI present·leave·extrap PASS
+- `map_runtime_aoi_test` FAIL（与基线同）
+
+### 阶段 5 未改及原因
+
+- 未调整类层次 / 未删 GameLogicForward
+- 未改协议 / 环境变量名 / 指标 / 锁顺序
+- 未修基线失败测试
 
 ---
 

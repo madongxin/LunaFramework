@@ -104,26 +104,3 @@ inline bool EtcdV2EnabledFromEnv() {
     return en && std::strcmp(en, "1") == 0;
 }
 
-/**
- * 名字: LUNASERVER_FORBID_MYSQL
- * 默认: 关；作用: 禁止本进程初始化 MySQL 连接池；实验性: 否（数据边界）
- */
-inline bool ForbidMysqlFromEnv() {
-    const char *v = EnvRaw("LUNASERVER_FORBID_MYSQL");
-    return v && std::strcmp(v, "1") == 0;
-}
-
-/**
- * 名字: REDIS_CMD_TIMEOUT_MS
- * 默认: 500；合法 200..5000；作用: hiredis 单命令超时；实验性: 否
- */
-inline long RedisCmdTimeoutMsFromEnv(long fallback = 500) {
-    const char *e = EnvRaw("REDIS_CMD_TIMEOUT_MS");
-    if (!e)
-        return fallback;
-    char *end = nullptr;
-    const long parsed = std::strtol(e, &end, 10);
-    if (end != e && parsed >= 200 && parsed <= 5000)
-        return parsed;
-    return fallback;
-}

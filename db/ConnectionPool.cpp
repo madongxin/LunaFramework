@@ -16,7 +16,7 @@
 #include <cstring>
 #include <functional>
 #include <thread>
-#include "NetIoEnvConfig.h"
+#include "DbEnvConfig.h"
 
 namespace {
 

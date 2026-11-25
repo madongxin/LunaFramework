@@ -3,6 +3,8 @@
 /**
  * @file FriendEnvConfig.h
  * @brief 好友/黑名单/在线状态推送环境变量
+ *
+ * 位于 runtime/，供 game 与 db 共用，避免 db→game 反向依赖。
  */
 
 #include "EnvConfig.h"

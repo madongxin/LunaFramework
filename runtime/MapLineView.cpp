@@ -6,6 +6,7 @@
 #include "MapLineView.h"
 
 #include "MapCatalog.h"
+#include "PlacementStore.h"
 #include "SceneKind.h"
 
 #include <cstdio>

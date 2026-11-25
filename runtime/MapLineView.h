@@ -10,7 +10,7 @@
  * 协作：MapLineSync 推送、Gateway QueryMapLines、运维监控。
  */
 
-#include "PlacementStore.h"
+#include "MapLineTypes.h"
 
 #include <cstdint>
 #include <string>

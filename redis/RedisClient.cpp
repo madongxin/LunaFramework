@@ -5,7 +5,7 @@
 
 #include "RedisClient.h"
 
-#include "NetIoEnvConfig.h"
+#include "RedisEnvConfig.h"
 #include "ServerStats.h"
 
 #include <hiredis/hiredis.h>
