@@ -2,7 +2,7 @@
 
 /**
  * @file AoiTraceConfig.h
- * @brief AOI 证据/追踪采样环境变量（阶段 3）
+ * @brief AOI 证据/追踪采样环境变量
  */
 
 #include "EnvConfig.h"

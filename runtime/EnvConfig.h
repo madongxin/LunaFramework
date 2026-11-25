@@ -2,7 +2,7 @@
 
 /**
  * @file EnvConfig.h
- * @brief 环境变量读取公共辅助（阶段 3 集中配置的基础）
+ * @brief 环境变量读取公共辅助（各 *EnvConfig / MoveSendConfig 共用）
  *
  * MoveSendConfig 及其它 *EnvConfig / *Config 头复用本文件，避免各处重复实现
  * getenv 解析。名字与默认值语义以各业务 accessor 为准；本文件不引入新开关。

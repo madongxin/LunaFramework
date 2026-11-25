@@ -2,7 +2,7 @@
 
 /**
  * @file GameLogicEnvConfig.h
- * @brief GameLogic 业务环境变量（聊天配额、快照 AOI、安全坐标刷盘）（阶段 3）
+ * @brief GameLogic 业务环境变量（聊天配额、快照 AOI、安全坐标刷盘）
  */
 
 #include "EnvConfig.h"

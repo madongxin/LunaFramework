@@ -2,7 +2,7 @@
 
 /**
  * @file LoginAdmissionConfig.h
- * @brief 登录准入 inflight 预算环境变量（阶段 3）
+ * @brief 登录准入 inflight 预算环境变量
  *
  * 历史语义：未设置用 fallback，不做 lo/hi clamp（与 LoginAdmission.cpp 原 EnvInt 一致）；
  * 调用方再做业务侧裁剪。

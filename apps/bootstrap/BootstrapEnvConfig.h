@@ -2,7 +2,7 @@
 
 /**
  * @file BootstrapEnvConfig.h
- * @brief 启动/周期任务/管理 HTTP 相关环境变量（阶段 3）
+ * @brief 启动/周期任务/管理 HTTP 相关环境变量
  */
 
 #include "EnvConfig.h"

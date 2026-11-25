@@ -2,7 +2,7 @@
 
 /**
  * @file NetIoEnvConfig.h
- * @brief 网络 IO / 帧 / 出口预算相关环境变量（阶段 3）
+ * @brief 网络 IO / 帧 / 出口预算相关环境变量
  */
 
 #include "EnvConfig.h"

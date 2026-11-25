@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-/** 阶段 7：进程内运维计数（Prometheus 导出；不要求跨实例聚合）。 */
+/** 进程内运维计数（Prometheus 导出；不要求跨实例聚合）。 */
 class OpsMetrics {
 public:
     static OpsMetrics &Instance();

@@ -2,7 +2,7 @@
 
 /**
  * @file SessionTimingConfig.h
- * @brief 会话宽限 / Kick 通知等时间相关环境变量（阶段 3）
+ * @brief 会话宽限 / Kick 通知等时间相关环境变量
  */
 
 #include "EnvConfig.h"

@@ -2,7 +2,7 @@
 
 /**
  * @file LogEnvConfig.h
- * @brief 日志相关环境变量（阶段 3）
+ * @brief 日志相关环境变量
  *
  * 独立于 runtime/EnvConfig，避免 log 库反向依赖 runtime。
  */

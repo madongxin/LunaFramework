@@ -2,7 +2,7 @@
 
 /**
  * @file FriendEnvConfig.h
- * @brief 好友/黑名单/在线状态推送环境变量（阶段 3）
+ * @brief 好友/黑名单/在线状态推送环境变量
  */
 
 #include "EnvConfig.h"

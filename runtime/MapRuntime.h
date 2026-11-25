@@ -280,7 +280,7 @@ private:
     /** 允许发 MOVE 时会写 subject.last_present_ms / aoi，与外推 rec 对齐（C1c/C1d）。 */
     bool AllowMoveAoi(InstanceState *st, const MapEntity &watcher, MapEntity &subject,
                       int64_t now_ms);
-    // 阶段 2：Move / AllowMoveAoi 拆出的私有步骤（不改变锁范围与调用顺序）
+    // Move / AllowMoveAoi 拆出的私有步骤
     struct MoveWork {
         float want_x = 0, want_y = 0, want_z = 0, yaw = 0;
         float old_x = 0, old_z = 0, step_dist = 0, dt = 0;

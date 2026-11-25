@@ -2,7 +2,7 @@
 
 /**
  * @file FailpointEnvConfig.h
- * @brief 测试 failpoint 环境变量（阶段 3；正式环境勿设）
+ * @brief 测试 failpoint 环境变量（正式环境勿设）
  */
 
 #include "EnvConfig.h"

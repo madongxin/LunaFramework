@@ -1,6 +1,6 @@
 /**
  * @file MapRuntimeMove.cpp
- * @brief MapRuntime::Move 与 AllowMoveAoi（阶段 2：提取私有小函数，不改锁与顺序）
+ * @brief MapRuntime::Move 与 AllowMoveAoi
  */
 
 #include "MapRuntime.h"

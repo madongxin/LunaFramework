@@ -156,7 +156,7 @@
 
 ### 待确认（阶段 0 起）
 
-1. **ParkForGrace**：`PlacementStore::ParkForGrace` 仅有声明/定义（`game/PlacementStore.h` / `.cpp`），全仓库 `ParkForGrace(` 无其它调用点；文档 `docs/perf_audit/36_*`、`37_*` 有叙述。阶段 4 删除前再全仓确认（含客户端/脚本）。
+1. **ParkForGrace**：~~仅有定义无调用~~ → **阶段 4 已删除**（见阶段 4；文档 `docs/perf_audit/36_*`、`37_*` 仍有历史叙述，未改文档）。
 2. **ServerBootstrap.cpp（313 行）**：~~阶段 1 是否再拆~~ → **已关闭**：视为已拆完（见阶段 1）。
 3. **全量 build 的 `player_mail_send_test` 链接失败**：是否算历史债/CMake 漏链；阶段 0–5 **不修**，只要求整理不扩大失败面。
 4. **函数行数启发式**：多行签名/宏/头文件内联可能导致遗漏或偏差；阶段 2 以人工打开文件为准。
@@ -310,7 +310,7 @@ GatewayIdentity / PeriodicTasks / ServerBootstrap / GracefulShutdown / StartRole
 
 | 项 | 说明 |
 |----|------|
-| `FarMoveIntervalMs` / `LUNASERVER_FAR_MOVE_INTERVAL_MS` | MoveSendConfig 有 accessor；全仓库无调用点（外推路径改规则后遗留） |
+| `LUNASERVER_FAR_MOVE_INTERVAL_MS` | 环境变量无读取者；accessor `FarMoveIntervalMs` 已在阶段 4 删除 |
 | `LUNASERVER_AOI_V2_RECONCILE` / `_SEC` / `_VISIBLE_CAP` | 设计文档预留；代码未实现读取 |
 | `LUNASERVER_EXTRAP_ERROR_M` | 文档旧名；代码实际读 `LUNASERVER_EXTRAP_ERROR_CM` |
 | `LUNASERVER_FRIEND_BLOCK_MAX` | 文档名；代码读 `LUNASERVER_FRIEND_BLOCK_MAX_COUNT` |
@@ -337,6 +337,47 @@ GatewayIdentity / PeriodicTasks / ServerBootstrap / GracefulShutdown / StartRole
 - 未删除“定义未读”开关
 - 未修基线失败测试
 - 未改协议 / 指标 / 锁顺序
+
+---
+
+## 阶段 4：命名、注释、死代码（2026-11-25）
+
+### 死代码删除（先全仓搜索再删）
+
+| 删除项 | 搜索方式 | 结果 |
+|--------|----------|------|
+| `PlacementStore::ParkForGrace` + `kLuaParkForGrace` | `rg ParkForGrace` 于 LunaFramework + luna-main（排除 `.deps`/`build*`）；含 `scripts/`/`test/`/`*.cs` | 仅 `PlacementStore.h/.cpp` 声明与定义；文档有叙述未改 |
+| `FarMoveIntervalMs()` | `rg FarMoveIntervalMs` 同范围 | 仅 `MoveSendConfig.h` 定义；文档仍提该名 |
+
+保留：`ResumeParked`（`GameLogicServiceImpl` 有调用）；`LUNASERVER_FAR_MOVE_INTERVAL_MS` 环境变量名本身（仍无读取者，见阶段 3 未读表）。
+
+### 注释
+
+- 去掉整理过程残留的「阶段 2/3：…」过程注（MapRuntime / Orchestrator / *EnvConfig / OpsMetrics / 客户端 Auth·Reconnect）。
+- **保留**设计取舍注释（如 `MapRuntimeMove` 中 `dist>=8` 整段接受无短步速度缩短的原因）。
+- 未批量改写迁移路线图里的「阶段 N」产品文档式头注释（`ITransport` / `MapPlacement` 等），以免与整理阶段编号混淆且仍有历史含义。
+
+### 命名 / 风格
+
+- `GameTcpGateway.cpp`：去掉重复 `#include <atomic>`。
+- 未批量重命名对外 API / GameMesh 前缀。
+
+### 编译与测试（对照基线）
+
+- `lunaserver_core` / `gateway`：编译通过
+- `map_runtime_aoi_test` FAIL（与基线同）
+- `aoi_present_slice_test` / `aoi_leave_slot_test` / `aoi_extrapolate_tick_test` / `login_admission_test` / `reconnect_transaction_test` / `placement_store_test` PASS
+
+### 阶段 4 未改及原因
+
+- 未删文档中的 ParkForGrace 叙述（历史审计）
+- 未改协议 / 环境变量名 / 指标 / 锁顺序
+- 未修基线失败测试
+- 有疑问的其它「看似未用」符号未删（例如仅头文件内互调用的 `ReadPause*Percent`）
+
+### 待确认（追加）
+
+7. **`GameLogicForward`**：正式路径注释写「不再走 Forward」，但仍在 `GameLogicBrpcServer` 注册；是否可删留给阶段 5/后续单独确认（本阶段不删）。
 
 ---
 

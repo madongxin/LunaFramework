@@ -5,7 +5,7 @@
  * @brief 移动/AOI 出口发送相关环境变量与默认常量读取
  *
  * 供 AoiMoveCoalesceLedger、AoiOutboundOrder、慢客户端策略共用，避免魔法数散落。
- * 阶段 3：解析辅助在 EnvConfig.h；本文件只保留业务 accessor（名字/默认值不变）。
+ * 解析辅助在 EnvConfig.h；本文件只保留业务 accessor。
  */
 
 #include "ControlResponseOutbox.h"
@@ -41,13 +41,6 @@ inline int NearHardSilenceMs() { return MoveEnvInt("LUNASERVER_NEAR_SILENCE_MS",
  * 默认: 15000；作用: 远层硬静默上限；实验性: 否
  */
 inline int FarHardSilenceMs() { return MoveEnvInt("LUNASERVER_FAR_SILENCE_MS", 15000, 200, 120000); }
-/**
- * 名字: LUNASERVER_FAR_MOVE_INTERVAL_MS
- * 默认: 200；作用: 外推打开时远层速度未变的坐标发送间隔；外推关闭时兴趣内约 200ms
- * 实验性: 否（注意：当前代码路径未直接调用 FarMoveIntervalMs，见 REFACTOR_NOTES）
- */
-inline int FarMoveIntervalMs() { return MoveEnvInt("LUNASERVER_FAR_MOVE_INTERVAL_MS", 200, 200, 120000); }
-
 /**
  * 名字: LUNASERVER_AOI_EXTRAPOLATE
  * 默认: 开（未设置/空=开；显式 0 关）

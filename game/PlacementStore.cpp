@@ -1420,32 +1420,6 @@ end
 return {'1', 'OK', inst}
 )LUA";
 
-/** 宽限停泊：SREM occ 释放 softcap，保留 pres 供重连 Resume。 */
-const char kLuaParkForGrace[] = R"LUA(
-local pres_key = KEYS[1]
-local prefix = ARGV[1]
-local player = ARGV[2]
-local now = tonumber(ARGV[3]) or 0
-local raw = redis.call('HGETALL', pres_key)
-if #raw == 0 then return {'0', 'NOT_FOUND', '0'} end
-local f = {}
-for i = 1, #raw, 2 do f[raw[i]] = raw[i + 1] end
-local inst = f['mapInstanceId'] or '0'
-local st = f['state'] or ''
-if st == 'parked' then return {'1', 'ALREADY', inst} end
-if inst ~= '0' and inst ~= '' then
-  redis.call('SREM', prefix .. 'map:occ:' .. inst, player)
-  local n = tonumber(redis.call('SCARD', prefix .. 'map:occ:' .. inst)) or 0
-  if n == 0 then
-    local ikey = prefix .. 'map:inst:' .. inst
-    redis.call('HSET', ikey, 'lastOccupiedAt', tostring(now))
-    redis.call('ZADD', prefix .. 'map:idle', now, inst)
-  end
-end
-redis.call('HSET', pres_key, 'state', 'parked', 'parkedAt', tostring(now))
-return {'1', 'OK', inst}
-)LUA";
-
 const char kLuaResumeParked[] = R"LUA(
 local pres_key = KEYS[1]
 local prefix = ARGV[1]
@@ -2095,29 +2069,6 @@ bool PlacementStore::ReleaseByPlayer(uint64_t player_id) {
                                   std::to_string(NowUnixSec())};
     std::vector<std::string> reply;
     if (!lease->Eval(kLuaReleaseSlot, keys, args, &reply) || reply.empty())
-        return false;
-    const bool ok = reply[0] == "1";
-    if (ok && reply.size() > 2 && HasLineStatusHook()) {
-        const uint64_t inst = ParseU64(reply[2]);
-        PlacementRecord rec;
-        if (inst != 0 && Get(inst, &rec) && rec.map_template_id != 0)
-            FireLineStatus(rec.realm_id, rec.map_template_id);
-    }
-    return ok;
-}
-
-/** 断线宽限：SREM occ 释 softcap，保留 pres。 */
-bool PlacementStore::ParkForGrace(uint64_t player_id) {
-    if (!available_ || player_id == 0)
-        return false;
-    auto lease = RedisPool::Instance().Acquire();
-    if (!lease)
-        return false;
-    std::vector<std::string> keys{PresKey(player_id)};
-    std::vector<std::string> args{key_prefix_, std::to_string(player_id),
-                                  std::to_string(NowUnixSec())};
-    std::vector<std::string> reply;
-    if (!lease->Eval(kLuaParkForGrace, keys, args, &reply) || reply.empty())
         return false;
     const bool ok = reply[0] == "1";
     if (ok && reply.size() > 2 && HasLineStatusHook()) {

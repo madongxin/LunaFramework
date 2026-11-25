@@ -79,7 +79,7 @@ void CompensateGatewaySession(uint64_t player_id, const std::string &session_id,
 
 namespace {
 
-// 阶段 2：Login / Reconnect / Logout 拆出的步骤（不改变调用顺序与错误码路径）
+// Login / Reconnect / Logout 步骤辅助
 
 bool FailLoginRsp(game::GameResponse &rsp, const std::string &msg, const std::string &error_code,
                   std::string *frame, uint64_t conn_id) {

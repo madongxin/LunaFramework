@@ -194,10 +194,9 @@ public:
     /** 离图/下线：释放该玩家全部地图占位（occ+pres）。 */
     bool ReleaseByPlayer(uint64_t player_id);
     /**
-     * 断线宽限：从 map:occ 摘除以释放 softcap（幽灵人数），保留 map:pres。
-     * 重连成功后调用 ResumeParked 加回 occ。
+     * 重连成功：把 parked 的 map:pres 加回 map:occ。
+     * parked 由 ReconcileGhostOccupancy 等路径写入。
      */
-    bool ParkForGrace(uint64_t player_id);
     bool ResumeParked(uint64_t player_id);
     /**
      * 扫 map:pres:*：keep_reservation(pid)==false 则 ReleaseByPlayer。
