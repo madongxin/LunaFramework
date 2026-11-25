@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include "ProcessEnvConfig.h"
 
 #ifndef LUNASERVER_SCHEMA_SHA256
 #define LUNASERVER_SCHEMA_SHA256 ""
@@ -66,14 +67,14 @@ int CmpDottedVersion(const std::string &a, const std::string &b) {
 const char *CompiledSchemaSha256() { return LUNASERVER_SCHEMA_SHA256; }
 
 std::string EffectiveSchemaSha256() {
-    const char *env = std::getenv("LUNASERVER_SCHEMA_SHA256");
+    const char *env = SchemaSha256EnvRaw();
     if (env && *env)
         return env;
     return LUNASERVER_SCHEMA_SHA256;
 }
 
 std::string ServerBuildId() {
-    const char *env = std::getenv("LUNASERVER_BUILD_ID");
+    const char *env = BuildIdEnvRaw();
     if (env && *env)
         return env;
     return LUNASERVER_GIT_SHA;
@@ -96,7 +97,7 @@ uint32_t HeartbeatMinIntervalMs() {
 }
 
 bool ClientVersionTooOld(const std::string &client_version) {
-    const char *minv = std::getenv("LUNASERVER_MIN_CLIENT_VERSION");
+    const char *minv = MinClientVersionEnvRaw();
     if (!minv || !*minv)
         return false;
     if (client_version.empty())

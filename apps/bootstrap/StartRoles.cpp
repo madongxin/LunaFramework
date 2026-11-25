@@ -6,6 +6,7 @@
  */
 #include "bootstrap/StartRoles.h"
 
+#include "bootstrap/BootstrapEnvConfig.h"
 #include "bootstrap/ConfigKv.h"
 #include "bootstrap/LocalRegistry.h"
 
@@ -323,10 +324,7 @@ int BootstrapStartRoleServices(EventLoop *loop, const RoleStartOpts &opts) {
         }
         // 进程内 lease 续租 + 可选 cnf 热加载（无 etcd v3 时的动态发现降级）
         {
-            const char *poll_env = std::getenv("LUNASERVER_DISCOVERY_POLL_SEC");
-            double poll_sec = poll_env && *poll_env ? std::atof(poll_env) : 5.0;
-            if (poll_sec < 1.0)
-                poll_sec = 5.0;
+            const double poll_sec = DiscoveryPollSecFromEnv();
             loop->RunEvery(poll_sec, []() {
                 LocalRegistry::RenewAll();
             });

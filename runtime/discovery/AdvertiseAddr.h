@@ -9,6 +9,7 @@
 
 #include <cstdlib>
 #include <string>
+#include "ProcessEnvConfig.h"
 
 /** advertise_addr 校验：禁止不可路由地址（listen 可为 0.0.0.0）。 */
 inline bool IsForbiddenAdvertiseHost(const std::string &host) {
@@ -48,7 +49,7 @@ inline int PortFromHostPort(const std::string &host_port) {
 
 /** LUNASERVER_ADVERTISE_HOST + port → host:port；缺省 127.0.0.1（开发） */
 inline std::string MakeAdvertiseAddr(int port) {
-    const char *adv = std::getenv("LUNASERVER_ADVERTISE_HOST");
+    const char *adv = AdvertiseHostEnvRaw();
     std::string host = (adv && *adv) ? adv : "127.0.0.1";
     if (IsForbiddenAdvertiseHost(host))
         host = "127.0.0.1";

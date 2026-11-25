@@ -32,6 +32,7 @@
 
 #include "BrpcGameServer.h"
 #include "GameTcpGateway.h"
+#include "bootstrap/BootstrapEnvConfig.h"
 
 // ---------------------------------------------------------------------------
 // 进程级共享状态（管理 HTTP / 日志 / 信号回调需要跨函数可见）
@@ -72,8 +73,7 @@ bool IsBackendRole(const std::string &role) {
 
 /** 管理 HTTP 绑定地址；默认 loopback。Formal 下拒绝公网/0.0.0.0（除非 ALLOW_PUBLIC_BIND）。 */
 bool ResolveAdminHttpBind(std::string *out_bind, std::string *err) {
-    const char *http_bind_env = std::getenv("LUNASERVER_HTTP_BIND");
-    std::string http_bind = (http_bind_env && *http_bind_env) ? http_bind_env : "127.0.0.1";
+    std::string http_bind = HttpBindFromEnv();
     if (FormalModeEnabled()) {
         const ListenBindDecision d =
             EvaluateListenBind(http_bind, true, AllowPublicBindFromEnv());
@@ -93,11 +93,9 @@ bool ResolveAdminHttpBind(std::string *out_bind, std::string *err) {
  * 旧逻辑 max(8, ncpu) 对管理口过重。
  */
 int AdminHttpIoThreadCount() {
-    if (const char *e = std::getenv("LUNASERVER_HTTP_IO_THREADS")) {
-        const int v = std::atoi(e);
-        if (v >= 1 && v <= 64)
-            return v;
-    }
+    int threads = 0;
+    if (HttpIoThreadsFromEnv(&threads))
+        return threads;
     const unsigned ncpu = std::thread::hardware_concurrency();
     const int cores = ncpu > 0 ? static_cast<int>(ncpu) : 2;
     return std::max(2, std::min(4, cores));

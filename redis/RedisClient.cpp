@@ -5,6 +5,7 @@
 
 #include "RedisClient.h"
 
+#include "NetIoEnvConfig.h"
 #include "ServerStats.h"
 
 #include <hiredis/hiredis.h>
@@ -19,13 +20,7 @@
 namespace {
 
 timeval CommandTimeoutTv() {
-    long ms = 500;
-    if (const char *e = std::getenv("REDIS_CMD_TIMEOUT_MS")) {
-        char *end = nullptr;
-        const long parsed = std::strtol(e, &end, 10);
-        if (end != e && parsed >= 200 && parsed <= 5000)
-            ms = parsed;
-    }
+    long ms = RedisCmdTimeoutMsFromEnv(500);
     timeval tv;
     tv.tv_sec = ms / 1000;
     tv.tv_usec = static_cast<suseconds_t>((ms % 1000) * 1000);

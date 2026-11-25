@@ -16,6 +16,7 @@
 #include <sstream>
 
 #include "RedisPool.h"
+#include "ProcessEnvConfig.h"
 
 namespace {
 
@@ -52,7 +53,7 @@ std::string ReadGatewayCnfInstanceId() {
 }
 
 std::string ReadRedisKeyPrefix() {
-    if (const char *env = std::getenv("LUNASERVER_REDIS_PREFIX")) {
+    if (const char *env = RedisPrefixEnvRaw()) {
         if (*env) {
             std::string p = env;
             if (!p.empty() && p.back() != ':')
@@ -105,7 +106,7 @@ bool GatewayIdentity::Resolve(std::string *err) {
     if (!id_.empty())
         return true;
 
-    if (const char *env = std::getenv("LUNASERVER_INSTANCE_ID")) {
+    if (const char *env = InstanceIdEnvRaw()) {
         if (*env)
             id_ = env;
     }

@@ -26,6 +26,7 @@
 #include <linux/tcp.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include "AoiTraceConfig.h"
 
 #ifndef SIOCOUTQNSD
 #define SIOCOUTQNSD 0x894B
@@ -176,24 +177,11 @@ std::atomic<uint32_t> g_trace_seq{0};
 int TraceOn() {
     if (g_trace_on >= 0)
         return g_trace_on;
-    const char *e = std::getenv("LUNASERVER_AOI_TRACE");
-    g_trace_on = (e && e[0] == '1' && e[1] == '\0') ? 1 : 0;
+    g_trace_on = AoiTraceEnabledFromEnv() ? 1 : 0;
     uint32_t cap = kTraceCapDefault;
-    if (const char *c = std::getenv("LUNASERVER_AOI_TRACE_CAP")) {
-        const long v = std::strtol(c, nullptr, 10);
-        if (v >= 16 && v <= static_cast<long>(kTraceCapMax))
-            cap = static_cast<uint32_t>(v);
-    }
-    if (const char *s = std::getenv("LUNASERVER_AOI_TRACE_SAMPLE")) {
-        const long v = std::strtol(s, nullptr, 10);
-        if (v >= 1 && v <= 10000)
-            g_trace_sample = static_cast<int>(v);
-    }
-    if (const char *n = std::getenv("LUNASERVER_AOI_TRACE_MAX_VIEWERS")) {
-        const long v = std::strtol(n, nullptr, 10);
-        if (v > 0 && v <= 10000)
-            g_trace_max_viewers = static_cast<int>(v);
-    }
+    AoiTraceCapFromEnv(16, kTraceCapMax, &cap);
+    AoiTraceSampleFromEnv(&g_trace_sample);
+    AoiTraceMaxViewersFromEnv(&g_trace_max_viewers);
     if (g_trace_on)
         g_trace.resize(cap);
     return g_trace_on;

@@ -13,6 +13,7 @@
 #include <fstream>
 #include <mutex>
 #include <string>
+#include "ProcessEnvConfig.h"
 
 namespace {
 
@@ -30,7 +31,7 @@ std::string Trim(std::string s) {
 }
 
 std::string ConfigPath() {
-    if (const char *e = std::getenv("LUNASERVER_PROFILE_DEFAULTS")) {
+    if (const char *e = ProfileDefaultsEnvRaw()) {
         if (e && *e)
             return e;
     }

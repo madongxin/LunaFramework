@@ -7,11 +7,11 @@
 
 #include "Connection.h"
 #include "ConnectionPool.h"
+#include "FriendEnvConfig.h"
 #include "Logging.h"
 #include <mysql/mysql.h>
 
 #include <chrono>
-#include <cstdlib>
 #include <cstring>
 #include <sstream>
 #include <string>
@@ -35,25 +35,10 @@ int64_t NowUnix() {
             .count());
 }
 
-int EnvInt(const char *k, int def, int lo, int hi) {
-    const char *e = std::getenv(k);
-    if (!e || !*e)
-        return def;
-    char *end = nullptr;
-    const long v = std::strtol(e, &end, 10);
-    if (end == e)
-        return def;
-    if (v < lo)
-        return lo;
-    if (v > hi)
-        return hi;
-    return static_cast<int>(v);
-}
-
-int FriendCap() { return EnvInt("LUNASERVER_FRIEND_MAX_COUNT", 100, 1, 500); }
-int BlockCap() { return EnvInt("LUNASERVER_FRIEND_BLOCK_MAX_COUNT", 100, 1, 500); }
-int PendingCap() { return EnvInt("LUNASERVER_FRIEND_REQUEST_MAX_PENDING", 50, 1, 200); }
-int ExpireDays() { return EnvInt("LUNASERVER_FRIEND_REQUEST_EXPIRE_DAYS", 7, 1, 90); }
+int FriendCap() { return FriendStoreMaxCount(); }
+int BlockCap() { return FriendStoreBlockMaxCount(); }
+int PendingCap() { return FriendRequestMaxPending(); }
+int ExpireDays() { return FriendRequestExpireDays(); }
 
 void Fail(gdb::FriendOpRsp *rsp, const char *code, const char *msg) {
     if (!rsp)

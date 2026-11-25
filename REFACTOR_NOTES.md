@@ -279,6 +279,67 @@
 
 ---
 
+## 阶段 3：配置与开关集中（2026-11-25）
+
+以 `MoveSendConfig.h` 为样板：抽出公共解析到 `EnvConfig.h`，按域归集 `getenv`，每个开关注释名字/默认/作用/是否实验性。**名字与默认值未改。**
+
+### 新增 / 调整的配置头
+
+| 文件 | 范围 |
+|------|------|
+| `runtime/EnvConfig.h` | `EnvBoundedInt` / `MoveEnvInt` / `EnvFlagExact1` / `EnvFlagDefaultOn` / `EnvFlagTruthy` / `EnvRaw` |
+| `runtime/MoveSendConfig.h` | 改为依赖 EnvConfig；补齐开关注释 |
+| `runtime/ProcessEnvConfig.h` | INSTANCE_ID / REDIS_PREFIX / ADVERTISE_HOST / RUN_DIR / SCHEMA / BUILD / TOKEN 等 |
+| `runtime/AoiTraceConfig.h` | AOI_TRACE* |
+| `runtime/SessionTimingConfig.h` | SESSION_GRACE / REPLACE_GRACE / KICK_NOTIFY_GRACE |
+| `runtime/NetIoEnvConfig.h` | SENDBUF_V2 / READ_* / CONNECT_RATE / MAP_LINE_SYNC / EGRESS_BUDGET / FORBID_MYSQL / REDIS_CMD_TIMEOUT 等 |
+| `runtime/LoginAdmissionConfig.h` | LOGIN_*_INFLIGHT |
+| `runtime/FailpointEnvConfig.h` | FAILPOINT_* |
+| `game/GameLogicEnvConfig.h` | SNAPSHOT_AOI / SAFE_POS / CHAT_* / NAME_QUERY_* |
+| `game/FriendEnvConfig.h` | FRIEND_* 上限与 presence / rate |
+| `apps/bootstrap/BootstrapEnvConfig.h` | HTTP_BIND / DRAIN / DISCOVERY_POLL / PLACEMENT_* / ASAN_CRASH |
+| `log/LogEnvConfig.h` | LOG_JSON（不依赖 runtime，避免 log→runtime） |
+
+`FormalMode.h` / `HttpAdminAccess.h` / `BindAddressPolicy.h` 本身已是集中入口，本阶段未改语义；`CommandPolicy::AllowUnsafeDebugCommands` 改为调用 `AllowUnsafeDebugCommandsEnv()`。
+
+### 主要改动调用点
+
+GatewayIdentity / PeriodicTasks / ServerBootstrap / GracefulShutdown / StartRoles / AdminHttpRouter、GameLogic / FriendService / FriendStore / SessionStore、AoiEvidence / GatewayPushServer / TcpConnection / ProtoFraming / ConnectionPool / RedisClient / Logging 等：`getenv` 改为对应 accessor。
+
+### 定义了但从未读取（仅记录，未删除）
+
+| 项 | 说明 |
+|----|------|
+| `FarMoveIntervalMs` / `LUNASERVER_FAR_MOVE_INTERVAL_MS` | MoveSendConfig 有 accessor；全仓库无调用点（外推路径改规则后遗留） |
+| `LUNASERVER_AOI_V2_RECONCILE` / `_SEC` / `_VISIBLE_CAP` | 设计文档预留；代码未实现读取 |
+| `LUNASERVER_EXTRAP_ERROR_M` | 文档旧名；代码实际读 `LUNASERVER_EXTRAP_ERROR_CM` |
+| `LUNASERVER_FRIEND_BLOCK_MAX` | 文档名；代码读 `LUNASERVER_FRIEND_BLOCK_MAX_COUNT` |
+| `LUNASERVER_FRIEND_REQUEST_*` 以外文档别名 | 以 FriendEnvConfig / FriendStore 实际名字为准 |
+
+`ReadPauseHighPercent` / `ReadPauseLowPercent` **有**间接调用（`ReplyQueueHigh` / `ReplyQueueLow`），不算未读。
+
+### 仍直接 `getenv` 的少数点（有意保留）
+
+- `runtime/brpc/GameLogicBrpcServer.cpp`：`LUNASERVER_FORMAL` 仅认 `1`/`true`（比 `FormalModeEnabled` 更窄），未强行合并以免改变行为
+- `runtime/ProtocolHandshake.cpp`：`EnvU32(name, …)` 通用辅助仍 `getenv(name)`
+- `db/GameDbAssetStore.cpp`：failpoint 按参数名动态 `getenv(env)`
+- `client/` / `test/` 工具与 E2E 客户端：未迁
+
+### 编译与测试（对照基线）
+
+- `lunaserver_core` / `gateway`：编译通过
+- `map_runtime_aoi_test` FAIL（与基线同）
+- `aoi_present_slice_test` / `aoi_leave_slot_test` / `aoi_extrapolate_tick_test` / `login_admission_test` / `reconnect_transaction_test` / `gateway_logout_policy_test` / `phase1_gateway_boundary_test` PASS
+
+### 阶段 3 未改及原因
+
+- 未改任何环境变量名或默认值
+- 未删除“定义未读”开关
+- 未修基线失败测试
+- 未改协议 / 指标 / 锁顺序
+
+---
+
 ## 附：去掉 WEBSERVER_ENABLE_* 裁剪（2026-11-25，用户要求可读性）
 
 - 源码删除 `WEBSERVER_ENABLE_{BRPC,REDIS,GAME_PROTOBUF,MYSQL}` 条件编译（当作恒开）；**保留** `WEBSERVER_ENABLE_ROCKSDB`（仍默认 OFF）。

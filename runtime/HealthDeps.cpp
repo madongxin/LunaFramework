@@ -11,13 +11,11 @@
 
 #include <cstdlib>
 #include <cstring>
+#include "NetIoEnvConfig.h"
 
 namespace {
 
-bool EnvForceNotReady() {
-    const char *v = std::getenv("LUNASERVER_FORCE_NOT_READY");
-    return v && (std::strcmp(v, "1") == 0 || std::strcmp(v, "true") == 0);
-}
+bool EnvForceNotReady() { return ForceNotReadyFromEnv(); }
 
 }  // namespace
 

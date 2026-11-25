@@ -20,6 +20,7 @@
 #include <bthread/bthread.h>
 
 #include <cstdlib>
+#include "SessionTimingConfig.h"
 
 namespace {
 
@@ -209,17 +210,8 @@ void GatewayPushServiceImpl::KickConnection(::google::protobuf::RpcController *c
     if (!notify.SerializeToString(&payload) || !gameproto::EncodeFrame(payload, &frame))
         frame.clear();
     double grace = 3.0;
-    if (const char *e = std::getenv("LUNASERVER_SESSION_REPLACE_GRACE_SEC")) {
-        char *end = nullptr;
-        const double sec = std::strtod(e, &end);
-        if (end != e && sec >= 0.0 && sec <= 30.0)
-            grace = sec;
-    } else if (const char *ms_env = std::getenv("LUNASERVER_KICK_NOTIFY_GRACE_MS")) {
-        char *end = nullptr;
-        const unsigned long ms = std::strtoul(ms_env, &end, 10);
-        if (end != ms_env && ms <= 30000)
-            grace = static_cast<double>(ms) / 1000.0;
-    }
+    if (!SessionReplaceGraceSecFromEnv(&grace))
+        KickNotifyGraceMsFromEnv(&grace);
     const bool closed = GatewayConnRegistry::Instance().NotifyAndCloseIfMatch(
         request->player_id(), request->session_id(), request->generation(), frame, grace);
     response->set_ok(true);

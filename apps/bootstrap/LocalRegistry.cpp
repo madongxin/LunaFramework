@@ -9,6 +9,7 @@
 
 #include <mutex>
 #include <vector>
+#include "ProcessEnvConfig.h"
 
 namespace LocalRegistry {
 namespace {
@@ -74,7 +75,7 @@ void RenewAll() {
 
 std::string ResolveInstanceId(const std::string &prefix, int port, const char *fallback) {
     // 正式多开必须设 LUNASERVER_INSTANCE_ID（如 gw-0、gl-1），否则 Push/路由会对不上
-    if (const char *env = std::getenv("LUNASERVER_INSTANCE_ID")) {
+    if (const char *env = InstanceIdEnvRaw()) {
         if (env[0])
             return env;
     }

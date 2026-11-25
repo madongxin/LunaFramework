@@ -5,6 +5,7 @@
  * @brief 发送缓冲 v2：应用层发送队列与写出策略
  */
 
+#include "NetIoEnvConfig.h"
 #include <cstdlib>
 #include <cstdint>
 #include <functional>
@@ -106,12 +107,4 @@ private:
     Callback cb_;
 };
 
-inline bool SendBufV2Enabled() {
-    const char *env = std::getenv("LUNASERVER_SENDBUF_V2");
-    return env && env[0] == '1';
-}
-
-inline bool ReadBackpressureEnabled() {
-    const char *env = std::getenv("LUNASERVER_READ_BACKPRESSURE");
-    return env && env[0] == '1';
-}
+/* SendBufV2Enabled / ReadBackpressureEnabled 定义见 NetIoEnvConfig.h */

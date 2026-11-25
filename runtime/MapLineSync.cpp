@@ -8,6 +8,7 @@
 #include "Logging.h"
 #include "MapCatalog.h"
 #include "MapLineView.h"
+#include "NetIoEnvConfig.h"
 #include "PlacementStore.h"
 #include "SceneKind.h"
 #include "SessionStore.h"
@@ -44,11 +45,9 @@ uint64_t Key(uint32_t realm, uint64_t tpl) {
 }
 
 int MinIntervalMs() {
-    if (const char *env = std::getenv("LUNASERVER_MAP_LINE_SYNC_MS")) {
-        const int v = std::atoi(env);
-        if (v >= 500)
-            return v;
-    }
+    int from_env = 0;
+    if (MapLineSyncMsFromEnv(&from_env))
+        return from_env;
     return kDefaultMinIntervalMs;
 }
 

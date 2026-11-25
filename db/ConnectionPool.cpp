@@ -16,6 +16,7 @@
 #include <cstring>
 #include <functional>
 #include <thread>
+#include "NetIoEnvConfig.h"
 
 namespace {
 
@@ -93,9 +94,7 @@ bool ConnectionPool::loadConfigFile() {
 }
 
 ConnectionPool::ConnectionPool() {
-    if (g_mysql_forbidden.load() ||
-        (std::getenv("LUNASERVER_FORBID_MYSQL") &&
-         std::strcmp(std::getenv("LUNASERVER_FORBID_MYSQL"), "1") == 0)) {
+    if (g_mysql_forbidden.load() || ForbidMysqlFromEnv()) {
         LOG_WARN << "ConnectionPool: MySQL init skipped (formal data boundary)";
         return;
     }

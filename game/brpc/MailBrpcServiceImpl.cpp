@@ -13,11 +13,12 @@
 #include <cstring>
 
 #include "SessionStore.h"
+#include "ProcessEnvConfig.h"
 
 namespace {
 
 bool InternalDeliverTokenOk(const std::string &presented) {
-    const char *expect = std::getenv("LUNASERVER_MAIL_DELIVER_TOKEN");
+    const char *expect = MailDeliverTokenEnvRaw();
     if (!expect || !*expect || presented.empty())
         return false;
     const size_t n = std::strlen(expect);

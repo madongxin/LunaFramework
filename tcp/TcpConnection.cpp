@@ -33,6 +33,7 @@
 #include <sys/sendfile.h>
 #include <sys/uio.h>
 #include <arpa/inet.h>
+#include "NetIoEnvConfig.h"
 
 #ifndef SIOCOUTQNSD
 #define SIOCOUTQNSD 0x894B
@@ -925,10 +926,7 @@ void TcpConnection::Write() { WriteNonBlocking(); }
 void TcpConnection::ReadNonBlocking() {
     if (state_ != ConnectionState::Connected || in_close_ || connfd_ < 0)
         return;
-    const char *cap_env = std::getenv("LUNASERVER_READ_WAKE_BYTES");
-    int wake_cap = (cap_env && *cap_env) ? std::atoi(cap_env) : (256 * 1024);
-    if (wake_cap < 16 * 1024)
-        wake_cap = 16 * 1024;
+    int wake_cap = ReadWakeBytesFromEnv();
     if (wake_cap > 1024 * 1024)
         wake_cap = 1024 * 1024;
     int got = 0;

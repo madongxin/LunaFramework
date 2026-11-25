@@ -4,7 +4,10 @@
  */
 #include "bootstrap/PeriodicTasks.h"
 
+#include "bootstrap/BootstrapEnvConfig.h"
 #include "bootstrap/LocalRegistry.h"
+
+#include "ProcessEnvConfig.h"
 
 #include "EventLoop.h"
 #include "FormalMode.h"
@@ -87,24 +90,21 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
         // 故意不在 Session 安装 MapLineSync：Park/Resume 风暴下会 O(occupants) PushBatch
         // 把 Session CPU 打满（本轮压测 sess ~100%），拖死 MarkDisconnected → ONLINE/分线幽灵。
         // 分线推送只由 GameLogic 侧 MapLineSync 负责。
-        if (const char *pfx = std::getenv("LUNASERVER_REDIS_PREFIX"))
+        if (const char *pfx = RedisPrefixEnvRaw())
             PlacementRecoveryScheduler::Instance().SetKeyPrefix(pfx);
         // 双 Session 时仅 leader 跑 idle/grace/orphan 清扫，避免双倍 Redis 扫描。
         // leader：role=all，或 LUNASERVER_SESSION_SWEEP=1，或 instance_id 缺省/sess-0。
         bool session_sweep_leader = (role == "all");
-        if (const char *force = std::getenv("LUNASERVER_SESSION_SWEEP")) {
-            session_sweep_leader = (force[0] == '1' || force[0] == 'y' || force[0] == 'Y');
+        bool sweep_forced = false;
+        if (SessionSweepForceFromEnv(&sweep_forced)) {
+            session_sweep_leader = sweep_forced;
         } else if (!session_sweep_leader) {
-            const char *iid = std::getenv("LUNASERVER_INSTANCE_ID");
+            const char *iid = InstanceIdEnvRaw();
             session_sweep_leader =
                 (iid == nullptr || iid[0] == '\0' || std::string(iid) == "sess-0");
         }
         if (session_sweep_leader) {
-            const double idle_iv =
-                (std::getenv("LUNASERVER_PLACEMENT_IDLE_IV") != nullptr)
-                    ? std::atof(std::getenv("LUNASERVER_PLACEMENT_IDLE_IV"))
-                    : 5.0;
-            const double iv = idle_iv > 0.5 ? idle_iv : 5.0;
+            const double iv = PlacementIdleIntervalSec();
             loop->RunEvery(iv, []() {
                 static int sweep_tick = 0;
                 ++sweep_tick;
@@ -145,20 +145,14 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
     // Session：Placement 自动恢复（experimental；正式稳定版默认关闭）
     if ((role == "session" || role == "all") &&
         ExperimentalFeatureEnabled("LUNASERVER_EXPERIMENTAL_PLACEMENT_RECOVERY")) {
-        if (const char *env = std::getenv("LUNASERVER_INSTANCE_ID"))
+        if (const char *env = InstanceIdEnvRaw())
             PlacementRecoveryScheduler::Instance().SetInstanceId(env);
-        if (const char *pfx = std::getenv("LUNASERVER_REDIS_PREFIX"))
+        if (const char *pfx = RedisPrefixEnvRaw())
             PlacementRecoveryScheduler::Instance().SetKeyPrefix(pfx);
-        if (const char *sc = std::getenv("LUNASERVER_PLACEMENT_SCAN_COUNT")) {
-            const int n = std::atoi(sc);
-            if (n > 0)
-                PlacementRecoveryScheduler::Instance().SetScanCount(static_cast<size_t>(n));
-        }
-        const double recover_iv =
-            (std::getenv("LUNASERVER_PLACEMENT_RECOVER_IV") != nullptr)
-                ? std::atof(std::getenv("LUNASERVER_PLACEMENT_RECOVER_IV"))
-                : 5.0;
-        const double iv = recover_iv > 0.5 ? recover_iv : 5.0;
+        size_t scan_n = 0;
+        if (PlacementScanCountFromEnv(&scan_n))
+            PlacementRecoveryScheduler::Instance().SetScanCount(scan_n);
+        const double iv = PlacementRecoverIntervalSec();
         loop->RunEvery(iv, []() { PlacementRecoveryScheduler::Instance().Tick(); });
         LOG_INFO << "PlacementRecoveryScheduler (experimental) interval_sec=" << iv;
     }

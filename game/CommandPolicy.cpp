@@ -15,13 +15,7 @@ namespace gameproto {
 
 /** Formal 恒 false；否则看 LUNASERVER_ALLOW_UNSAFE_DEBUG_COMMANDS。 */
 bool AllowUnsafeDebugCommands() {
-    if (FormalModeEnabled())
-        return false;
-    const char *v = std::getenv("LUNASERVER_ALLOW_UNSAFE_DEBUG_COMMANDS");
-    if (!v || !*v)
-        return false;
-    return std::strcmp(v, "1") == 0 || std::strcmp(v, "true") == 0 ||
-           std::strcmp(v, "TRUE") == 0 || std::strcmp(v, "on") == 0;
+    return AllowUnsafeDebugCommandsEnv();
 }
 
 namespace {

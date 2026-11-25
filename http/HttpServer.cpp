@@ -27,6 +27,7 @@
 #include <iostream>
 #include <fstream>
 #include <unistd.h>
+#include "ProcessEnvConfig.h"
 
 /** 未注册业务回调时返回 404 */
 void HttpServer::HttpDefaultCallBack(const HttpRequest &request, HttpResponse *resp) {
@@ -108,7 +109,7 @@ void HttpServer::onRequest(const TcpConnectionPtr &conn, const HttpRequest &requ
         peer = inet_ntoa(peeraddr.sin_addr);
 
     // ----- 收集调用方出示的管理令牌 -----
-    const char *configured_env = std::getenv("LUNASERVER_HTTP_ACCESS_TOKEN");
+    const char *configured_env = HttpAccessTokenEnvRaw();
     const std::string configured = configured_env ? configured_env : "";
     std::string presented = request.GetHeader("X-LunaServer-Token");
     if (presented.empty()) {

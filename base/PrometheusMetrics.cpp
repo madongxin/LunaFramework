@@ -18,6 +18,7 @@
 #include <iomanip>
 #include <sstream>
 #include <sys/resource.h>
+#include "ProcessEnvConfig.h"
 
 namespace {
 
@@ -169,7 +170,7 @@ std::string BuildPrometheusMetricsText() {
     os << PacketTimingPrometheus();
     {
         std::string owner_only;
-        if (const char *id = std::getenv("LUNASERVER_INSTANCE_ID")) {
+        if (const char *id = InstanceIdEnvRaw()) {
             if (std::strncmp(id, "gl-", 3) == 0)
                 owner_only = id;
         }

@@ -8,13 +8,14 @@
 #include <arpa/inet.h>
 #include <cstdlib>
 #include <cstring>
+#include "NetIoEnvConfig.h"
 
 namespace gameproto {
 
 /** 读 LUNASERVER_MAX_FRAME_BYTES，夹在 [1024, kAbsoluteMaxFrameSize]。 */
 uint32_t MaxFrameSize() {
     static const uint32_t kLimit = [] {
-        const char *env = std::getenv("LUNASERVER_MAX_FRAME_BYTES");
+        const char *env = MaxFrameBytesEnvRaw();
         unsigned long n = kMaxFrameSize;
         if (env && *env)
             n = std::strtoul(env, nullptr, 10);

@@ -26,11 +26,12 @@
 #include <signal.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include "ProcessEnvConfig.h"
 
 
 // ----- inventory /proc / 本机 HTTP 探活工具 -----
 std::string InventoryTsvPath() {
-    if (const char *run = std::getenv("LUNASERVER_RUN_DIR")) {
+    if (const char *run = RunDirEnvRaw()) {
         if (*run)
             return std::string(run) + "/inventory.tsv";
     }

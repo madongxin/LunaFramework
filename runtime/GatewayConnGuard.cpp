@@ -20,6 +20,7 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include "NetIoEnvConfig.h"
 
 namespace {
 
@@ -130,12 +131,7 @@ std::string GatewayConnGuard::CheckConnectRate(int fd) {
     }
     ++b.connects;
     // 2s 窗口默认 80：允许容量测试 51 连。压测设 LUNASERVER_CONNECT_RATE_MAX。
-    uint32_t max_connects = 80;
-    if (const char *e = std::getenv("LUNASERVER_CONNECT_RATE_MAX")) {
-        const int v = std::atoi(e);
-        if (v > 0 && v <= 100000)
-            max_connects = static_cast<uint32_t>(v);
-    }
+    uint32_t max_connects = ConnectRateMaxFromEnv(80);
     if (b.connects > max_connects)
         return "ERR_RATE_LIMITED";
     if (g_ips.size() > 4096) {

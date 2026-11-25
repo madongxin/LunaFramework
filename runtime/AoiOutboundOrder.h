@@ -26,7 +26,11 @@ struct AoiOutboundBooks {
     std::unordered_map<uint64_t, int64_t> tomb_until_ms;
 };
 
-/** LEAVE 之后这段时间拒收该实体的 MOVE。收到 ENTER 提前解除。待压测校准。 */
+/**
+ * 名字: LUNASERVER_AOI_MOVE_TOMB_MS
+ * 默认: 5000；作用: LEAVE 后拒收该实体 MOVE 的墓碑窗口；ENTER 提前解除
+ * 实验性: 否（待压测校准）
+ */
 inline int AoiMoveTombstoneMs() { return MoveEnvInt("LUNASERVER_AOI_MOVE_TOMB_MS", 5000, 0, 120000); }
 
 inline bool KeepCoalescedMoveSeq(bool has_kept, uint64_t kept_seq, uint64_t incoming_seq) {

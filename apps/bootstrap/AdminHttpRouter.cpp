@@ -11,9 +11,12 @@
 #include "bootstrap/AdminHttpRouter.h"
 
 #include "bootstrap/AdminHttpUtil.h"
+#include "bootstrap/BootstrapEnvConfig.h"
 #include "bootstrap/BootstrapState.h"
 #include "bootstrap/ClusterMonitor.h"
 #include "bootstrap/GmAdmin.h"
+
+#include "ProcessEnvConfig.h"
 
 #include "AoiEvidence.h"
 #include "FormalMode.h"
@@ -62,8 +65,7 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
             SendHtml(response, "<html><body>login ok <a href=\"/gm\">GM</a></body></html>", head_only);
         } else if (user == "asan" && pass == "asan") {
             // ASan 触发接口默认关闭；需显式 LUNASERVER_ENABLE_ASAN_CRASH=1
-            const char *asan = std::getenv("LUNASERVER_ENABLE_ASAN_CRASH");
-            if (!(asan && std::strcmp(asan, "1") == 0)) {
+            if (!EnableAsanCrashFromEnv()) {
                 SendPlain(response, "asan crash disabled", HttpResponse::HttpStatusCode::k403Forbidden);
                 return;
             }
@@ -333,11 +335,11 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
         return;
     }
     if (url == "/api/gateway") {
-        const char *host = std::getenv("LUNASERVER_ADVERTISE_HOST");
+        const char *host = AdvertiseHostEnvRaw();
         if (!host || !host[0])
             host = "127.0.0.1";
         int port = g_game_port;
-        if (const char *ep = std::getenv("LUNASERVER_PUBLIC_GAME_PORT")) {
+        if (const char *ep = PublicGamePortEnvRaw()) {
             const int parsed = std::atoi(ep);
             if (parsed > 0)
                 port = parsed;

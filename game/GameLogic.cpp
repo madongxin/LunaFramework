@@ -64,20 +64,9 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include "GameLogicEnvConfig.h"
+#include "SessionTimingConfig.h"
 
-static int EnvBoundedInt(const char *k, int def, int lo, int hi) {
-    if (!k)
-        return def;
-    const char *e = std::getenv(k);
-    if (!e || !*e)
-        return def;
-    const int v = std::atoi(e);
-    if (v < lo)
-        return lo;
-    if (v > hi)
-        return hi;
-    return v;
-}
 
 namespace {
 
@@ -493,11 +482,7 @@ void GameLogic::AdvancePresentedMotion() {
 
 void GameLogic::SweepDisconnected() {
     int grace_sec = 45;
-    if (const char *env = std::getenv("LUNASERVER_SESSION_GRACE_SEC")) {
-        const int v = std::atoi(env);
-        if (v >= 1 && v <= 3600)
-            grace_sec = v;
-    }
+    SessionGraceSecFromEnv(&grace_sec);
     AoiPushBatch pushes;
     const size_t n = MapRuntime::Instance().ExpireDisconnected(static_cast<int64_t>(grace_sec) * 1000,
                                                               &pushes);
@@ -943,12 +928,7 @@ bool GameLogic::BuildFullStateSnapshot(uint64_t player_id, uint64_t baseline_ser
         lk.lock();
     }
     // 与 MapRuntime 可见上限 200 对齐。128 会在密集视野里直接 ERR_SNAPSHOT_TOO_LARGE，恢复不了周围的人。
-    uint32_t aoi_max = 200;
-    if (const char *e = std::getenv("LUNASERVER_SNAPSHOT_AOI_MAX")) {
-        const int v = std::atoi(e);
-        if (v > 0 && v <= 4096)
-            aoi_max = static_cast<uint32_t>(v);
-    }
+    uint32_t aoi_max = SnapshotAoiMaxFromEnv(200);
     if (view.ready) {
         if (view.interest.size() > aoi_max) {
             out->set_ok(false);
@@ -1071,16 +1051,8 @@ void GameLogic::MaybePersistLastSafe(uint64_t player_id, const MapEntity &e,
         return;
     int64_t flush_ms = 5000;
     float flush_dist = 4.f;
-    if (const char *v = std::getenv("LUNASERVER_SAFE_POS_FLUSH_MS")) {
-        const int n = std::atoi(v);
-        if (n >= 0 && n <= 120000)
-            flush_ms = n;
-    }
-    if (const char *v = std::getenv("LUNASERVER_SAFE_POS_FLUSH_DIST")) {
-        const float d = std::strtof(v, nullptr);
-        if (d > 0.f && d < 1000.f)
-            flush_dist = d;
-    }
+    SafePosFlushMsFromEnv(&flush_ms);
+    SafePosFlushDistFromEnv(&flush_dist);
     LastSafeMem mem;
     {
         std::lock_guard<std::mutex> lk(mu_);
@@ -2660,16 +2632,16 @@ bool GameLogic::HandleChatSend(const game::ChatSendReq &req, game::GameResponse 
         }
         hide_whisper = gate == FriendWhisperGate::Hide;
     }
-    const size_t max_cp = static_cast<size_t>(EnvBoundedInt("LUNASERVER_CHAT_MAX_CP", 200, 8, 2000));
+    const size_t max_cp = static_cast<size_t>(ChatMaxCodepoints());
     const size_t max_bytes =
-        static_cast<size_t>(EnvBoundedInt("LUNASERVER_CHAT_MAX_BYTES", 800, 16, 4096));
+        static_cast<size_t>(ChatMaxBytes());
     std::string tec;
     if (!social::ValidWorldChatText(req.text(), max_cp, max_bytes, &tec))
         return fail(tec.empty() ? "ERR_TEXT_LENGTH" : tec.c_str(), "invalid chat text");
     if (!SessionStore::Instance().Available())
         return fail("ERR_DEPENDENCY_UNAVAILABLE", "chat requires redis");
-    const int limit = EnvBoundedInt("LUNASERVER_CHAT_PER_PLAYER", 5, 1, 60);
-    const int win = EnvBoundedInt("LUNASERVER_CHAT_WINDOW_SEC", 2, 1, 60);
+    const int limit = ChatPerPlayer();
+    const int win = ChatWindowSec();
     if (!SessionStore::Instance().ConsumeChatQuota(req.player_id(), limit, win))
         return fail("ERR_RATE_LIMITED", "chat rate limited");
     const uint64_t mid = SessionStore::Instance().NextWorldChatMessageId();
@@ -2827,8 +2799,8 @@ bool GameLogic::HandleGetPlayerBrief(const game::GetPlayerBriefReq &req, game::G
         std::string nec;
         if (!social::NormalizePlayerName(req.player_name(), &name, &nec))
             return fail(nec.empty() ? "ERR_TEXT_LENGTH" : nec.c_str(), "invalid player_name");
-        const int limit = EnvBoundedInt("LUNASERVER_NAME_QUERY_PER_PLAYER", 8, 1, 60);
-        const int win = EnvBoundedInt("LUNASERVER_NAME_QUERY_WINDOW_SEC", 10, 1, 120);
+        const int limit = NameQueryPerPlayer();
+        const int win = NameQueryWindowSec();
         if (!SessionStore::Instance().Available() ||
             !SessionStore::Instance().ConsumeNameQueryQuota(querier, limit, win))
             return fail("ERR_RATE_LIMITED", "name query rate limited");

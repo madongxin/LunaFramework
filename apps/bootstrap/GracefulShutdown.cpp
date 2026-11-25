@@ -3,6 +3,7 @@
  */
 #include "bootstrap/GracefulShutdown.h"
 
+#include "bootstrap/BootstrapEnvConfig.h"
 #include "bootstrap/GameTcpStart.h"
 #include "bootstrap/LocalRegistry.h"
 
@@ -39,10 +40,8 @@ void BootstrapGracefulShutdown(const std::string &role, GameTcpGateway *&game_tc
         int drain_sec = 2;
         if (drain_sec_override >= 0) {
             drain_sec = drain_sec_override > 60 ? 60 : drain_sec_override;
-        } else if (const char *e = std::getenv("LUNASERVER_DRAIN_SEC")) {
-            const int v = std::atoi(e);
-            if (v >= 0 && v <= 60)
-                drain_sec = v;
+        } else {
+            DrainSecFromEnv(&drain_sec);
         }
         if (drain_sec > 0) {
             LOG_INFO << "drain wait_sec=" << drain_sec << " (reject new login/enter_map)";

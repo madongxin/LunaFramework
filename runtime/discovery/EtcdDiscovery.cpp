@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <sstream>
+#include "NetIoEnvConfig.h"
 
 namespace {
 
@@ -63,10 +64,7 @@ bool DoRawHttp(const std::string &host, int port, const std::string &method,
            (out.find("200") != std::string::npos || out.find("201") != std::string::npos);
 }
 
-bool LegacyEtcdV2Enabled() {
-    const char *en = std::getenv("LUNASERVER_ENABLE_ETCD_V2");
-    return en && std::strcmp(en, "1") == 0;
-}
+bool LegacyEtcdV2Enabled() { return EtcdV2EnabledFromEnv(); }
 
 }  // namespace
 
