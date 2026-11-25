@@ -230,6 +230,55 @@
 
 ---
 
+## 阶段 2：长函数提取（2026-11-25）
+
+零行为：只拆私有/文件内步骤函数，不改锁范围、调用顺序、错误码、协议与配置默认值。
+
+### 原函数 → 新函数
+
+#### `MapRuntime::Move` / `AllowMoveAoi`（commit `1d52416`）
+
+| 原 | 新 |
+|----|----|
+| `MapRuntime::AllowMoveAoi` | `AllowMoveAoiByExtrapolation`、`AllowMoveAoiByInterval` |
+| `MapRuntime::Move` | `ResolveMoveDestination`、`ApplyAcceptedMovePose`、`EvaluateMembershipStable`、`PublishMoveAoiEvents`（经 `MoveWork`） |
+
+入口行数：Move ~235 → ~66；AllowMoveAoi → ~16（调度）。
+
+#### `OrchestrateGatewayLogin` / `Reconnect` / `Logout`（commit `221bfb8`）
+
+| 原 | 新 |
+|----|----|
+| `OrchestrateGatewayLogin` | `FailLoginRsp`、`BuildAuthLoginRequest`、`BuildAcquireSessionRequest`、`FillRestorePreviousRequest`、`RollbackAcquiredSession`、`BuildLoginBindRequest`、`NotifyLoginSessionReplaced`、`ApplyLoginRouteOut`、`FillLoginSuccessBody` |
+| `OrchestrateGatewayReconnect` | `FailReconnectRsp`、`BuildPrepareReconnectRequest`、`AbortReconnectCandidate`、`BuildReconnectBindRequest`、`ApplyReconnectRouteOut`、`FillReconnectSuccessBody`、`CollectReconnectReplay`、`EnqueueReconnectReplayPayloads`、`ExportAndEnqueueFullSnapshot` |
+| `OrchestrateGatewayLogout` | `LogoutUnbindLogic`、`LogoutSession` |
+
+入口行数：Login ~216 → ~90；Reconnect ~316 → ~111；Logout ~126 → ~72。
+
+#### `GameMeshClient.LoginAsync` / `ReconnectAsync`（luna-main，无 git）
+
+| 原 | 新 |
+|----|----|
+| `LoginAsync(string)` | `CanSkipLoginAsAlreadyAuthenticated`、`SkipLoginBecauseAlreadyAuthenticatedAsync`、`BuildLoginRequest`、`ApplyAcceptedLoginAsync` |
+| `ReconnectAsync` | `BeginReconnectAttemptOrGiveUp`、`ArmReconnectBackoffAndStatus`、`BuildReconnectRequest`、`TryHandleReconnectFailure`、`ApplyStayOnMapAfterReconnectAsync`、`FinishReconnectSuccess` |
+
+入口行数：LoginAsync ~114 → ~55；ReconnectAsync ~140 → ~47。EditMode：**仍 NOT RUN**（无 Unity）。
+
+### 编译与测试（对照基线）
+
+- `lunaserver_core` / `gateway`：编译通过
+- `map_runtime_aoi_test` FAIL（与基线同）；`aoi_present_slice_test` / `aoi_leave_slot_test` / `aoi_extrapolate_tick_test` PASS
+- `login_admission_test` / `reconnect_transaction_test` / `gateway_logout_policy_test` / `phase1_gateway_boundary_test` PASS
+
+### 阶段 2 未改及原因
+
+- 未改协议 / 环境变量 / 指标 / 锁顺序 / 配置默认
+- 未修基线失败用例
+- 未提取其它超长函数（EnterMap / OnMessage / AdvancePresented 等）；本阶段聚焦笔记中的重点函数
+- 客户端无 Unity，未跑 EditMode
+
+---
+
 ## 附：去掉 WEBSERVER_ENABLE_* 裁剪（2026-11-25，用户要求可读性）
 
 - 源码删除 `WEBSERVER_ENABLE_{BRPC,REDIS,GAME_PROTOBUF,MYSQL}` 条件编译（当作恒开）；**保留** `WEBSERVER_ENABLE_ROCKSDB`（仍默认 OFF）。
