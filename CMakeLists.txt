@@ -97,6 +97,14 @@ aux_source_directory(http SRC_LIST3)
 aux_source_directory(timer SRC_LIST4)
 aux_source_directory(log SRC_LIST5)
 
+set(MAP_RUNTIME_SRCS
+  runtime/MapRuntime.cpp
+  runtime/MapRuntimeInternal.cpp
+  runtime/MapRuntimePresent.cpp
+  runtime/MapRuntimeMove.cpp
+  runtime/MapRuntimeEnterLeave.cpp
+  runtime/MapRuntimeAoiPending.cpp)
+
 set(SRC_GAME "")
 if(ENABLE_GAME_PROTOBUF)
   find_package(Protobuf REQUIRED)
@@ -134,7 +142,7 @@ if(ENABLE_GAME_PROTOBUF)
     runtime/MessageRoute.cpp
     runtime/MapStaticData.cpp
     runtime/MapCatalog.cpp
-    runtime/MapRuntime.cpp)
+    ${MAP_RUNTIME_SRCS})
   if(ENABLE_MYSQL)
     list(APPEND SRC_GAME
       game/MailTypes.cpp
@@ -518,7 +526,7 @@ target_link_libraries(map_static_data_test
 
 add_executable(map_runtime_aoi_test
   test/map_runtime_aoi_test.cpp
-  runtime/MapRuntime.cpp
+  ${MAP_RUNTIME_SRCS}
   runtime/OpsMetrics.cpp
   runtime/MapStaticData.cpp
   runtime/MapCatalog.cpp
@@ -535,7 +543,7 @@ target_link_libraries(map_runtime_aoi_test
 
 add_executable(aoi_present_slice_test
   test/aoi_present_slice_test.cpp
-  runtime/MapRuntime.cpp
+  ${MAP_RUNTIME_SRCS}
   runtime/OpsMetrics.cpp
   runtime/MapStaticData.cpp
   runtime/MapCatalog.cpp
@@ -552,7 +560,7 @@ target_link_libraries(aoi_present_slice_test
 
 add_executable(aoi_fanout_v2_test
   test/aoi_fanout_v2_test.cpp
-  runtime/MapRuntime.cpp
+  ${MAP_RUNTIME_SRCS}
   runtime/OpsMetrics.cpp
   runtime/MapStaticData.cpp
   runtime/MapCatalog.cpp
@@ -569,7 +577,7 @@ target_link_libraries(aoi_fanout_v2_test
 
 add_executable(aoi_client_model_test
   test/aoi_client_model_test.cpp
-  runtime/MapRuntime.cpp
+  ${MAP_RUNTIME_SRCS}
   runtime/OpsMetrics.cpp
   runtime/MapStaticData.cpp
   runtime/MapCatalog.cpp
@@ -603,7 +611,7 @@ target_link_libraries(aoi_leave_slot_test
 
 add_executable(aoi_subscription_invariant_test
   test/aoi_subscription_invariant_test.cpp
-  runtime/MapRuntime.cpp
+  ${MAP_RUNTIME_SRCS}
   runtime/OpsMetrics.cpp
   runtime/MapStaticData.cpp
   runtime/MapCatalog.cpp
@@ -620,7 +628,7 @@ target_link_libraries(aoi_subscription_invariant_test
 
 add_executable(aoi_interest_bench
   test/aoi_interest_bench.cpp
-  runtime/MapRuntime.cpp
+  ${MAP_RUNTIME_SRCS}
   runtime/OpsMetrics.cpp
   runtime/MapStaticData.cpp
   runtime/MapCatalog.cpp
@@ -643,7 +651,7 @@ target_link_libraries(login_admission_test ${CMAKE_THREAD_LIBS_INIT})
 
 add_executable(aoi200_subscription_test
   test/aoi200_subscription_test.cpp
-  runtime/MapRuntime.cpp
+  ${MAP_RUNTIME_SRCS}
   runtime/OpsMetrics.cpp
   runtime/MapStaticData.cpp
   runtime/MapCatalog.cpp
@@ -684,7 +692,7 @@ if(ENABLE_GAME_PROTOBUF)
     runtime/MapPlacement.cpp
     runtime/MapStaticData.cpp
     runtime/MapCatalog.cpp
-    runtime/MapRuntime.cpp
+    ${MAP_RUNTIME_SRCS}
     runtime/discovery/IServiceRegistry.cpp
     runtime/discovery/EtcdDiscovery.cpp
     base/FileHash.cpp
@@ -716,7 +724,7 @@ if(ENABLE_GAME_PROTOBUF)
     runtime/MapPlacement.cpp
     runtime/MapStaticData.cpp
     runtime/MapCatalog.cpp
-    runtime/MapRuntime.cpp
+    ${MAP_RUNTIME_SRCS}
     runtime/discovery/IServiceRegistry.cpp
     runtime/discovery/EtcdDiscovery.cpp
     base/FileHash.cpp
@@ -767,7 +775,7 @@ if(ENABLE_GAME_PROTOBUF)
     runtime/MapPlacement.cpp
     runtime/MapStaticData.cpp
     runtime/MapCatalog.cpp
-    runtime/MapRuntime.cpp
+    ${MAP_RUNTIME_SRCS}
     runtime/PlayerSerialQueue.cpp
     runtime/discovery/IServiceRegistry.cpp
     runtime/discovery/EtcdDiscovery.cpp
@@ -878,7 +886,7 @@ if(ENABLE_GAME_PROTOBUF)
     runtime/MapPlacement.cpp
     runtime/MapStaticData.cpp
     runtime/MapCatalog.cpp
-    runtime/MapRuntime.cpp
+    ${MAP_RUNTIME_SRCS}
     runtime/OpsMetrics.cpp
     runtime/discovery/IServiceRegistry.cpp
     runtime/discovery/EtcdDiscovery.cpp
@@ -910,7 +918,7 @@ if(ENABLE_GAME_PROTOBUF)
     runtime/MapPlacement.cpp
     runtime/MapStaticData.cpp
     runtime/MapCatalog.cpp
-    runtime/MapRuntime.cpp
+    ${MAP_RUNTIME_SRCS}
     runtime/discovery/IServiceRegistry.cpp
     runtime/discovery/EtcdDiscovery.cpp
     base/FileHash.cpp
@@ -1626,7 +1634,7 @@ if(ENABLE_MYSQL AND ENABLE_GAME_PROTOBUF)
     runtime/MapInstanceRegistry.cpp
     runtime/MapStaticData.cpp
     runtime/MapCatalog.cpp
-    runtime/MapRuntime.cpp
+    ${MAP_RUNTIME_SRCS}
     runtime/ForwardMetaContext.cpp
     runtime/MessageRoute.cpp
     ${SRC_LIST1}
@@ -1881,7 +1889,7 @@ target_link_libraries(stalled_conn_test ${CMAKE_THREAD_LIBS_INIT})
 
 add_executable(leave_pending_audit_test
   test/leave_pending_audit_test.cpp
-  runtime/MapRuntime.cpp
+  ${MAP_RUNTIME_SRCS}
   runtime/AoiEvidence.cpp
   runtime/OpsMetrics.cpp
   runtime/MapStaticData.cpp
