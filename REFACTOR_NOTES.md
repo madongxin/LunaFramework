@@ -1249,3 +1249,70 @@ Dockerfile 和 compose 只对比，不合并：
 clang-tidy 7.0.1 对范围内 170 个 `.cpp` 跑了一遍。原始告警 46 条，按文件和行去重后 9 处：`performance-unnecessary-value-param` 8 处，`bugprone-use-after-move` 1 处（`MapRuntimePresent.cpp:227` 的 `batch`）。另外 4 个翻译单元解析时报了编译错误，没有算进这 9 处。这一轮不改这些告警。
 
 编译通过且测试结果与基线一致。
+
+## 整库收尾：阶段 D ctest
+
+提交 `b49e7fd`。根 `CMakeLists.txt` 原来就有 `enable_testing()`，`lunaserver_add_test` 只 `add_executable`，`add_test` 在根列表里对名字以 `_test` 结尾的可执行文件注册。`ctest -N` 列出 96 个。`scripts/test_unit.sh` 直接跑 50 个二进制，另外还做协议导出的 hash 对比、manifest 字段检查和 `check_luna_protocol_contract.sh`。这三步没有放进 ctest。多出来的 ctest 项是脚本没点名的 `*_test`。
+
+标签：`unit` 67 个（含五个 `known_failure`），`integration` 29 个，`aoi` 12 个（同时带 `unit`），`known_failure` 5 个。`redis_pool_acquire_test` 用假客户端，不连 Redis，留在 `unit`。`reactor_integration_test` 是进程内 socketpair，不连外部服务，也留在 `unit`，名字像集成测试，待确认。`leave_pending_audit_test` 只标了 `unit` 和 `known_failure`，没有标 `aoi`，待确认。`formal_mysql_boundary_test` 只检查禁止建池，不连 MySQL，留在 `unit`。
+
+`protocol_compat_test` 由 `cmake/run_protocol_compat_ctest.sh` 先导出 descriptor，再把已发布的 `game.desc` 和这份导出传给二进制。`ctest -LE known_failure` 里它 Passed。`test_unit.sh` 没改。
+
+直接跑二进制：十个常规用例退出码 0，五个已知失败退出码 1，FAIL/OK/PASS 行与基线一致。`test_unit.sh` 退出码 1。`ctest -L known_failure` 五个都失败，日志里的 FAIL 行都能在基线里找到；ctest 自己的退出码是 8（5 个失败），不是单个二进制的 1。
+
+`ctest -LE known_failure` 退出码 8，91 个里 8 个没过，不是全绿：
+
+| 用例 | ctest 结果 |
+|------|------------|
+| `aoi_client_model_test` | Failed，`FAIL aoi_client_model_test unified seed=7` |
+| `world_snapshot_test` | 打印了 `OK world_snapshot_test` 之后 `terminate called without an active exception` |
+| `gateway_disconnect_async_test`、`gateway_conn_race_test`、`aoi_move_rotate_test`、`aoi_park_rotation_test`、`reactor_integration_test` | Not Run，没有可执行文件（和基线链接失败同一批） |
+| `mail_claim_integration_test` | Failed，两处断言 `db_after == 1` / `CountMailAssetRows(mail2) == 1` |
+
+`player_transfer_test`、`service_health_test`、`detach_join_test` 这次链接仍然失败，但 `build/test/` 里留着旧二进制，ctest 跑了旧文件并显示 Passed。不能把这当成这次链接成功。
+
+五个目标编译通过。测试目标失败名单与基线相同。没有改 `.github/workflows`。
+
+CI 若要改用 ctest，建议是：单元用 `ctest -L unit -LE known_failure`，集成在 Redis 和 MySQL 就绪后用 `ctest -L integration`。不要删 `known_failure`。链接失败、没有二进制的目标会让 `ctest -LE known_failure` 非零，要先决定是修链接还是在 CI 里单独排除，那一步本轮不做。现有 `test.sh` / `test_unit.sh` 可以继续用。
+
+编译通过且测试结果与基线一致。`ctest -LE known_failure` 不是全绿，失败名单如上。
+
+## 整库收尾整理
+
+| 阶段 | 提交 | 结果 |
+|------|------|------|
+| 0 基线 | `4616e4a` | 五个目标通过。`test_unit.sh` 退出码 1。十个常规用例通过，五个已知失败退出码 1 |
+| A 移动 | `fc579f9` | 12 个提示词到 `docs/archive/`，12 个导出目录到 `docs/data/` |
+| A 说明 | `d5aa0dc` | 索引和链接检查 |
+| B 索引 | `6f62673` | 只新增 `scripts/README.md` |
+| B 说明 | `12829e6` | 引用清单、Docker/compose 差异 |
+| C 配置 | `7350646`、`bf57b87` | `.clang-format` |
+| C 格式化 | `5264f6d` | 纯格式化，无语义变更 |
+| C blame | `0242f08` | `.git-blame-ignore-revs` |
+| C tidy | `4bcab37` | 只提交配置 |
+| C 说明 | `238ce69` | 指标和告警数量 |
+| D ctest | `b49e7fd` | 标签和 `docs/testing.md` |
+
+`docs/` 整理前 12M、顶层文件 62 个。整理后顶层文件 51 个（12 个提示词移进 `docs/archive/`，新增 `docs/testing.md`）。体积变成 14M，多出来的是 `docs/refactor_logs/final2_*`。`scripts/` 从 90 个文件到 91 个，多了 `scripts/README.md`。超过 140 列的行从 36 行降到 31 行，剩下的是没拆开的长字符串。
+
+ctest：96 个用例。`unit` 67，`aoi` 12，`integration` 29，`known_failure` 5。说明在 `docs/testing.md`。
+
+待确认，本轮没改：
+
+- 全局单例的依赖图和线程安全。提示里写约 62 个 `Instance()`、约 1373 次调用。这次用 `::Instance(` 搜索到大约 2404 处、分布在 179 个文件，定义形态 `&Instance()` 至少出现在 129 个文件。口径和提示不一致，没有画依赖图。
+- 提示里的 117 个没有 namespace 的头文件。本轮没有重数，也没有改。
+- 统一错误类型（bool + err 字符串和 `LOG_ERROR` 混用）。
+- `Dockerfile` 与 `deploy/Dockerfile.runtime`、`compose.yml` 与 `deploy/compose.*.yml` 的差异写在阶段 B，没有合并。
+- `scripts/aoi_reconcile.py` 被 `docs/perf_audit/stalled_conn_investigation.md` 引用。
+- 演示残留 `files/a.txt`～`d.txt`、`static/mhw.html`、`rocksdb/Demo*`、`data/`、`tools/` 没删，引用写在阶段 B。
+- `leave_pending_audit_test` 要不要标 `aoi`。
+- `reactor_integration_test` 要不要改标 `integration`。它不连外部服务，但当前也链接失败。
+- `redis_pool_acquire_test` 用假客户端，标了 `unit`。
+- `test_unit.sh` 里的两次导出 hash 和 manifest 检查没有搬进 ctest。
+- clang-tidy 的 9 处告警，以及 4 个没解析完的翻译单元。
+
+没有做，也没有验证：没有压测，没有集群级端到端，没有编 Release，没有改 CI，没有修五个已知失败用例，没有做单例、命名空间或错误类型的结构性重构。
+
+阶段 D 的 `git diff` 只有 `CMakeLists.txt`、`cmake/run_protocol_compat_ctest.sh`、`docs/README.md`、`docs/testing.md`。格式化那一次之外，没有 `.cpp` / `.h` 的 token 改动。
+
+编译通过且测试结果与基线一致。
