@@ -1,0 +1,435 @@
+commit 4616e4a376c5544341a0ea21bae97e8fb822cce7
+== toolchain ==
+  compiler : g++
+g++ (GCC) 11.2.1 20220127 (Red Hat 11.2.1-9)
+  build    : Debug
+  cxx std  : C++17 (CMAKE_CXX_STANDARD=17)
+  dir      : /root/project/projects/LunaFramework/build-verify
+  brpc     : ON
+  asan     : OFF
+  ubsan    : OFF
+  tsan     : OFF
+  jobs     : 1 (env; budget 1024MB/job)
+== configure: type=Debug dir=/root/project/projects/LunaFramework/build-verify ==
+-- The C compiler identification is GNU 11.2.1
+-- The CXX compiler identification is GNU 11.2.1
+-- Check for working C compiler: /opt/rh/devtoolset-11/root/usr/bin/cc
+-- Check for working C compiler: /opt/rh/devtoolset-11/root/usr/bin/cc - works
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Check for working CXX compiler: /opt/rh/devtoolset-11/root/usr/bin/c++
+-- Check for working CXX compiler: /opt/rh/devtoolset-11/root/usr/bin/c++ - works
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- protocol schema_sha256=3176fb13276868fa26225776353cdc9035837a79cac0a2db6edb140b77ebd2c8
+-- git sha=4616e4a376c5544341a0ea21bae97e8fb822cce7
+-- C++ standard: 17 (required=ON)
+-- Looking for pthread.h
+-- Looking for pthread.h - found
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Failed
+-- Looking for pthread_create in pthreads
+-- Looking for pthread_create in pthreads - not found
+-- Looking for pthread_create in pthread
+-- Looking for pthread_create in pthread - found
+-- Found Threads: TRUE  
+-- Found PkgConfig: /usr/bin/pkg-config (found version "0.27.1") 
+-- Checking for module 'jsoncpp'
+--   Found jsoncpp, version 0.10.5
+-- OpenSSL crypto: include=/usr/include lib=/usr/lib64/libcrypto.so
+-- Found Protobuf: /usr/local/lib/libprotobuf.a;-lpthread (found version "3.12.4") 
+-- Game protobuf: /usr/local/lib/libprotobuf.a;-lpthread
+-- Redis: include=/usr/include lib=/usr/lib64/libhiredis.so
+-- MySQL pool: include=/usr/include lib=/usr/lib64/mysql/libmysqlclient.so
+-- brpc: include=/root/.local/lunaserver-deps/include lib=/root/.local/lunaserver-deps/lib64/libbrpc.a
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /root/project/projects/LunaFramework/build-verify
+== build: jobs=1 target=gateway ==
+Scanning dependencies of target lunaserver_core
+[  0%] Building CXX object CMakeFiles/lunaserver_core.dir/base/CurrentThread.cpp.o
+[  0%] Building CXX object CMakeFiles/lunaserver_core.dir/base/EventLoopMetrics.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/base/FileHash.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/base/LogicMetrics.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/base/PacketTiming.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/base/ProcSelfStats.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/base/ProcessMetricsSnapshot.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/base/PrometheusClient.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/base/PrometheusMetrics.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/base/ResourceWatchdog.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/Acceptor.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/Buffer.cpp.o
+[ 12%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/Channel.cpp.o
+[ 12%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/Epoller.cpp.o
+[ 12%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/EventLoop.cpp.o
+[ 12%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/EventLoopThread.cpp.o
+[ 12%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/EventLoopThreadPool.cpp.o
+[ 12%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/TcpConnection.cpp.o
+[ 12%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/TcpServer.cpp.o
+[ 12%] Building CXX object CMakeFiles/lunaserver_core.dir/http/HttpContext.cpp.o
+[ 12%] Building CXX object CMakeFiles/lunaserver_core.dir/http/HttpRequest.cpp.o
+[ 12%] Building CXX object CMakeFiles/lunaserver_core.dir/http/HttpResponse.cpp.o
+[ 12%] Building CXX object CMakeFiles/lunaserver_core.dir/http/HttpServer.cpp.o
+[ 18%] Building CXX object CMakeFiles/lunaserver_core.dir/timer/Timer.cpp.o
+[ 18%] Building CXX object CMakeFiles/lunaserver_core.dir/timer/TimerQueue.cpp.o
+[ 18%] Building CXX object CMakeFiles/lunaserver_core.dir/log/AsyncLogging.cpp.o
+[ 18%] Building CXX object CMakeFiles/lunaserver_core.dir/log/LogFile.cpp.o
+[ 18%] Building CXX object CMakeFiles/lunaserver_core.dir/log/LogStream.cpp.o
+[ 18%] Building CXX object CMakeFiles/lunaserver_core.dir/log/Logging.cpp.o
+[ 18%] Building CXX object CMakeFiles/lunaserver_core.dir/db/Connection.cpp.o
+[ 18%] Building CXX object CMakeFiles/lunaserver_core.dir/db/ConnectionPool.cpp.o
+[ 18%] Building CXX object CMakeFiles/lunaserver_core.dir/db/MetricsDbWriter.cpp.o
+[ 18%] Building CXX object CMakeFiles/lunaserver_core.dir/db/PlayerItemStore.cpp.o
+[ 18%] Building CXX object CMakeFiles/lunaserver_core.dir/db/PlayerItemPersistQueue.cpp.o
+[ 25%] Building CXX object CMakeFiles/lunaserver_core.dir/db/GameDbRepository.cpp.o
+[ 25%] Building CXX object CMakeFiles/lunaserver_core.dir/db/GameDbOutbox.cpp.o
+[ 25%] Building CXX object CMakeFiles/lunaserver_core.dir/db/AsyncMysqlGameDbRepository.cpp.o
+[ 25%] Building CXX object CMakeFiles/lunaserver_core.dir/db/PlayerAccountStore.cpp.o
+[ 25%] Building CXX object CMakeFiles/lunaserver_core.dir/db/PlayerProfileStore.cpp.o
+[ 25%] Building CXX object CMakeFiles/lunaserver_core.dir/db/PlayerProfileDefaults.cpp.o
+[ 25%] Building CXX object CMakeFiles/lunaserver_core.dir/db/LastSafePositionStore.cpp.o
+[ 25%] Building CXX object CMakeFiles/lunaserver_core.dir/db/FriendStore.cpp.o
+[ 25%] Building CXX object CMakeFiles/lunaserver_core.dir/db/GameDbAssetStore.cpp.o
+[ 25%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/discovery/NatsThinClient.cpp.o
+[ 25%] Building CXX object CMakeFiles/lunaserver_core.dir/game/game.pb.cc.o
+[ 31%] Building CXX object CMakeFiles/lunaserver_core.dir/game/ProtoFraming.cpp.o
+[ 31%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameLogic.cpp.o
+In file included from /root/project/luna-pre-4616e4a/game/GameLogic.cpp:41:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 31%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameLogicInternal.cpp.o
+In file included from /root/project/luna-pre-4616e4a/game/GameLogicInternal.cpp:47:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 31%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameLogicAuth.cpp.o
+In file included from /root/project/luna-pre-4616e4a/game/GameLogicAuth.cpp:46:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 31%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameLogicAssets.cpp.o
+In file included from /root/project/luna-pre-4616e4a/game/GameLogicAssets.cpp:46:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 31%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameLogicMap.cpp.o
+In file included from /root/project/luna-pre-4616e4a/game/GameLogicMap.cpp:46:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 31%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameLogicSocial.cpp.o
+In file included from /root/project/luna-pre-4616e4a/game/GameLogicSocial.cpp:46:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 31%] Building CXX object CMakeFiles/lunaserver_core.dir/game/FriendService.cpp.o
+[ 31%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameService.cpp.o
+[ 31%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameTcpGateway.cpp.o
+[ 31%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameTcpGatewayInternal.cpp.o
+[ 37%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameTcpGatewayOnMessage.cpp.o
+[ 37%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GatewayConnRegistry.cpp.o
+[ 37%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GatewayAuthPolicy.cpp.o
+[ 37%] Building CXX object CMakeFiles/lunaserver_core.dir/game/CommandPolicy.cpp.o
+[ 37%] Building CXX object CMakeFiles/lunaserver_core.dir/game/CommandSpec.cpp.o
+[ 37%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/PlayerSerialQueue.cpp.o
+[ 37%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/GatewayDisconnectAsync.cpp.o
+[ 37%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/InProcessTransport.cpp.o
+[ 37%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/TcpReplySink.cpp.o
+[ 37%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/ReplyStage.cpp.o
+[ 37%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/ControlResponseOutbox.cpp.o
+[ 43%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/PublicError.cpp.o
+[ 43%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/ProtocolHandshake.cpp.o
+[ 43%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/GatewayConnGuard.cpp.o
+[ 43%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/LoginAdmission.cpp.o
+[ 43%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/GameRequestPlayerId.cpp.o
+[ 43%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/GameRequestTransport.cpp.o
+[ 43%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MapPlacement.cpp.o
+[ 43%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MapInstanceRegistry.cpp.o
+[ 43%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MapLeaseKeeper.cpp.o
+[ 43%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/PlacementRecoveryScheduler.cpp.o
+[ 43%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/ForwardMetaContext.cpp.o
+[ 50%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MessageRoute.cpp.o
+[ 50%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MapStaticData.cpp.o
+[ 50%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MapCatalog.cpp.o
+[ 50%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MapRuntime.cpp.o
+[ 50%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MapRuntimeInternal.cpp.o
+[ 50%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MapRuntimePresent.cpp.o
+[ 50%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MapRuntimeMove.cpp.o
+[ 50%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MapRuntimeEnterLeave.cpp.o
+[ 50%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MapRuntimeAoiPending.cpp.o
+[ 50%] Building CXX object CMakeFiles/lunaserver_core.dir/game/MailTypes.cpp.o
+[ 50%] Building CXX object CMakeFiles/lunaserver_core.dir/game/MailConfig.cpp.o
+[ 56%] Building CXX object CMakeFiles/lunaserver_core.dir/game/MailStore.cpp.o
+[ 56%] Building CXX object CMakeFiles/lunaserver_core.dir/game/MailService.cpp.o
+In file included from /root/project/luna-pre-4616e4a/game/MailService.cpp:6:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 56%] Building CXX object CMakeFiles/lunaserver_core.dir/game/MailServiceInternal.cpp.o
+In file included from /root/project/luna-pre-4616e4a/game/MailServiceInternal.cpp:10:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 56%] Building CXX object CMakeFiles/lunaserver_core.dir/game/MailServiceQuery.cpp.o
+In file included from /root/project/luna-pre-4616e4a/game/MailServiceQuery.cpp:11:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 56%] Building CXX object CMakeFiles/lunaserver_core.dir/game/MailServiceClaim.cpp.o
+In file included from /root/project/luna-pre-4616e4a/game/MailServiceClaim.cpp:11:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 56%] Building CXX object CMakeFiles/lunaserver_core.dir/game/MailServiceSend.cpp.o
+In file included from /root/project/luna-pre-4616e4a/game/MailServiceSend.cpp:11:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 56%] Building CXX object CMakeFiles/lunaserver_core.dir/game/MailExpireScanner.cpp.o
+In file included from /root/project/luna-pre-4616e4a/game/MailExpireScanner.cpp:11:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 56%] Building CXX object CMakeFiles/lunaserver_core.dir/redis/RedisClient.cpp.o
+[ 56%] Building CXX object CMakeFiles/lunaserver_core.dir/redis/RedisPool.cpp.o
+[ 56%] Building CXX object CMakeFiles/lunaserver_core.dir/game/SessionStore.cpp.o
+[ 56%] Building CXX object CMakeFiles/lunaserver_core.dir/game/PlacementStore.cpp.o
+[ 62%] Building CXX object CMakeFiles/lunaserver_core.dir/game/PushReplayStore.cpp.o
+[ 62%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MapLineView.cpp.o
+[ 62%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/SecureRandom.cpp.o
+[ 62%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/HealthyLogicSnapshot.cpp.o
+[ 62%] Building CXX object CMakeFiles/lunaserver_core.dir/game/brpc/mail_brpc.pb.cc.o
+[ 62%] Building CXX object CMakeFiles/lunaserver_core.dir/game/brpc/MailBrpcServiceImpl.cpp.o
+In file included from /root/project/luna-pre-4616e4a/game/brpc/MailBrpcServiceImpl.cpp:9:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 62%] Building CXX object CMakeFiles/lunaserver_core.dir/game/brpc/BrpcGameServer.cpp.o
+[ 62%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/forward.pb.cc.o
+[ 62%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/BrpcChannelManager.cpp.o
+[ 62%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/BrpcTransport.cpp.o
+[ 62%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GameLogicForwardServiceImpl.cpp.o
+[ 68%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GameLogicServiceImpl.cpp.o
+In file included from /root/project/luna-pre-4616e4a/runtime/brpc/GameLogicServiceImpl.cpp:19:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 68%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GameLogicBrpcServer.cpp.o
+[ 68%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GlobalServiceForwardServiceImpl.cpp.o
+[ 68%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GlobalServiceBrpcServer.cpp.o
+[ 68%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/session.pb.cc.o
+[ 68%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/auth.pb.cc.o
+[ 68%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/AuthServiceImpl.cpp.o
+[ 68%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/PasswordExec.cpp.o
+[ 68%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/AuthTokenStore.cpp.o
+[ 68%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/AuthLoginRateLimit.cpp.o
+[ 75%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/SessionServiceImpl.cpp.o
+[ 75%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/SessionBrpcServer.cpp.o
+[ 75%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/SessionRpcClient.cpp.o
+[ 75%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GatewayAuthClients.cpp.o
+[ 75%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GatewayLoginOrchestrator.cpp.o
+[ 75%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/BotLoginWave.cpp.o
+[ 75%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/AoiEvidence.cpp.o
+[ 75%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/AoiEvidenceFrame.cpp.o
+[ 75%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/AoiEvidenceVisible.cpp.o
+[ 75%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GatewayEnterMapOrchestrator.cpp.o
+[ 75%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GatewayEnterMapInternal.cpp.o
+[ 81%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GatewayEnterMapScene.cpp.o
+[ 81%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/gamelogic_rpc.pb.cc.o
+[ 81%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/gateway_push.pb.cc.o
+[ 81%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GatewayPushServer.cpp.o
+[ 81%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GatewayPushClient.cpp.o
+[ 81%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GameLogicPush.cpp.o
+[ 81%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/PushAdmit.cpp.o
+[ 81%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/ReliableOutbox.cpp.o
+[ 81%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/AoiRecipientGate.cpp.o
+[ 81%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/MapLineSync.cpp.o
+[ 81%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/PushReplayCache.cpp.o
+[ 87%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/gamedb.pb.cc.o
+[ 87%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GameDbServiceImpl.cpp.o
+[ 87%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/brpc/GameDbBrpcServer.cpp.o
+[ 87%] Building CXX object CMakeFiles/lunaserver_core.dir/db/BrpcGameDbRepository.cpp.o
+[ 87%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/discovery/EtcdDiscovery.cpp.o
+[ 87%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/discovery/IServiceRegistry.cpp.o
+[ 87%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/discovery/RedisServiceRegistry.cpp.o
+[ 87%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/HealthyLogicOwners.cpp.o
+[ 87%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/ServerBootstrap.cpp.o
+In file included from /root/project/luna-pre-4616e4a/apps/ServerBootstrap.cpp:8:
+/root/project/luna-pre-4616e4a/apps/bootstrap/AdminHttpRouter.h:9:49: warning: "/*" within comment [-Wcomment]
+    9 |  * 覆盖：/metrics、/live、/ready、/monitor、/api/*、/gm（需 ENABLE_ADMIN）等。
+      |                                                  
+[ 87%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/AdminHttpUtil.cpp.o
+[ 87%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/ClusterMonitor.cpp.o
+[ 93%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/ClusterMonitorInventory.cpp.o
+[ 93%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/ClusterMonitorScrape.cpp.o
+[ 93%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/GmAdmin.cpp.o
+[ 93%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/AdminHttpRouter.cpp.o
+/root/project/luna-pre-4616e4a/apps/bootstrap/AdminHttpRouter.cpp:7:21: warning: "/*" within comment [-Wcomment]
+    7 |  *   /api/prometheus/*   — 监控页代理查询
+      |                      
+/root/project/luna-pre-4616e4a/apps/bootstrap/AdminHttpRouter.cpp:8:13: warning: "/*" within comment [-Wcomment]
+    8 |  *   /health/* /api/*    — live/ready/version/cluster/monitor
+      |              
+/root/project/luna-pre-4616e4a/apps/bootstrap/AdminHttpRouter.cpp:8:20: warning: "/*" within comment [-Wcomment]
+In file included from /root/project/luna-pre-4616e4a/apps/bootstrap/AdminHttpRouter.cpp:11:
+/root/project/luna-pre-4616e4a/apps/bootstrap/AdminHttpRouter.h:9:49: warning: "/*" within comment [-Wcomment]
+    9 |  * 覆盖：/metrics、/live、/ready、/monitor、/api/*、/gm（需 ENABLE_ADMIN）等。
+      |                                                  
+In file included from /root/project/luna-pre-4616e4a/apps/bootstrap/AdminHttpRouter.cpp:44:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 93%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/LocalRegistry.cpp.o
+[ 93%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/ConfigKv.cpp.o
+[ 93%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/StartDeps.cpp.o
+In file included from /root/project/luna-pre-4616e4a/apps/bootstrap/StartDeps.cpp:23:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 93%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/StartRoles.cpp.o
+In file included from /root/project/luna-pre-4616e4a/apps/bootstrap/StartRoles.cpp:38:
+/root/project/luna-pre-4616e4a/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 93%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/PeriodicTasks.cpp.o
+[ 93%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/GameTcpStart.cpp.o
+[ 93%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/GracefulShutdown.cpp.o
+[100%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/ServiceHealth.cpp.o
+[100%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/PasswordHash.cpp.o
+[100%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/GatewayIdentity.cpp.o
+[100%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/GatewayAuthFlow.cpp.o
+[100%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/OpsMetrics.cpp.o
+/root/project/luna-pre-4616e4a/runtime/OpsMetrics.cpp: In member function ‘void OpsMetrics::AppendPrometheusAoiPush(std::ostringstream&) const’:
+/root/project/luna-pre-4616e4a/runtime/OpsMetrics.cpp:383:10: warning: variable ‘gauge’ set but not used [-Wunused-but-set-variable]
+  383 |     auto gauge = [&](const char *name, const char *help, int64_t v) {
+      |          ^~~~~
+[100%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/HealthDeps.cpp.o
+[100%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/HealthProbe.cpp.o
+[100%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/RpcOffloadPool.cpp.o
+[100%] Linking CXX static library liblunaserver_core.a
+[100%] Built target lunaserver_core
+Scanning dependencies of target gateway
+[100%] Building CXX object CMakeFiles/gateway.dir/apps/gateway_main.cpp.o
+[100%] Linking CXX executable test/gateway
+[100%] Built target gateway
+== done: binaries under /root/project/projects/LunaFramework/build-verify/test/ ==
+total 180216
+drwxr-xr-x   3 root root      4096 Nov 30 18:22 .
+drwxr-xr-x   4 root root      4096 Nov 30 18:22 ..
+drwxr-xr-x 107 root root      4096 Nov 30 18:17 CMakeFiles
+-rw-r--r--   1 root root      1130 Nov 30 18:17 cmake_install.cmake
+-rwxr-xr-x   1 root root 183793248 Nov 30 18:22 gateway
+-rw-r--r--   1 root root    721387 Nov 30 18:17 Makefile
+gateway:0
+== toolchain ==
+  compiler : g++
+g++ (GCC) 11.2.1 20220127 (Red Hat 11.2.1-9)
+  build    : Debug
+  cxx std  : C++17 (CMAKE_CXX_STANDARD=17)
+  dir      : /root/project/projects/LunaFramework/build-verify
+  brpc     : ON
+  asan     : OFF
+  ubsan    : OFF
+  tsan     : OFF
+  jobs     : 1 (env; budget 1024MB/job)
+== configure: type=Debug dir=/root/project/projects/LunaFramework/build-verify ==
+-- protocol schema_sha256=3176fb13276868fa26225776353cdc9035837a79cac0a2db6edb140b77ebd2c8
+-- git sha=4616e4a376c5544341a0ea21bae97e8fb822cce7
+-- C++ standard: 17 (required=ON)
+-- OpenSSL crypto: include=/usr/include lib=/usr/lib64/libcrypto.so
+-- Game protobuf: /usr/local/lib/libprotobuf.a;-lpthread
+-- Redis: include=/usr/include lib=/usr/lib64/libhiredis.so
+-- MySQL pool: include=/usr/include lib=/usr/lib64/mysql/libmysqlclient.so
+-- brpc: include=/root/.local/lunaserver-deps/include lib=/root/.local/lunaserver-deps/lib64/libbrpc.a
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /root/project/projects/LunaFramework/build-verify
+== build: jobs=1 target=session ==
+[100%] Built target lunaserver_core
+Scanning dependencies of target session
+[100%] Building CXX object CMakeFiles/session.dir/apps/session_main.cpp.o
+[100%] Linking CXX executable test/session
+[100%] Built target session
+== done: binaries under /root/project/projects/LunaFramework/build-verify/test/ ==
+total 359708
+drwxr-xr-x   3 root root      4096 Nov 30 18:23 .
+drwxr-xr-x   4 root root      4096 Nov 30 18:23 ..
+drwxr-xr-x 107 root root      4096 Nov 30 18:23 CMakeFiles
+-rw-r--r--   1 root root      1130 Nov 30 18:17 cmake_install.cmake
+-rwxr-xr-x   1 root root 183793248 Nov 30 18:22 gateway
+-rw-r--r--   1 root root    721387 Nov 30 18:17 Makefile
+-rwxr-xr-x   1 root root 183793248 Nov 30 18:23 session
+session:0
+== toolchain ==
+  compiler : g++
+g++ (GCC) 11.2.1 20220127 (Red Hat 11.2.1-9)
+  build    : Debug
+  cxx std  : C++17 (CMAKE_CXX_STANDARD=17)
+  dir      : /root/project/projects/LunaFramework/build-verify
+  brpc     : ON
+  asan     : OFF
+  ubsan    : OFF
+  tsan     : OFF
+  jobs     : 1 (env; budget 1024MB/job)
+== configure: type=Debug dir=/root/project/projects/LunaFramework/build-verify ==
+-- protocol schema_sha256=3176fb13276868fa26225776353cdc9035837a79cac0a2db6edb140b77ebd2c8
+-- git sha=4616e4a376c5544341a0ea21bae97e8fb822cce7
+-- C++ standard: 17 (required=ON)
+-- OpenSSL crypto: include=/usr/include lib=/usr/lib64/libcrypto.so
+-- Game protobuf: /usr/local/lib/libprotobuf.a;-lpthread
+-- Redis: include=/usr/include lib=/usr/lib64/libhiredis.so
+-- MySQL pool: include=/usr/include lib=/usr/lib64/mysql/libmysqlclient.so
+-- brpc: include=/root/.local/lunaserver-deps/include lib=/root/.local/lunaserver-deps/lib64/libbrpc.a
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /root/project/projects/LunaFramework/build-verify
+== build: jobs=1 target=gamelogic ==
+[ 94%] Built target lunaserver_core
+Scanning dependencies of target gamelogic
+[ 94%] Building CXX object CMakeFiles/gamelogic.dir/apps/gamelogic_main.cpp.o
+[100%] Linking CXX executable test/gamelogic
+[100%] Built target gamelogic
+== done: binaries under /root/project/projects/LunaFramework/build-verify/test/ ==
+total 539200
+drwxr-xr-x   3 root root      4096 Nov 30 18:23 .
+drwxr-xr-x   4 root root      4096 Nov 30 18:23 ..
+drwxr-xr-x 107 root root      4096 Nov 30 18:23 CMakeFiles
+-rw-r--r--   1 root root      1130 Nov 30 18:17 cmake_install.cmake
+-rwxr-xr-x   1 root root 183793248 Nov 30 18:23 gamelogic
+-rwxr-xr-x   1 root root 183793248 Nov 30 18:22 gateway
+-rw-r--r--   1 root root    721387 Nov 30 18:17 Makefile
+-rwxr-xr-x   1 root root 183793248 Nov 30 18:23 session
+gamelogic:0
+== toolchain ==
+  compiler : g++
+g++ (GCC) 11.2.1 20220127 (Red Hat 11.2.1-9)
+  build    : Debug
+  cxx std  : C++17 (CMAKE_CXX_STANDARD=17)
+  dir      : /root/project/projects/LunaFramework/build-verify
+  brpc     : ON
+  asan     : OFF
+  ubsan    : OFF
+  tsan     : OFF
+  jobs     : 1 (env; budget 1024MB/job)
+== configure: type=Debug dir=/root/project/projects/LunaFramework/build-verify ==
+-- protocol schema_sha256=3176fb13276868fa26225776353cdc9035837a79cac0a2db6edb140b77ebd2c8
+-- git sha=4616e4a376c5544341a0ea21bae97e8fb822cce7
+-- C++ standard: 17 (required=ON)
+-- OpenSSL crypto: include=/usr/include lib=/usr/lib64/libcrypto.so
+-- Game protobuf: /usr/local/lib/libprotobuf.a;-lpthread
+-- Redis: include=/usr/include lib=/usr/lib64/libhiredis.so
+-- MySQL pool: include=/usr/include lib=/usr/lib64/mysql/libmysqlclient.so
+-- brpc: include=/root/.local/lunaserver-deps/include lib=/root/.local/lunaserver-deps/lib64/libbrpc.a
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /root/project/projects/LunaFramework/build-verify
+== build: jobs=1 target=globalservice ==
+[100%] Built target lunaserver_core
+Scanning dependencies of target globalservice
+[100%] Building CXX object CMakeFiles/globalservice.dir/apps/globalservice_main.cpp.o
+[100%] Linking CXX executable test/globalservice

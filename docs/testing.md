@@ -25,4 +25,6 @@
 - `auth_session_boundary_test`
 - `phase2_transfer_snapshot_test`
 
+另有三个用例在整理前即失败，见 `REFACTOR_NOTES.md` 验证补充。
+
 `leave_pending_audit_test` 只标了 `unit` 和 `known_failure`。它是不是也算 AOI，记在待确认里。

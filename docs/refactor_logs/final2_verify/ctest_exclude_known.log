@@ -1,0 +1,481 @@
+Test project /root/project/projects/LunaFramework/build-verify
+      Start  1: mail_unit_test
+ 1/91 Test  #1: mail_unit_test .....................   Passed    0.00 sec
+      Start  2: file_hash_test
+ 2/91 Test  #2: file_hash_test .....................   Passed    0.01 sec
+      Start  3: utf8_text_test
+ 3/91 Test  #3: utf8_text_test .....................   Passed    0.00 sec
+      Start  4: player_serial_queue_test
+ 4/91 Test  #4: player_serial_queue_test ...........   Passed    0.01 sec
+      Start  5: player_serial_shutdown_test
+ 5/91 Test  #5: player_serial_shutdown_test ........   Passed    0.01 sec
+      Start  6: secure_random_test
+ 6/91 Test  #6: secure_random_test .................   Passed    0.00 sec
+      Start  7: map_placement_test
+ 7/91 Test  #7: map_placement_test .................   Passed    0.00 sec
+      Start  8: map_static_data_test
+ 8/91 Test  #8: map_static_data_test ...............   Passed    1.38 sec
+      Start 10: aoi_present_slice_test
+ 9/91 Test #10: aoi_present_slice_test .............   Passed    3.34 sec
+      Start 11: aoi_fanout_v2_test
+10/91 Test #11: aoi_fanout_v2_test .................   Passed    5.94 sec
+      Start 12: aoi_client_model_test
+11/91 Test #12: aoi_client_model_test ..............***Failed    0.02 sec
+seed=7 order_ghosts=- s3_ghost4=0 missing=- leave_inside_fit=0 leave_inside_any=0 move_after_leave=0
+  S1 slot_kept=0 ledger_pending=0 flush_sent=1 ghost2=0
+  S2 parked=1 slot_empty_on_leave=1 replayed=0 ghost3=0
+  S3 leave_emits=9 quiet_ticks=0 ghost4=0
+  S4 crowd_leave_inside=0
+  UrgentDropsCoalescedMove(3)=1 ReplayClearedMoves(false)=1
+20261130 18:15:09.902416Z 29895 WARN  AOI leave retry expired viewer=2 subject=1 age_ms=600000 - MapRuntimeAoiPending.cpp:150
+expiry before=0 after=2 leaves=1 stopped=1 still=1
+FAIL seed=7 no LEAVE for entity 2
+unexpected_leave unified_off=0 unified_on=0
+FAIL aoi_client_model_test unified seed=7
+
+      Start 13: bot_login_wave_test
+12/91 Test #13: bot_login_wave_test ................   Passed    0.00 sec
+      Start 14: aoi_leave_slot_test
+13/91 Test #14: aoi_leave_slot_test ................   Passed    0.02 sec
+      Start 15: aoi_subscription_invariant_test
+14/91 Test #15: aoi_subscription_invariant_test ....   Passed    0.29 sec
+      Start 16: login_admission_test
+15/91 Test #16: login_admission_test ...............   Passed    0.00 sec
+      Start 18: message_route_test
+16/91 Test #18: message_route_test .................   Passed    0.01 sec
+      Start 20: asset_dirty_consistency_test
+17/91 Test #20: asset_dirty_consistency_test .......   Passed    0.43 sec
+      Start 21: phase1_gateway_boundary_test
+18/91 Test #21: phase1_gateway_boundary_test .......   Passed    0.02 sec
+      Start 22: phase1_correctness_test
+19/91 Test #22: phase1_correctness_test ............   Passed    0.06 sec
+      Start 23: trusted_player_id_test
+20/91 Test #23: trusted_player_id_test .............   Passed    0.01 sec
+      Start 24: placement_authority_test
+21/91 Test #24: placement_authority_test ...........   Passed    0.00 sec
+      Start 25: placement_formal_fence_test
+22/91 Test #25: placement_formal_fence_test ........   Passed    0.00 sec
+      Start 26: command_policy_test
+23/91 Test #26: command_policy_test ................   Passed    0.01 sec
+      Start 27: command_route_table_test
+24/91 Test #27: command_route_table_test ...........   Passed    0.02 sec
+      Start 28: client_protocol_test
+25/91 Test #28: client_protocol_test ...............   Passed    0.02 sec
+      Start 29: protocol_compat_test
+26/91 Test #29: protocol_compat_test ...............   Passed    0.18 sec
+      Start 30: protocol_handshake_test
+27/91 Test #30: protocol_handshake_test ............   Passed    0.02 sec
+      Start 31: gateway_overload_test
+28/91 Test #31: gateway_overload_test ..............   Passed    0.41 sec
+      Start 33: world_snapshot_test
+29/91 Test #33: world_snapshot_test ................***Exception: Other  0.98 sec
+20261130 18:15:11.460582Z 30370 INFO  mysql pool config loaded from /root/project/projects/LunaFramework/config/mysql.cnf initSize=8 maxSize=64 - ConnectionPool.cpp:86
+20261130 18:15:11.468606Z 30370 INFO  PlayerItemStore: table player_item ready - PlayerItemStore.cpp:82
+20261130 18:15:11.494508Z 30370 INFO  full snapshot player=1 map=77 radius_m=32 radius_cells=2 interest=1 aoi=1 ver=1 baseline=42 step=interest_live cache=1 - GameLogicMap.cpp:200
+20261130 18:15:11.494973Z 30370 INFO  full snapshot not on owner player=99 map=0 logic=gl-test baseline=0 - GameLogicMap.cpp:269
+20261130 18:15:12.399855Z 30370 INFO  full snapshot player=1 map=77 radius_m=32 radius_cells=2 interest=129 aoi=129 ver=1 baseline=42 step=interest_live cache=129 - GameLogicMap.cpp:200
+20261130 18:15:12.400009Z 30370 INFO  move player_id=1 req=1e+09,0,1e+09 accepted=2,0,2 error_code=ERR_OUT_OF_BOUNDS - GameLogicMap.cpp:1204
+terminate called without an active exception
+20261130 18:15:12.400473Z 30370 INFO  full snapshot player=1 map=77 radius_m=32 radius_cells=2 interest=129 aoi=129 ver=1 baseline=42 step=interest_live cache=129 - GameLogicMap.cpp:200
+OK world_snapshot_test aoi=1 baseline=42
+
+      Start 34: phase1_channel_hold_test
+30/91 Test #34: phase1_channel_hold_test ...........   Passed    0.02 sec
+      Start 35: channel_snapshot_race_test
+31/91 Test #35: channel_snapshot_race_test .........   Passed    0.06 sec
+      Start 36: gateway_disconnect_async_test
+Could not find executable /root/project/projects/LunaFramework/build-verify/test/gateway_disconnect_async_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-verify/test/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-verify/test/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-verify/test/Release/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-verify/test/Release/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-verify/test/Development/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-verify/test/Development/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/Release/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/Release/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/Debug/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/Debug/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/Development/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-verify/test/Development/gateway_disconnect_async_test
+Unable to find executable: /root/project/projects/LunaFramework/build-verify/test/gateway_disconnect_async_test
+32/91 Test #36: gateway_disconnect_async_test ......***Not Run   0.00 sec
+      Start 37: player_serial_async_test
+33/91 Test #37: player_serial_async_test ...........   Passed    2.87 sec
+      Start 38: gateway_conn_race_test
+Could not find executable /root/project/projects/LunaFramework/build-verify/test/gateway_conn_race_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-verify/test/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-verify/test/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-verify/test/Release/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-verify/test/Release/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-verify/test/Development/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-verify/test/Development/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/Release/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/Release/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/Debug/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/Debug/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/Development/gateway_conn_race_test
+root/project/projects/LunaFramework/build-verify/test/Development/gateway_conn_race_test
+Unable to find executable: /root/project/projects/LunaFramework/build-verify/test/gateway_conn_race_test
+34/91 Test #38: gateway_conn_race_test .............***Not Run   0.00 sec
+      Start 39: push_admit_test
+35/91 Test #39: push_admit_test ....................   Passed    0.00 sec
+      Start 40: reliable_outbox_test
+36/91 Test #40: reliable_outbox_test ...............   Passed    0.02 sec
+      Start 41: control_outbox_test
+37/91 Test #41: control_outbox_test ................   Passed    0.02 sec
+      Start 42: gateway_logout_policy_test
+38/91 Test #42: gateway_logout_policy_test .........   Passed    0.00 sec
+      Start 43: discovery_ha_test
+39/91 Test #43: discovery_ha_test ..................   Passed    3.40 sec
+      Start 44: session_store_test
+40/91 Test #44: session_store_test .................   Passed    0.05 sec
+      Start 45: player_transfer_test
+Could not find executable /root/project/projects/LunaFramework/build-verify/test/player_transfer_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-verify/test/player_transfer_test
+/root/project/projects/LunaFramework/build-verify/test/player_transfer_test
+/root/project/projects/LunaFramework/build-verify/test/Release/player_transfer_test
+/root/project/projects/LunaFramework/build-verify/test/Release/player_transfer_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/player_transfer_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/player_transfer_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/player_transfer_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/player_transfer_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/player_transfer_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/player_transfer_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/player_transfer_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/player_transfer_test
+/root/project/projects/LunaFramework/build-verify/test/Development/player_transfer_test
+/root/project/projects/LunaFramework/build-verify/test/Development/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/Release/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/Release/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/Debug/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/Debug/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/Development/player_transfer_test
+root/project/projects/LunaFramework/build-verify/test/Development/player_transfer_test
+Unable to find executable: /root/project/projects/LunaFramework/build-verify/test/player_transfer_test
+41/91 Test #45: player_transfer_test ...............***Not Run   0.00 sec
+      Start 46: placement_store_test
+42/91 Test #46: placement_store_test ...............   Passed    6.03 sec
+      Start 47: map_line_test
+43/91 Test #47: map_line_test ......................   Passed    0.03 sec
+      Start 48: map_dungeon_test
+44/91 Test #48: map_dungeon_test ...................   Passed    0.05 sec
+      Start 49: map_p3_test
+45/91 Test #49: map_p3_test ........................   Passed    0.01 sec
+      Start 50: map_occupancy_test
+46/91 Test #50: map_occupancy_test .................   Passed    0.05 sec
+      Start 51: placement_recovery_test
+47/91 Test #51: placement_recovery_test ............   Passed    3.11 sec
+      Start 52: phase3_discovery_test
+48/91 Test #52: phase3_discovery_test ..............   Passed    0.01 sec
+      Start 53: healthy_logic_refresh_test
+49/91 Test #53: healthy_logic_refresh_test .........   Passed    2.02 sec
+      Start 54: session_grace_cas_test
+50/91 Test #54: session_grace_cas_test .............   Passed    0.03 sec
+      Start 55: reconnect_transaction_test
+51/91 Test #55: reconnect_transaction_test .........   Passed    0.02 sec
+      Start 56: redis_pool_shutdown_test
+52/91 Test #56: redis_pool_shutdown_test ...........   Passed    0.05 sec
+      Start 57: redis_pool_acquire_test
+53/91 Test #57: redis_pool_acquire_test ............   Passed    1.00 sec
+      Start 58: push_replay_store_test
+54/91 Test #58: push_replay_store_test .............   Passed    0.01 sec
+      Start 59: push_ack_redis_test
+55/91 Test #59: push_ack_redis_test ................   Passed    0.01 sec
+      Start 60: push_full_snapshot_test
+56/91 Test #60: push_full_snapshot_test ............   Passed    0.02 sec
+      Start 61: push_replay_cache_test
+57/91 Test #61: push_replay_cache_test .............   Passed    0.00 sec
+      Start 62: password_hash_test
+58/91 Test #62: password_hash_test .................   Passed    0.24 sec
+      Start 63: listen_bind_policy_test
+59/91 Test #63: listen_bind_policy_test ............   Passed    0.00 sec
+      Start 64: role_predicate_test
+60/91 Test #64: role_predicate_test ................   Passed    0.00 sec
+      Start 65: safe_path_test
+61/91 Test #65: safe_path_test .....................   Passed    0.00 sec
+      Start 66: http_admin_access_test
+62/91 Test #66: http_admin_access_test .............   Passed    0.00 sec
+      Start 67: aoi_move_rotate_test
+Could not find executable /root/project/projects/LunaFramework/build-verify/test/aoi_move_rotate_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-verify/test/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-verify/test/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-verify/test/Release/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-verify/test/Release/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-verify/test/Development/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-verify/test/Development/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/Release/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/Release/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/Debug/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/Debug/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/Development/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-verify/test/Development/aoi_move_rotate_test
+Unable to find executable: /root/project/projects/LunaFramework/build-verify/test/aoi_move_rotate_test
+63/91 Test #67: aoi_move_rotate_test ...............***Not Run   0.00 sec
+      Start 68: aoi_park_rotation_test
+Could not find executable /root/project/projects/LunaFramework/build-verify/test/aoi_park_rotation_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-verify/test/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-verify/test/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-verify/test/Release/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-verify/test/Release/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-verify/test/Development/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-verify/test/Development/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/Release/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/Release/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/Debug/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/Debug/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/Development/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-verify/test/Development/aoi_park_rotation_test
+Unable to find executable: /root/project/projects/LunaFramework/build-verify/test/aoi_park_rotation_test
+64/91 Test #68: aoi_park_rotation_test .............***Not Run   0.00 sec
+      Start 69: aoi_send_policy_test
+65/91 Test #69: aoi_send_policy_test ...............   Passed    0.07 sec
+      Start 70: sendbuf_v2_test
+66/91 Test #70: sendbuf_v2_test ....................   Passed    0.00 sec
+      Start 71: recv_policy_test
+67/91 Test #71: recv_policy_test ...................   Passed    1.22 sec
+      Start 72: aoi_move_frame_size_test
+68/91 Test #72: aoi_move_frame_size_test ...........   Passed    0.01 sec
+      Start 73: service_health_test
+Could not find executable /root/project/projects/LunaFramework/build-verify/test/service_health_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-verify/test/service_health_test
+/root/project/projects/LunaFramework/build-verify/test/service_health_test
+/root/project/projects/LunaFramework/build-verify/test/Release/service_health_test
+/root/project/projects/LunaFramework/build-verify/test/Release/service_health_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/service_health_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/service_health_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/service_health_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/service_health_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/service_health_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/service_health_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/service_health_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/service_health_test
+/root/project/projects/LunaFramework/build-verify/test/Development/service_health_test
+/root/project/projects/LunaFramework/build-verify/test/Development/service_health_test
+root/project/projects/LunaFramework/build-verify/test/service_health_test
+root/project/projects/LunaFramework/build-verify/test/service_health_test
+root/project/projects/LunaFramework/build-verify/test/Release/service_health_test
+root/project/projects/LunaFramework/build-verify/test/Release/service_health_test
+root/project/projects/LunaFramework/build-verify/test/Debug/service_health_test
+root/project/projects/LunaFramework/build-verify/test/Debug/service_health_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/service_health_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/service_health_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/service_health_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/service_health_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/service_health_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/service_health_test
+root/project/projects/LunaFramework/build-verify/test/Development/service_health_test
+root/project/projects/LunaFramework/build-verify/test/Development/service_health_test
+Unable to find executable: /root/project/projects/LunaFramework/build-verify/test/service_health_test
+69/91 Test #73: service_health_test ................***Not Run   0.00 sec
+      Start 74: formal_mysql_boundary_test
+70/91 Test #74: formal_mysql_boundary_test .........   Passed    0.01 sec
+      Start 75: detach_join_test
+Could not find executable /root/project/projects/LunaFramework/build-verify/test/detach_join_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-verify/test/detach_join_test
+/root/project/projects/LunaFramework/build-verify/test/detach_join_test
+/root/project/projects/LunaFramework/build-verify/test/Release/detach_join_test
+/root/project/projects/LunaFramework/build-verify/test/Release/detach_join_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/detach_join_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/detach_join_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/detach_join_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/detach_join_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/detach_join_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/detach_join_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/detach_join_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/detach_join_test
+/root/project/projects/LunaFramework/build-verify/test/Development/detach_join_test
+/root/project/projects/LunaFramework/build-verify/test/Development/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/Release/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/Release/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/Debug/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/Debug/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/Development/detach_join_test
+root/project/projects/LunaFramework/build-verify/test/Development/detach_join_test
+Unable to find executable: /root/project/projects/LunaFramework/build-verify/test/detach_join_test
+71/91 Test #75: detach_join_test ...................***Not Run   0.00 sec
+      Start 76: auth_token_store_test
+72/91 Test #76: auth_token_store_test ..............   Passed    0.01 sec
+      Start 77: refresh_token_race_test
+73/91 Test #77: refresh_token_race_test ............   Passed    0.01 sec
+      Start 78: reactor_unit_test
+74/91 Test #78: reactor_unit_test ..................   Passed    0.01 sec
+      Start 79: reactor_integration_test
+Could not find executable /root/project/projects/LunaFramework/build-verify/test/reactor_integration_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-verify/test/reactor_integration_test
+/root/project/projects/LunaFramework/build-verify/test/reactor_integration_test
+/root/project/projects/LunaFramework/build-verify/test/Release/reactor_integration_test
+/root/project/projects/LunaFramework/build-verify/test/Release/reactor_integration_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/reactor_integration_test
+/root/project/projects/LunaFramework/build-verify/test/Debug/reactor_integration_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/reactor_integration_test
+/root/project/projects/LunaFramework/build-verify/test/MinSizeRel/reactor_integration_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/reactor_integration_test
+/root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/reactor_integration_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/reactor_integration_test
+/root/project/projects/LunaFramework/build-verify/test/Deployment/reactor_integration_test
+/root/project/projects/LunaFramework/build-verify/test/Development/reactor_integration_test
+/root/project/projects/LunaFramework/build-verify/test/Development/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/Release/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/Release/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/Debug/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/Debug/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/MinSizeRel/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/RelWithDebInfo/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/Deployment/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/Development/reactor_integration_test
+root/project/projects/LunaFramework/build-verify/test/Development/reactor_integration_test
+Unable to find executable: /root/project/projects/LunaFramework/build-verify/test/reactor_integration_test
+75/91 Test #79: reactor_integration_test ...........***Not Run   0.00 sec
+      Start 80: phase3_gamedb_asset_test
+76/91 Test #80: phase3_gamedb_asset_test ...........   Passed    0.29 sec
+      Start 81: gamedb_snapshot_idempotency_test
+77/91 Test #81: gamedb_snapshot_idempotency_test ...   Passed    0.05 sec
+      Start 82: gamedb_mutation_idempotency_test
+78/91 Test #82: gamedb_mutation_idempotency_test ...   Passed    0.05 sec
+      Start 83: gamedb_mutation_atomicity_test
+79/91 Test #83: gamedb_mutation_atomicity_test .....   Passed    0.09 sec
+      Start 84: gamedb_unknown_result_test
+80/91 Test #84: gamedb_unknown_result_test .........   Passed    0.04 sec
+      Start 85: mail_claim_integration_test
+81/91 Test #85: mail_claim_integration_test ........***Failed    0.17 sec
+FAIL /root/project/projects/LunaFramework/test/mail_claim_integration_test.cpp:142: db_after == 1
+FAIL /root/project/projects/LunaFramework/test/mail_claim_integration_test.cpp:144: bag_after == bag_before + 3
+FAIL /root/project/projects/LunaFramework/test/mail_claim_integration_test.cpp:184: CountMailAssetRows(mail2) == 1
+3 assertion(s) failed
+
+      Start 86: gamedb_mail_claim_test
+82/91 Test #86: gamedb_mail_claim_test .............   Passed    0.62 sec
+      Start 87: player_profile_store_test
+83/91 Test #87: player_profile_store_test ..........   Passed    0.11 sec
+      Start 88: friend_store_test
+84/91 Test #88: friend_store_test ..................   Passed    0.35 sec
+      Start 89: last_safe_position_store_test
+85/91 Test #89: last_safe_position_store_test ......   Passed    0.02 sec
+      Start 90: player_mail_send_test
+86/91 Test #90: player_mail_send_test ..............   Passed    0.23 sec
+      Start 91: egress_frame_metrics_test
+87/91 Test #91: egress_frame_metrics_test ..........   Passed    0.01 sec
+      Start 92: egress_enforce_test
+88/91 Test #92: egress_enforce_test ................   Passed    0.03 sec
+      Start 93: reply_classify_test
+89/91 Test #93: reply_classify_test ................   Passed    0.01 sec
+      Start 94: aoi_extrapolate_tick_test
+90/91 Test #94: aoi_extrapolate_tick_test ..........   Passed    0.00 sec
+      Start 95: stalled_conn_test
+91/91 Test #95: stalled_conn_test ..................   Passed    0.01 sec
+
+88% tests passed, 11 tests failed out of 91
+
+Label Time Summary:
+aoi            =   9.70 sec
+integration    =  13.54 sec
+unit           =  22.25 sec
+
+Total Test time (real) =  35.81 sec
+
+The following tests FAILED:
+	 12 - aoi_client_model_test (Failed)
+	 33 - world_snapshot_test (OTHER_FAULT)
+	 36 - gateway_disconnect_async_test (Not Run)
+	 38 - gateway_conn_race_test (Not Run)
+	 45 - player_transfer_test (Not Run)
+	 67 - aoi_move_rotate_test (Not Run)
+	 68 - aoi_park_rotation_test (Not Run)
+	 73 - service_health_test (Not Run)
+	 75 - detach_join_test (Not Run)
+	 79 - reactor_integration_test (Not Run)
+	 85 - mail_claim_integration_test (Failed)
+Errors while running CTest

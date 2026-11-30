@@ -1,0 +1,4 @@
+FAIL /root/project/luna-pre-4616e4a/test/mail_claim_integration_test.cpp:142: db_after == 1
+FAIL /root/project/luna-pre-4616e4a/test/mail_claim_integration_test.cpp:144: bag_after == bag_before + 3
+FAIL /root/project/luna-pre-4616e4a/test/mail_claim_integration_test.cpp:184: CountMailAssetRows(mail2) == 1
+3 assertion(s) failed

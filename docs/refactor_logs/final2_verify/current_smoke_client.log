@@ -1,0 +1,1 @@
+register fail ok=0 msg=device_id and password(>=6) required

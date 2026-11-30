@@ -1316,3 +1316,148 @@ ctest：96 个用例。`unit` 67，`aoi` 12，`integration` 29，`known_failure`
 阶段 D 的 `git diff` 只有 `CMakeLists.txt`、`cmake/run_protocol_compat_ctest.sh`、`docs/README.md`、`docs/testing.md`。格式化那一次之外，没有 `.cpp` / `.h` 的 token 改动。
 
 编译通过且测试结果与基线一致。
+
+## 验证补充
+
+只跑命令和记结果。没有改业务代码、测试预期、CMake 目标名，也没有修失败用例。输出在 `docs/refactor_logs/final2_verify/`。本机 git 是 1.8.3.1，没有 `git worktree`，整理前的树用 `git clone --shared` 放到 `/root/project/luna-pre-4616e4a` 再检出 `4616e4a`，没有动当前工作区的检出。磁盘当时只剩约 3.5G，把 `log/*.log` 里的运行日志截成空文件（没有动 `log/*.cpp`、`log/*.h`），用来放下第二次构建。验证结束后删掉了临时克隆和 `build-verify/`。
+
+依赖状态：Redis `127.0.0.1:6379`，密码来自 `config/redis.cnf`，`redis-cli ping` 为 `PONG`。MySQL `127.0.0.1:3306`，库 `metrics`，`SELECT 1` 退出码 0。`mail_claim_integration_test` 和 `world_snapshot_test` 都走这份 `mysql.cnf`。克隆出来的树没有未入库的 `config/*.cnf`，跑整理前的这两个用例前，把当前仓库的 `config/*.cnf` 拷进了克隆的 `config/`。
+
+### 验证 1：三个用例整理前是否已经失败
+
+整理前提交 `4616e4a`。当前二进制是 `build/test/` 里带 `b49e7fd` 的那一版。`world_snapshot_test` 的 shell 退出码两边都是 134（SIGABRT）。
+
+| 用例 | 整理前退出码 | 整理前 FAIL 行 | 当前退出码 | 当前 FAIL 行 | 结论 |
+|------|--------------|----------------|------------|--------------|------|
+| `aoi_client_model_test` | 1 | `FAIL seed=7 no LEAVE for entity 2`；`FAIL aoi_client_model_test unified seed=7` | 1 | 同样两行 | 原本就失败 |
+| `mail_claim_integration_test` | 1 | `db_after == 1`；`bag_after == bag_before + 3`；`CountMailAssetRows(mail2) == 1`；`3 assertion(s) failed` | 1 | 同样三处断言 | 原本就失败 |
+| `world_snapshot_test` | 134 | 无 `FAIL` 行。先打印 `terminate called without an active exception`，最后一行是 `OK world_snapshot_test aoi=1 baseline=42` | 134 | 同样 | 原本就失败 |
+
+没有「整理后新增失败」，没有做 bisect。
+
+### 验证 2：干净目录重新构建后的 ctest
+
+`LUNASERVER_BUILD_DIR=build-verify`、`LUNASERVER_JOBS=1`、`./scripts/build.sh Debug`。这次 `all` 在 `gateway_conn_race_test` 链接失败处停住，退出码 2。接着在同一目录执行 `gmake -k -j1`，把后面的目标继续编完。日志是 `build_verify.log` 和 `build_verify_keep.log`。
+
+五个角色目标在停住之前已经 `Built`：`server`、`globalservice`、`gateway`、`session`、`gamelogic`、`gamedb`。
+
+没有编出可执行文件的测试目标：
+
+| 目标 | 原因 |
+|------|------|
+| `player_transfer_test` | 编译失败：`game::LoginReq` 等类型不完整 |
+| `service_health_test` | 编译失败：`AuthServiceImpl.h` 找不到 |
+| `detach_join_test` | 编译失败：`SessionStore.h` 找不到 |
+| `reactor_integration_test` | 编译失败：`game.pb.h`、`ProtoFraming.h` 找不到 |
+| `gateway_disconnect_async_test` | 链接失败：`SessionStore::Instance` / `MarkDisconnected` |
+| `gateway_conn_race_test` | 链接失败：`RedisPool` / `RedisClient::Eval` |
+| `aoi_move_rotate_test`、`aoi_park_rotation_test` | 链接失败：`AoiNoteMoveSilenceMs` |
+
+`rocksdb_demo_test` 不在这 96 个 ctest 里（`ENABLE_ROCKSDB=OFF`）。
+
+`ctest -N`：96。标签 `unit` 67、`aoi` 12、`integration` 29、`known_failure` 5。
+
+`ctest -L known_failure` 退出码 8，5 个都失败。`ctest -LE known_failure` 退出码 8，91 个里 11 个没过。
+
+未通过用例的分类：
+
+| 分类 | 用例 |
+|------|------|
+| 无可执行文件（编译失败） | `player_transfer_test`、`service_health_test`、`detach_join_test`、`reactor_integration_test` |
+| 无可执行文件（链接失败） | `gateway_disconnect_async_test`、`gateway_conn_race_test`、`aoi_move_rotate_test`、`aoi_park_rotation_test` |
+| 断言失败 | `aoi_client_model_test`、`mail_claim_integration_test`，以及五个 `known_failure` |
+| 崩溃 | `world_snapshot_test`（打印 OK 之后 SIGABRT，ctest 记为 `OTHER_FAULT`） |
+
+和上一轮 `docs/refactor_logs/final2_stageD/` 的 ctest 对照：96 个用例里只有 3 个状态变了。
+
+| 用例 | 上一轮（旧 `build/test`） | 这次干净构建 | 原因 |
+|------|---------------------------|--------------|------|
+| `player_transfer_test` | Passed | Not Run | 干净构建没有这个可执行文件。上一轮 Passed 来自目录里留下的旧二进制 |
+| `service_health_test` | Passed | Not Run | 同上 |
+| `detach_join_test` | Passed | Not Run | 同上 |
+
+其余 93 个状态没变，包括三个原本就失败的用例，以及五个 `known_failure`。
+
+### 验证 3：有流量时的 /metrics 指标名
+
+两边都用当前仓库的 `build/test/game_tcp_smoke_client 127.0.0.1 8081 register verify-metrics-1`。客户端退出码都是 12，输出都是 `register fail ok=0 msg=device_id and password(>=6) required`（hello 已经发出，注册因为这个客户端没带密码而失败）。
+
+整理前：检出 `4616e4a` 的五个角色二进制（嵌入的 git sha 是 `4616e4a376c5544341a0ea21bae97e8fb822cce7`），用那份树的 `start_formal.sh` 起来，抓 `127.0.0.1:8080/metrics`。当前：`build/test` 里嵌入 sha `b49e7fd` 的正式集群，同样抓一次。
+
+去掉数值后，gateway 指标名都是 261 个，只在一边出现的名字是 0。`lunaserver_gateway_onmessage_total`、`lunaserver_gateway_onmessage_us_total`、`lunaserver_gateway_onmessage_us_p50`、`lunaserver_gateway_onmessage_us_p95`、`lunaserver_gateway_onmessage_us_p99`，以及 `lunaserver_gateway_batch_frames_total`、`lunaserver_gateway_batch_frames_p50`、`lunaserver_gateway_batch_frames_p95`、`lunaserver_gateway_batch_frames_p99`，两边都有。上一轮重启后这几项没打出来，是当时还没有这批 TCP 请求。
+
+### 结论
+
+十五个指定用例与基线一致。其余失败用例的整理前状态为：`aoi_client_model_test`、`mail_claim_integration_test`、`world_snapshot_test` 在 `4616e4a` 就已经失败，退出码和 FAIL 行与当前一致；`player_transfer_test`、`service_health_test`、`detach_join_test` 在干净构建下编译失败，上一轮 ctest Passed 来自旧二进制；`gateway_disconnect_async_test`、`gateway_conn_race_test`、`aoi_move_rotate_test`、`aoi_park_rotation_test`、`reactor_integration_test` 仍然没有可执行文件。
+
+仍未验证：压测、集群级端到端、Release 构建、CI 改用 ctest。
+
+## 解冻后优化
+
+按评估后的范围做。阶段 0a、0b 不重跑，沿用上面的「验证补充」。允许改行为的只有信号退出这一条。固定口令和命令表启动失败只写了方案，没有改默认行为。
+
+### 阶段 0
+
+五个已知失败的定性（读测试和实现，不修）：
+
+| 用例 | 结论 | 证据 |
+|------|------|------|
+| `map_runtime_aoi_test` | 代码缺陷 | 只失败 `AOI position walks toward the destination`。测试在最多 8 秒里收集 op==2 的 `snapshot.x`，要求落在 (14, 35)。`EmitTo` 把 `snapshot.x` 设成 `aoi_x`。同一次日志里 LEAVE 的断言没有失败，说明离开事件已经出现，中间 MOVE 坐标没有进这个区间。`ERR_STALE_SEQ` 是后面的 seq 检查打的，不是这条断言 |
+| `leave_pending_audit_test` | 测试预期过时 | `FailLeaves` 要 op==3 且 `notify_version != 0`。长步现在只要 ≥0.4 米就滑行（`MapRuntimeMove.cpp` 注释写以前 8 米才走）。测试把时钟冻在同一个毫秒，第一拍 `AdvancePresented` 没有时间差，发不出 LEAVE，于是整串 pending 断言一起失败 |
+| `aoi200_subscription_test` | 测试预期过时 | 只有 `AOI200-06 events converge to snapshot` 失败。`Move` 即使 `ignore_speed` 也走滑行，函数返回时呈现格子还在远处，测试没有再调用 `AdvancePresented` |
+| `auth_session_boundary_test` | 测试预期过时 | `SendBySession` 的返回类型是 `int`，找不到会话时返回 -1。测试写成 `!SendBySession(...)`。-1 在布尔上下文里是真，所以「拒绝」被判失败。`FindBySession("sess-old")` 那条是过的 |
+| `phase2_transfer_snapshot_test` | 测试预期过时 | 只导入背包，没有进图。`BuildFullStateSnapshot` 在 `not_on_map` 时故意 `set_ok(false)` 并返回 false，注释写明不能用 ok=true 加空视野把客户端周围的人清掉。日志是 `full snapshot not on owner` |
+
+`LUNASERVER_COVERAGE` 已加到根 `CMakeLists.txt`，默认关闭，不能和 ASan/TSan/UBSan 一起开。没有跑 gcov：现有 `build/` 约 5.6G，再做一份插桩构建会把磁盘打满。
+
+表征测试：`aoi_present_batch_reuse_test` 锁住 `AoiPushBatch` 被 move 之后 `events` 为空、`enqueued_ms` 仍是 0。`event_loop_signal_quit_test` 对循环线程发 `SIGUSR1`，退出 0 毫秒量级，hook 调用 1 次。`metrics_name_snapshot_test` 只比 `127.0.0.1:8080/metrics` 的名字和 `test/data/gateway_metric_names.txt`（261 个，来自上一轮有流量的抓取）。这次进程没在听 8080，该测试返回「endpoint unreachable」，没有拿它当通过。
+
+SessionStore、PlacementStore、DoClaimMail、FriendStore 的表征测试没有补。没有这些测试，就不拆这些类。
+
+### 阶段 1
+
+`AdvancePresented` 在 `push_back(std::move(batch))` 之后改成 `batch = AoiPushBatch{}; batch.map_instance_id = item.first`。`MapRuntime*.cpp` 没有给 `enqueued_ms` 赋值，表征测试锁住 move 后它仍是 0。
+
+信号（这一条改了行为）：`RequestDrainAndQuit` 不再在信号处理函数里调用 `SetDraining`。它只调用 `EventLoop::NotifyQuitFromSignal`（写 eventfd，置 `sig_atomic_t`）。循环线程醒来后先跑 `SetBeforeQuitHook`，里面才 `SetDraining(true)`，然后退出。`Quit()` 在循环线程里本来就不写 eventfd，所以信号打在循环线程上时不再干等 `Poll(1000)`。`epoll wait error: Interrupted system call` 仍会出现在信号打断 `epoll_wait` 的时候，测试退出码是 0。
+
+所有权：`AsyncLogging` 改由 `unique_ptr` 持有，停的时候仍是先 `Stop()` 再释放。`GameTcpGateway` 改由 `unique_ptr` 持有，停的时候仍是先 `RequestQuit()` 再 `reset()`。`g_main_loop` 保持原始指针。
+
+生产代码里 `\bnew\s+` 这次扫到 37 处（排除 test、pb、Lua 头）。没有把这 37 处全部改掉。其余的没有单独的生命周期测试，留在待确认。
+
+文件作用域 `g_*` 定义远多于提示里的约 7 个（扫描里光能对上「类型 + g_名字」的就有一百多行，大量在 `AoiEvidence.cpp` 的匿名命名空间）。没有把它们收进一个启动对象。
+
+遗留清单，不删：
+
+| 项 | 引用 | 建议 |
+|----|------|------|
+| `GameLogicForward` | `GameLogicBrpcServer.cpp` 仍注册；`BrpcTransport.cpp` 写正式路径走 `Dispatch` | 待确认，不在这个阶段删 |
+| `WEBSERVER_ENABLE_ROCKSDB` / `rocksdb/Demo*` | `CMakeLists.txt` 默认 OFF，`StartDeps.cpp`、`rocksdb_demo_test` | 待确认 |
+| `/mhw` `/fileserver` `/download` `/about` | `AdminHttpRouter.cpp` | 待确认 |
+| `demo/demo`、`asan/asan` | 只在 `AdminHttpRouter.cpp` 的 `/login` | 方案在 `docs/unfreeze/fixed_passwords.md`，代码没改 |
+| `files/`、`static/cat.jpg` | 静态页和上传目录 | 待确认 |
+
+### 阶段 2
+
+新增 `base/Status.h` 的 `luna::base::Status` / `Result<T>`。`public_code` 仍是现有 `ERR_*` 字符串。`SessionStore::AcquireSessionStatus` 调用原来的 `AcquireSession`。`luna::db::StatusOf` 把 `GameDbMailClaimResult` 映过去，不改 `ClaimMailAttachments` 的返回值。`status_mapping_test` 退出码 0。其余 `bool + err` 接口没有迁。
+
+### 阶段 3
+
+依赖图在 `docs/module_dependencies.md`。`scripts/check_include_direction.py` 只打印不在允许列表里的边，退出码 0，没有进 CI。`IGameDbRepository` 挪到 `interfaces/`，旧头文件转包含。命名空间只落在新代码：`luna::base`（Status、LockWaitProbe）和 `luna::db`（仓储别名和 `StatusOf`）。没有给其余头文件加命名空间。
+
+### 阶段 4
+
+`docs/singletons.md` 写了口径：调用 1387，定义形态 84。没有拆除 `OpsMetrics::Instance()`。没有表征测试覆盖它的各个方法。
+
+### 阶段 5
+
+没有拆 SessionStore 或 MapRuntime。没有把 Lua 脚本文本迁出头文件。这两项都要先有逐字节或行为测试，这次没做。
+
+`LockWaitProbe` 默认关闭。只有 `LUNASERVER_LOCK_WAIT_METRICS=1` 才往 stderr 打 `lock_wait`。默认不注册新的 Prometheus 名字。挂在 `MapRuntime::PublishPlayer`、`SessionStore::LogicInstanceIds`、`PlacementStore::SetLineStatusHook` 上，不改锁顺序。实例锁热路径没有包进去。
+
+`CommandSpec` 表和 `GameRequest::BodyCase` 这次对过，49 对 49，没有缺行。未登记命令在请求时已经被 `FindCommandSpec` 返回空指针拒绝。没有把「缺表项就启动失败」做成默认行为，因为当前没有这样的缺项。
+
+### 没有做
+
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有跑 gcov。没有修五个已知失败。`metrics_name_snapshot_test` 这次没有连上 8080。干净的 `build-verify/` 没有为这轮再做一份。gateway 是在现有 `build/` 里增量编过的，退出码 0。`aoi_present_batch_reuse_test`、`status_mapping_test`、`event_loop_signal_quit_test` 退出码 0。
+
+编译通过且上述三个新测试退出码为 0。五个已知失败没有重跑，预期仍是失败。
