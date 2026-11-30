@@ -642,3 +642,25 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 构建：`cmake --build build --target lunaserver_core -j1` 通过。全量 `all` 仍会在既有的 `gateway_disconnect_async_test` 链接错误上失败，未修。
 
 基线用例重跑：10 个指定用例 exit 0；五个已知失败的 FAIL 行与 `docs/refactor_logs/baseline/` 一致（去掉时间戳后）。`./scripts/test_unit.sh` 仍在 `map_runtime_aoi_test` exit 1。
+
+### 方向 1b：Lua 脚本搬到头文件（只搬迁）
+
+文件作用域的 `const char kLua*` 改为 `constexpr char`，脚本正文用 `R"LUA"` 块逐份对比，与搬之前一致：
+
+| 头文件 | 脚本条数 | 仍留在 cpp 里的 |
+|--------|----------|-----------------|
+| `game/SessionStoreLua.h` | 18 | 函数内部的短脚本（`get_lua`、`EXISTS`、grace CAS） |
+| `game/PlacementStoreLua.h` | 18（文件作用域） | 函数内部的 `kScanOcc` / `kSremPark` / `kScanPres` / 局部 `kLua` / `scan_lua` / `lua`。名字是局部的，搬到头文件必须改名，本轮不动 |
+
+`placement_store_test`、`map_line_test` exit 0。`auth_session_boundary_test` 仍是基线失败 `Push old session_id rejected`。
+
+#### SessionStore / PlacementStore 继续拆的方案（未做）
+
+两者的方法都依赖同一个匿名命名空间里的解析和 key 辅助。再拆翻译单元是安全的，但要先把这些辅助放到 `*Internal`，和 GameLogic 一样。本提交只做了指定的 Lua 搬迁。
+
+建议的下一刀（未改代码）：
+
+- SessionStore：`SessionStoreSession.cpp`（Acquire/Login/Reconnect/Prepare/Commit/Abort/Bind/MarkDisconnected/Kick/Logout/Validate）、`SessionStoreTransfer.cpp`（Begin/Commit/Abort transfer 与路由）、`SessionStorePresence.cpp`（在线集合、好友缓存、配额、Push target）。
+- PlacementStore：`PlacementStoreLine.cpp`（ReserveLine/SwitchLine/ListLines/Enqueue/Drain）、`PlacementStoreDungeon.cpp`（Create/Reserve/List/CloseIdle）、`PlacementStoreReconcile.cpp`（ghost occupancy、stale reservation、scan recovery）。
+
+拿不准、先不动：函数内嵌的短 Lua；`SessionStore::Login` / `Reconnect` 里直接拼的脚本。
