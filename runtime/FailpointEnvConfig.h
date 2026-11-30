@@ -3,6 +3,10 @@
 /**
  * @file FailpointEnvConfig.h
  * @brief 测试 failpoint 环境变量（正式环境勿设）
+ *
+ * 未设置时延迟是 0，提交后退出是关。这两个函数不读 LUNASERVER_FORMAL：
+ * Formal 下同样是默认关，环境变量一旦设上仍会延迟或 _exit。
+ * LUNASERVER_FAILPOINT_MUTATION_* 在 GameDbAssetStore.cpp，未设置则关，也不看 Formal。
  */
 
 #include "EnvConfig.h"

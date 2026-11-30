@@ -500,6 +500,7 @@ bool GameDbAssetStore::ApplyMutation(uint64_t player_id, const std::string &idem
         return false;
     };
 
+    // 仅供测试使用。未设置或空串或首字符 0 则关。不看 LUNASERVER_FORMAL。
     auto failpoint = [](const char *env) -> bool {
         const char *v = std::getenv(env);
         return v && v[0] != '\0' && v[0] != '0';
