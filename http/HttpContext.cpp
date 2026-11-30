@@ -45,7 +45,6 @@ bool HttpContext::ParseRequest(const char *begin, int size){
         && end - begin <= size){
 
         char ch = *end; // 当前字符
-        //std::cout << ch;
         switch (state_){
             case HttpRequestParaseState::START:{ 
                 if(ch == CR || ch== LF || isblank(ch)){
@@ -100,10 +99,8 @@ bool HttpContext::ParseRequest(const char *begin, int size){
                 break;
             }
             case HttpRequestParaseState::BEFORE_URL_PARAM_KEY:{
-                //std::cout << ch << std::endl;
                 if(isblank(ch) || ch == CR || ch == LF){
                     // 当开始进入url params时，遇到了空格，换行等，则不合法
-                    // std::cout << ch << std::endl;
                     state_ = HttpRequestParaseState::kINVALID;
                 }else{
                     state_ = HttpRequestParaseState::URL_PARAM_KEY;
@@ -147,7 +144,6 @@ bool HttpContext::ParseRequest(const char *begin, int size){
                 break;
             }
             case HttpRequestParaseState::BEFORE_PROTOCOL:{
-                //std::cout << std::string(start, end) << std::endl;
                 if(isblank(ch)){
                     // nothing
                 }else{
