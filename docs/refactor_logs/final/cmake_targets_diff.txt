@@ -1,0 +1,9 @@
+逻辑目标对照（不含路径、不以 .o/.i/.s 结尾）
+
+方向 0 baseline/cmake_targets_help.txt：929 行，逻辑目标 118 个。
+第二轮结束 final/cmake_targets_help.txt：650 行，逻辑目标 118 个。
+名称和顺序一致。没有只在基线或只在现在的逻辑目标。
+
+行数变少是因为方向 1d 把测试源文件的 .o/.i/.s 规则随 add_subdirectory(test) 放进了 build/test 的 Makefile，顶层 help 不再列出它们。方向 2–6 没有改 CMake 目标。
+
+没有重新执行 ./scripts/build.sh Debug。方向 0 的全量 all 仍会停在 gateway_disconnect_async_test 的链接错误，这次没有再跑 all。

@@ -1,0 +1,7 @@
+没有 /metrics 前后 diff。
+
+方向 0 的两份样本是 2026-11-25 18:58 启动的 formal 进程累计计数，不是当时 HEAD 的冷启动：
+- docs/refactor_logs/baseline/metrics_gateway_8080.txt
+- docs/refactor_logs/baseline/metrics_gamelogic_8090.txt
+
+方向 1–6 和第二轮收口都没有重启 gateway 或 gamelogic，也没有再请求 /metrics。不能拿这两份和当前二进制的冷启动做逐字节对比。

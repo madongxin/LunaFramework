@@ -466,7 +466,7 @@ GatewayIdentity / PeriodicTasks / ServerBootstrap / GracefulShutdown / StartRole
 
 ## 第二轮 方向 0–6
 
-功能仍冻结。第二轮一次只做一个方向。下面只完成方向 0。
+功能仍冻结。第二轮一次只做一个方向。各方向的记录在下面，收口见文末「第二轮总结」。
 
 ### 方向 0：基线（2026-11-30，不改代码）
 
@@ -902,3 +902,69 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 - 全量 `all` 仍会停在既有的 `gateway_disconnect_async_test` 链接错误，未修。
 
 提交：`55d8153` 删脚本，`9c1904d` 集中 ForTest，`722179e` failpoint 注释，`5c71819` 文档归档。直接输出和一次性脚本清单没有单独提交。
+
+## 第二轮总结
+
+起点 `9a5daba`，收口前最后一笔是 `aa45f6f`。本地 `main` 比 `origin/main` 超前，没有推送。
+
+日志在 `docs/refactor_logs/`。`baseline/` 是方向 0。`final/` 是全部方向做完之后又跑的 15 个用例，去掉时间戳后的 FAIL/OK/PASS 行与基线一致。方向 1–6 当次的完整 stdout 没有另存。没有新的 `/metrics`。CMake 逻辑目标仍是 118 个，名称和顺序与方向 0 相同。
+
+### 各方向
+
+| 方向 | 结果 |
+|------|------|
+| 0 | 只记录基线。全量 Debug `all` 在 `gateway_disconnect_async_test` 链接失败，未修。`test_unit.sh` 在 `map_runtime_aoi_test` 退出 |
+| 1 | 只搬迁：GameLogic、Lua 脚本、进图编排、邮件，以及测试目标进 `test/CMakeLists.txt`。SessionStore / PlacementStore 的方法文件没有再拆 |
+| 2 | 按原顺序拆了 Prometheus 三段输出和网关连接/断线回调。事务和状态机没拆 |
+| 3 | 判定相同的环境变量改走 `EnvConfig.h`，并写了 `docs/config_flags.md`。更窄的判定仍用原来的 `getenv` |
+| 4 | `ParseRequest` 改名；相同的 Trim 和毫秒时钟合并；删了未接入的 `#if 0`。`using namespace std;` 实测是 0 处。`GameLogicForward` 没删 |
+| 5 | `GameLogic.h` 去掉 `MapRuntime.h`，`SessionStore.h` 去掉 `game.pb.h`。类层次和已知跨层环没动 |
+| 6 | 删了无人引用的 `press_suzhou_1002.sh`；ForTest 声明集中并加注释；failpoint 的默认状态写进注释；四份提示词进 `docs/archive/`。直接输出没有改成日志宏 |
+
+每个方向结束时，指定的 10 个用例 exit 0，五个已知失败的退出码和 FAIL 行与方向 0 一致。收口时 `final/` 再对过一次，仍一致。这里只写「编译通过且测试结果与基线一致」。
+
+### 行数（前 15，排除 `.pb.*`、`.deps`、`build`）
+
+方向 0 当时的前 15，以及现在的行数：
+
+| 方向 0 | 现在 | 文件 |
+|--------|------|------|
+| 3429 | 305 | `game/GameLogic.cpp`（其余在 Auth/Assets/Map/Social/Internal） |
+| 3235 | 3235 | `client/game_tcp_e2e_client.cpp` |
+| 3181 | 1471 | `game/PlacementStore.cpp`（另有 `PlacementStoreLua.h` 1724） |
+| 2933 | 2362 | `game/SessionStore.cpp`（另有 `SessionStoreLua.h` 582） |
+| 1800 | 355 | `game/MailService.cpp`（Query/Claim/Send/Internal 另计） |
+| 1560 | 1574 | `runtime/AoiEvidence.cpp` |
+| 1474 | 455 | `runtime/brpc/GatewayEnterMapOrchestrator.cpp`（场景在 `GatewayEnterMapScene.cpp` 865） |
+| 1246 | 1246 | `db/FriendStore.cpp` |
+| 1206 | 1203 | `tcp/TcpConnection.cpp` |
+| 1165 | 1165 | `runtime/MapRuntime.cpp` |
+| 1094 | 1227 | `game/GameTcpGatewayInternal.cpp` |
+| 1056 | 1056 | `test/gamedb_mail_claim_test.cpp` |
+| 963 | 963 | `runtime/brpc/GameLogicServiceImpl.cpp` |
+| 947 | 941 | `game/FriendService.cpp` |
+| 930 | 930 | `runtime/brpc/SessionServiceImpl.cpp` |
+
+现在的前 15 名里，新出现的是 `game/PlacementStoreLua.h`（1724）、`game/GameLogicMap.cpp`（1349）、`db/GameDbAssetStore.cpp`（930）。根 `CMakeLists.txt` 从 1759 行降到 472 行，测试目标在 `test/CMakeLists.txt`（827 行）。
+
+### 还开着的待确认
+
+- `gateway_disconnect_async_test` 链接不到 `SessionStore::Instance` / `MarkDisconnected`。
+- `GameLogicForward` 仍注册在 `GameLogicBrpcServer`。
+- `test_world_snapshot.sh`、客户端命令 `s2-world-recovery`、枚举 `HttpRequestParaseState`。
+- `HttpContext::ParseRequest` 的状态机，以及 `DoClaimMail`、`FriendStore::Apply` / `Accept`、若干仍偏长的 `Handle*` / `AppendPrometheus*` / 测试 `main`。
+- SessionStore、PlacementStore 再按方法拆文件。
+- 跨层环：`runtime`↔`game`、`tcp` 里的 `SendBufV2`、`IGameDbRepository` 仍在 `runtime`、`base/PrometheusMetrics.cpp` 依赖 `runtime`。
+- `MailService.h` 仍包含完整的 `game.pb.h`。`GameDbGrantedItem` 没有抽出去。
+- 演示残留：`test/http_server.cpp`、`static/fileserver.html`、`static/mhw.html`、`static/cat.jpg`、`files/a.txt`～`d.txt`、`rocksdb/Demo*`、`proto/kv_demo.proto`、`scripts/refresh_ide.*`。`data/` 和 `tools/` 不是无引用的空目录。
+- 生产代码里 9 处 `printf` / `fprintf` 没有换成日志宏。
+- `LUNASERVER_FAILPOINT_*` 不读 Formal。未设置时是关；设上以后正式进程也会走到。
+
+### 没有做，也没有验证
+
+- 没有声称行为不变。对照的是现有测试输出。
+- 没有修五个已知失败，没有改测试预期，没有为了全绿改 CMake。
+- 没有再跑 `./scripts/build.sh Debug` 的全量 `all`，也没有编 Release。
+- 方向 1–6 没有把当次 stdout 存成文件。`final/` 是收口时的一次，不是六个方向各自的日志。
+- 没有重启 formal 集群，没有再抓 `/metrics`，没有压测。
+- 没有把本地提交推到 `origin/main`。

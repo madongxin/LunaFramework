@@ -1,0 +1,10 @@
+20261130 13:56:08.587112Z 31057 INFO  RedisPool ready size=4 127.0.0.1:6379 generation=1 - RedisPool.cpp:45
+20261130 13:56:08.587209Z 31057 INFO  PlacementStore ready prefix=lunaserver:test:placement_store:31057: lease_sec=30 - PlacementStore.cpp:116
+20261130 13:56:08.590470Z 31057 INFO  PlacementStore RECOVERING map=2 - PlacementStore.cpp:1323
+20261130 13:56:08.590749Z 31057 INFO  PlacementStore Migrate map=2 -> gl-1 epoch=2 - PlacementStore.cpp:1297
+20261130 13:56:08.590914Z 31057 INFO  PlacementStore Migrate map=2 -> gl-1 epoch=2 - PlacementStore.cpp:1297
+20261130 13:56:10.591745Z 31057 INFO  PlacementStore lease expired -> RECOVERING map=3 - PlacementStore.cpp:1376
+20261130 13:56:10.592128Z 31057 INFO  PlacementStore Migrate map=3 -> gl-0 epoch=2 - PlacementStore.cpp:1297
+20261130 13:56:14.595544Z 31057 INFO  PlacementStore RECOVERING map=8 - PlacementStore.cpp:1323
+OK placement_store_test concurrent/unique/lease/migrate/recover
+PASS placement_store_test
