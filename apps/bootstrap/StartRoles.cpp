@@ -50,6 +50,7 @@
 namespace {
 
 constexpr int kRegistryTtlSec = 30;
+constexpr int kBrpcIdleTimeoutSec = 30;
 constexpr const char kWildcardListenFmt[] = "0.0.0.0:%d";
 constexpr double kGatewayClaimRenewSec = 30.0;
 
@@ -142,9 +143,8 @@ std::string GamedbDiscoveryKey(const std::vector<std::string> &addrs) {
     return JoinPlainAddrs(addrs);
 }
 
-int StartRoleSession(EventLoop *loop, const RoleStartOpts &opts) {
+int StartRoleSession(EventLoop * /*loop*/, const RoleStartOpts &opts) {
     const int logic_port_override = opts.logic_port_override;
-    (void)loop;
 
     if (logic_port_override > 0) {
         char buf[64];
@@ -181,9 +181,8 @@ int StartRoleSession(EventLoop *loop, const RoleStartOpts &opts) {
 }
 
 // ----- gamedb：GameDB brpc + MySQL 资产面 -----
-int StartRoleGamedb(EventLoop *loop, const RoleStartOpts &opts) {
+int StartRoleGamedb(EventLoop * /*loop*/, const RoleStartOpts &opts) {
     const int logic_port_override = opts.logic_port_override;
-    (void)loop;
 
     if (logic_port_override > 0) {
         char buf[64];
@@ -220,9 +219,8 @@ int StartRoleGamedb(EventLoop *loop, const RoleStartOpts &opts) {
 }
 
 // ----- gamelogic：玩法 brpc、地图租约、下游 gamedb/session/push -----
-int StartRoleGamelogic(EventLoop *loop, const RoleStartOpts &opts) {
+int StartRoleGamelogic(EventLoop * /*loop*/, const RoleStartOpts &opts) {
     const int logic_port_override = opts.logic_port_override;
-    (void)loop;
 
     std::string listen = "127.0.0.1:8201";
     if (logic_port_override > 0) {
