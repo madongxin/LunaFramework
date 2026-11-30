@@ -1183,3 +1183,43 @@ Markdown `]( )` 链接：移动前 0，移动后 0。反引号里的 `docs/` 路
 五个目标编译退出码都是 0。106 个测试目标里失败的仍是基线那 9 个。`test_unit.sh` 退出码 1。十个常规用例退出码 0，五个已知失败退出码 1，FAIL/OK/PASS 行与基线一致。输出在 `docs/refactor_logs/final2_stageA/`。
 
 编译通过且测试结果与基线一致。
+
+## 整库收尾：阶段 B 脚本索引
+
+提交 `6f62673` 只新增 `scripts/README.md`。90 个原有文件都写进了索引。没有改脚本内容、文件名或可执行位。
+
+没有任何引用（CMake、其他脚本、`.github/workflows`、`docs/`、根目录 `README.md`、`AGENTS.md`、`deploy/`、`Dockerfile`，不含脚本自己）的是：
+
+| 文件 | 文件头写的用途 |
+|------|----------------|
+| `run_local.sh` | `exec start_formal.sh` |
+| `test_gateway_active_reconnect.sh` | 同一活动 Session 在杀掉 gw0 后从 gw1 Reconnect |
+| `loadtest_summary.py` | 按时间窗汇总 Prometheus，缺指标打印「缺失」 |
+
+`refresh_ide.sh` / `refresh_ide.ps1` 只在本文历史段落里被点名。`aoi_reconcile.py` 被 `docs/perf_audit/stalled_conn_investigation.md` 引用；`run/formal/` 里还有一份未跟踪笔记提到它。
+
+成对脚本的区别写在 `scripts/README.md` 末节，是读正文得到的，不是按文件名猜的。`run_version.sh` 只打印版本，不启动进程。`start_cluster.sh` 和 `run_local.sh` 都转去 `start_formal.sh`，前者会先设 formal 的绑定和 admin 默认值。
+
+Dockerfile 和 compose 只对比，不合并：
+
+- 根目录 `Dockerfile` 是多阶段：CentOS 8 里编译，再把 `build/test` 下五个二进制和 `deploy/docker-entrypoint.sh` 拷进运行层，并用 yum 装 openssl、mysql-libs、hiredis、protobuf、gflags、leveldb、zlib、curl。
+- `deploy/Dockerfile.runtime` 不编译。它拷贝调用方已经准备好的 `lib/`、五个二进制和同目录的 `docker-entrypoint.sh`，yum 只装 openssl、zlib、curl、ca-certificates，并写 `ldconfig` 和 `LD_LIBRARY_PATH`。
+- 根目录 `compose.yml` 只有三行，`include` 指向 `deploy/compose.cluster.yml`。
+- `deploy/compose.cluster.yml` 用宿主机网络挂载 `build/test` 里的二进制，拉起 session、gamedb、logic、gateway、globalservice；MySQL 和 Redis 在 `deps` profile 里。
+- `deploy/compose.dev.yml` 只有 etcd 和 NATS，没有游戏进程。
+
+演示残留本轮不删。引用情况：
+
+| 路径 | 引用 |
+|------|------|
+| `files/a.txt`～`d.txt` | `static/fileserver.html` 注释里的示例；上传目录列表会看到它们 |
+| `static/mhw.html` | `AdminHttpRouter` 的 `/mhw`；页面里引用 `cat.jpg` |
+| `rocksdb/Demo*` | `CMakeLists.txt`、`StartDeps.cpp`、`test/rocksdb_demo_test.cpp` |
+| `data/` | 只有 `.gitkeep`；`DemoKvStore` 默认写 `data/rocksdb` |
+| `tools/` | 不是空目录。`tools/tsan_suppressions.txt` 被 `scripts/test_sanitizers.sh` 使用 |
+
+`git diff d5aa0dc..6f62673 --stat` 只有 `scripts/README.md`，172 行。没有 `.cpp` / `.h`。
+
+五个目标编译通过。测试目标失败名单与基线相同。`test_unit.sh` 退出码 1。十个常规用例和五个已知失败的退出码、FAIL/OK/PASS 行与基线一致。输出在 `docs/refactor_logs/final2_stageB/`。
+
+编译通过且测试结果与基线一致。
