@@ -823,3 +823,82 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 - 全量 `all` 仍会停在既有的 `gateway_disconnect_async_test` 链接错误，未修。
 
 行数：`GameLogic.h`、`SessionStore.h`、`SessionStore.cpp`。`SessionStore.cpp` 增加一行 `game.pb.h`。
+
+### 方向 6：临时代码（2026-11-30）
+
+先分类。有引用或拿不准的不删。每一类一个提交；没有代码改动的类只记在这里。
+
+#### a) 演示残留
+
+搜索范围：代码、CMake、脚本、Dockerfile、`deploy/`、`.github/`、`docs/`、`README.md`，不含 `.deps`。
+
+删了 `scripts/press_suzhou_1002.sh`。上面这些地方都没有这个文件名。
+
+没删：
+
+| 路径 | 原因 |
+|------|------|
+| `test/http_server.cpp` | `CMakeLists.txt` 的 `server` 目标；文档也写到它 |
+| `static/fileserver.html`、`static/mhw.html` | `AdminHttpRouter` 按 URL 读这两个文件 |
+| `static/cat.jpg` | `mhw.html` 引用 |
+| `files/a.txt`～`d.txt` | `files/` 是上传目录；`fileserver.html` 注释里有 `a.txt` 示例。删掉会改变目录列表，拿不准 |
+| `rocksdb/Demo*`、`proto/kv_demo.proto` | `CMakeLists.txt`、`scripts/gen_proto.sh`、`StartDeps.cpp`、`rocksdb_demo_test` |
+| `scripts/refresh_ide.sh`、`scripts/refresh_ide.ps1` | `docs/mmo-migration/00-repository-audit.md` 写了 `scripts/refresh_ide.*` |
+| `data/` | 只有 `.gitkeep`，但 `DemoKvStore` 默认写 `data/rocksdb` |
+| `tools/` | 不是空目录。`tools/tsan_suppressions.txt` 被 `scripts/test_sanitizers.sh` 使用 |
+
+#### b) 测试专用接口
+
+生产头文件里的 `ForTest` 声明是 31 处、13 个头文件，不是大约 65。65 把测试里的调用也算进去了。
+
+声明收在各类的同一段，并加上 `// 仅供测试使用`。`AoiEvidence.h` 里是一组自由函数，同样收在末尾。函数体、访问级别、数据成员顺序没动。实现仍在原来的 `.cpp`。
+
+#### c) 直接输出
+
+生产代码里直接往终端或文件写的是 9 处，不是大约 19。`snprintf` 没动。`test/` 和 `client/` 没动。
+
+日志宏会加时间、级别和换行，和原来的文本不一致，所以都没改：
+
+- `timer/TimerQueue.cpp`：两处 `printf`，字符串没有换行
+- `apps/*_main.cpp`：五处 `fprintf(stderr)`，是启动前的用法提示
+- `runtime/BotLoginWave.cpp`：两处 `fprintf` 写的是状态文件和摘要文件，不是日志
+
+#### d) failpoint 与调试命令
+
+没删，判定没改。
+
+- `AllowUnsafeDebugCommandsEnv`：未设置是关。`LUNASERVER_FORMAL` 为真时即使环境变量开着也返回 false。`CommandPolicy.h` 里原来就写了这一点。
+- `FailpointDelayMsFromEnv` / `FailpointAbortAfterCommitFromEnv`：未设置分别是 0 和关。函数不读 `LUNASERVER_FORMAL`，变量设上以后 Formal 进程也会延迟或 `_exit(97)`。
+- `GameDbAssetStore` 的 `LUNASERVER_FAILPOINT_MUTATION_*`：空或首字符 `0` 则关，也不看 Formal。
+
+演练脚本 `scripts/test_gamedb_unknown_result_failover.sh` 和 `test/gamedb_mutation_atomicity_test.cpp` 仍在使用这些变量。
+
+#### e) 一次性脚本
+
+按文件名整词搜索 `.github/`、`docs/`、`scripts/`（不含脚本自己）。CI、文档、其他脚本都没点名的是：
+
+- `scripts/press_suzhou_1002.sh`（已在 a 删除）
+- `scripts/refresh_ide.sh`
+- `scripts/refresh_ide.ps1`
+
+`refresh_ide.*` 在审计文档里出现过，所以这两个不删。`scripts/gen_proto.sh` 不在上面三处，但根目录 `README.md` 写了它，也不删。其余脚本至少被其中一处点名。
+
+#### f) 文档
+
+`*_Prompt.md` 四份移到 `docs/archive/`，原文没改。没有 `GameMesh_Cursor_*`。新增 `docs/README.md` 做索引。`docs/release/server-client-foundation-status.md` 里的提示词路径改到 archive。未跟踪的 `docs/LunaServer_Server_Cursor_Foundation_Prompt (1).md` 是重复副本，没有放进仓库。
+
+`LunaServer_Cursor_*.md` 不匹配这两个模式，留在 `docs/`。
+
+#### 检查
+
+- 编译：已有 Debug 构建目录，`cmake --build build --target lunaserver_core -j1` 通过，并编过基线 15 个测试目标。Release 这次没重配。
+- 基线：10 个用例 exit 0；五个已知失败的 exit 与去掉时间戳后的 FAIL/OK/PASS 行，和 `docs/refactor_logs/baseline/` 一致。
+- `git diff` 检索 `getenv`、`LUNASERVER_`、`lunaserver_.*_total`、`mutex`、`lock_guard` 会碰到这些行，都不是行为改动：
+  - `FailpointEnvConfig.h`、`GameDbAssetStore.cpp` 新增的是注释，getenv 调用没改。
+  - `press_suzhou_1002.sh` 整文件删除。它自己会设置环境变量，但仓库里没有调用方。
+  - 四份提示词原样搬到 `docs/archive/`，正文里的环境变量名字跟着文件走。
+- 不是纯搬迁代码。ForTest 只挪了声明；提示词是文件移动。
+- 没有新的 CMake 目标，没有新的头文件环。
+- 全量 `all` 仍会停在既有的 `gateway_disconnect_async_test` 链接错误，未修。
+
+提交：`55d8153` 删脚本，`9c1904d` 集中 ForTest，`722179e` failpoint 注释，`5c71819` 文档归档。直接输出和一次性脚本清单没有单独提交。
