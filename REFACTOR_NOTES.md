@@ -1410,7 +1410,7 @@ ctest：96 个用例。`unit` 67，`aoi` 12，`integration` 29，`known_failure`
 
 `LUNASERVER_COVERAGE` 已加到根 `CMakeLists.txt`，默认关闭，不能和 ASan/TSan/UBSan 一起开。没有跑 gcov：现有 `build/` 约 5.6G，再做一份插桩构建会把磁盘打满。
 
-表征测试：`aoi_present_batch_reuse_test` 锁住 `AoiPushBatch` 被 move 之后 `events` 为空、`enqueued_ms` 仍是 0。`event_loop_signal_quit_test` 对循环线程发 `SIGUSR1`，退出 0 毫秒量级，hook 调用 1 次。`metrics_name_snapshot_test` 只比 `127.0.0.1:8080/metrics` 的名字和 `test/data/gateway_metric_names.txt`（261 个，来自上一轮有流量的抓取）。这次进程没在听 8080，该测试返回「endpoint unreachable」，没有拿它当通过。
+表征测试：`aoi_present_batch_reuse_test` 锁住 `AoiPushBatch` 被 move 之后 `events` 为空、`enqueued_ms` 仍是 0。`event_loop_signal_quit_test` 对循环线程发 `SIGUSR1`，退出 0 毫秒量级，hook 调用 1 次。`metrics_name_snapshot_test` 只比 `127.0.0.1:8080/metrics` 的名字和 `test/data/gateway_metric_names.txt`（261 个，来自上一轮有流量的抓取）。刚重启、还没有 TCP 请求时少 12 个名字，包括 `lunaserver_gateway_onmessage_*` 和 `lunaserver_gateway_batch_frames_*`。用同一条 `game_tcp_smoke_client ... register verify-metrics-1` 打过之后，测试退出码 0，261 个名字对齐。
 
 SessionStore、PlacementStore、DoClaimMail、FriendStore 的表征测试没有补。没有这些测试，就不拆这些类。
 
@@ -1458,6 +1458,6 @@ SessionStore、PlacementStore、DoClaimMail、FriendStore 的表征测试没有�
 
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有跑 gcov。没有修五个已知失败。`metrics_name_snapshot_test` 这次没有连上 8080。干净的 `build-verify/` 没有为这轮再做一份。gateway 是在现有 `build/` 里增量编过的，退出码 0。`aoi_present_batch_reuse_test`、`status_mapping_test`、`event_loop_signal_quit_test` 退出码 0。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有跑 gcov。没有修五个已知失败。干净的 `build-verify/` 没有为这轮再做一份。五个角色都在现有 `build/` 里增量编过，退出码 0，并已重启。`aoi_present_batch_reuse_test`、`status_mapping_test`、`event_loop_signal_quit_test` 退出码 0。有那条 smoke 请求之后，`metrics_name_snapshot_test` 退出码也是 0。
 
 编译通过且上述三个新测试退出码为 0。五个已知失败没有重跑，预期仍是失败。
