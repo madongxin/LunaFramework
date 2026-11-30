@@ -46,16 +46,16 @@
 // ---------------------------------------------------------------------------
 // 统一回调：顺序匹配路径，先匹配先生效
 // ---------------------------------------------------------------------------
-void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
-    const bool head_only = (request.method() == HttpRequest::Method::kHead);
-    const std::string &url = request.url();
+namespace {
 
-
+bool AdminHandleAuthRoutes(const HttpRequest &request, HttpResponse *response, bool head_only,
+                    const std::string &url) {
     // ----- 危险管理：登录发 gm_sid Cookie；asan 账号可触发崩溃 -----
+
     if (url == "/login" && request.method() == HttpRequest::Method::kPost) {
         if (!AdminHttpEnabled()) {
             SendPlain(response, "admin disabled", HttpResponse::HttpStatusCode::k403Forbidden);
-            return;
+            return true;
         }
         const std::string user = UrlParam(request, "username");
         const std::string pass = UrlParam(request, "password");
@@ -67,20 +67,20 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
             // ASan 触发接口默认关闭；需显式 LUNASERVER_ENABLE_ASAN_CRASH=1
             if (!EnableAsanCrashFromEnv()) {
                 SendPlain(response, "asan crash disabled", HttpResponse::HttpStatusCode::k403Forbidden);
-                return;
+                return true;
             }
             crash_uaf();
             SendPlain(response, "never");
         } else {
             SendPlain(response, "login failed", HttpResponse::HttpStatusCode::k403Forbidden);
         }
-        return;
+        return true;
     }
 
     if (url == "/gm") {
         if (!AdminHttpEnabled()) {
             SendPlain(response, "admin disabled", HttpResponse::HttpStatusCode::k403Forbidden);
-            return;
+            return true;
         }
         const std::string sid = GmSidFromRequest(request);
         if (!GmSessionValid(sid)) {
@@ -88,23 +88,29 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
             e["error"] = "gm_session_invalid";
             e["hint"] = "POST /login with username=demo password=demo";
             SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
-            return;
+            return true;
         }
         if (request.method() == HttpRequest::Method::kGet) {
             SendHtml(response, GmConsolePage(request, sid), head_only);
-            return;
+            return true;
         }
         if (request.method() == HttpRequest::Method::kPost) {
             const std::string cmd = UrlParam(request, "cmd");
             SendJson(response, GmExecute(cmd));
-            return;
+            return true;
         }
         SendPlain(response, "method not allowed", HttpResponse::HttpStatusCode::k400BadRequest);
-        return;
+        return true;
     }
 
 
+    return false;
+}
+
+bool AdminHandleMetricsDiagRoutes(const HttpRequest &request, HttpResponse *response, bool head_only,
+                    const std::string &url) {
     // ----- 本进程指标与诊断 -----
+
     if (url == "/metrics") {
         if (g_process_role == "gateway" || g_process_role == "all") {
             OpsMetrics::Instance().SetOnlinePlayers(
@@ -122,33 +128,39 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
             }
         }
         SendPrometheusMetrics(response, BuildPrometheusMetricsText(), head_only);
-        return;
+        return true;
     }
     if (url == "/aoi/visible") {
         SendPlain(response, AoiVisibleJson());
-        return;
+        return true;
     }
     if (url == "/conn/stalled") {
         int n = std::atoi(UrlParam(request, "n").c_str());
         SendPlain(response, AoiStalledJson(n));
-        return;
+        return true;
     }
     if (url == "/aoi/trace") {
         const uint64_t viewer = std::strtoull(UrlParam(request, "viewer").c_str(), nullptr, 10);
         const uint64_t subject = std::strtoull(UrlParam(request, "subject").c_str(), nullptr, 10);
         int limit = std::atoi(UrlParam(request, "n").c_str());
         SendPlain(response, AoiTraceJson(viewer, subject, limit));
-        return;
+        return true;
     }
 
+    return false;
+}
+
+bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *response, bool head_only,
+                    const std::string &url) {
     // ----- 监控页：Prometheus 代理 + DB/GM API -----
+
     if (url == "/api/prometheus/query") {
         HandlePrometheusInstant(request, response, head_only);
-        return;
+        return true;
     }
     if (url == "/api/prometheus/query_range") {
         HandlePrometheusRange(request, response, head_only);
-        return;
+        return true;
     }
     if (url == "/api/db/ping") {
         Json::Value j;
@@ -168,7 +180,7 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
             }
         }
         SendJson(response, j);
-        return;
+        return true;
     }
     if (url == "/api/metrics/history") {
         int hours = 6;
@@ -214,7 +226,7 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
         }
         j["points"] = arr;
         SendJson(response, j);
-        return;
+        return true;
     }
     if (url == "/api/gm/mail/deliver" && request.method() == HttpRequest::Method::kPost) {
         const std::string sid = GmSidFromRequest(request);
@@ -224,7 +236,7 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
             e["error_code"] = "PERMISSION_DENIED";
             e["message"] = "gm_session_invalid";
             SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
-            return;
+            return true;
         }
         Json::Value root;
         Json::CharReaderBuilder b;
@@ -237,7 +249,7 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
             out["error_code"] = "INVALID_ARGUMENT";
             out["message"] = "invalid json: " + errs;
             SendJson(response, out, HttpResponse::HttpStatusCode::k400BadRequest);
-            return;
+            return true;
         }
         mail::DeliverRequest d;
         d.source_system = root.get("source_system", "gm").asString();
@@ -278,18 +290,24 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
                  << " code=" << ec;
         SendJson(response, out, ok ? HttpResponse::HttpStatusCode::k200K
                                    : HttpResponse::HttpStatusCode::k400BadRequest);
-        return;
+        return true;
     }
     // /health/live|/api/liveness|/api/health：进程 EventLoop 心跳存活
 
+    return false;
+}
+
+bool AdminHandleHealthClusterRoutes(const HttpRequest &request, HttpResponse *response, bool head_only,
+                    const std::string &url) {
     // ----- 存活/就绪/版本/集群/观察页 JSON -----
+
     if (url == "/health/live" || url == "/api/health" || url == "/api/liveness") {
         const bool live = ServiceHealth::Instance().IsLive(30);
         response->SetContentType("application/json");
         SendPlain(response, ServiceHealth::Instance().LivenessJson(),
                   live ? HttpResponse::HttpStatusCode::k200K
                        : HttpResponse::HttpStatusCode::k503ServiceUnavailable);
-        return;
+        return true;
     }
     // /health/ready|/api/readiness：依赖 + 注册就绪；未 ready 不得进 LB
     if (url == "/health/ready" || url == "/api/readiness") {
@@ -299,24 +317,24 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
         SendPlain(response, ServiceHealth::Instance().ReadinessJson(deps.ok, deps.detail),
                   ok ? HttpResponse::HttpStatusCode::k200K
                      : HttpResponse::HttpStatusCode::k503ServiceUnavailable);
-        return;
+        return true;
     }
     if (url == "/api/version") {
         response->SetContentType("application/json");
         SendPlain(response, ServiceHealth::Instance().VersionJson());
-        return;
+        return true;
     }
     if (url == "/api/cluster" || url == "/api/cluster/status") {
         SendJson(response, BuildClusterStatusJson());
-        return;
+        return true;
     }
     if (url == "/api/monitor/live") {
         SendJson(response, BuildMonitorLiveJson());
-        return;
+        return true;
     }
     if (url == "/api/files") {
         SendJson(response, BuildFilesJson());
-        return;
+        return true;
     }
     if (url == "/api/stats") {
         Json::Value j;
@@ -325,14 +343,14 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
         if (!hist.empty())
             j["history"] = ResourceWatchdog::Instance().HistoryJson(std::atoi(hist.c_str()));
         SendJson(response, j);
-        return;
+        return true;
     }
     if (url == "/api/game/status") {
         Json::Value j;
         j["enabled"] = g_game_port > 0;
         j["port"] = g_game_port;
         SendJson(response, j);
-        return;
+        return true;
     }
     if (url == "/api/gateway") {
         const char *host = AdvertiseHostEnvRaw();
@@ -350,26 +368,26 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
         j["port"] = port;
         j["tls"] = false;
         SendJson(response, j);
-        return;
+        return true;
     }
     if (url == "/api/redis/status") {
         Json::Value j;
         j["enabled"] = true;
         j["available"] = SessionStore::Instance().Available();
         SendJson(response, j);
-        return;
+        return true;
     }
     if (url == "/api/echo") {
         Json::Value j;
         j["url"] = url;
         j["body"] = request.body();
         SendJson(response, j);
-        return;
+        return true;
     }
     if (url == "/download") {
         if (!AdminHttpEnabled() || !GmSessionValid(GmSidFromRequest(request))) {
             SendPlain(response, "admin denied", HttpResponse::HttpStatusCode::k403Forbidden);
-            return;
+            return true;
         }
         const std::string file = UrlParam(request, "file");
         std::string path;
@@ -377,28 +395,34 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
             DownloadFile(file, response, head_only);
         else
             SendPlain(response, "missing file", HttpResponse::HttpStatusCode::k400BadRequest);
-        return;
+        return true;
     }
     if (url == "/delete" && request.method() == HttpRequest::Method::kPost) {
         if (!AdminHttpEnabled() || !GmSessionValid(GmSidFromRequest(request))) {
             SendPlain(response, "admin denied", HttpResponse::HttpStatusCode::k403Forbidden);
-            return;
+            return true;
         }
         const std::string file = UrlParam(request, "file");
         std::string path;
         if (!SafeJoinUnderRoot(LunaServerPaths::FilesRoot(), file, &path)) {
             SendPlain(response, "bad path", HttpResponse::HttpStatusCode::k400BadRequest);
-            return;
+            return true;
         }
         const int rc = ::remove(path.c_str());
         Json::Value j;
         j["removed"] = (rc == 0);
         SendJson(response, j);
-        return;
+        return true;
     }
 
 
+    return false;
+}
+
+bool AdminHandleStaticRoutes(const HttpRequest &request, HttpResponse *response, bool head_only,
+                    const std::string &url) {
     // ----- 静态 HTML（monitor.html 等来自 static/）-----
+
     if (url == "/" || url == "/index.html") {
         std::string body = ReadFile(LunaServerPaths::StaticRoot() + "/index.html");
         if (body.empty())
@@ -408,29 +432,29 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
                    "<li><a href=\"/fileserver\">fileserver</a></li>"
                    "<li><a href=\"/gm\">gm</a></li></ul></body></html>";
         SendHtml(response, body, head_only);
-        return;
+        return true;
     }
     if (url == "/monitor" || url == "/monitor.html") {
         std::string body = ReadFile(LunaServerPaths::StaticRoot() + "/monitor.html");
         if (body.empty())
             body = "<html><body>缺少 static/monitor.html</body></html>";
         SendHtml(response, body, head_only);
-        return;
+        return true;
     }
     if (url == "/fileserver" || url == "/fileserver.html") {
         std::string body = ReadFile(LunaServerPaths::StaticRoot() + "/fileserver.html");
         if (body.empty())
             body = BuildFileHtml();
         SendHtml(response, body, head_only);
-        return;
+        return true;
     }
     if (url == "/mhw" || url == "/mhw.html") {
         SendHtml(response, ReadFile(LunaServerPaths::StaticRoot() + "/mhw.html"), head_only);
-        return;
+        return true;
     }
     if (url == "/about") {
         SendHtml(response, "<html><body><h3>LunaServer</h3></body></html>", head_only);
-        return;
+        return true;
     }
 
     if (url.size() > 1 && url[0] == '/') {
@@ -439,17 +463,43 @@ void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
             response->SetStatusCode(HttpResponse::HttpStatusCode::k404NotFound);
             response->SetStatusMessage("Not Found");
             response->SetCloseConnection(true);
-            return;
+            return true;
         }
         std::string body = ReadFile(path);
         if (!body.empty()) {
             SendHtml(response, body, head_only);
-            return;
+            return true;
         }
     }
+
+    return false;
+}
+
+bool AdminDispatchRoutes(const HttpRequest &request, HttpResponse *response, bool head_only,
+                         const std::string &url) {
+    if (AdminHandleAuthRoutes(request, response, head_only, url))
+        return true;
+    if (AdminHandleMetricsDiagRoutes(request, response, head_only, url))
+        return true;
+    if (AdminHandleMonitorApiRoutes(request, response, head_only, url))
+        return true;
+    if (AdminHandleHealthClusterRoutes(request, response, head_only, url))
+        return true;
+    if (AdminHandleStaticRoutes(request, response, head_only, url))
+        return true;
+    return false;
+}
+
+}  // namespace
+
+void HttpResponseCallback(const HttpRequest &request, HttpResponse *response) {
+    const bool head_only = (request.method() == HttpRequest::Method::kHead);
+    const std::string &url = request.url();
+
+    if (AdminDispatchRoutes(request, response, head_only, url))
+        return;
 
     response->SetStatusCode(HttpResponse::HttpStatusCode::k404NotFound);
     response->SetStatusMessage("Not Found");
     response->SetCloseConnection(true);
 }
-

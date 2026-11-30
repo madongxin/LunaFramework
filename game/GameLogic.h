@@ -14,7 +14,13 @@
 #include "IGameDbRepository.h"
 #include "MapRuntime.h"
 
+struct ForwardRouteMeta;
+struct MapPlacementRecord;
+class MapStaticData;
+
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <map>
 #include <mutex>
 #include <string>
@@ -142,6 +148,11 @@ private:
     bool HandleRegister(const game::RegisterReq &req, game::GameResponse *rsp);
     bool HandleFlushBag(const game::FlushBagReq &req, game::GameResponse *rsp);
     bool HandleEnterMap(const game::EnterMapReq &req, game::GameResponse *rsp);
+    bool EnterMapApplySpawn(const game::EnterMapReq &req, const MapPlacementRecord &place,
+                            const ForwardRouteMeta &meta_snap, bool have_meta, uint64_t route_ver,
+                            const std::shared_ptr<const MapStaticData> &static_data,
+                            const std::function<void()> &rollback_enter, game::EnterMapRsp *body,
+                            game::GameResponse *rsp, bool *finished);
     bool HandleLeaveMap(const game::LeaveMapReq &req, game::GameResponse *rsp);
     bool HandleMapPing(const game::MapPingReq &req, game::GameResponse *rsp);
     bool HandleChatSend(const game::ChatSendReq &req, game::GameResponse *rsp);

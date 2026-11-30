@@ -95,7 +95,7 @@ bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t
             continue;
         }
         if (!ResolveItem(&item)) {
-            LOG_WARN << "PushToBoundGateway missing gateway/session player_id=" << item.player_id;
+            // 人已下线后 AOI 追尾属退潮噪声；指标 + 采样 INFO，避免 logic WARN 刷盘。
             NoteReject(static_cast<int>(PushAdmitReason::NoSession));
             LogRejectSample(item.player_id, static_cast<int>(PushAdmitReason::NoSession), 0, 0);
             AoiRecipientGate::Instance().Suppress(item.player_id);

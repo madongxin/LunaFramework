@@ -424,6 +424,36 @@ GatewayIdentity / PeriodicTasks / ServerBootstrap / GracefulShutdown / StartRole
 
 ---
 
+## 长函数拆分（2026-11-25，零行为）
+
+在阶段 0–5 冻结约束下，按「抽出独立分支 / 保留调用顺序」压缩 >200 行函数；不改协议、指标语义、锁顺序。
+
+### 已拆（核心路径）
+
+| 原函数 | 约行数 → | 主要抽出 |
+|--------|----------|----------|
+| `GameTcpGateway::OnMessage` | 787 → ~199 | Hello/Heartbeat/Auth/PushAck/地图编排/`DecodeAndCapInboundFrames` |
+| `GameLogic::HandleEnterMap` | 494 → ~125 | `ResolveEnterMapPlacement` / `EnterMapUpdateRoute` / `EnterMapApplySpawn` |
+| `MapRuntime::AdvancePresented` | 373 → ~45 | `SyncPresentedPose` / `AdvancePresentedMap` / `PublishPresentScanStats` |
+| `BootstrapStartRoleServices` | 434 → ~35 | 各 `StartRole*` + `ScheduleGatewayDiscovery` |
+| `HttpResponseCallback` | 406 → ~11 | `AdminHandle*Routes` 分组 |
+| `OpsMetrics::PrometheusText` | 740 → ~8 | `AppendPrometheus{SessionNet,AoiPush,RuntimeMisc}`（输出顺序不变） |
+
+### 有意未拆或仍偏长
+
+- `test/*` 的长 `main`、`client/game_tcp_e2e_client` 命令函数
+- `HttpContext::ParaseRequest` 状态机（拆 case 收益低）
+- `FriendStore::Apply` / `DoClaimMail` / `AoiEvidenceWritePrometheus`（事务/指标串顺序敏感，留后续）
+- `AppendPrometheus*` 各段仍可 >200，但已远小于原单体
+
+### 编译与测试（对照基线）
+
+- `lunaserver_core` / `gateway`：编译通过
+- AOI present·leave·extrap / login_admission / reconnect / message_route / map_line / placement / phase1_gateway_boundary / gateway_logout_policy：**PASS**
+- `map_runtime_aoi_test`：**FAIL**（与基线同）
+
+---
+
 ## 附：去掉 WEBSERVER_ENABLE_* 裁剪（2026-11-25，用户要求可读性）
 
 - 源码删除 `WEBSERVER_ENABLE_{BRPC,REDIS,GAME_PROTOBUF,MYSQL}` 条件编译（当作恒开）；**保留** `WEBSERVER_ENABLE_ROCKSDB`（仍默认 OFF）。

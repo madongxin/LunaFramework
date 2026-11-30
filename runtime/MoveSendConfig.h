@@ -28,7 +28,7 @@ inline int SlowClearMs() { return MoveEnvInt("LUNASERVER_SLOW_CLEAR_MS", 30000, 
 inline int SlowCloseMs() { return MoveEnvInt("LUNASERVER_SLOW_CLOSE_MS", 90000, 1000, 600000); }
 /**
  * 名字: LUNASERVER_NEAR_QUOTA_PERCENT
- * 默认: 60；作用: 近层 MOVE 出口配额占比；实验性: 否
+ * 默认: 60（formal 启动脚本抬到 75）；作用: 近层 MOVE 出口配额占比；实验性: 否
  */
 inline int NearQuotaPercent() { return MoveEnvInt("LUNASERVER_NEAR_QUOTA_PERCENT", 60, 0, 100); }
 /**
@@ -123,6 +123,11 @@ inline int ExtrapErrorCm() { return MoveEnvInt("LUNASERVER_EXTRAP_ERROR_CM", 100
  * 默认: 8；作用: MOVE 批最小事件数；实验性: 否
  */
 inline int MoveBatchMinEvents() { return MoveEnvInt("LUNASERVER_MOVE_BATCH_MIN", 8, 1, 40); }
+/**
+ * 名字: LUNASERVER_MOVE_TRACE
+ * 默认: 关（恰好 "1" 才开）；作用: MapRuntime 热路径 move-trace INFO；实验性: 是（排障）
+ */
+inline bool MoveTraceEnabled() { return EnvFlagExact1("LUNASERVER_MOVE_TRACE"); }
 
 /**
  * 名字: LUNASERVER_EGRESS_ENFORCE

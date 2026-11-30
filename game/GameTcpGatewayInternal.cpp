@@ -1005,8 +1005,9 @@ void ScheduleIdleCheck(std::weak_ptr<TcpConnection> weak, uint64_t id) {
             bound = bit != g_conn_bind.end() && bit->second.player_id != 0;
         }
         if (!bound && GatewayConnGuard::Instance().ConnectedAgeMs(id) >= 20000) {
-            OpsMetrics::Instance().IncIdleTimeout();
-            LOG_WARN << "Gateway unbound timeout conn#" << id << " hello_ok=" << hello_ok;
+            // 退潮/半连接预期路径：记指标即可，勿用 WARN 刷屏淹没真实异常。
+            OpsMetrics::Instance().IncUnboundTimeout();
+            LOG_INFO << "Gateway unbound timeout conn#" << id << " hello_ok=" << hello_ok;
             c->HandleClose();
             return;
         }

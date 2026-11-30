@@ -274,6 +274,14 @@ private:
                             AoiPushBatch *batch);
     void SyncSubjectUnified(InstanceState *st, MapEntity &subject, int64_t now_ms, uint64_t map_id,
                             AoiPushBatch *batch);
+    void SyncPresentedPose(InstanceState *st, MapEntity &subject, int64_t now_ms, uint64_t map_id,
+                          AoiPushBatch *batch);
+    void AdvancePresentedMap(const std::pair<uint64_t, std::shared_ptr<InstanceState>> &item,
+                            std::vector<AoiPushBatch> *batches, int64_t *pending_n,
+                            std::vector<int64_t> *leave_ages,
+                            std::vector<int64_t> *visible_counts, bool *scanned);
+    void PublishPresentScanStats(int64_t pending_n, std::vector<int64_t> leave_ages,
+                               std::vector<int64_t> visible_counts);
     std::unordered_set<uint64_t> DesiredVisible(const InstanceState &st, const MapEntity &viewer) const;
     std::vector<uint64_t> NeighborhoodIdsRadius(const InstanceState &st, float x, float z, int radius) const;
     bool InCellRadius(const InstanceState &st, float x0, float z0, float x1, float z1, int radius) const;

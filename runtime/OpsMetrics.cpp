@@ -93,6 +93,13 @@ void OpsMetrics::IncErrorCode(const std::string &code) {
 
 std::string OpsMetrics::PrometheusText() const {
     std::ostringstream os;
+    AppendPrometheusSessionNet(os);
+    AppendPrometheusAoiPush(os);
+    AppendPrometheusRuntimeMisc(os);
+    return os.str();
+}
+
+void OpsMetrics::AppendPrometheusSessionNet(std::ostringstream &os) const {
     auto ctr = [&](const char *name, const char *help, uint64_t v) {
         os << "# HELP " << name << " " << help << "\n# TYPE " << name << " counter\n"
            << name << " " << v << "\n\n";
@@ -203,8 +210,11 @@ std::string OpsMetrics::PrometheusText() const {
     ctr("lunaserver_reply_soft_drop_total",
         "RPC/auth reply soft-dropped instead of closing TCP for backpressure.",
         reply_soft_drop_.load(std::memory_order_relaxed));
-    ctr("lunaserver_idle_timeout_total", "TCP idle timeout closes.",
+    ctr("lunaserver_idle_timeout_total", "TCP idle timeout closes (bound connections).",
         idle_timeout_.load(std::memory_order_relaxed));
+    ctr("lunaserver_unbound_timeout_total",
+        "TCP closes for connections that never bound a player (hello/login churn).",
+        unbound_timeout_.load(std::memory_order_relaxed));
     ctr("lunaserver_conn_rate_limited_total", "Per-IP connect rate rejects.",
         conn_rate_limited_.load(std::memory_order_relaxed));
     {
@@ -363,6 +373,17 @@ std::string OpsMetrics::PrometheusText() const {
           "# TYPE lunaserver_aoi_unexpected_leave_total counter\n"
        << "lunaserver_aoi_unexpected_leave_total "
        << ServerStats::aoi_unexpected_leave.load(std::memory_order_relaxed) << "\n";
+}
+
+void OpsMetrics::AppendPrometheusAoiPush(std::ostringstream &os) const {
+    auto ctr = [&](const char *name, const char *help, uint64_t v) {
+        os << "# HELP " << name << " " << help << "\n# TYPE " << name << " counter\n"
+           << name << " " << v << "\n\n";
+    };
+    auto gauge = [&](const char *name, const char *help, int64_t v) {
+        os << "# HELP " << name << " " << help << "\n# TYPE " << name << " gauge\n"
+           << name << " " << v << "\n\n";
+    };
     if (ServerStats::aoi_cap_evict.load(std::memory_order_relaxed) > 0)
         ctr("lunaserver_aoi_cap_evict_total",
             "Times a visible entity was evicted by the interest cap. Unit: events.",
@@ -559,6 +580,17 @@ std::string OpsMetrics::PrometheusText() const {
     ctr("lunaserver_aoi_move_commit_callbacks_total",
         "Write-confirm callbacks delivered to the coalesce slot.",
         ServerStats::aoi_move_commit_callbacks.load(std::memory_order_relaxed));
+}
+
+void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
+    auto ctr = [&](const char *name, const char *help, uint64_t v) {
+        os << "# HELP " << name << " " << help << "\n# TYPE " << name << " counter\n"
+           << name << " " << v << "\n\n";
+    };
+    auto gauge = [&](const char *name, const char *help, int64_t v) {
+        os << "# HELP " << name << " " << help << "\n# TYPE " << name << " gauge\n"
+           << name << " " << v << "\n\n";
+    };
     const int64_t budget = ServerStats::egress_budget_bytes_per_sec.load(std::memory_order_relaxed);
     if (budget > 0) {
         os << "# HELP lunaserver_egress_budget_bytes_per_sec Configured game egress budget. Unit: bytes per second.\n"
@@ -829,5 +861,6 @@ std::string OpsMetrics::PrometheusText() const {
         os << g_reply_stage_prom();
     if (g_control_outbox_prom)
         os << g_control_outbox_prom();
-    return os.str();
 }
+
+

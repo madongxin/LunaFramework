@@ -6,6 +6,7 @@
 #include "MapRuntimeInternal.h"
 
 #include "Logging.h"
+#include "MoveSendConfig.h"
 #include "OpsMetrics.h"
 #include "ServerStats.h"
 
@@ -44,6 +45,9 @@ bool Finite4(float a, float b, float c, float d) {
 
 void LogMoveTrace(const char *step, const MapEntity &e, float from_x, float from_z, float dist,
                   float dt, int watchers, bool glide, bool route, bool clamped) {
+    // 正式压测默认关：开启时 logic 日志可达数十 MB/小时，淹没真实 WARN。
+    if (!MoveTraceEnabled())
+        return;
     const float speed = e.move_speed > 0.f ? e.move_speed : 10.f;
     char nums[192];
     std::snprintf(nums, sizeof(nums),

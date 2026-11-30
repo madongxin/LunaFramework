@@ -11,6 +11,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -71,6 +72,8 @@ public:
     }
     void IncReplySoftDrop() { reply_soft_drop_.fetch_add(1, std::memory_order_relaxed); }
     void IncIdleTimeout() { idle_timeout_.fetch_add(1, std::memory_order_relaxed); }
+    /** 未绑定玩家的半连接超时（退潮/Hello 半途）；与 idle_timeout 分开，避免 churn 污染空闲指标。 */
+    void IncUnboundTimeout() { unbound_timeout_.fetch_add(1, std::memory_order_relaxed); }
     void SetLineOccupancyTotal(int64_t n) {
         line_occupancy_total_.store(n, std::memory_order_relaxed);
     }
@@ -180,6 +183,9 @@ public:
     }
 
     std::string PrometheusText() const;
+    void AppendPrometheusSessionNet(std::ostringstream &os) const;
+    void AppendPrometheusAoiPush(std::ostringstream &os) const;
+    void AppendPrometheusRuntimeMisc(std::ostringstream &os) const;
     static void SetReplyStagePrometheus(std::string (*fn)());
     static void SetMapEntityCount(int64_t (*fn)());
     static void SetControlOutboxPrometheus(std::string (*fn)());
@@ -231,6 +237,7 @@ private:
     std::atomic<uint64_t> reply_queue_accepted_{0};
     std::atomic<uint64_t> reply_soft_drop_{0};
     std::atomic<uint64_t> idle_timeout_{0};
+    std::atomic<uint64_t> unbound_timeout_{0};
     std::atomic<uint64_t> conn_rate_limited_{0};
     std::atomic<int64_t> online_players_{0};
     std::atomic<int64_t> session_online_players_{0};
