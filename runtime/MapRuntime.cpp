@@ -4,6 +4,7 @@
  */
 
 #include "MapRuntime.h"
+#include "LockWaitProbe.h"
 #include "TimeNow.h"
 #include "MapRuntimeInternal.h"
 
@@ -144,6 +145,7 @@ MapRuntime::InstLock MapRuntime::LockInst(const std::shared_ptr<InstanceState> &
 
 bool MapRuntime::PublishPlayer(uint64_t player_id, uint64_t map_instance_id,
                                const std::shared_ptr<InstanceState> &st) {
+    luna::base::LockWaitProbe probe("map_runtime_mu");
     std::lock_guard<std::mutex> reg(mu_);
     auto it = maps_.find(map_instance_id);
     if (it == maps_.end() || it->second != st || st->unloaded)

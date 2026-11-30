@@ -22,6 +22,8 @@
  * 配置：config/redis.cnf；权威并发靠 Redis Lua；cfg_mu_ 只保护进程内配置。
  */
 
+#include "Status.h"
+
 #include <cstdint>
 #include <functional>
 #include <mutex>
@@ -168,6 +170,8 @@ public:
      * kick_other_device 时旧会话写入 previous_*；operation_id 非空则 Redis 幂等。
      */
     bool AcquireSession(const AcquireSessionInput &in, AcquireSessionResult *out);
+    /** 旧 bool 接口的适配。不改 AcquireSession 的 Redis 行为。 */
+    luna::base::Status AcquireSessionStatus(const AcquireSessionInput &in, AcquireSessionResult *out);
     /**
      * 旧 proto Login 封装（内部仍写 Session）。
      * 正式 Gateway 应走 Auth.Login → AcquireSession，勿让客户端直达此路径。

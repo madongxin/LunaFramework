@@ -88,6 +88,16 @@ if(ENABLE_TSAN)
   set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fsanitize=thread")
 endif()
 
+# 默认关闭。打开后用 gcov 记行覆盖，不作为 CI 必过项。
+option(LUNASERVER_COVERAGE "Compile and link with gcov line coverage" OFF)
+if(LUNASERVER_COVERAGE)
+  if(ENABLE_ASAN OR ENABLE_TSAN OR ENABLE_UBSAN)
+    message(FATAL_ERROR "LUNASERVER_COVERAGE cannot be combined with sanitizers")
+  endif()
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --coverage -O0 -g")
+  set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} --coverage")
+endif()
+
 # 随 -B 构建目录变化，避免 build-asan 等污染默认 build/test
 set(EXECUTABLE_OUTPUT_PATH ${CMAKE_BINARY_DIR}/test/)
 
@@ -476,7 +486,8 @@ set(_luna_integration_tests
   redis_pool_shutdown_test
   refresh_token_race_test
   session_grace_cas_test
-  session_store_test)
+  session_store_test
+  metrics_name_snapshot_test)
 set(_luna_known_failures
   aoi200_subscription_test
   auth_session_boundary_test

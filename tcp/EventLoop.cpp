@@ -13,6 +13,7 @@
 #include "TimerQueue.h"
 #include "TimeStamp.h"
 
+#include <signal.h>
 #include <sys/eventfd.h>
 #include <unistd.h>
 
@@ -21,6 +22,7 @@
 
 namespace {
 thread_local EventLoop *t_loopInThisThread = nullptr;
+volatile sig_atomic_t g_signal_quit = 0;
 }  // namespace
 
 EventLoop::EventLoop()
@@ -49,9 +51,21 @@ EventLoop::~EventLoop() {
     t_loopInThisThread = nullptr;
 }
 
+void EventLoop::ApplySignalQuit() {
+    if (!g_signal_quit)
+        return;
+    g_signal_quit = 0;
+    if (before_quit_hook_)
+        before_quit_hook_();
+    quit_ = true;
+}
+
 void EventLoop::Loop() {
     quit_ = false;
     while (!quit_) {
+        ApplySignalQuit();
+        if (quit_)
+            break;
         using clock = std::chrono::steady_clock;
         const auto t0 = clock::now();
 
@@ -60,6 +74,7 @@ void EventLoop::Loop() {
             ch->HandleEvent();
 
         DoToDoList();  // 含 TimerQueue 投递的任务、TcpServer 跨线程关闭等
+        ApplySignalQuit();
 
         const auto t1 = clock::now();
         EventLoopMetrics::RecordTick(std::chrono::duration<double>(t1 - t0).count());
@@ -74,6 +89,17 @@ void EventLoop::Quit() {
         (void)n;
     }
 }
+
+void EventLoop::NotifyQuitFromSignal() {
+    g_signal_quit = 1;
+    if (wakeup_fd_ < 0)
+        return;
+    uint64_t one = 1;
+    ssize_t n = ::write(wakeup_fd_, &one, sizeof(one));
+    (void)n;
+}
+
+void EventLoop::SetBeforeQuitHook(std::function<void()> cb) { before_quit_hook_ = std::move(cb); }
 
 void EventLoop::UpdateChannel(Channel *ch) { poller_->UpdateChannel(ch); }
 void EventLoop::DeleteChannel(Channel *ch) { poller_->DeleteChannel(ch); }

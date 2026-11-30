@@ -4,6 +4,7 @@
  */
 
 #include "PlacementStore.h"
+#include "LockWaitProbe.h"
 
 #include "HealthyLogicSnapshot.h"
 #include "Logging.h"
@@ -116,6 +117,7 @@ bool PlacementStore::InitFromSessionPrefix(const std::string &key_prefix, int de
 }
 
 void PlacementStore::SetLineStatusHook(LineStatusHook hook) {
+    luna::base::LockWaitProbe probe("placement_cfg_mu");
     std::lock_guard<std::mutex> lk(cfg_mu_);
     line_status_hook_ = hook;
 }

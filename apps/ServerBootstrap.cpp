@@ -15,6 +15,8 @@
 #include "bootstrap/StartRoles.h"
 
 #include "AsyncLogging.h"
+
+#include <memory>
 #include "BindAddressPolicy.h"
 #include "EventLoop.h"
 #include "FormalMode.h"
@@ -51,6 +53,7 @@ int g_game_port = 0;
 namespace {
 
 /** 异步日志后端。只在本文件使用。 */
+std::unique_ptr<AsyncLogging> g_async_log_owner;
 AsyncLogging *g_async_log = nullptr;
 
 void AsyncOutputFunc(const char *msg, int len) {
@@ -70,9 +73,9 @@ void AsyncFlushFunc() {
 EventLoop *g_main_loop = nullptr;
 
 void RequestDrainAndQuit(int) {
-    ServiceHealth::Instance().SetDraining(true);
+    // 信号处理函数里只写 eventfd。SetDraining 放到循环线程的 hook。
     if (g_main_loop)
-        g_main_loop->Quit();
+        g_main_loop->NotifyQuitFromSignal();
 }
 
 /** 管理 HTTP 绑定地址；默认 loopback。Formal 下拒绝公网/0.0.0.0（除非 ALLOW_PUBLIC_BIND）。 */
@@ -107,9 +110,10 @@ int AdminHttpIoThreadCount() {
 void StopAsyncLog() {
     if (!g_async_log)
         return;
+    // 先停线程，再释放对象。回调指针先摘掉，避免析构期间还有日志进来。
     g_async_log->Stop();
-    delete g_async_log;
     g_async_log = nullptr;
+    g_async_log_owner.reset();
 }
 
 }  // namespace
@@ -183,7 +187,8 @@ int RunServer(const LaunchOpts &launch) {
     Logger::setLogLevel(Logger::INFO);
     ::mkdir("./log", 0755);
     const std::string log_path = "./log/" + opts.log_basename + ".log";
-    g_async_log = new AsyncLogging(log_path.c_str());
+    g_async_log_owner = std::make_unique<AsyncLogging>(log_path.c_str());
+    g_async_log = g_async_log_owner.get();
     g_async_log->Start();
     Logger::setOutput(AsyncOutputFunc);
     Logger::setFlush(AsyncFlushFunc);
@@ -219,6 +224,7 @@ int RunServer(const LaunchOpts &launch) {
 
     // ----- 主 Reactor：管理 HTTP accept、周期任务、信号 Quit 都挂这里 -----
     EventLoop loop;
+    loop.SetBeforeQuitHook([] { ServiceHealth::Instance().SetDraining(true); });
     g_main_loop = &loop;
     // 对端半关闭写会触发 SIGPIPE；忽略以免进程被默认行为杀掉
     std::signal(SIGPIPE, SIG_IGN);
@@ -226,7 +232,7 @@ int RunServer(const LaunchOpts &launch) {
     std::signal(SIGTERM, RequestDrainAndQuit);
     std::signal(SIGINT, RequestDrainAndQuit);
 
-    GameTcpGateway *game_tcp_gw = nullptr;
+    std::unique_ptr<GameTcpGateway> game_tcp_gw;
     // 启动失败：立刻收尾已拉起的 brpc/GameTCP，不 drain 等待
     auto fail_startup = [&](const char *why) {
         LOG_ERROR << "startup failed: " << why;

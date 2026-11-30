@@ -34,6 +34,13 @@ public:
     void Loop();
     /** 请求退出 Loop（可跨线程调用） */
     void Quit();
+    /**
+     * 仅供信号处理函数调用。只写 eventfd 并置标志，不加锁、不分配。
+     * 循环线程被打断时 Quit() 不会写 eventfd，所以信号路径必须走这里。
+     */
+    void NotifyQuitFromSignal();
+    /** 信号触发的退出在循环线程里、真正离开 Loop 之前调用。 */
+    void SetBeforeQuitHook(std::function<void()> cb);
     void UpdateChannel(Channel *ch);
     void DeleteChannel(Channel *ch);
 
@@ -59,6 +66,7 @@ public:
     void HandleRead();
 
 private:
+    void ApplySignalQuit();
     std::unique_ptr<Epoller> poller_;
     std::vector<std::function<void()>> to_do_list_;
     std::mutex mutex_;
@@ -68,6 +76,7 @@ private:
 
     bool calling_functors_;
     std::atomic<bool> quit_;
+    std::function<void()> before_quit_hook_;
     pid_t tid_;
 
     std::unique_ptr<TimerQueue> timer_queue_;

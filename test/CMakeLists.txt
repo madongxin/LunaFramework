@@ -105,6 +105,26 @@ lunaserver_add_test(aoi_present_slice_test
 
 target_include_directories(aoi_present_slice_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${OPENSSL_INCLUDE_DIR} ${JSONCPP_INCLUDE_DIRS})
 
+lunaserver_add_test(aoi_present_batch_reuse_test
+  "test/aoi_present_batch_reuse_test.cpp;${MAP_RUNTIME_SRCS};runtime/AoiEvidence.cpp;runtime/OpsMetrics.cpp;runtime/MapStaticData.cpp;runtime/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${JSONCPP_LIBRARIES}")
+
+target_include_directories(aoi_present_batch_reuse_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${OPENSSL_INCLUDE_DIR} ${JSONCPP_INCLUDE_DIRS})
+
+lunaserver_add_test(event_loop_signal_quit_test
+  "test/event_loop_signal_quit_test.cpp;tcp/EventLoop.cpp;tcp/Epoller.cpp;tcp/Channel.cpp;timer/TimerQueue.cpp;timer/Timer.cpp;base/CurrentThread.cpp;base/EventLoopMetrics.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "${CMAKE_THREAD_LIBS_INIT}")
+
+target_include_directories(event_loop_signal_quit_test PRIVATE ${CMAKE_SOURCE_DIR}/tcp ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer)
+
+lunaserver_add_test(metrics_name_snapshot_test
+  "test/metrics_name_snapshot_test.cpp"
+  "")
+
+lunaserver_add_test(status_mapping_test
+  "test/status_mapping_test.cpp"
+  "")
+
 
 lunaserver_add_test(aoi_fanout_v2_test
   "test/aoi_fanout_v2_test.cpp;${MAP_RUNTIME_SRCS};runtime/OpsMetrics.cpp;runtime/MapStaticData.cpp;runtime/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"

@@ -25,7 +25,8 @@
 #include "GlobalServiceBrpcServer.h"
 #include "SessionBrpcServer.h"
 
-void BootstrapGracefulShutdown(const std::string &role, GameTcpGateway *&game_tcp_gw,
+void BootstrapGracefulShutdown(const std::string &role,
+                               std::unique_ptr<GameTcpGateway> &game_tcp_gw,
                                int drain_sec_override) {
     // 先宣告 draining：/ready 变坏，拒绝新登录/进图（配合 LoginAdmission 等）
     ServiceHealth::Instance().SetDraining(true);

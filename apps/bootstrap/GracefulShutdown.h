@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <string>
 
 class GameTcpGateway;
@@ -15,5 +16,6 @@ class GameTcpGateway;
  * @param drain_sec_override <0 用 LUNASERVER_DRAIN_SEC（默认 2，上限 60）；
  *        >=0 强制该秒数（启动失败传 0）。
  */
-void BootstrapGracefulShutdown(const std::string &role, GameTcpGateway *&game_tcp_gw,
+void BootstrapGracefulShutdown(const std::string &role,
+                               std::unique_ptr<GameTcpGateway> &game_tcp_gw,
                                int drain_sec_override = -1);

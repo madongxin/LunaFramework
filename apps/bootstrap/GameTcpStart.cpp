@@ -15,10 +15,12 @@
 #include "MapInstanceRegistry.h"
 #include "MapPlacement.h"
 
+#include <memory>
+
 bool BootstrapStartGameTcp(const std::string &role, int game_port, int http_port,
-                           GameTcpGateway **out_gw) {
+                           std::unique_ptr<GameTcpGateway> *out_gw) {
     if (out_gw)
-        *out_gw = nullptr;
+        out_gw->reset();
     // 仅 gateway / all 对外开 Game TCP；其它角色直接成功跳过
     if (!HasGameTcp(role))
         return true;
@@ -49,19 +51,18 @@ bool BootstrapStartGameTcp(const std::string &role, int game_port, int http_port
         }
     }
     // 玩家口默认 0.0.0.0（公网 VIP/安全组收敛）；管理 HTTP 仍默认 loopback
-    auto *gw = new GameTcpGateway("0.0.0.0", game_port, GatewayIdentity::Instance().id());
+    auto gw = std::make_unique<GameTcpGateway>("0.0.0.0", game_port, GatewayIdentity::Instance().id());
     gw->StartInBackground();
     LOG_INFO << "Game protobuf TCP " << game_port << " (HTTP " << http_port << ") role=" << role
              << " gateway_instance_id=" << gw->gateway_instance_id();
     if (out_gw)
-        *out_gw = gw;
+        *out_gw = std::move(gw);
     return true;
 }
 
-void BootstrapStopGameTcp(GameTcpGateway *&gw) {
+void BootstrapStopGameTcp(std::unique_ptr<GameTcpGateway> &gw) {
     if (!gw)
         return;
     gw->RequestQuit();
-    delete gw;
-    gw = nullptr;
+    gw.reset();
 }

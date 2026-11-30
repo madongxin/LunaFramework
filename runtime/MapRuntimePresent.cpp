@@ -224,6 +224,8 @@ void MapRuntime::AdvancePresentedMap(
             }
             if (!batch.events.empty()) {
                 batches->push_back(std::move(batch));
+                // move 后 events 已空，enqueued_ms 仍是 0。显式重置，避免复用已移走的对象。
+                batch = AoiPushBatch{};
                 batch.map_instance_id = item.first;
             }
             if (last && AoiV2VisibleSet()) {

@@ -6,6 +6,7 @@
  */
 
 #include "SessionStore.h"
+#include "LockWaitProbe.h"
 #include "game.pb.h"
 
 #include "ServerStats.h"
@@ -17,6 +18,7 @@
 #include "RedisConfigPath.h"
 #include "RedisPool.h"
 #include "SecureRandom.h"
+#include "PublicError.h"
 
 #include <algorithm>
 #include <chrono>
@@ -515,6 +517,7 @@ void SessionStore::SetLogicInstanceIds(std::vector<std::string> ids, bool publis
 }
 
 std::vector<std::string> SessionStore::LogicInstanceIds() const {
+    luna::base::LockWaitProbe probe("session_cfg_mu");
     std::lock_guard<std::mutex> lk(cfg_mu_);
     return logic_instance_ids_;
 }
@@ -2365,4 +2368,16 @@ bool SessionStore::ListOnlinePushTargets(std::vector<OnlinePushTarget> *out, siz
         ++n;
     }
     return true;
+}
+
+luna::base::Status SessionStore::AcquireSessionStatus(const AcquireSessionInput &in,
+                                                     AcquireSessionResult *out) {
+    AcquireSessionResult local;
+    AcquireSessionResult *dst = out ? out : &local;
+    const bool ok = AcquireSession(in, dst);
+    if (ok && dst->ok)
+        return luna::base::Status::Ok();
+    const std::string code = dst->error_code.empty() ? gameproto::kErrInternal : dst->error_code;
+    return luna::base::Status::FromPublic(code, dst->message, gameproto::ErrorCodeRetryable(code),
+                                          "session");
 }
