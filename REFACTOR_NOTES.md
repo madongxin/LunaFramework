@@ -1148,3 +1148,38 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 这些失败按原样保留，没有修。具体报错在 `build_tests_errors.log`。
 
 `scripts/test_unit.sh` 退出码 1，停在 `map_runtime_aoi_test`。另外 10 个常规用例退出码 0：`aoi_present_slice_test`、`aoi_leave_slot_test`、`aoi_extrapolate_tick_test`、`reconnect_transaction_test`、`login_admission_test`、`placement_store_test`、`message_route_test`、`map_line_test`、`phase1_gateway_boundary_test`、`gateway_logout_policy_test`。五个已知失败退出码都是 1：`map_runtime_aoi_test`、`leave_pending_audit_test`、`aoi200_subscription_test`、`auth_session_boundary_test`、`phase2_transfer_snapshot_test`。FAIL 行摘在 `known_fail_lines.txt`。输出都在 `docs/refactor_logs/final2_baseline/`。
+
+## 整库收尾：阶段 A 文档
+
+提交 `fc579f9`：用 `git mv` 把 12 个历史提示词移到 `docs/archive/`（11 个 `LunaServer_Cursor_*.md`，加上 `LunaServer_最新稳定版本评估_f95fe7f.md`）。正文没有改。未跟踪的 `docs/LunaServer_Server_Cursor_Foundation_Prompt (1).md` 和那份 docx 没有加进仓库。
+
+引用已改到新路径的文件：`AGENTS.md`、根目录 `README.md`、`docs/mmo-migration/` 下五份状态、三份 stable minimum、三份 stable remediation、三份 urgent audit、`urgent_minimum_stable_fix_phase1_progress.md`、`distributed_remediation_progress.md`、`three_phase_remediation_steps.md`、`stable_server_wp1_progress.md`，以及 `docs/perf_audit/` 里 8 份验收记录。`REFACTOR_NOTES.md` 里已经写过的旧路径没有回改。
+
+压测与诊断导出（只移动，不删除）。移动前都在 `docs/` 下，移动后在 `docs/data/` 下。体积是移动后 `du -sh`：
+
+| 目录 | 体积 | 引用 |
+|------|------|------|
+| `client-movement-20261113-224103` | 3.4M | `docs/perf_audit/egress_enforce_acceptance_20261113.md` |
+| `client-movement-20261113-231200` | 184K | 同上 |
+| `export-20261114-231805` | 408K | `p0_egress_enforce_acceptance_20261114.md` |
+| `export-20261114-235221` | 104K | `p1_extrapolate_acceptance_200_20261114.md` |
+| `export-20261115-000623` | 408K | `p1_extrapolate_acceptance_905_20261115.md` |
+| `export-20261115-002756` | 408K | `p1b_extrapolate_acceptance_905_20261115.md` |
+| `export-20261115-100522` | 412K | `p1c_extrapolate_acceptance_905_20261115.md` |
+| `export-20261116-001414` | 816K | `p1f_extrapolate_acceptance_905_20261116.md`。目录里还嵌着一份 `export-20261117-000141` |
+| `export-20261117-000141` | 408K | `p1g_extrapolate_acceptance_905_20261117.md` |
+| `loadtest600` | 40K | 在 `*.md` / `*.sh` / `*.yml` 里没有引用 |
+| `loadtest605` | 32K | 同上 |
+| `loadtest605_v2` | 32K | 同上 |
+
+未跟踪的 `docs/client-movement-20261113-230053/` 留在原处，没有 `git add`。
+
+`docs/README.md` 改成按主题分类的索引：架构与设计、AOI、登录与会话、邮件与好友、压测与验收、运维、归档。原文档正文没有改写。
+
+Markdown `]( )` 链接：移动前 0，移动后 0。反引号里的 `docs/` 路径：移动前 141 处，其中 5 处是通配或占位（`PHASE*_STATUS.md`、`loadtest*`、`mmo-migration/*`、`runbook/*`、`baselines/YYYYMMDD-HHMMSS-metrics.txt`），不是断掉的具体文件。移动后 155 处，对不上文件系统的仍是那 4 个通配或占位（`loadtest*` 已从索引里拿掉）。具体文件路径没有新增失效。
+
+本阶段 `git diff 4616e4a..fc579f9 --stat` 是 177 个文件，31886 行增、31872 行删，都是整文件搬家加路径替换。`git diff -w --stat` 数字一样。没有 `.cpp` / `.h`。
+
+五个目标编译退出码都是 0。106 个测试目标里失败的仍是基线那 9 个。`test_unit.sh` 退出码 1。十个常规用例退出码 0，五个已知失败退出码 1，FAIL/OK/PASS 行与基线一致。输出在 `docs/refactor_logs/final2_stageA/`。
+
+编译通过且测试结果与基线一致。

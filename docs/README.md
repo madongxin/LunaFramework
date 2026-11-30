@@ -43,4 +43,4 @@
 ## 归档
 
 - `docs/archive/`：Cursor 历史提示词和一次性稳定评估，原文没改。
-- 进度稿（`docs/*_progress.md`）仍留在 `docs/` 顶层，里面的对照路径已指到 `docs/archive/`。
+- 顶层进度稿仍留在 `docs/`，文件名以 `_progress.md` 结尾。里面的对照路径已指到 `docs/archive/`。

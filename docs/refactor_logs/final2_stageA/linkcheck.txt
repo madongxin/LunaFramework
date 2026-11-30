@@ -1,0 +1,7 @@
+before_commit backtick_refs 141 missing_globs 5 (另有一处中文路径因 git ls-tree 转义被误报)
+markdown_](_links 0 before, 0 after
+after backtick_refs 155 missing 4
+docs/mmo-distributed-architecture.md -> docs/mmo-migration/*
+docs/stable_remediation_phase3_progress.md -> docs/runbook/*
+docs/mmo-migration/BASELINE.md -> docs/mmo-migration/baselines/YYYYMMDD-HHMMSS-metrics.txt
+AGENTS.md -> docs/mmo-migration/PHASE*_STATUS.md
