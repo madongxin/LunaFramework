@@ -28,6 +28,7 @@ BreakStringLiterals: false
 PenaltyBreakString: 1000
 ReflowComments: false
 SortIncludes: false
+SortUsingDeclarations: false
 SpaceAfterCStyleCast: false
 SpaceBeforeParens: ControlStatements
 SpacesBeforeTrailingComments: 2
