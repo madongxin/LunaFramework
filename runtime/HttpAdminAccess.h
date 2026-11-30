@@ -10,8 +10,8 @@
  * 协作：AdminHttpEnabled（FormalMode）决定管理口是否启用；本文件只管「谁可以访问」。
  */
 
-#include <cstdlib>
-#include <cstring>
+#include "EnvConfig.h"
+
 #include <string>
 
 /** 管理口单次访问判定结果：allow + 可读 reason（便于日志/指标）。 */
@@ -32,11 +32,7 @@ inline bool HttpPeerIsLoopback(const std::string &ip) {
  * 是否允许公网无令牌访问观察页相关路径。
  * 环境变量 LUNASERVER_HTTP_MONITOR_OPEN=1/true/TRUE/on；仅配合 IsHttpMonitorPublicPath 使用。
  */
-inline bool HttpMonitorOpenFromEnv() {
-    const char *v = std::getenv("LUNASERVER_HTTP_MONITOR_OPEN");
-    return v && (std::strcmp(v, "1") == 0 || std::strcmp(v, "true") == 0 ||
-                 std::strcmp(v, "TRUE") == 0 || std::strcmp(v, "on") == 0);
-}
+inline bool HttpMonitorOpenFromEnv() { return EnvFlagTruthy("LUNASERVER_HTTP_MONITOR_OPEN"); }
 
 /**
  * 路径是否属于监控观察页只读白名单。

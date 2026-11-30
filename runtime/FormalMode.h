@@ -11,6 +11,8 @@
  * 协作：BindAddressPolicy / HttpAdminAccess / CommandPolicy / Gateway 握手路径读取本文件。
  */
 
+#include "EnvConfig.h"
+
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -20,11 +22,7 @@
  * 判定：环境变量 LUNASERVER_FORMAL 为 1/true/TRUE/on；未设置或其它值视为非正式。
  * 正式模式下各危险能力默认关闭或强制走受控路径。
  */
-inline bool FormalModeEnabled() {
-    const char *v = std::getenv("LUNASERVER_FORMAL");
-    return v && (std::strcmp(v, "1") == 0 || std::strcmp(v, "true") == 0 ||
-                 std::strcmp(v, "TRUE") == 0 || std::strcmp(v, "on") == 0);
-}
+inline bool FormalModeEnabled() { return EnvFlagTruthy("LUNASERVER_FORMAL"); }
 
 /**
  * 实验能力显式开关：仅当指定环境变量为 1/true/TRUE/on 时开启（默认关闭）。
@@ -33,9 +31,7 @@ inline bool FormalModeEnabled() {
 inline bool ExperimentalFeatureEnabled(const char *env_name) {
     if (!env_name || !*env_name)
         return false;
-    const char *v = std::getenv(env_name);
-    return v && (std::strcmp(v, "1") == 0 || std::strcmp(v, "true") == 0 ||
-                 std::strcmp(v, "TRUE") == 0 || std::strcmp(v, "on") == 0);
+    return EnvFlagTruthy(env_name);
 }
 
 /**
@@ -66,9 +62,7 @@ inline bool AdminHttpEnabled() {
 inline bool AllowUnsafeDebugCommandsEnv() {
     if (FormalModeEnabled())
         return false;
-    const char *v = std::getenv("LUNASERVER_ALLOW_UNSAFE_DEBUG_COMMANDS");
-    return v && (std::strcmp(v, "1") == 0 || std::strcmp(v, "true") == 0 ||
-                 std::strcmp(v, "TRUE") == 0 || std::strcmp(v, "on") == 0);
+    return EnvFlagTruthy("LUNASERVER_ALLOW_UNSAFE_DEBUG_COMMANDS");
 }
 
 /**

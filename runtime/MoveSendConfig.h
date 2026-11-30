@@ -54,8 +54,8 @@ inline bool AoiExtrapolateEnabled() { return EnvFlagDefaultOn("LUNASERVER_AOI_EX
  * 实验性: 是（AOI V2）
  */
 inline int AoiV2RadiusOverride() {
-    const char *env = std::getenv("LUNASERVER_AOI_V2_RADIUS_CELLS");
-    if (!env || !*env)
+    const char *env = EnvNonEmpty("LUNASERVER_AOI_V2_RADIUS_CELLS");
+    if (!env)
         return -1;
     int v = std::atoi(env);
     if (v < 0)
@@ -140,8 +140,8 @@ inline bool EgressEnforce() { return EnvFlagDefaultOn("LUNASERVER_EGRESS_ENFORCE
  * 实验性: 否
  */
 inline int EgressSharedClassKbit() {
-    const char *env = std::getenv("LUNASERVER_EGRESS_SHARED_CLASS_KBIT");
-    if (!env || !*env)
+    const char *env = EnvNonEmpty("LUNASERVER_EGRESS_SHARED_CLASS_KBIT");
+    if (!env)
         return 0;
     return MoveEnvInt("LUNASERVER_EGRESS_SHARED_CLASS_KBIT", 0, 1, 1000000);
 }

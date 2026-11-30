@@ -705,3 +705,13 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 - `HttpContext::ParaseRequest`：按字节的状态机，拆 case 会改状态落点。
 - `GameLogic::Handle`、`EnterMapApplySpawn`、`HandleMove`、`HandleGrantItem`、`ExecuteDispatch`、`MapCatalog::LoadDirectory`、三个 `AppendPrometheus*`：仍偏长。中间有锁、局部量和后续输出共用，这次不从中间切开。
 - 测试里的长 `main`，以及 `CmdTwoPlayerAoi` / `CmdS3Social` / `CmdS2WorldRecovery`：断言和输出串在一起，这次没提成步骤函数。
+
+### 方向 3：配置开关集中（2026-11-30）
+
+清单：`docs/config_flags.md`。只记录，不改名字和默认值。
+
+改成走 `EnvConfig.h`、且判定与原来相同的：`FormalModeEnabled`、`ExperimentalFeatureEnabled`、`AllowUnsafeDebugCommandsEnv`、`HttpMonitorOpenFromEnv` 用 `EnvFlagTruthy`；半径和出口 kbit 的空串判断用 `EnvNonEmpty`。
+
+没有改：`AdminHttpEnabled`（不认 `TRUE`/`on`）、`AllowPublicBindFromEnv`（不认 `on`）、`GameLogicBrpcServer` 里只认 `1`/`true` 的 `LUNASERVER_FORMAL`、`ProtocolHandshake::EnvU32`、`GameDbAssetStore` 的动态 failpoint。
+
+`lunaserver_core` 编过。基线 15 个用例的 exit 与 FAIL 行与方向 0 一致。`listen_bind_policy_test` 通过。
