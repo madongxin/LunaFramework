@@ -289,6 +289,8 @@ if(ENABLE_BRPC)
     runtime/AoiEvidenceFrame.cpp
     runtime/AoiEvidenceVisible.cpp
     runtime/brpc/GatewayEnterMapOrchestrator.cpp
+    runtime/brpc/GatewayEnterMapInternal.cpp
+    runtime/brpc/GatewayEnterMapScene.cpp
     runtime/brpc/gamelogic_rpc.pb.cc
     runtime/brpc/gateway_push.pb.cc
     runtime/brpc/GatewayPushServer.cpp
@@ -402,6 +404,8 @@ if(ENABLE_BRPC)
     runtime/brpc/GatewayAuthClients.cpp
     runtime/brpc/GatewayLoginOrchestrator.cpp
     runtime/brpc/GatewayEnterMapOrchestrator.cpp
+    runtime/brpc/GatewayEnterMapInternal.cpp
+    runtime/brpc/GatewayEnterMapScene.cpp
     runtime/brpc/GatewayPushServer.cpp
     runtime/brpc/GatewayPushClient.cpp
     runtime/brpc/GameLogicPush.cpp
