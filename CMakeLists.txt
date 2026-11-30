@@ -128,6 +128,11 @@ if(ENABLE_GAME_PROTOBUF)
     game/game.pb.cc
     game/ProtoFraming.cpp
     game/GameLogic.cpp
+    game/GameLogicInternal.cpp
+    game/GameLogicAuth.cpp
+    game/GameLogicAssets.cpp
+    game/GameLogicMap.cpp
+    game/GameLogicSocial.cpp
     game/FriendService.cpp
     game/GameService.cpp
     ${GAME_TCP_GATEWAY_SRCS}

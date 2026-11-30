@@ -620,3 +620,25 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 #### 没做
 
 没有改代码。没有修任何失败用例。没有重启 formal 集群，没有压测。
+
+### 方向 1a：拆 `GameLogic.cpp`（只搬迁）
+
+`Handle()` 留在 `game/GameLogic.cpp`。方法体按职责搬到：
+
+| 文件 | 内容 |
+|------|------|
+| `GameLogicAuth.cpp` | Login/Reconnect/Logout/Register/ValidateSession/CheckOnline/BindAuthenticatedPlayer，以及同段的 RequireSessionToken、画像加载、GetSelfProfile |
+| `GameLogicAssets.cpp` | 背包、资产同步与重载、Grant/Consume/ReleaseSkill、FlushBag |
+| `GameLogicMap.cpp` | EnterMap 及其辅助、InteractPortal/LeaveMap/MapPing/Move/WorldSnapshot/Respawn、安全点与快照 |
+| `GameLogicSocial.cpp` | Chat/FriendList/GetPlayerBrief/QueryOnlineState |
+| `GameLogicInternal.cpp` | 原匿名命名空间里的 AOI 发布队列，以及 NowMs / placement 校验 / Fill*Snapshot |
+
+`GameLogic.h` 公开接口未改。`GameLogicInternal.h` 只被上述 `GameLogic*.cpp` 包含。
+
+为了跨翻译单元调用，这些函数从匿名命名空间改为 `gamelogic_internal`（函数体未改）：`NowMs`、`FetchAuthorityPlacement`、`ValidateLocalAuthorityWrite`、`FillEntitySnapshot`、`FillMoveSnapshot`、`SessionTokenPlayerId`、`CommandNeedsSessionToken`。AOI 队列状态仍在 `GameLogicInternal.cpp`；`EmitAoi` / `StopAoiPublisher` / `SetAoiHold` 用 using 访问原状态，函数体未改。
+
+`ReleaseSkill` 与进图辅助 `ResolveEnterMapPlacement` / `EnterMapUpdateRoute` 不在任务点名里，分别跟消耗道具和 EnterMap 走，避免把同一匿名命名空间拆散后无法编译。
+
+构建：`cmake --build build --target lunaserver_core -j1` 通过。全量 `all` 仍会在既有的 `gateway_disconnect_async_test` 链接错误上失败，未修。
+
+基线用例重跑：10 个指定用例 exit 0；五个已知失败的 FAIL 行与 `docs/refactor_logs/baseline/` 一致（去掉时间戳后）。`./scripts/test_unit.sh` 仍在 `map_runtime_aoi_test` exit 1。
