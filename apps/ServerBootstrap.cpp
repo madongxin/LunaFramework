@@ -10,6 +10,7 @@
 #include "bootstrap/GameTcpStart.h"
 #include "bootstrap/GracefulShutdown.h"
 #include "bootstrap/PeriodicTasks.h"
+#include "bootstrap/Role.h"
 #include "bootstrap/StartDeps.h"
 #include "bootstrap/StartRoles.h"
 
@@ -24,6 +25,7 @@
 
 #include <algorithm>
 #include <csignal>
+#include <cstdio>
 #include <cstring>
 #include <cstdlib>
 #include <string>
@@ -38,8 +40,6 @@
 // 进程级共享状态（管理 HTTP / 日志 / 信号回调需要跨函数可见）
 // ---------------------------------------------------------------------------
 
-/** 异步日志后端；Logger 的 output/flush 回调写到这里。生命周期与进程同在。 */
-AsyncLogging *asynclog = nullptr;
 /** 当前进程角色名，供日志标签与部分路由使用。 */
 std::string g_process_role;
 /**
@@ -50,14 +50,17 @@ int g_game_port = 0;
 
 namespace {
 
+/** 异步日志后端。只在本文件使用。 */
+AsyncLogging *g_async_log = nullptr;
+
 void AsyncOutputFunc(const char *msg, int len) {
-    if (asynclog)
-        asynclog->Append(msg, len);
+    if (g_async_log)
+        g_async_log->Append(msg, len);
 }
 
 void AsyncFlushFunc() {
-    if (asynclog)
-        asynclog->Flush();
+    if (g_async_log)
+        g_async_log->Flush();
 }
 
 /**
@@ -66,9 +69,10 @@ void AsyncFlushFunc() {
  */
 EventLoop *g_main_loop = nullptr;
 
-/** 纯 brpc/数据面角色：无玩家 Game TCP。 */
-bool IsBackendRole(const std::string &role) {
-    return role == "gamelogic" || role == "globalservice" || role == "session" || role == "gamedb";
+void RequestDrainAndQuit(int) {
+    ServiceHealth::Instance().SetDraining(true);
+    if (g_main_loop)
+        g_main_loop->Quit();
 }
 
 /** 管理 HTTP 绑定地址；默认 loopback。Formal 下拒绝公网/0.0.0.0（除非 ALLOW_PUBLIC_BIND）。 */
@@ -102,11 +106,11 @@ int AdminHttpIoThreadCount() {
 }
 
 void StopAsyncLog() {
-    if (!asynclog)
+    if (!g_async_log)
         return;
-    asynclog->Stop();
-    delete asynclog;
-    asynclog = nullptr;
+    g_async_log->Stop();
+    delete g_async_log;
+    g_async_log = nullptr;
 }
 
 }  // namespace
@@ -140,9 +144,9 @@ bool ParseLaunchArgs(int argc, char *argv[], LaunchOpts *opts) {
         port = std::atoi(argv[argi++]);
     // 再下一参数：按角色解释为 Game TCP 或 brpc listen
     if (argi < argc) {
-        if (role == "gamelogic" || role == "session" || role == "gamedb")
+        if (RoleIn(role, {Role::Gamelogic, Role::Session, Role::GameDb}))
             logic_port_override = std::atoi(argv[argi]);
-        else if (role != "globalservice")
+        else if (ParseRole(role) != Role::GlobalService)
             game_port = std::atoi(argv[argi]);
     } else if (game_port <= 0 && !IsBackendRole(role)) {
         // gateway/all 未显式给 game_port 时：默认 HTTP+1（如 8080 → 8081）
@@ -151,9 +155,9 @@ bool ParseLaunchArgs(int argc, char *argv[], LaunchOpts *opts) {
 
     if (!valid_port(port))
         return false;
-    if (!IsBackendRole(role) && role != "globalservice" && !valid_port(game_port))
+    if (!IsBackendRole(role) && ParseRole(role) != Role::GlobalService && !valid_port(game_port))
         return false;
-    if ((role == "gamelogic" || role == "session" || role == "gamedb") &&
+    if (RoleIn(role, {Role::Gamelogic, Role::Session, Role::GameDb}) &&
         logic_port_override != -1 && !valid_port(logic_port_override))
         return false;
 
@@ -180,8 +184,8 @@ int RunServer(const LaunchOpts &launch) {
     Logger::setLogLevel(Logger::INFO);
     ::mkdir("./log", 0755);
     const std::string log_path = "./log/" + opts.log_basename + ".log";
-    asynclog = new AsyncLogging(log_path.c_str());
-    asynclog->Start();
+    g_async_log = new AsyncLogging(log_path.c_str());
+    g_async_log->Start();
     Logger::setOutput(AsyncOutputFunc);
     Logger::setFlush(AsyncFlushFunc);
 
@@ -204,7 +208,7 @@ int RunServer(const LaunchOpts &launch) {
         LOG_WARN << " Admin HTTP disabled unless LUNASERVER_ENABLE_ADMIN=1";
         LOG_WARN << "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!";
     }
-    if (role == "all" && FormalModeEnabled()) {
+    if (ParseRole(role) == Role::All && FormalModeEnabled()) {
         LOG_WARN << "role=all under FORMAL is for emergency only; prefer multi-process topology";
     }
 
@@ -220,16 +224,8 @@ int RunServer(const LaunchOpts &launch) {
     // 对端半关闭写会触发 SIGPIPE；忽略以免进程被默认行为杀掉
     std::signal(SIGPIPE, SIG_IGN);
     // SIGTERM（stop 脚本 / kill）与 SIGINT（Ctrl+C）：先 draining 再 Quit，避免硬杀
-    std::signal(SIGTERM, [](int) {
-        ServiceHealth::Instance().SetDraining(true);
-        if (g_main_loop)
-            g_main_loop->Quit();
-    });
-    std::signal(SIGINT, [](int) {
-        ServiceHealth::Instance().SetDraining(true);
-        if (g_main_loop)
-            g_main_loop->Quit();
-    });
+    std::signal(SIGTERM, RequestDrainAndQuit);
+    std::signal(SIGINT, RequestDrainAndQuit);
 
     GameTcpGateway *game_tcp_gw = nullptr;
     // 启动失败：立刻收尾已拉起的 brpc/GameTCP，不 drain 等待
@@ -265,7 +261,7 @@ int RunServer(const LaunchOpts &launch) {
         return fail_startup("Game TCP");
 
     // 单进程 all：额外尝试拉起邮件等旧 BrpcGameServer（多进程拓扑下各角色已有独立 brpc）
-    if (role == "all") {
+    if (ParseRole(role) == Role::All) {
         if (!BrpcGameServer::Instance().StartFromConfig())
             LOG_WARN << "brpc MailBrpcService disabled (config/brpc.cnf or bind failed)";
     }
@@ -300,4 +296,15 @@ int RunServer(const LaunchOpts &launch) {
     g_main_loop = nullptr;
     StopAsyncLog();
     return 0;
+}
+
+int RunRoleMain(int argc, char *argv[], const char *role, const char *log_basename, const char *usage) {
+    LaunchOpts opts;
+    opts.force_role = role;
+    opts.log_basename = log_basename;
+    if (!ParseLaunchArgs(argc, argv, &opts)) {
+        std::fprintf(stderr, usage, argv[0] ? argv[0] : role);
+        return 1;
+    }
+    return RunServer(opts);
 }

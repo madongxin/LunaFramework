@@ -59,3 +59,6 @@ bool ParseLaunchArgs(int argc, char *argv[], LaunchOpts *opts);
  * 返回 0 表示正常退出；非 0 为启动失败。
  */
 int RunServer(const LaunchOpts &opts);
+
+/** 五个角色入口共用。usage 须自带换行，失败时原样 fprintf 到 stderr。 */
+int RunRoleMain(int argc, char *argv[], const char *role, const char *log_basename, const char *usage);

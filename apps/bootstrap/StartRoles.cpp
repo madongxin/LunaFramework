@@ -5,6 +5,7 @@
  * 分支：session → gamedb → gamelogic → gateway → globalservice（及部分 all 逻辑）。
  */
 #include "bootstrap/StartRoles.h"
+#include "bootstrap/Role.h"
 
 #include "bootstrap/BootstrapEnvConfig.h"
 #include "bootstrap/ConfigKv.h"
@@ -48,17 +49,106 @@
 // ---------------------------------------------------------------------------
 namespace {
 
+constexpr int kRegistryTtlSec = 30;
+constexpr const char kWildcardListenFmt[] = "0.0.0.0:%d";
+constexpr double kGatewayClaimRenewSec = 30.0;
+
+std::string ReadAddrsWithFallback(const char *key, const char *cnf_path) {
+    std::string value = GatewayConfigPath::ReadValue(key);
+    if (value.empty())
+        value = LoadProjectCnfValue(cnf_path, key);
+    return value;
+}
+
+struct RoleRegistrySpec {
+    const char *service = "";
+    std::string instance_id;
+    std::string address;
+    int port = 0;
+    bool baidu_std = false;
+    bool use_redis = true;
+    bool etcd_first = false;
+};
+
+bool RegisterRoleInstance(const RoleRegistrySpec &spec) {
+    IServiceRegistry::ServiceInstance inst;
+    inst.service = spec.service;
+    inst.instance_id = spec.instance_id;
+    inst.address = spec.address;
+    inst.port = spec.port;
+    inst.status = "UP";
+    if (spec.baidu_std)
+        inst.protocol = "baidu_std";
+    auto reg_static = [&]() {
+        if (StaticServiceRegistry::Get().RegisterInstance(inst, kRegistryTtlSec)) {
+            LocalRegistry::Track(spec.service, spec.instance_id, kRegistryTtlSec);
+            return true;
+        }
+        return false;
+    };
+    auto reg_redis = [&]() {
+        if (spec.use_redis && RedisServiceRegistry::Get().ready())
+            RedisServiceRegistry::Get().RegisterInstance(inst, kRegistryTtlSec);
+    };
+    auto reg_etcd = [&]() {
+        if (EtcdDiscovery::Instance().enabled())
+            EtcdDiscovery::Instance().Register(spec.service, spec.instance_id, spec.address,
+                                               kRegistryTtlSec);
+    };
+    bool static_ok = false;
+    if (spec.etcd_first) {
+        reg_etcd();
+        static_ok = reg_static();
+        reg_redis();
+    } else {
+        static_ok = reg_static();
+        reg_redis();
+        reg_etcd();
+    }
+    return static_ok;
+}
+
+std::string JoinIdEqAddr(const std::vector<std::string> &ids, const std::vector<std::string> &addrs) {
+    std::string key;
+    for (size_t i = 0; i < addrs.size(); ++i) {
+        if (i)
+            key.push_back('|');
+        key += (i < ids.size() ? ids[i] : "") + "=" + addrs[i];
+    }
+    return key;
+}
+
+std::string JoinPlainAddrs(const std::vector<std::string> &addrs) {
+    std::string key;
+    for (size_t i = 0; i < addrs.size(); ++i) {
+        if (i)
+            key.push_back('|');
+        key += addrs[i];
+    }
+    return key;
+}
+
+std::string LogicDiscoveryKey(const std::vector<std::string> &ids,
+                              const std::vector<std::string> &addrs) {
+    return JoinIdEqAddr(ids, addrs);
+}
+
+std::string SessionDiscoveryKey(const std::vector<std::string> &ids,
+                                const std::vector<std::string> &addrs) {
+    return JoinIdEqAddr(ids, addrs);
+}
+
+std::string GamedbDiscoveryKey(const std::vector<std::string> &addrs) {
+    return JoinPlainAddrs(addrs);
+}
+
 int StartRoleSession(EventLoop *loop, const RoleStartOpts &opts) {
-    const int port = opts.http_port;
-    const int game_port = opts.game_port;
     const int logic_port_override = opts.logic_port_override;
     (void)loop;
-    (void)port;
-    (void)game_port;
 
         if (logic_port_override > 0) {
             char buf[64];
-            snprintf(buf, sizeof(buf), "0.0.0.0:%d", logic_port_override);
+            snprintf(buf, sizeof(buf), kWildcardListenFmt, logic_port_override);
             if (!SessionBrpcServer::Instance().Start(buf, 30)) {
                 LOG_ERROR << "SessionBrpcServer start failed";
                 return 1;
@@ -72,46 +162,32 @@ int StartRoleSession(EventLoop *loop, const RoleStartOpts &opts) {
         const std::string sid =
             LocalRegistry::ResolveInstanceId("session", brpc_port > 0 ? brpc_port : logic_port_override, nullptr);
         const std::string adv = AdvertiseFromListen(listen);
-        IServiceRegistry::ServiceInstance inst;
-        inst.service = "session";
-        inst.instance_id = sid;
-        inst.address = adv;
-        inst.port = brpc_port;
-        inst.status = "UP";
-        inst.protocol = "baidu_std";
-        if (StaticServiceRegistry::Get().RegisterInstance(inst, 30)) {
-            LocalRegistry::Track("session", sid, 30);
+        RoleRegistrySpec spec;
+        spec.service = "session";
+        spec.instance_id = sid;
+        spec.address = adv;
+        spec.port = brpc_port;
+        spec.baidu_std = true;
+        if (RegisterRoleInstance(spec))
             LOG_INFO << "session registered id=" << sid << " advertise=" << adv;
-        }
-        if (RedisServiceRegistry::Get().ready())
-            RedisServiceRegistry::Get().RegisterInstance(inst, 30);
-        if (EtcdDiscovery::Instance().enabled())
-            EtcdDiscovery::Instance().Register("session", sid, adv, 30);
         ApplyGatewayPushAddrsFromConfig();
         {
-            std::string gamedb_addr = GatewayConfigPath::ReadValue("gamedb_addrs");
-            if (gamedb_addr.empty())
-                gamedb_addr = LoadProjectCnfValue("config/session.cnf", "gamedb_addrs");
+            std::string gamedb_addr = ReadAddrsWithFallback("gamedb_addrs", "config/session.cnf");
             if (!gamedb_addr.empty())
                 BrpcGameDbRepository::Instance().Init(SplitAddrList(gamedb_addr));
         }
         LOG_INFO << "role=session listen=" << listen << " instance_id=" << sid;
-
-    // ----- gamedb：GameDB brpc + MySQL 资产面 -----
     return 0;
 }
 
+// ----- gamedb：GameDB brpc + MySQL 资产面 -----
 int StartRoleGamedb(EventLoop *loop, const RoleStartOpts &opts) {
-    const int port = opts.http_port;
-    const int game_port = opts.game_port;
     const int logic_port_override = opts.logic_port_override;
     (void)loop;
-    (void)port;
-    (void)game_port;
 
         if (logic_port_override > 0) {
             char buf[64];
-            snprintf(buf, sizeof(buf), "0.0.0.0:%d", logic_port_override);
+            snprintf(buf, sizeof(buf), kWildcardListenFmt, logic_port_override);
             if (!GameDbBrpcServer::Instance().Start(buf, 30)) {
                 LOG_ERROR << "GameDbBrpcServer start failed";
                 return 1;
@@ -126,40 +202,27 @@ int StartRoleGamedb(EventLoop *loop, const RoleStartOpts &opts) {
             (logic_port_override == 8501 || logic_port_override <= 0) ? "gamedb-0" : "gamedb-1";
         const std::string gid = LocalRegistry::ResolveInstanceId("gamedb", brpc_port, fb);
         const std::string adv = AdvertiseFromListen(listen);
-        IServiceRegistry::ServiceInstance inst;
-        inst.service = "gamedb";
-        inst.instance_id = gid;
-        inst.address = adv;
-        inst.port = brpc_port;
-        inst.status = "UP";
-        if (StaticServiceRegistry::Get().RegisterInstance(inst, 30))
-            LocalRegistry::Track("gamedb", gid, 30);
-        if (RedisServiceRegistry::Get().ready())
-            RedisServiceRegistry::Get().RegisterInstance(inst, 30);
-        if (EtcdDiscovery::Instance().enabled())
-            EtcdDiscovery::Instance().Register("gamedb", gid, adv, 30);
+        RoleRegistrySpec spec;
+        spec.service = "gamedb";
+        spec.instance_id = gid;
+        spec.address = adv;
+        spec.port = brpc_port;
+        RegisterRoleInstance(spec);
         {
-            std::string session_addr = GatewayConfigPath::ReadValue("session_addrs");
-            if (session_addr.empty())
-                session_addr = LoadProjectCnfValue("config/gamelogic.cnf", "session_addrs");
+            std::string session_addr = ReadAddrsWithFallback("session_addrs", "config/gamelogic.cnf");
             if (!session_addr.empty())
                 SessionRpcClient::Instance().Init(session_addr);
         }
         ApplyGatewayPushAddrsFromConfig();
         LOG_INFO << "role=gamedb listen=" << listen << " instance_id=" << gid
                  << " advertise=" << adv;
-
-    // ----- gamelogic：玩法 brpc、地图租约、下游 gamedb/session/push -----
     return 0;
 }
 
+// ----- gamelogic：玩法 brpc、地图租约、下游 gamedb/session/push -----
 int StartRoleGamelogic(EventLoop *loop, const RoleStartOpts &opts) {
-    const int port = opts.http_port;
-    const int game_port = opts.game_port;
     const int logic_port_override = opts.logic_port_override;
     (void)loop;
-    (void)port;
-    (void)game_port;
 
         std::string listen = "127.0.0.1:8201";
         if (logic_port_override > 0) {
@@ -188,14 +251,10 @@ int StartRoleGamelogic(EventLoop *loop, const RoleStartOpts &opts) {
             return 1;
         }
         {
-            std::string session_addr = GatewayConfigPath::ReadValue("session_addrs");
-            if (session_addr.empty())
-                session_addr = LoadProjectCnfValue("config/gamelogic.cnf", "session_addrs");
+            std::string session_addr = ReadAddrsWithFallback("session_addrs", "config/gamelogic.cnf");
             if (!session_addr.empty())
                 SessionRpcClient::Instance().Init(session_addr);
-            std::string gamedb_addr = GatewayConfigPath::ReadValue("gamedb_addrs");
-            if (gamedb_addr.empty())
-                gamedb_addr = LoadProjectCnfValue("config/gamelogic.cnf", "gamedb_addrs");
+            std::string gamedb_addr = ReadAddrsWithFallback("gamedb_addrs", "config/gamelogic.cnf");
             if (!gamedb_addr.empty()) {
                 auto addrs = SplitAddrList(gamedb_addr);
                 BrpcGameDbRepository::Instance().Init(addrs);
@@ -204,24 +263,16 @@ int StartRoleGamelogic(EventLoop *loop, const RoleStartOpts &opts) {
             std::string logic_listen = GameLogicBrpcServer::Instance().listen_addr();
             const std::string lid = MapInstanceRegistry::Instance().local_instance_id();
             const std::string adv = AdvertiseFromListen(logic_listen);
-            IServiceRegistry::ServiceInstance inst;
-            inst.service = "gamelogic";
-            inst.instance_id = lid.empty() ? LocalRegistry::ResolveInstanceId("gl", PortFromHostPort(logic_listen),
+            RoleRegistrySpec spec;
+            spec.service = "gamelogic";
+            spec.instance_id = lid.empty() ? LocalRegistry::ResolveInstanceId("gl", PortFromHostPort(logic_listen),
                                                                 "gl-0")
                                            : lid;
-            inst.address = adv;
-            inst.port = PortFromHostPort(logic_listen);
-            inst.status = "UP";
-            if (StaticServiceRegistry::Get().RegisterInstance(inst, 30))
-                LocalRegistry::Track("gamelogic", inst.instance_id, 30);
-            if (RedisServiceRegistry::Get().ready())
-                RedisServiceRegistry::Get().RegisterInstance(inst, 30);
-            if (EtcdDiscovery::Instance().enabled())
-                EtcdDiscovery::Instance().Register("gamelogic", inst.instance_id, adv, 30);
-            LOG_INFO << "gamelogic registered id=" << inst.instance_id << " advertise=" << adv;
+            spec.address = adv;
+            spec.port = PortFromHostPort(logic_listen);
+            RegisterRoleInstance(spec);
+            LOG_INFO << "gamelogic registered id=" << spec.instance_id << " advertise=" << adv;
         }
-
-    // ----- gateway：Push 服务端 + Auth/Session/Logic 客户端编排 -----
     return 0;
 }
 
@@ -251,12 +302,7 @@ void ScheduleGatewayDiscovery(EventLoop *loop, int timeout_ms) {
             } else if (!GatewayConfigPath::Load(&logic_addrs, &logic_ids, &globalservice_addrs, &to)) {
                 return;
             }
-            std::string logic_key;
-            for (size_t i = 0; i < logic_addrs.size(); ++i) {
-                if (i)
-                    logic_key.push_back('|');
-                logic_key += (i < logic_ids.size() ? logic_ids[i] : "") + "=" + logic_addrs[i];
-            }
+            const std::string logic_key = LogicDiscoveryKey(logic_ids, logic_addrs);
             if (!logic_addrs.empty() && logic_key != last_logic) {
                 StaticServiceRegistry::Get().SetStaticAddrs("gamelogic", logic_addrs, logic_ids);
                 BrpcChannelManager::Instance().ApplySnapshot(logic_addrs, logic_ids);
@@ -301,12 +347,7 @@ void ScheduleGatewayDiscovery(EventLoop *loop, int timeout_ms) {
                     sess_ids = std::move(static_ids);
                 }
             }
-            std::string sess_key;
-            for (size_t i = 0; i < sess_addrs.size(); ++i) {
-                if (i)
-                    sess_key.push_back('|');
-                sess_key += (i < sess_ids.size() ? sess_ids[i] : "") + "=" + sess_addrs[i];
-            }
+            const std::string sess_key = SessionDiscoveryKey(sess_ids, sess_addrs);
             if (!sess_addrs.empty() && sess_key != last_sess) {
                 StaticServiceRegistry::Get().SetStaticAddrs("session", sess_addrs, sess_ids);
                 SessionRpcClient::Instance().Init(sess_addrs, to);
@@ -324,12 +365,7 @@ void ScheduleGatewayDiscovery(EventLoop *loop, int timeout_ms) {
                 std::string gc = GatewayConfigPath::ReadValue("gamedb_addrs");
                 GatewayConfigPath::SplitCsv(gc, &gdb_addrs);
             }
-            std::string gdb_key;
-            for (size_t i = 0; i < gdb_addrs.size(); ++i) {
-                if (i)
-                    gdb_key.push_back('|');
-                gdb_key += gdb_addrs[i];
-            }
+            const std::string gdb_key = GamedbDiscoveryKey(gdb_addrs);
             if (!gdb_addrs.empty() && gdb_key != last_gamedb) {
                 BrpcGameDbRepository::Instance().ApplySnapshot(gdb_addrs);
                 last_gamedb = gdb_key;
@@ -338,10 +374,10 @@ void ScheduleGatewayDiscovery(EventLoop *loop, int timeout_ms) {
 
 }
 
+// ----- gateway：Push 服务端 + Auth/Session/Logic 客户端编排 -----
 int StartRoleGateway(EventLoop *loop, const RoleStartOpts &opts) {
     const int port = opts.http_port;
     const int game_port = opts.game_port;
-    (void)opts.logic_port_override;
     
         std::vector<std::string> addrs;
         std::vector<std::string> ids;
@@ -406,7 +442,7 @@ int StartRoleGateway(EventLoop *loop, const RoleStartOpts &opts) {
                 return 1;
             }
             // claim TTL=120s；周期续租，避免 Session 误判 Gateway 已死而清 ONLINE。
-            loop->RunEvery(30.0, []() {
+            loop->RunEvery(kGatewayClaimRenewSec, []() {
                 if (!GatewayIdentity::Instance().RenewClaim())
                     LOG_WARN << "GatewayIdentity RenewClaim failed";
             });
@@ -416,7 +452,7 @@ int StartRoleGateway(EventLoop *loop, const RoleStartOpts &opts) {
         {
             const int push_port = (game_port > 0 ? game_port : port) + 100;
             char listen_buf[64];
-            snprintf(listen_buf, sizeof(listen_buf), "0.0.0.0:%d", push_port);
+            snprintf(listen_buf, sizeof(listen_buf), kWildcardListenFmt, push_port);
             GatewayPushServer::Instance().set_gateway_instance_id(gw_id);
             if (!GatewayPushServer::Instance().Start(listen_buf)) {
                 LOG_ERROR << "GatewayPushServer start failed " << listen_buf;
@@ -425,49 +461,32 @@ int StartRoleGateway(EventLoop *loop, const RoleStartOpts &opts) {
                     return 1;
             }
             const std::string adv = MakeAdvertiseAddr(push_port);
-            if (EtcdDiscovery::Instance().enabled())
-                EtcdDiscovery::Instance().Register("gateway_push", gw_id, adv, 30);
-            IServiceRegistry::ServiceInstance inst;
-            inst.service = "gateway_push";
-            inst.instance_id = gw_id;
-            inst.address = adv;
-            inst.port = push_port;
-            inst.status = "UP";
-            if (StaticServiceRegistry::Get().RegisterInstance(inst, 30))
-                LocalRegistry::Track("gateway_push", gw_id, 30);
-            if (RedisServiceRegistry::Get().ready())
-                RedisServiceRegistry::Get().RegisterInstance(inst, 30);
+            RoleRegistrySpec spec;
+            spec.service = "gateway_push";
+            spec.instance_id = gw_id;
+            spec.address = adv;
+            spec.port = push_port;
+            spec.etcd_first = true;
+            RegisterRoleInstance(spec);
             GatewayPushClient::Instance().SetGatewayPushAddr(gw_id, adv);
         }
         {
             const int gp = game_port > 0 ? game_port : port;
             const std::string adv = MakeAdvertiseAddr(gp);
-            IServiceRegistry::ServiceInstance inst;
-            inst.service = "gateway";
-            inst.instance_id = gw_id;
-            inst.address = adv;
-            inst.port = gp;
-            inst.status = "UP";
-            if (StaticServiceRegistry::Get().RegisterInstance(inst, 30))
-                LocalRegistry::Track("gateway", gw_id, 30);
-            if (RedisServiceRegistry::Get().ready())
-                RedisServiceRegistry::Get().RegisterInstance(inst, 30);
-            if (EtcdDiscovery::Instance().enabled())
-                EtcdDiscovery::Instance().Register("gateway", gw_id, adv, 30);
+            RoleRegistrySpec spec;
+            spec.service = "gateway";
+            spec.instance_id = gw_id;
+            spec.address = adv;
+            spec.port = gp;
+            RegisterRoleInstance(spec);
         }
         ScheduleGatewayDiscovery(loop, timeout_ms);
     return 0;
 }
 
 int StartRoleGlobalservice(EventLoop *loop, const RoleStartOpts &opts) {
-    (void)opts.http_port;
-    (void)opts.game_port;
-    (void)opts.logic_port_override;
-
         {
-            std::string gamedb_addr = GatewayConfigPath::ReadValue("gamedb_addrs");
-            if (gamedb_addr.empty())
-                gamedb_addr = LoadProjectCnfValue("config/globalservice.cnf", "gamedb_addrs");
+            std::string gamedb_addr = ReadAddrsWithFallback("gamedb_addrs", "config/globalservice.cnf");
             if (!gamedb_addr.empty()) {
                 auto addrs = SplitAddrList(gamedb_addr);
                 BrpcGameDbRepository::Instance().Init(addrs);
@@ -486,16 +505,13 @@ int StartRoleGlobalservice(EventLoop *loop, const RoleStartOpts &opts) {
         const std::string wid =
             LocalRegistry::ResolveInstanceId("globalservice", PortFromHostPort(listen), "globalservice-1");
         const std::string adv = AdvertiseFromListen(listen);
-        IServiceRegistry::ServiceInstance inst;
-        inst.service = "globalservice";
-        inst.instance_id = wid;
-        inst.address = adv;
-        inst.port = PortFromHostPort(listen);
-        inst.status = "UP";
-        if (StaticServiceRegistry::Get().RegisterInstance(inst, 30))
-            LocalRegistry::Track("globalservice", wid, 30);
-        if (EtcdDiscovery::Instance().enabled())
-            EtcdDiscovery::Instance().Register("globalservice", wid, adv, 30);
+        RoleRegistrySpec spec;
+        spec.service = "globalservice";
+        spec.instance_id = wid;
+        spec.address = adv;
+        spec.port = PortFromHostPort(listen);
+        spec.use_redis = false;
+        RegisterRoleInstance(spec);
         LOG_INFO << "role=globalservice listen=" << listen << " instance_id=" << wid
                  << " advertise=" << adv;
     return 0;
@@ -514,25 +530,24 @@ int BootstrapStartRoleServices(EventLoop *loop, const RoleStartOpts &opts) {
             LOG_INFO << "etcd_endpoints empty; using static *_addrs + brpc list:// naming";
     }
 
-    if (role == "session") {
+    switch (ParseRole(role)) {
+    case Role::Session:
         return StartRoleSession(loop, opts);
-    }
-    if (role == "gamedb") {
+    case Role::GameDb:
         return StartRoleGamedb(loop, opts);
-    }
-    if (role == "gamelogic") {
+    case Role::Gamelogic:
         return StartRoleGamelogic(loop, opts);
-    }
-    if (role == "gateway") {
+    case Role::Gateway:
         return StartRoleGateway(loop, opts);
-    }
-    if (role == "globalservice") {
+    case Role::GlobalService:
         return StartRoleGlobalservice(loop, opts);
-    }
-    if (role == "all") {
+    case Role::All: {
         // 单进程调试：brpc 由各子系统按需拉起（Game TCP / BrpcGameServer）；不走多进程注册表
         LOG_INFO << "role=all: skip dedicated brpc role branch (in-process / optional BrpcGameServer)";
         return 0;
+    }
+    case Role::Unknown:
+        break;
     }
     LOG_ERROR << "unknown role=" << role;
     return 1;

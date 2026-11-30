@@ -8,15 +8,7 @@
 
 #include "ServerBootstrap.h"
 
-#include <cstdio>
-
 int main(int argc, char *argv[]) {
-    LaunchOpts opts;
-    opts.force_role = "gamedb";
-    opts.log_basename = "gamedb";
-    if (!ParseLaunchArgs(argc, argv, &opts)) {
-        std::fprintf(stderr, "usage: %s [http_port] [brpc_port]\n", argv[0] ? argv[0] : "gamedb");
-        return 1;
-    }
-    return RunServer(opts);
+    return RunRoleMain(argc, argv, "gamedb", "gamedb",
+                       "usage: %s [http_port] [brpc_port]\n");
 }

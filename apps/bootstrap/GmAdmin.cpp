@@ -24,8 +24,12 @@
 #include <unordered_set>
 #include <vector>
 
+namespace {
+
 std::mutex g_gm_sess_mu;
 std::unordered_set<std::string> g_gm_sessions;
+
+}  // namespace
 
 
 // ----- GM 登录态（进程内 set，重启失效）-----
@@ -166,7 +170,7 @@ Json::Value GmExecute(const std::string &cmd) {
 // ----- 仅调试：故意崩溃（需 ENABLE_ASAN_CRASH 等显式开关）-----
 static int *g_uaf_ptr = nullptr;
 
-void crash_uaf() {
+void CrashUseAfterFree() {
     delete g_uaf_ptr;
     g_uaf_ptr = new int(42);
     *g_uaf_ptr = 1;

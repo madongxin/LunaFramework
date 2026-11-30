@@ -3,6 +3,7 @@
  * role=all 时额外起进程内 Transport，便于单进程调试。
  */
 #include "bootstrap/GameTcpStart.h"
+#include "bootstrap/Role.h"
 
 #include "FormalMode.h"
 #include "Logging.h"
@@ -19,13 +20,13 @@ bool BootstrapStartGameTcp(const std::string &role, int game_port, int http_port
     if (out_gw)
         *out_gw = nullptr;
     // 仅 gateway / all 对外开 Game TCP；其它角色直接成功跳过
-    if (!(role == "all" || role == "gateway"))
+    if (!HasGameTcp(role))
         return true;
     if (game_port <= 0 || game_port > 65535) {
         LOG_ERROR << "Game TCP port invalid: " << game_port;
         return false;
     }
-    if (role == "all") {
+    if (ParseRole(role) == Role::All) {
         InProcessTransport::Instance().EnsureStarted(0);
         MapInstanceRegistry::Instance().SetLocalInstanceId("gl-local");
         MapPlacement::Instance().ConfigureOwners({"gl-local"});

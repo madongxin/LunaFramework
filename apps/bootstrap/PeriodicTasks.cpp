@@ -1,8 +1,18 @@
 /**
- * 按角色向主 EventLoop 注册周期任务（续约、Session 清扫、租约、健康心跳等）。
- * 已有部分行内注释；此处补文件级说明。
+ * @file PeriodicTasks.cpp
+ * @brief 按角色向主 EventLoop 注册周期任务。
+ *
+ * session / gamelogic / globalservice / gamedb：本地注册表续租。
+ * session / gateway / all：健康 GameLogic Owner 刷新。
+ * gamelogic / globalservice / gamedb / session / all：gateway_push 地址刷新。
+ * gamelogic / all：地图租约、呈现推进、断线清扫、MapLineSync。
+ * session / all：空线回收与 Session 清扫（leader）；实验开关打开时才装 Placement 自动恢复。
+ * gamedb / all：outbox 积压与好友申请过期。
+ * 所有角色：EventLoop 心跳、包耗时窗口、健康探针。
+ * Session 不装 MapLineSync，分线推送只在 GameLogic。
  */
 #include "bootstrap/PeriodicTasks.h"
+#include "bootstrap/Role.h"
 
 #include "bootstrap/BootstrapEnvConfig.h"
 #include "bootstrap/LocalRegistry.h"
@@ -36,29 +46,41 @@
 #include <string>
 #include <vector>
 
+namespace {
+constexpr double kRegistryRenewSec = 5.0;
+constexpr double kOwnerRefreshSec = 5.0;
+constexpr double kPushDiscoverSec = 5.0;
+constexpr double kPresentAdvanceSec = 0.2;
+constexpr double kDisconnectSweepSec = 5.0;
+constexpr double kAliveSec = 1.0;
+constexpr double kPacketWindowSec = 10.0;
+constexpr double kHealthProbeSec = 2.0;
+constexpr double kOutboxBacklogSec = 5.0;
+constexpr double kFriendExpireSec = 60.0;
+}  // namespace
+
 
 // ---------------------------------------------------------------------------
 // 入口：按 role 条件安装 RunEvery；具体间隔见各分支
 // ---------------------------------------------------------------------------
 void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
     // 非 gateway 角色：进程内注册续租 + Redis 发现续租
-    if (role == "session" || role == "gamelogic" || role == "globalservice" || role == "gamedb") {
-        loop->RunEvery(5.0, []() { LocalRegistry::RenewAll(); });
+    if (IsBackendRole(role)) {
+        loop->RunEvery(kRegistryRenewSec, []() { LocalRegistry::RenewAll(); });
     }
     // Session / Gateway：动态刷新健康 GameLogic Owner 列表
-    if (role == "session" || role == "gateway" || role == "all") {
+    if (RoleIn(role, {Role::Session, Role::Gateway, Role::All})) {
         if (RedisServiceRegistry::Get().ready())
             RefreshHealthyLogicOwners(true);
-        loop->RunEvery(5.0, []() {
+        loop->RunEvery(kOwnerRefreshSec, []() {
             if (!RedisServiceRegistry::Get().ready())
                 return;
             RefreshHealthyLogicOwners(true);
         });
     }
     // GameLogic / GlobalService / GameDB / Session：Push 与 KickConnection 都走 gateway_push
-    if (role == "gamelogic" || role == "globalservice" || role == "gamedb" || role == "session" ||
-        role == "all") {
-        loop->RunEvery(5.0, []() {
+    if (RoleIn(role, {Role::Gamelogic, Role::GlobalService, Role::GameDb, Role::Session, Role::All})) {
+        loop->RunEvery(kPushDiscoverSec, []() {
             if (!RedisServiceRegistry::Get().ready())
                 return;
             std::vector<IServiceRegistry::ServiceInstance> insts;
@@ -71,19 +93,19 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
         });
     }
     // GameLogic：Owner lease 续租（默认 lease/3，至少 5s）
-    if (role == "gamelogic" || role == "all") {
+    if (RoleIn(role, {Role::Gamelogic, Role::All})) {
         uint32_t lease_sec = 30;
         if (PlacementStore::Instance().Available())
             lease_sec = static_cast<uint32_t>(PlacementStore::Instance().default_lease_sec());
         MapLeaseKeeper::Instance().SetLeaseSec(lease_sec);
         const double hb = std::max(5.0, static_cast<double>(lease_sec) / 3.0);
         loop->RunEvery(hb, []() { MapLeaseKeeper::Instance().Tick(); });
-        loop->RunEvery(0.2, []() { GameLogic::Instance().AdvancePresentedMotion(); });
-        loop->RunEvery(5.0, []() { GameLogic::Instance().SweepDisconnected(); });
+        loop->RunEvery(kPresentAdvanceSec, []() { GameLogic::Instance().AdvancePresentedMotion(); });
+        loop->RunEvery(kDisconnectSweepSec, []() { GameLogic::Instance().SweepDisconnected(); });
         LOG_INFO << "MapLeaseKeeper interval_sec=" << hb << " lease_sec=" << lease_sec;
     }
     // Session：空线/空本回收（正式常开；与实验热迁恢复解耦）
-    if (role == "session" || role == "all") {
+    if (RunsSessionSweep(role)) {
         std::string map_err;
         if (!MapCatalog::Instance().EnsureDefault(&map_err))
             LOG_WARN << "MapCatalog load on session: " << map_err;
@@ -94,7 +116,7 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
             PlacementRecoveryScheduler::Instance().SetKeyPrefix(pfx);
         // 双 Session 时仅 leader 跑 idle/grace/orphan 清扫，避免双倍 Redis 扫描。
         // leader：role=all，或 LUNASERVER_SESSION_SWEEP=1，或 instance_id 缺省/sess-0。
-        bool session_sweep_leader = (role == "all");
+        bool session_sweep_leader = ParseRole(role) == Role::All;
         bool sweep_forced = false;
         if (SessionSweepForceFromEnv(&sweep_forced)) {
             session_sweep_leader = sweep_forced;
@@ -139,11 +161,11 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
             LOG_INFO << "PlacementIdleCloser skipped (non-leader session)";
         }
     }
-    if (role == "gamelogic" || role == "all") {
+    if (RoleIn(role, {Role::Gamelogic, Role::All})) {
         MapLineSync::Install();
     }
     // Session：Placement 自动恢复（experimental；正式稳定版默认关闭）
-    if ((role == "session" || role == "all") &&
+    if (RunsSessionSweep(role) &&
         ExperimentalFeatureEnabled("LUNASERVER_EXPERIMENTAL_PLACEMENT_RECOVERY")) {
         if (const char *env = InstanceIdEnvRaw())
             PlacementRecoveryScheduler::Instance().SetInstanceId(env);
@@ -158,16 +180,16 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
     }
 
     // EventLoop 心跳：刷新 /health/live
-    loop->RunEvery(1.0, []() { ServiceHealth::Instance().MarkAlive(); });
-    loop->RunEvery(10.0, []() { PacketTimingLogWindow(); });
-    loop->RunEvery(2.0, [role]() { HealthProbeStore::Instance().Refresh(role); });
+    loop->RunEvery(kAliveSec, []() { ServiceHealth::Instance().MarkAlive(); });
+    loop->RunEvery(kPacketWindowSec, []() { PacketTimingLogWindow(); });
+    loop->RunEvery(kHealthProbeSec, [role]() { HealthProbeStore::Instance().Refresh(role); });
     HealthProbeStore::Instance().Refresh(role);
-    if (role == "gamedb" || role == "all") {
-        loop->RunEvery(5.0, []() {
+    if (RoleIn(role, {Role::GameDb, Role::All})) {
+        loop->RunEvery(kOutboxBacklogSec, []() {
             OpsMetrics::Instance().SetOutboxBacklog(
                 static_cast<int64_t>(GameDbOutbox::Instance().CountUnpublished()));
         });
-        loop->RunEvery(60.0, []() { FriendStore::Instance().ExpireStaleRequests(200); });
+        loop->RunEvery(kFriendExpireSec, []() { FriendStore::Instance().ExpireStaleRequests(200); });
     }
 
 }

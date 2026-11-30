@@ -9,6 +9,11 @@
  *   静态页 /monitor 等
  */
 #include "bootstrap/AdminHttpRouter.h"
+#include "bootstrap/Role.h"
+
+namespace {
+constexpr const char kMetricsTableName[] = "lunaserver_metrics";
+}
 
 #include "bootstrap/AdminHttpUtil.h"
 #include "bootstrap/BootstrapEnvConfig.h"
@@ -59,6 +64,7 @@ bool AdminHandleAuthRoutes(const HttpRequest &request, HttpResponse *response, b
         }
         const std::string user = UrlParam(request, "username");
         const std::string pass = UrlParam(request, "password");
+        // 仅调试环境使用，受 LUNASERVER_ENABLE_ADMIN / LUNASERVER_ENABLE_ASAN_CRASH 控制。
         if (user == "demo" && pass == "demo") {
             const std::string sid = NewGmSessionId();
             response->AddHeader("Set-Cookie", "gm_sid=" + sid + "; Path=/");
@@ -69,7 +75,7 @@ bool AdminHandleAuthRoutes(const HttpRequest &request, HttpResponse *response, b
                 SendPlain(response, "asan crash disabled", HttpResponse::HttpStatusCode::k403Forbidden);
                 return true;
             }
-            crash_uaf();
+            CrashUseAfterFree();
             SendPlain(response, "never");
         } else {
             SendPlain(response, "login failed", HttpResponse::HttpStatusCode::k403Forbidden);
@@ -112,11 +118,11 @@ bool AdminHandleMetricsDiagRoutes(const HttpRequest &request, HttpResponse *resp
     // ----- 本进程指标与诊断 -----
 
     if (url == "/metrics") {
-        if (g_process_role == "gateway" || g_process_role == "all") {
+        if (HasGameTcp(g_process_role)) {
             OpsMetrics::Instance().SetOnlinePlayers(
                 GatewayConnRegistry::Instance().BoundPlayerCount());
         }
-        if (g_process_role == "session" || g_process_role == "all") {
+        if (RoleIn(g_process_role, {Role::Session, Role::All})) {
             if (SessionStore::Instance().Available()) {
                 const int64_t online = SessionStore::Instance().OnlinePlayerCount();
                 OpsMetrics::Instance().SetSessionOnlinePlayers(online);
@@ -167,7 +173,7 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
         auto *pool = ConnectionPool::getconnectionPool();
         j["ok"] = pool->isInitialized();
         j["dbname"] = pool->dbname();
-        j["table"] = "lunaserver_metrics";
+        j["table"] = kMetricsTableName;
         j["flush_interval_sec"] = 10;
         if (pool->isInitialized()) {
             MetricsHistoryQuery q;
@@ -196,7 +202,7 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
         Json::Value j;
         j["ok"] = q.ok;
         j["mysql"] = q.mysql;
-        j["table"] = "lunaserver_metrics";
+        j["table"] = kMetricsTableName;
         j["hours"] = hours;
         j["limit"] = limit;
         j["row_count"] = static_cast<Json::UInt64>(q.total_rows);

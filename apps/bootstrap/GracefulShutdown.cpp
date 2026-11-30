@@ -2,6 +2,7 @@
  * Loop 退出或启动失败后的停服收尾。不负责 EventLoop::Loop（由 RunServer 显式驱动）。
  */
 #include "bootstrap/GracefulShutdown.h"
+#include "bootstrap/Role.h"
 
 #include "bootstrap/BootstrapEnvConfig.h"
 #include "bootstrap/GameTcpStart.h"
@@ -30,7 +31,7 @@ void BootstrapGracefulShutdown(const std::string &role, GameTcpGateway *&game_tc
     ServiceHealth::Instance().SetDraining(true);
     ServiceHealth::Instance().SetReady(false);
     LOG_INFO << "graceful shutdown begin role=" << role;
-    if (role == "globalservice" || role == "all" || role == "gamelogic")
+    if (RoleIn(role, {Role::GlobalService, Role::All, Role::Gamelogic}))
         FriendService::Instance().StopPresenceFanout();
     if (game_tcp_gw)
         game_tcp_gw->StopAccepting();  // 停 listen，已有连接仍可收尾
@@ -49,21 +50,21 @@ void BootstrapGracefulShutdown(const std::string &role, GameTcpGateway *&game_tc
         }
     }
     LocalRegistry::UnregisterAll();
-    if (role == "gamelogic" || role == "all") {
+    if (RoleIn(role, {Role::Gamelogic, Role::All})) {
         GameLogic::Instance().FlushAllLastSafe("graceful_shutdown");
         GameLogic::Instance().StopAoiPublisher();
         RpcOffloadPool::Instance().Stop();
     }
     // 按角色停对应 brpc；role=all 全停
-    if (role == "session" || role == "all")
+    if (RoleIn(role, {Role::Session, Role::All}))
         SessionBrpcServer::Instance().Stop();
-    if (role == "gamelogic" || role == "all")
+    if (RoleIn(role, {Role::Gamelogic, Role::All}))
         GameLogicBrpcServer::Instance().Stop();
-    if (role == "globalservice" || role == "all")
+    if (RoleIn(role, {Role::GlobalService, Role::All}))
         GlobalServiceBrpcServer::Instance().Stop();
-    if (role == "gamedb" || role == "all")
+    if (RoleIn(role, {Role::GameDb, Role::All}))
         GameDbBrpcServer::Instance().Stop();
-    if (role == "gateway" || role == "all")
+    if (RoleIn(role, {Role::Gateway, Role::All}))
         GatewayPushServer::Instance().Stop();
     // Game TCP 析构会 join 线程；gateway 侧 RpcOffload 在 Run 末尾停
     BootstrapStopGameTcp(game_tcp_gw);

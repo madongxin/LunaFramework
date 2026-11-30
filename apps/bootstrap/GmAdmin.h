@@ -23,5 +23,5 @@ Json::Value BuildFilesJson();
 std::string BuildFileHtml();
 bool DownloadFile(const std::string &name, HttpResponse *response, bool head_only);
 
-/** 仅调试用：故意触发 UAF，勿在生产调用。 */
-void crash_uaf();
+/** 仅调试环境使用，受 LUNASERVER_ENABLE_ADMIN / LUNASERVER_ENABLE_ASAN_CRASH 控制。故意触发 UAF。 */
+void CrashUseAfterFree();

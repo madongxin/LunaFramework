@@ -3,6 +3,7 @@
  * 在主 EventLoop 创建之后、角色 brpc / 管理 HTTP 之前由 RunServer 调用。
  */
 #include "bootstrap/StartDeps.h"
+#include "bootstrap/Role.h"
 
 #include "AoiEvidence.h"
 #include "EventLoop.h"
@@ -41,7 +42,7 @@
 // ---------------------------------------------------------------------------
 bool BootstrapPrepareRole(const std::string &role, int http_port) {
     // Gateway：AOI 证据需要 connection→player；从本机 ConnRegistry 查
-    if (role == "gateway" || role == "all") {
+    if (HasGameTcp(role)) {
         AoiSetConnPlayerFn([](uint64_t conn, uint64_t *player) {
             GatewayConnRegistry::Bind bind;
             if (!GatewayConnRegistry::Instance().FindByConnection(conn, &bind))
@@ -52,7 +53,7 @@ bool BootstrapPrepareRole(const std::string &role, int http_port) {
         });
     }
     // GameLogic：判断 viewer 是否仍挂在本机地图运行时
-    if (role == "gamelogic" || role == "all") {
+    if (RoleIn(role, {Role::Gamelogic, Role::All})) {
         AoiSetViewerOnlineFn([](uint64_t id, bool *online) {
             if (online)
                 *online = MapRuntime::Instance().ViewerConnected(id);
@@ -60,7 +61,7 @@ bool BootstrapPrepareRole(const std::string &role, int http_port) {
         });
     }
     // Formal：好友相关客户端命令默认关闭（走专用策略）
-    if (role == "gamelogic" && FormalModeEnabled())
+    if (ParseRole(role) == Role::Gamelogic && FormalModeEnabled())
         GameLogic::Instance().SetFriendCommandsEnabled(false);
     // Formal：非 gamedb 禁止初始化连接池，资产经 GameDB brpc
     if (!FormalModeAllowsMysql(role)) {
@@ -79,29 +80,29 @@ bool BootstrapPrepareRole(const std::string &role, int http_port) {
 // ---------------------------------------------------------------------------
 void BootstrapInitMysql(EventLoop *loop, const std::string &role) {
     const bool need_db = FormalModeAllowsMysql(role) &&
-                         (role == "all" || role == "gamelogic" || role == "globalservice" || role == "gamedb");
+                         RoleIn(role, {Role::All, Role::Gamelogic, Role::GlobalService, Role::GameDb});
     if (FormalModeEnabled() && !FormalModeAllowsMysql(role)) {
         LOG_INFO << "formal mode: skip MySQL pool/stores for role=" << role
                  << " (assets/mail via GameDB)";
     } else if (need_db && ConnectionPool::getconnectionPool()->isInitialized()) {
-        if (role != "gamedb")
+        if (ParseRole(role) != Role::GameDb)
             MetricsDbWriter::Instance().StartPeriodic(loop, 10.0);
-        if (role != "gamedb" && role != "globalservice") {
+        if (ParseRole(role) != Role::GameDb && ParseRole(role) != Role::GlobalService) {
             PlayerItemStore::Instance().EnsureTable();
             PlayerAccountStore::Instance().EnsureTable();
             PlayerItemPersistQueue::Instance().StartPeriodic(loop, 300.0);
-        } else if (role == "globalservice") {
+        } else if (ParseRole(role) == Role::GlobalService) {
             PlayerItemStore::Instance().EnsureTable();
-        } else if (role == "gamedb") {
+        } else if (ParseRole(role) == Role::GameDb) {
             PlayerAccountStore::Instance().EnsureTable();
             PlayerProfileStore::Instance().EnsureTable();
             PlayerItemStore::Instance().EnsureTable();
             GameDbAssetStore::Instance().EnsureTables();
             GameDbOutbox::Instance().EnsureTable();
         }
-        if (role == "all" || role == "gamelogic" || role == "gamedb") {
+        if (RoleIn(role, {Role::All, Role::Gamelogic, Role::GameDb})) {
             if (MailService::Instance().Init()) {
-                if (role == "all" || role == "gamedb")
+                if (RoleIn(role, {Role::All, Role::GameDb}))
                     MailExpireScanner::Instance().StartPeriodic(loop, 0.0);
             } else {
                 LOG_WARN << "MailService init failed";
@@ -118,8 +119,7 @@ void BootstrapInitMysql(EventLoop *loop, const std::string &role) {
 // ---------------------------------------------------------------------------
 bool BootstrapInitRedis(const std::string &role) {
     const bool need_redis =
-        (role == "all" || role == "gamelogic" || role == "gateway" || role == "globalservice" ||
-         role == "session" || role == "gamedb");
+        ParseRole(role) != Role::Unknown;
     if (!need_redis)
         return true;
     if (!SessionStore::Instance().InitFromConfig()) {
@@ -132,12 +132,10 @@ bool BootstrapInitRedis(const std::string &role) {
         LOG_WARN << "Redis session disabled (config/redis.cnf)";
         return true;
     }
-    if (role == "all" || role == "session" || role == "gamelogic" || role == "globalservice" ||
-        role == "gateway") {
+    if (RoleIn(role, {Role::All, Role::Session, Role::Gamelogic, Role::GlobalService, Role::Gateway})) {
         PlacementStore::Instance().InitFromSessionPrefix(SessionStore::Instance().key_prefix());
     }
-    if (role == "all" || role == "gateway" || role == "gamelogic" || role == "globalservice" ||
-        role == "session" || role == "gamedb") {
+    if (ParseRole(role) != Role::Unknown) {
         PushReplayStore::Instance().InitFromSessionPrefix(SessionStore::Instance().key_prefix());
     }
     AuthLoginRateLimit::Instance().Configure(SessionStore::Instance().key_prefix());
@@ -152,7 +150,7 @@ bool BootstrapInitRedis(const std::string &role) {
 // ---------------------------------------------------------------------------
 void BootstrapInitRocksdb(const std::string &role) {
 #ifdef WEBSERVER_ENABLE_ROCKSDB
-    if (role == "all") {
+    if (ParseRole(role) == Role::All) {
         if (!DemoKvStore::Instance().InitFromConfig())
             LOG_WARN << "RocksDB demo KV disabled (config/rocksdb.cnf)";
     }

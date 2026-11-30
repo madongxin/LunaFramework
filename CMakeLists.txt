@@ -321,6 +321,8 @@ endif()
 set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
     apps/bootstrap/AdminHttpUtil.cpp
     apps/bootstrap/ClusterMonitor.cpp
+    apps/bootstrap/ClusterMonitorInventory.cpp
+    apps/bootstrap/ClusterMonitorScrape.cpp
     apps/bootstrap/GmAdmin.cpp
     apps/bootstrap/AdminHttpRouter.cpp
     apps/bootstrap/LocalRegistry.cpp

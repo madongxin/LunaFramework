@@ -542,6 +542,10 @@ target_include_directories(password_hash_test PRIVATE ${CMAKE_SOURCE_DIR}/runtim
   "test/listen_bind_policy_test.cpp"
   "${CMAKE_THREAD_LIBS_INIT}")
 
+  lunaserver_add_test(role_predicate_test
+  "test/role_predicate_test.cpp"
+  "")
+
   lunaserver_add_test(safe_path_test
   "test/safe_path_test.cpp"
   "")
