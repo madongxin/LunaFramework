@@ -39,6 +39,7 @@
 - `docs/release/`：稳定版说明。
 - 根目录 `AGENTS.md`：拓扑约束和构建命令。
 - 根目录 `REFACTOR_NOTES.md`：整理记录。
+- `docs/testing.md`：`ctest` 的 unit、aoi、integration、known_failure 怎么跑。
 
 ## 归档
 
