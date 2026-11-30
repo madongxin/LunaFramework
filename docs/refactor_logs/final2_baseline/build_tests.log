@@ -1,0 +1,420 @@
+== mail_unit_test exit 0 ==
+Building CXX object test/CMakeFiles/mail_unit_test.dir/__/game/MailTypes.cpp.o
+Linking CXX executable mail_unit_test
+Built target mail_unit_test
+== mail_brpc_client exit 0 ==
+[100%] Building CXX object test/CMakeFiles/mail_brpc_client.dir/__/game/game.pb.cc.o
+[100%] Linking CXX executable mail_brpc_client
+[100%] Built target mail_brpc_client
+== game_tcp_smoke_client exit 0 ==
+[  0%] Building CXX object test/CMakeFiles/game_tcp_smoke_client.dir/__/game/game.pb.cc.o
+[100%] Linking CXX executable game_tcp_smoke_client
+[100%] Built target game_tcp_smoke_client
+== game_tcp_e2e_client exit 0 ==
+Building CXX object test/CMakeFiles/game_tcp_e2e_client.dir/__/game/game.pb.cc.o
+Linking CXX executable game_tcp_e2e_client
+Built target game_tcp_e2e_client
+== placement_seed_tool exit 0 ==
+[100%] Building CXX object test/CMakeFiles/placement_seed_tool.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable placement_seed_tool
+[100%] Built target placement_seed_tool
+== file_hash_test exit 0 ==
+Building CXX object test/CMakeFiles/file_hash_test.dir/__/base/FileHash.cpp.o
+Linking CXX executable file_hash_test
+Built target file_hash_test
+== utf8_text_test exit 0 ==
+Building CXX object test/CMakeFiles/utf8_text_test.dir/utf8_text_test.cpp.o
+Linking CXX executable utf8_text_test
+Built target utf8_text_test
+== player_serial_queue_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/player_serial_queue_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable player_serial_queue_test
+[100%] Built target player_serial_queue_test
+== player_serial_shutdown_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/player_serial_shutdown_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable player_serial_shutdown_test
+[100%] Built target player_serial_shutdown_test
+== secure_random_test exit 0 ==
+Building CXX object test/CMakeFiles/secure_random_test.dir/__/runtime/SecureRandom.cpp.o
+Linking CXX executable secure_random_test
+Built target secure_random_test
+== map_placement_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/map_placement_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable map_placement_test
+[100%] Built target map_placement_test
+== map_static_data_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/map_static_data_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable map_static_data_test
+[100%] Built target map_static_data_test
+== map_runtime_aoi_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable map_runtime_aoi_test
+[100%] Built target map_runtime_aoi_test
+== aoi_present_slice_test exit 0 ==
+[ 50%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable aoi_present_slice_test
+[100%] Built target aoi_present_slice_test
+== aoi_fanout_v2_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/aoi_fanout_v2_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable aoi_fanout_v2_test
+[100%] Built target aoi_fanout_v2_test
+== aoi_client_model_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/aoi_client_model_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable aoi_client_model_test
+[100%] Built target aoi_client_model_test
+== bot_login_wave_test exit 0 ==
+Building CXX object test/CMakeFiles/bot_login_wave_test.dir/bot_login_wave_test.cpp.o
+Linking CXX executable bot_login_wave_test
+Built target bot_login_wave_test
+== aoi_leave_slot_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/aoi_leave_slot_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable aoi_leave_slot_test
+[100%] Built target aoi_leave_slot_test
+== aoi_subscription_invariant_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/aoi_subscription_invariant_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable aoi_subscription_invariant_test
+[100%] Built target aoi_subscription_invariant_test
+== aoi_interest_bench exit 0 ==
+[100%] Building CXX object test/CMakeFiles/aoi_interest_bench.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable aoi_interest_bench
+[100%] Built target aoi_interest_bench
+== login_admission_test exit 0 ==
+Building CXX object test/CMakeFiles/login_admission_test.dir/__/runtime/LoginAdmission.cpp.o
+Linking CXX executable login_admission_test
+Built target login_admission_test
+== aoi200_subscription_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/aoi200_subscription_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable aoi200_subscription_test
+[100%] Built target aoi200_subscription_test
+== message_route_test exit 0 ==
+Building CXX object test/CMakeFiles/message_route_test.dir/__/game/game.pb.cc.o
+Linking CXX executable message_route_test
+Built target message_route_test
+== auth_session_boundary_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/auth_session_boundary_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable auth_session_boundary_test
+[100%] Built target auth_session_boundary_test
+== asset_dirty_consistency_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/asset_dirty_consistency_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable asset_dirty_consistency_test
+[100%] Built target asset_dirty_consistency_test
+== phase1_gateway_boundary_test exit 0 ==
+[ 50%] Building CXX object test/CMakeFiles/phase1_gateway_boundary_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable phase1_gateway_boundary_test
+[100%] Built target phase1_gateway_boundary_test
+== phase1_correctness_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/phase1_correctness_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable phase1_correctness_test
+[100%] Built target phase1_correctness_test
+== trusted_player_id_test exit 0 ==
+Building CXX object test/CMakeFiles/trusted_player_id_test.dir/__/game/game.pb.cc.o
+Linking CXX executable trusted_player_id_test
+Built target trusted_player_id_test
+== placement_authority_test exit 0 ==
+Building CXX object test/CMakeFiles/placement_authority_test.dir/placement_authority_test.cpp.o
+Linking CXX executable placement_authority_test
+Built target placement_authority_test
+== placement_formal_fence_test exit 0 ==
+[  0%] Building CXX object test/CMakeFiles/placement_formal_fence_test.dir/placement_formal_fence_test.cpp.o
+[100%] Linking CXX executable placement_formal_fence_test
+[100%] Built target placement_formal_fence_test
+== command_policy_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/command_policy_test.dir/__/game/game.pb.cc.o
+[100%] Linking CXX executable command_policy_test
+[100%] Built target command_policy_test
+== command_route_table_test exit 0 ==
+Building CXX object test/CMakeFiles/command_route_table_test.dir/__/game/game.pb.cc.o
+Linking CXX executable command_route_table_test
+Built target command_route_table_test
+== client_protocol_test exit 0 ==
+Building CXX object test/CMakeFiles/client_protocol_test.dir/__/game/game.pb.cc.o
+Linking CXX executable client_protocol_test
+Built target client_protocol_test
+== protocol_compat_test exit 0 ==
+Building CXX object test/CMakeFiles/protocol_compat_test.dir/protocol_compat_test.cpp.o
+Linking CXX executable protocol_compat_test
+Built target protocol_compat_test
+== protocol_handshake_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/protocol_handshake_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable protocol_handshake_test
+[100%] Built target protocol_handshake_test
+== gateway_overload_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/gateway_overload_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable gateway_overload_test
+[100%] Built target gateway_overload_test
+== phase2_transfer_snapshot_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/phase2_transfer_snapshot_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable phase2_transfer_snapshot_test
+[100%] Built target phase2_transfer_snapshot_test
+== world_snapshot_test exit 0 ==
+[ 94%] Building CXX object test/CMakeFiles/world_snapshot_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable world_snapshot_test
+[100%] Built target world_snapshot_test
+== phase1_channel_hold_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/phase1_channel_hold_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable phase1_channel_hold_test
+[100%] Built target phase1_channel_hold_test
+== channel_snapshot_race_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/channel_snapshot_race_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable channel_snapshot_race_test
+[100%] Built target channel_snapshot_race_test
+== gateway_disconnect_async_test exit 2 ==
+gmake[2]: *** [test/CMakeFiles/gateway_disconnect_async_test.dir/all] Error 2
+gmake[1]: *** [test/CMakeFiles/gateway_disconnect_async_test.dir/rule] Error 2
+gmake: *** [gateway_disconnect_async_test] Error 2
+== gamedb_rpc_tool exit 0 ==
+Building CXX object test/CMakeFiles/gamedb_rpc_tool.dir/__/runtime/brpc/gamedb.pb.cc.o
+Linking CXX executable gamedb_rpc_tool
+Built target gamedb_rpc_tool
+== logic_dispatch_tool exit 0 ==
+Building CXX object test/CMakeFiles/logic_dispatch_tool.dir/__/runtime/brpc/gamelogic_rpc.pb.cc.o
+Linking CXX executable logic_dispatch_tool
+Built target logic_dispatch_tool
+== player_serial_async_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/player_serial_async_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable player_serial_async_test
+[100%] Built target player_serial_async_test
+== gateway_conn_race_test exit 2 ==
+gmake[2]: *** [test/CMakeFiles/gateway_conn_race_test.dir/all] Error 2
+gmake[1]: *** [test/CMakeFiles/gateway_conn_race_test.dir/rule] Error 2
+gmake: *** [gateway_conn_race_test] Error 2
+== gateway_conn_bench exit 0 ==
+[  0%] Building CXX object test/CMakeFiles/gateway_conn_bench.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable gateway_conn_bench
+[100%] Built target gateway_conn_bench
+== push_admit_test exit 0 ==
+Building CXX object test/CMakeFiles/push_admit_test.dir/__/runtime/AoiRecipientGate.cpp.o
+Linking CXX executable push_admit_test
+Built target push_admit_test
+== reliable_outbox_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/reliable_outbox_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable reliable_outbox_test
+[100%] Built target reliable_outbox_test
+== control_outbox_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/control_outbox_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable control_outbox_test
+[100%] Built target control_outbox_test
+== gateway_logout_policy_test exit 0 ==
+Building CXX object test/CMakeFiles/gateway_logout_policy_test.dir/gateway_logout_policy_test.cpp.o
+Linking CXX executable gateway_logout_policy_test
+Built target gateway_logout_policy_test
+== discovery_ha_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/discovery_ha_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable discovery_ha_test
+[100%] Built target discovery_ha_test
+== session_store_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/session_store_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable session_store_test
+[100%] Built target session_store_test
+== player_transfer_test exit 2 ==
+gmake[2]: *** [test/CMakeFiles/player_transfer_test.dir/all] Error 2
+gmake[1]: *** [test/CMakeFiles/player_transfer_test.dir/rule] Error 2
+gmake: *** [player_transfer_test] Error 2
+== placement_store_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/placement_store_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable placement_store_test
+[100%] Built target placement_store_test
+== map_line_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/map_line_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable map_line_test
+[100%] Built target map_line_test
+== map_dungeon_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/map_dungeon_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable map_dungeon_test
+[100%] Built target map_dungeon_test
+== map_p3_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/map_p3_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable map_p3_test
+[100%] Built target map_p3_test
+== map_occupancy_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/map_occupancy_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable map_occupancy_test
+[100%] Built target map_occupancy_test
+== placement_recovery_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/placement_recovery_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable placement_recovery_test
+[100%] Built target placement_recovery_test
+== phase3_discovery_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/phase3_discovery_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable phase3_discovery_test
+[100%] Built target phase3_discovery_test
+== healthy_logic_refresh_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/healthy_logic_refresh_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable healthy_logic_refresh_test
+[100%] Built target healthy_logic_refresh_test
+== session_grace_cas_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/session_grace_cas_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable session_grace_cas_test
+[100%] Built target session_grace_cas_test
+== reconnect_transaction_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable reconnect_transaction_test
+[100%] Built target reconnect_transaction_test
+== redis_pool_shutdown_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/redis_pool_shutdown_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable redis_pool_shutdown_test
+[100%] Built target redis_pool_shutdown_test
+== redis_pool_acquire_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/redis_pool_acquire_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable redis_pool_acquire_test
+[100%] Built target redis_pool_acquire_test
+== map_lease_drill exit 0 ==
+[100%] Building CXX object test/CMakeFiles/map_lease_drill.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable map_lease_drill
+[100%] Built target map_lease_drill
+== push_replay_store_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/push_replay_store_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable push_replay_store_test
+[100%] Built target push_replay_store_test
+== push_ack_redis_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/push_ack_redis_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable push_ack_redis_test
+[100%] Built target push_ack_redis_test
+== push_full_snapshot_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/push_full_snapshot_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable push_full_snapshot_test
+[100%] Built target push_full_snapshot_test
+== push_replay_cache_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/push_replay_cache_test.dir/__/runtime/PushReplayCache.cpp.o
+[100%] Linking CXX executable push_replay_cache_test
+[100%] Built target push_replay_cache_test
+== password_hash_test exit 0 ==
+Building CXX object test/CMakeFiles/password_hash_test.dir/__/runtime/PasswordHash.cpp.o
+Linking CXX executable password_hash_test
+Built target password_hash_test
+== listen_bind_policy_test exit 0 ==
+Building CXX object test/CMakeFiles/listen_bind_policy_test.dir/listen_bind_policy_test.cpp.o
+Linking CXX executable listen_bind_policy_test
+Built target listen_bind_policy_test
+== role_predicate_test exit 0 ==
+Built target role_predicate_test
+== safe_path_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/safe_path_test.dir/safe_path_test.cpp.o
+[100%] Linking CXX executable safe_path_test
+[100%] Built target safe_path_test
+== http_admin_access_test exit 0 ==
+Building CXX object test/CMakeFiles/http_admin_access_test.dir/http_admin_access_test.cpp.o
+Linking CXX executable http_admin_access_test
+Built target http_admin_access_test
+== aoi_move_rotate_test exit 2 ==
+gmake[2]: *** [test/CMakeFiles/aoi_move_rotate_test.dir/all] Error 2
+gmake[1]: *** [test/CMakeFiles/aoi_move_rotate_test.dir/rule] Error 2
+gmake: *** [aoi_move_rotate_test] Error 2
+== aoi_park_rotation_test exit 2 ==
+gmake[2]: *** [test/CMakeFiles/aoi_park_rotation_test.dir/all] Error 2
+gmake[1]: *** [test/CMakeFiles/aoi_park_rotation_test.dir/rule] Error 2
+gmake: *** [aoi_park_rotation_test] Error 2
+== aoi_send_policy_test exit 0 ==
+Building CXX object test/CMakeFiles/aoi_send_policy_test.dir/__/runtime/AoiEvidence.cpp.o
+Linking CXX executable aoi_send_policy_test
+Built target aoi_send_policy_test
+== sendbuf_v2_test exit 0 ==
+Building CXX object test/CMakeFiles/sendbuf_v2_test.dir/sendbuf_v2_test.cpp.o
+Linking CXX executable sendbuf_v2_test
+Built target sendbuf_v2_test
+== recv_policy_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/recv_policy_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable recv_policy_test
+[100%] Built target recv_policy_test
+== aoi_move_frame_size_test exit 0 ==
+Building CXX object test/CMakeFiles/aoi_move_frame_size_test.dir/__/game/game.pb.cc.o
+Linking CXX executable aoi_move_frame_size_test
+Built target aoi_move_frame_size_test
+== service_health_test exit 2 ==
+gmake[2]: *** [test/CMakeFiles/service_health_test.dir/all] Error 2
+gmake[1]: *** [test/CMakeFiles/service_health_test.dir/rule] Error 2
+gmake: *** [service_health_test] Error 2
+== formal_mysql_boundary_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/formal_mysql_boundary_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable formal_mysql_boundary_test
+[100%] Built target formal_mysql_boundary_test
+== detach_join_test exit 2 ==
+gmake[2]: *** [test/CMakeFiles/detach_join_test.dir/all] Error 2
+gmake[1]: *** [test/CMakeFiles/detach_join_test.dir/rule] Error 2
+gmake: *** [detach_join_test] Error 2
+== auth_token_store_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/auth_token_store_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable auth_token_store_test
+[100%] Built target auth_token_store_test
+== refresh_token_race_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/refresh_token_race_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable refresh_token_race_test
+[100%] Built target refresh_token_race_test
+== rocksdb_demo_test exit 2 ==
+gmake: *** No rule to make target `rocksdb_demo_test'.  Stop.
+== reactor_unit_test exit 0 ==
+[  0%] Building CXX object test/CMakeFiles/reactor_unit_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable reactor_unit_test
+[100%] Built target reactor_unit_test
+== reactor_integration_test exit 2 ==
+gmake[2]: *** [test/CMakeFiles/reactor_integration_test.dir/all] Error 2
+gmake[1]: *** [test/CMakeFiles/reactor_integration_test.dir/rule] Error 2
+gmake: *** [reactor_integration_test] Error 2
+== phase3_gamedb_asset_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/phase3_gamedb_asset_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable phase3_gamedb_asset_test
+[100%] Built target phase3_gamedb_asset_test
+== gamedb_snapshot_idempotency_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/gamedb_snapshot_idempotency_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable gamedb_snapshot_idempotency_test
+[100%] Built target gamedb_snapshot_idempotency_test
+== gamedb_mutation_idempotency_test exit 0 ==
+[ 50%] Building CXX object test/CMakeFiles/gamedb_mutation_idempotency_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable gamedb_mutation_idempotency_test
+[100%] Built target gamedb_mutation_idempotency_test
+== gamedb_mutation_atomicity_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/gamedb_mutation_atomicity_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable gamedb_mutation_atomicity_test
+[100%] Built target gamedb_mutation_atomicity_test
+== gamedb_unknown_result_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/gamedb_unknown_result_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable gamedb_unknown_result_test
+[100%] Built target gamedb_unknown_result_test
+== mail_claim_integration_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/mail_claim_integration_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable mail_claim_integration_test
+[100%] Built target mail_claim_integration_test
+== gamedb_mail_claim_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/gamedb_mail_claim_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable gamedb_mail_claim_test
+[100%] Built target gamedb_mail_claim_test
+== player_profile_store_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/player_profile_store_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable player_profile_store_test
+[100%] Built target player_profile_store_test
+== friend_store_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/friend_store_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable friend_store_test
+[100%] Built target friend_store_test
+== last_safe_position_store_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/last_safe_position_store_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable last_safe_position_store_test
+[100%] Built target last_safe_position_store_test
+== player_mail_send_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/player_mail_send_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable player_mail_send_test
+[100%] Built target player_mail_send_test
+== egress_frame_metrics_test exit 0 ==
+[  0%] Building CXX object test/CMakeFiles/egress_frame_metrics_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable egress_frame_metrics_test
+[100%] Built target egress_frame_metrics_test
+== egress_enforce_test exit 0 ==
+Building CXX object test/CMakeFiles/egress_enforce_test.dir/__/runtime/AoiEvidence.cpp.o
+Linking CXX executable egress_enforce_test
+Built target egress_enforce_test
+== reply_classify_test exit 0 ==
+Building CXX object test/CMakeFiles/reply_classify_test.dir/__/runtime/AoiEvidence.cpp.o
+Linking CXX executable reply_classify_test
+Built target reply_classify_test
+== aoi_extrapolate_tick_test exit 0 ==
+      |          ^~~
+Linking CXX executable aoi_extrapolate_tick_test
+Built target aoi_extrapolate_tick_test
+== stalled_conn_test exit 0 ==
+[100%] Building CXX object test/CMakeFiles/stalled_conn_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable stalled_conn_test
+[100%] Built target stalled_conn_test
+== leave_pending_audit_test exit 0 ==
+[ 50%] Building CXX object test/CMakeFiles/leave_pending_audit_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable leave_pending_audit_test
+[100%] Built target leave_pending_audit_test

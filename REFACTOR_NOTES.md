@@ -1125,3 +1125,26 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 ### 没有做，也没有验证
 
 没有压测，没有故障演练，没有集群级端到端。没有编 Release。没有修 `gateway_disconnect_async_test`。
+
+## 整库收尾：阶段 0 基线
+
+基线提交是 `b635c81`。这一节只记录扫描和编译结果，没有改业务代码。
+
+扫描（移动文档之前）：`docs/` 12M，顶层文件 62 个；`scripts/` 文件 90 个。格式化范围内（`apps/` `base/` `db/` `game/` `http/` `log/` `redis/` `runtime/` `tcp/` `timer/`，排除 `*.pb.h`、`*.pb.cc`、`*Lua.h`）382 个文件，超过 140 列的行 36 行。
+
+五个目标增量编译退出码 0。`test/` 里 `lunaserver_add_test` 106 个目标逐个 `-j1` 编译，9 个失败，其余通过。失败名单写在 `docs/refactor_logs/final2_baseline/build_tests.exit`：
+
+| 目标 | 现象 |
+|------|------|
+| `gateway_disconnect_async_test` | 链接缺 `SessionStore::Instance` / `MarkDisconnected` |
+| `gateway_conn_race_test` | 链接缺 `RedisPool` / `RedisClient::Eval` |
+| `player_transfer_test` | `game::LoginReq` 等类型不完整 |
+| `aoi_move_rotate_test`、`aoi_park_rotation_test` | 链接缺 `AoiNoteMoveSilenceMs` |
+| `service_health_test` | 找不到 `AuthServiceImpl.h` |
+| `detach_join_test` | 找不到 `SessionStore.h` |
+| `rocksdb_demo_test` | 当前构建没有这个目标（`No rule to make target`） |
+| `reactor_integration_test` | 找不到 `game.pb.h` |
+
+这些失败按原样保留，没有修。具体报错在 `build_tests_errors.log`。
+
+`scripts/test_unit.sh` 退出码 1，停在 `map_runtime_aoi_test`。另外 10 个常规用例退出码 0：`aoi_present_slice_test`、`aoi_leave_slot_test`、`aoi_extrapolate_tick_test`、`reconnect_transaction_test`、`login_admission_test`、`placement_store_test`、`message_route_test`、`map_line_test`、`phase1_gateway_boundary_test`、`gateway_logout_policy_test`。五个已知失败退出码都是 1：`map_runtime_aoi_test`、`leave_pending_audit_test`、`aoi200_subscription_test`、`auth_session_boundary_test`、`phase2_transfer_snapshot_test`。FAIL 行摘在 `known_fail_lines.txt`。输出都在 `docs/refactor_logs/final2_baseline/`。
