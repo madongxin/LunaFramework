@@ -664,3 +664,18 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 - PlacementStore：`PlacementStoreLine.cpp`（ReserveLine/SwitchLine/ListLines/Enqueue/Drain）、`PlacementStoreDungeon.cpp`（Create/Reserve/List/CloseIdle）、`PlacementStoreReconcile.cpp`（ghost occupancy、stale reservation、scan recovery）。
 
 拿不准、先不动：函数内嵌的短 Lua；`SessionStore::Login` / `Reconnect` 里直接拼的脚本。
+
+### 方向 1c：进图编排与邮件（只搬迁）
+
+`GatewayEnterMapOrchestrator.cpp` 留下 EnterMap 与其 Begin。分线、副本、换线、排队、传送门搬到 `GatewayEnterMapScene.cpp`。原匿名辅助函数改为 `gameproto::enter_internal`，声明在 `GatewayEnterMapInternal.h`（只被这两个 cpp 和 Internal.cpp 包含）。函数体未改。
+
+`MailService.cpp` 留下投递、容量、过期扫描。查询/已读/收藏/批量删除在 `MailServiceQuery.cpp`，领取在 `MailServiceClaim.cpp`，玩家发信在 `MailServiceSend.cpp`。原匿名辅助函数改为 `mail_service_internal`。`kInventorySoftCap` 仍是 999999，放到头文件里以便领取翻译单元看见。玩家发信自己的配额匿名函数留在 `MailServiceSend.cpp`。
+
+`AoiEvidence.cpp` 未再拆。`AoiEvidenceFrame.cpp` / `AoiEvidenceVisible.cpp` 已经在库里。`AoiEvidenceWritePrometheus` 和全部计数器在同一匿名状态上，再拆要改这些计数器的链接，列入待确认。
+
+构建：`cmake --build build --target lunaserver_core -j1` 通过。基线 15 个用例的 exit 与 FAIL 行与方向 0 一致。
+
+### 方向 1 还没做
+
+- SessionStore / PlacementStore 按上面方案再拆方法。
+- `CMakeLists.txt` 按目录 `add_subdirectory`，以及 `lunaserver_add_test`。目标列表还没动。

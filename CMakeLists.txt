@@ -167,6 +167,10 @@ if(ENABLE_GAME_PROTOBUF)
       game/MailConfig.cpp
       game/MailStore.cpp
       game/MailService.cpp
+      game/MailServiceInternal.cpp
+      game/MailServiceQuery.cpp
+      game/MailServiceClaim.cpp
+      game/MailServiceSend.cpp
       game/MailExpireScanner.cpp)
   endif()
   message(STATUS "Game protobuf: ${Protobuf_LIBRARIES}")
