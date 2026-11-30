@@ -61,6 +61,7 @@ public:
     /** 用权威 Placement 刷新本地缓存（非事实源）。 */
     void UpsertCache(const MapPlacementRecord &rec);
 
+    // 仅供测试使用
     void ClearForTest();
 
 private:

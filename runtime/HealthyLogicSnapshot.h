@@ -44,6 +44,7 @@ public:
      */
     bool Publish(std::shared_ptr<HealthyLogicSnapshot> next);
 
+    // 仅供测试使用
     void ResetForTest();
 
 private:

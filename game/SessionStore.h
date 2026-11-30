@@ -339,6 +339,7 @@ public:
     bool GetPlayerRoute(uint64_t player_id, const std::string &fence_token, SessionRecord *out,
                         std::string *route_state, std::string *transfer_id, std::string *err);
 
+    // 仅供测试使用
     void SetAfterGraceLoadHookForTest(std::function<void()> hook) {
         grace_after_load_hook_ = std::move(hook);
     }

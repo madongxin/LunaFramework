@@ -87,6 +87,7 @@ public:
     /** (map_instance_id, owner_epoch) 列表，供 MapLeaseKeeper 续租。 */
     std::vector<std::pair<uint64_t, uint64_t>> ListOwned() const;
 
+    // 仅供测试使用
     void ClearForTest();
 
 private:

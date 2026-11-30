@@ -169,9 +169,11 @@ public:
     /** 管理口拆 pending 用。断线后实体还在，connected 为 false。 */
     bool ViewerConnected(uint64_t player_id) const;
     int TotalEntityCount() const;
+    // 仅供测试使用
     void ClearForTest();
     /** 测试里推进服务器时钟。0 表示用真实单调钟。 */
     static void SetNowMsForTest(int64_t ms);
+    int LeavePendingCountForTest(uint64_t viewer_id) const;
     /** 最近 5 秒内坐标变过的算移动，其余在线实体算静止。没有人时两个输出都是 0。 */
     void CopyMotionCounts(int64_t *moving, int64_t *stationary) const;
     /** 把大步移动的呈现点朝权威坐标推进 0.2 秒，并补上因此产生的进出视野。 */
@@ -184,7 +186,6 @@ public:
      * 更新的 ENTER 记下更大的版本后，更老的 LEAVE 在交给网关之前丢掉。
      */
     void NoteAoiWrite(uint64_t viewer_id, uint64_t subject_id, int op, bool ok, uint64_t version);
-    int LeavePendingCountForTest(uint64_t viewer_id) const;
 
 private:
     MapRuntime() = default;

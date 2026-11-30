@@ -66,6 +66,7 @@ public:
     bool EnsureAssetsSynced(uint64_t player_id);
     /** 从 GameDB 重载背包。失败时把角色标脏。 */
     bool ReloadAuthoritativeAssets(uint64_t player_id);
+    // 仅供测试使用
     /** 单测：阻断从 GameDB 重载，模拟权威不可达。 */
     void SetAssetReloadBlockedForTest(bool v);
     /** 单测：阻断 ApplyItemReward 写内存。 */
@@ -86,6 +87,8 @@ public:
     bool HandleRespawnForTest(const game::RespawnReq &req, game::GameResponse *rsp) {
         return HandleRespawn(req, rsp);
     }
+    /** 单测：注入生命态（hp/life_state）以测复活与 AOI。 */
+    void SetLifeStateForTest(uint64_t player_id, int32_t hp, const std::string &life_state);
     /** 事务失败时回退内存（尽力而为） */
     bool RollbackItemReward(uint64_t player_id, uint32_t item_id, uint32_t count);
 
@@ -130,8 +133,6 @@ public:
     void FlushLastSafe(uint64_t player_id, const char *reason);
     /** 进程退出或停服：刷出全部玩家 LastSafe。 */
     void FlushAllLastSafe(const char *reason);
-    /** 单测：注入生命态（hp/life_state）以测复活与 AOI。 */
-    void SetLifeStateForTest(uint64_t player_id, int32_t hp, const std::string &life_state);
     /** 顶号、登出、解绑时丢掉该玩家的进程内 token 缓存。 */
     void InvalidateSessionTokenCache(uint64_t player_id);
 

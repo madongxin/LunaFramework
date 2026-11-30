@@ -38,6 +38,7 @@ public:
     static RedisPool &Instance();
 
     bool Init(const std::string &host, int port, const std::string &password, int pool_size = 8);
+    // 仅供测试使用
     /** 测试注入已构造的客户端，不在 Init 里连真实 Redis。调用前应 Shutdown。 */
     bool InitWithClientsForTest(std::vector<std::unique_ptr<RedisClient>> clients);
     /** 立即进入 CLOSING，等待租约归还并 Disconnect */

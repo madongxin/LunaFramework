@@ -115,7 +115,6 @@ void AoiNoteLeaveDroppedOffline(uint64_t viewer_id, uint64_t subject_id);
  * 测试或同进程调用可以注册。大于 16384 时 LEAVE 补发不进入写路径。
  */
 using AoiViewerUnsentFn = int (*)(uint64_t viewer_id);
-void AoiSetViewerUnsentFnForTest(AoiViewerUnsentFn fn);
 int AoiViewerUnsentBytes(uint64_t viewer_id);
 void AoiNoteLeaveWriteOk(uint64_t viewer_id, uint64_t subject_id, int64_t now_ms);
 void AoiNoteLeaveGiveUp(uint64_t viewer_id, uint64_t subject_id);
@@ -175,8 +174,6 @@ struct AoiTcpSample {
 };
 
 using AoiTcpSampleFn = bool (*)(int fd, AoiTcpSample *out);
-void AoiSetTcpSampleFnForTest(AoiTcpSampleFn fn);
-void AoiSetEvidenceNowMsForTest(int64_t ms);
 
 using AoiConnPlayerFn = bool (*)(uint64_t conn_id, uint64_t *player_id);
 void AoiSetConnPlayerFn(AoiConnPlayerFn fn);
@@ -201,4 +198,9 @@ int AoiLeavePendingForViewer(uint64_t viewer_id);
 int AoiLeavePendingCount();
 uint64_t AoiLeaveGivenUpCount();
 uint64_t AoiLeaveDroppedOfflineCount();
+
+// 仅供测试使用
+void AoiSetViewerUnsentFnForTest(AoiViewerUnsentFn fn);
+void AoiSetTcpSampleFnForTest(AoiTcpSampleFn fn);
+void AoiSetEvidenceNowMsForTest(int64_t ms);
 void AoiResetEvidenceForTest();

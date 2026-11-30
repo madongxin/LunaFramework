@@ -66,7 +66,19 @@ public:
         bool has_sent_pos = false;
     };
 
+    // 仅供测试使用
     void EnableLegacyAccountingForTest(bool on) { legacy_ = on; }
+    int UnwrittenAttemptsForTest(uint64_t id) const {
+        auto it = entities_.find(id);
+        return it == entities_.end() ? 0 : it->second.unwritten_attempts;
+    }
+    int64_t PendingSinceForTest(uint64_t id) const {
+        auto it = entities_.find(id);
+        return it == entities_.end() ? 0 : it->second.pending_since_ms;
+    }
+    static void ResetEgressBudgetCacheForTest() {
+        Cache().store(0, std::memory_order_relaxed);
+    }
     void SetEnforceByteBudget(bool on) { enforce_budget_ = on; }
     void SetQuotaPercent(int pct) { quota_numerator_ = pct; }
 
@@ -400,16 +412,6 @@ public:
         }
     }
 
-    int UnwrittenAttemptsForTest(uint64_t id) const {
-        auto it = entities_.find(id);
-        return it == entities_.end() ? 0 : it->second.unwritten_attempts;
-    }
-
-    int64_t PendingSinceForTest(uint64_t id) const {
-        auto it = entities_.find(id);
-        return it == entities_.end() ? 0 : it->second.pending_since_ms;
-    }
-
     void NoteKernelWrite(const std::vector<AoiMoveStamp> &frame, int64_t now, int frame_bytes) {
         ServerStats::aoi_move_commit.fetch_add(1, std::memory_order_relaxed);
             ServerStats::aoi_move_park_written.fetch_add(1, std::memory_order_relaxed);
@@ -491,10 +493,6 @@ public:
     bool IsInFlight(uint64_t id) const {
         auto it = entities_.find(id);
         return it != entities_.end() && it->second.in_flight;
-    }
-
-    static void ResetEgressBudgetCacheForTest() {
-        Cache().store(0, std::memory_order_relaxed);
     }
 
     static int EgressBudgetBytesPerSec() {

@@ -64,6 +64,7 @@ public:
                    MapPortal *out) const;
     std::vector<MapPortal> PortalsFor(uint64_t map_template_id) const;
 
+    // 仅供测试使用
     void ClearForTest();
     /** 测试注入（不经过目录/哈希文件）。 */
     void PutForTest(std::shared_ptr<const MapStaticData> data);

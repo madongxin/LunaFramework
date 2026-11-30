@@ -60,6 +60,7 @@ public:
     /** worker/执行体应轮询：Stop 已发出时返回 true。 */
     bool stopping() const;
 
+    // 仅供测试使用
     /**
      * 单测：替换实际执行体（可注入 sleep）；传 nullptr 恢复默认 SessionStore 路径。
      * 生产路径勿调用。

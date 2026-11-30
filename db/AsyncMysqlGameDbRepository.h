@@ -30,6 +30,7 @@ public:
     /** 同步等待（供 MailService / 测试；勿在 Reactor IO 线程调用） */
     GameDbMailClaimResult ClaimMailAttachments(GameDbMailClaimRequest req) override;
 
+    // 仅供测试使用
     /** 测试：立刻跑一轮 outbox 发布 */
     int PublishOnceForTest(int limit = 100);
 
