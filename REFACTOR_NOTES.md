@@ -1223,3 +1223,29 @@ Dockerfile 和 compose 只对比，不合并：
 五个目标编译通过。测试目标失败名单与基线相同。`test_unit.sh` 退出码 1。十个常规用例和五个已知失败的退出码、FAIL/OK/PASS 行与基线一致。输出在 `docs/refactor_logs/final2_stageB/`。
 
 编译通过且测试结果与基线一致。
+
+## 整库收尾：阶段 C 格式
+
+配置提交：
+
+| 提交 | 内容 |
+|------|------|
+| `7350646` | `.clang-format`。4 空格、花括号跟在行尾、指针和引用靠右、列宽 100。不排序 include，不断开字符串 |
+| `bf57b87` | `SortUsingDeclarations: false`。试跑时 clang-format 12 会按字母重排 `using`，那是 token 顺序，已关掉 |
+| `5264f6d` | 纯格式化，无语义变更。224 个手写源文件 |
+| `0242f08` | `.git-blame-ignore-revs` 写入 `5264f6d5c0107199bd49548404051b334e6d72a0`。`docs/README.md` 写了 `git config blame.ignoreRevsFile .git-blame-ignore-revs`。没有改本机 git config |
+| `4bcab37` | `.clang-tidy`。只开四项，没有加进 CI |
+
+格式化范围是 `apps/` `base/` `db/` `game/` `http/` `log/` `redis/` `runtime/` `tcp/` `timer/`，382 个文件里 224 个有空白差异。排除了 `*.pb.h`、`*.pb.cc`、`*Lua.h`、`test/`、`client/`。用的是 clang-format 12.0.0（本机 yum 只有 clang-format 7，7 会把长字符串拆开）。
+
+`git diff --stat bf57b87 5264f6d`：224 files，3178 insertions，3313 deletions。`git diff -w --shortstat`：1783 insertions，1918 deletions。`-w` 仍会显示换行位置变化。把每个文件去掉全部空白后再比，382 个文件都相同。`OpsMetrics.cpp` 和 `AoiEvidence*.cpp` 的字符串字面量逐条相同。
+
+超过 140 列的行：格式化前 36，格式化后 31。剩下的是没被拆开的长字符串。
+
+五个目标编译通过。测试目标失败名单与基线相同。`test_unit.sh` 退出码 1。十个常规用例和五个已知失败的退出码、FAIL/OK/PASS 行与基线一致。
+
+`/metrics`：格式化前抓了一次，重新编译并 `start_formal.sh` 之后再抓一次。两边都出现的 `# HELP` / `# TYPE` 文本一致。gateway 重启后少了 `lunaserver_gateway_onmessage_*`、`lunaserver_gateway_batch_frames_*`（gw1 还有 `lunaserver_error_code_total`）。这些名字仍在 `OpsMetrics.cpp` 里，重启后还没有连接打过这些计数，所以这次没打出来。其它角色 247 或 248 个名字完全一致。
+
+clang-tidy 7.0.1 对范围内 170 个 `.cpp` 跑了一遍。原始告警 46 条，按文件和行去重后 9 处：`performance-unnecessary-value-param` 8 处，`bugprone-use-after-move` 1 处（`MapRuntimePresent.cpp:227` 的 `batch`）。另外 4 个翻译单元解析时报了编译错误，没有算进这 9 处。这一轮不改这些告警。
+
+编译通过且测试结果与基线一致。

@@ -1,0 +1,2 @@
+present_us=51044 overlap_move_us=548 quiet_move_us=352 slice_max_us=2570 entities=200
+PASS aoi_present_slice_test
