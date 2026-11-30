@@ -62,6 +62,11 @@ constexpr double kFriendExpireSec = 60.0;
 
 // ---------------------------------------------------------------------------
 // 入口：按 role 条件安装 RunEvery；具体间隔见各分支
+//
+// RunEvery 的注册顺序就是 Loop 里的触发顺序，不能随意调整。
+// MapLineSync::Install() 在 Session 块之后、Placement 自动恢复之前，依赖这个顺序。
+// Session 不装 MapLineSync：Park/Resume 风暴下会按在线人数推送，把 Session CPU 打满，
+// 拖死 MarkDisconnected，留下 ONLINE 和分线幽灵。分线推送只由 GameLogic 负责。
 // ---------------------------------------------------------------------------
 void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
     // 非 gateway 角色：进程内注册续租 + Redis 发现续租
