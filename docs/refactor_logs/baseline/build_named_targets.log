@@ -1,0 +1,36 @@
+Scanning dependencies of target login_admission_test
+Building CXX object CMakeFiles/login_admission_test.dir/test/login_admission_test.cpp.o
+Building CXX object CMakeFiles/login_admission_test.dir/runtime/LoginAdmission.cpp.o
+Linking CXX executable test/login_admission_test
+Built target login_admission_test
+Scanning dependencies of target map_line_test
+[  0%] Building CXX object CMakeFiles/map_line_test.dir/test/map_line_test.cpp.o
+[  0%] Building CXX object CMakeFiles/map_line_test.dir/game/PlacementStore.cpp.o
+[  0%] Building CXX object CMakeFiles/map_line_test.dir/redis/RedisClient.cpp.o
+[  0%] Building CXX object CMakeFiles/map_line_test.dir/redis/RedisPool.cpp.o
+[  0%] Building CXX object CMakeFiles/map_line_test.dir/runtime/HealthyLogicSnapshot.cpp.o
+[  0%] Building CXX object CMakeFiles/map_line_test.dir/base/CurrentThread.cpp.o
+[  0%] Building CXX object CMakeFiles/map_line_test.dir/log/Logging.cpp.o
+[100%] Building CXX object CMakeFiles/map_line_test.dir/log/LogStream.cpp.o
+[100%] Building CXX object CMakeFiles/map_line_test.dir/log/LogFile.cpp.o
+[100%] Building CXX object CMakeFiles/map_line_test.dir/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable test/map_line_test
+[100%] Built target map_line_test
+Scanning dependencies of target placement_store_test
+[  0%] Building CXX object CMakeFiles/placement_store_test.dir/test/placement_store_test.cpp.o
+[  0%] Building CXX object CMakeFiles/placement_store_test.dir/game/PlacementStore.cpp.o
+[  0%] Building CXX object CMakeFiles/placement_store_test.dir/redis/RedisClient.cpp.o
+[  0%] Building CXX object CMakeFiles/placement_store_test.dir/redis/RedisPool.cpp.o
+[  0%] Building CXX object CMakeFiles/placement_store_test.dir/runtime/HealthyLogicSnapshot.cpp.o
+[  0%] Building CXX object CMakeFiles/placement_store_test.dir/base/CurrentThread.cpp.o
+[100%] Building CXX object CMakeFiles/placement_store_test.dir/log/Logging.cpp.o
+[100%] Building CXX object CMakeFiles/placement_store_test.dir/log/LogStream.cpp.o
+[100%] Building CXX object CMakeFiles/placement_store_test.dir/log/LogFile.cpp.o
+[100%] Building CXX object CMakeFiles/placement_store_test.dir/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable test/placement_store_test
+[100%] Built target placement_store_test
+Scanning dependencies of target gateway_logout_policy_test
+Building CXX object CMakeFiles/gateway_logout_policy_test.dir/test/gateway_logout_policy_test.cpp.o
+Linking CXX executable test/gateway_logout_policy_test
+Built target gateway_logout_policy_test
+BUILD_NAMED_EXIT:0
