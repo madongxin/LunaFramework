@@ -4,6 +4,7 @@
  */
 
 #include "HealthProbe.h"
+#include "TimeNow.h"
 
 #include "FormalMode.h"
 
@@ -23,11 +24,6 @@
 #include "IServiceRegistry.h"
 
 namespace {
-
-int64_t NowMs() {
-    using namespace std::chrono;
-    return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
-}
 
 }  // namespace
 
@@ -56,12 +52,12 @@ bool HealthProbeStore::Fresh(int max_age_ms) const {
     auto s = Current();
     if (!s || s->updated_unix_ms == 0)
         return false;
-    return (NowMs() - s->updated_unix_ms) <= max_age_ms;
+    return (WallNowMs() - s->updated_unix_ms) <= max_age_ms;
 }
 
 void HealthProbeStore::Refresh(const std::string &role) {
     auto next = std::make_shared<HealthProbeSnapshot>();
-    next->updated_unix_ms = NowMs();
+    next->updated_unix_ms = WallNowMs();
     next->ok = true;
     next->detail = "ok";
     auto prev = Current();

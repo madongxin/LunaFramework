@@ -4,6 +4,7 @@
  */
 
 #include "FriendService.h"
+#include "TimeNow.h"
 
 #include "FriendPresenceBatch.h"
 #include "Logging.h"
@@ -32,13 +33,6 @@
 #include "FriendEnvConfig.h"
 
 namespace {
-
-int64_t NowMs() {
-    return static_cast<int64_t>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::system_clock::now().time_since_epoch())
-            .count());
-}
 
 void CopyBrief(const gdb::FriendBriefDb &in, game::FriendBrief *out) {
     if (!out)
@@ -74,7 +68,7 @@ void AttachOnline(std::vector<game::FriendBrief *> briefs) {
             const int64_t seen = pres[i].last_online_unix;
             briefs[i]->set_last_online_time(
                 seen > 0 ? static_cast<uint64_t>(seen)
-                         : static_cast<uint64_t>(NowMs() / 1000));
+                         : static_cast<uint64_t>(WallNowMs() / 1000));
         }
     }
     std::vector<uint64_t> offline_ids;
@@ -421,7 +415,7 @@ bool FriendService::HandleApply(const game::FriendApplyReq &req, game::GameRespo
             CopyBrief(rq.applicant(), p->mutable_applicant());
         } else {
             p->set_request_id(orsp.request_id());
-            p->set_created_at(static_cast<uint64_t>(NowMs() / 1000));
+            p->set_created_at(static_cast<uint64_t>(WallNowMs() / 1000));
         }
         if (p->applicant().player_id() == 0)
             p->mutable_applicant()->set_player_id(req.player_id());
@@ -753,7 +747,7 @@ int64_t SteadyMs() {
 void RunPresenceFanout(uint64_t player_id, bool online) {
     if (player_id == 0)
         return;
-    const uint64_t now = static_cast<uint64_t>(NowMs() / 1000);
+    const uint64_t now = static_cast<uint64_t>(WallNowMs() / 1000);
     SessionStore::Instance().RememberLastSeen(player_id, static_cast<int64_t>(now));
     std::vector<uint64_t> ids;
     if (SessionStore::Instance().ListFriendIdsFromCache(player_id, &ids)) {

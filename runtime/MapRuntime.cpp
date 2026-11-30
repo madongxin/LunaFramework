@@ -4,6 +4,7 @@
  */
 
 #include "MapRuntime.h"
+#include "TimeNow.h"
 #include "MapRuntimeInternal.h"
 
 #include "AoiEvidence.h"
@@ -182,8 +183,7 @@ int64_t MapRuntime::NowMs() {
     const int64_t forced = g_debug_now_ms.load(std::memory_order_relaxed);
     if (forced > 0)
         return forced;
-    using namespace std::chrono;
-    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+    return SteadyNowMs();
 }
 
 void MapRuntime::PlaceInCell(InstanceState *st, const MapEntity &e) {

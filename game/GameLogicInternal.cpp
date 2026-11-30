@@ -9,6 +9,7 @@
  */
 
 #include "GameLogic.h"
+#include "TimeNow.h"
 
 #include "AoiEvidence.h"
 #include "AoiHoldGate.h"
@@ -76,10 +77,7 @@
 
 namespace gamelogic_internal {
 
-int64_t NowMs() {
-    using namespace std::chrono;
-    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
-}
+int64_t NowMs() { return SteadyNowMs(); }
 
 // 1002 进图出生点用客户端面板上的坐标。不改地图文件，避免地形哈希和客户端对不上。
 

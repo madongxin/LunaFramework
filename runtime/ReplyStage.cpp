@@ -4,6 +4,7 @@
  */
 
 #include "ReplyStage.h"
+#include "TimeNow.h"
 
 #include "OpsMetrics.h"
 
@@ -73,11 +74,7 @@ uint64_t StampKey(uint64_t conn_id, uint64_t seq) {
 
 int ShardOf(uint64_t key) { return static_cast<int>(key % kShards); }
 
-int64_t NowMs() {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-               std::chrono::steady_clock::now().time_since_epoch())
-        .count();
-}
+int64_t NowMs() { return SteadyNowMs(); }
 
 void AddLatency(int kind, int ms) {
     if (ms < 0)

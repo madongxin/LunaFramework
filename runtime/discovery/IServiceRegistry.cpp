@@ -3,6 +3,7 @@
  * @brief StaticServiceRegistry 实现：进程内静态实例表
  */
 #include "IServiceRegistry.h"
+#include "TimeNow.h"
 
 #include "AdvertiseAddr.h"
 #include "Logging.h"
@@ -10,15 +11,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
-
-namespace {
-
-int64_t NowMs() {
-    using namespace std::chrono;
-    return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
-}
-
-}  // namespace
 
 StaticServiceRegistry &StaticServiceRegistry::Get() {
     static StaticServiceRegistry g;
@@ -79,7 +71,7 @@ bool StaticServiceRegistry::RegisterInstance(const ServiceInstance &inst, int tt
     if (copy.status.empty())
         copy.status = "UP";
     if (ttl_sec > 0)
-        copy.expire_at_ms = NowMs() + static_cast<int64_t>(ttl_sec) * 1000;
+        copy.expire_at_ms = WallNowMs() + static_cast<int64_t>(ttl_sec) * 1000;
     std::lock_guard<std::mutex> lk(mu_);
     auto &vec = by_service_[copy.service];
     for (auto &x : vec) {
@@ -134,7 +126,7 @@ bool StaticServiceRegistry::RenewInstance(const std::string &service,
         return false;
     for (auto &x : it->second) {
         if (x.instance_id == instance_id) {
-            x.expire_at_ms = NowMs() + static_cast<int64_t>(ttl_sec) * 1000;
+            x.expire_at_ms = WallNowMs() + static_cast<int64_t>(ttl_sec) * 1000;
             return true;
         }
     }
@@ -142,7 +134,7 @@ bool StaticServiceRegistry::RenewInstance(const std::string &service,
 }
 
 void StaticServiceRegistry::PurgeExpiredUnlocked() {
-    const int64_t now = NowMs();
+    const int64_t now = WallNowMs();
     for (auto &kv : by_service_) {
         auto &vec = kv.second;
         vec.erase(std::remove_if(vec.begin(), vec.end(),

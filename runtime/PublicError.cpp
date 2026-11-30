@@ -4,6 +4,7 @@
  */
 
 #include "PublicError.h"
+#include "TimeNow.h"
 
 #include "Logging.h"
 #include "OpsMetrics.h"
@@ -192,10 +193,7 @@ bool ErrorCodeRetryable(const std::string &code) {
            code == "ERR_OPERATION_TOO_FREQUENT" || code == "ERR_RELATION_CONFLICT";
 }
 
-int64_t PublicNowMs() {
-    using namespace std::chrono;
-    return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
-}
+int64_t PublicNowMs() { return WallNowMs(); }
 
 std::string NewTraceId(uint64_t conn_id, uint64_t seq) {
     char buf[64];

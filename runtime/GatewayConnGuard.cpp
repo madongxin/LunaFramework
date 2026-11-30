@@ -7,6 +7,7 @@
  */
 
 #include "GatewayConnGuard.h"
+#include "TimeNow.h"
 
 #include "OpsMetrics.h"
 #include "ProtocolHandshake.h"
@@ -24,10 +25,7 @@
 
 namespace {
 
-int64_t NowMs() {
-    using namespace std::chrono;
-    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
-}
+int64_t NowMs() { return SteadyNowMs(); }
 
 std::string IpFromFd(int fd) {
     sockaddr_in addr{};

@@ -4,6 +4,7 @@
  */
 
 #include "TcpConnection.h"
+#include "TimeNow.h"
 #include "Buffer.h"
 #include "Channel.h"
 #include "common.h"
@@ -44,11 +45,7 @@
 constexpr int kLatestMoveKernelBudget = 16 * 1024;
 constexpr int kLatestMoveReleaseUnsent = 16 * 1024;
 
-int64_t HoldNowMs() {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-               std::chrono::steady_clock::now().time_since_epoch())
-        .count();
-}
+int64_t HoldNowMs() { return SteadyNowMs(); }
 ParkedMoveDecision DecideParkedMove(bool /*retransmitting*/, int unsent_bytes, int64_t /*age_ms*/) {
     // tcpi_retransmits 在回包还在发出时也会大于 0，不能拿它当「先别写位置」。
     // 只有本连接还没交给网卡的字节超过 16KB 时，内核才会拒绝 write。

@@ -4,6 +4,7 @@
  */
 
 #include "MapLineSync.h"
+#include "TimeNow.h"
 
 #include "Logging.h"
 #include "MapCatalog.h"
@@ -34,12 +35,6 @@ constexpr int kDefaultMinIntervalMs = 8000;
 std::mutex g_mu;
 std::unordered_map<uint64_t, int64_t> g_last_ms;
 
-int64_t NowMs() {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-               std::chrono::system_clock::now().time_since_epoch())
-        .count();
-}
-
 uint64_t Key(uint32_t realm, uint64_t tpl) {
     return (static_cast<uint64_t>(realm) << 48) ^ tpl;
 }
@@ -69,7 +64,7 @@ void NotifyTemplate(uint32_t realm_id, uint64_t map_template_id) {
         pol.kind != SceneKind::Line)
         return;
     const uint32_t realm = MapLineView::EffectiveRealm(realm_id);
-    const int64_t now = NowMs();
+    const int64_t now = WallNowMs();
     {
         std::lock_guard<std::mutex> lk(g_mu);
         int64_t &last = g_last_ms[Key(realm, map_template_id)];

@@ -4,6 +4,7 @@
  */
 
 #include "AoiEvidence.h"
+#include "TimeNow.h"
 #include "ServerStats.h"
 
 #include <algorithm>
@@ -708,9 +709,7 @@ int64_t EvidenceNowMs() {
     const int64_t forced = g_now_override.load(std::memory_order_relaxed);
     if (forced > 0)
         return forced;
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-               std::chrono::steady_clock::now().time_since_epoch())
-        .count();
+    return SteadyNowMs();
 }
 
 bool ReadLiveTcp(int fd, AoiTcpSample *out) {
