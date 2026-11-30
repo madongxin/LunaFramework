@@ -715,3 +715,47 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 没有改：`AdminHttpEnabled`（不认 `TRUE`/`on`）、`AllowPublicBindFromEnv`（不认 `on`）、`GameLogicBrpcServer` 里只认 `1`/`true` 的 `LUNASERVER_FORMAL`、`ProtocolHandshake::EnvU32`、`GameDbAssetStore` 的动态 failpoint。
 
 `lunaserver_core` 编过。基线 15 个用例的 exit 与 FAIL 行与方向 0 一致。`listen_bind_policy_test` 通过。
+
+### 方向 4：删确认无引用的死代码，合并语义相同的辅助（2026-11-30）
+
+搜索方式：`rg` 全库（含测试、CMake、脚本、docs），跳过 `.deps`。有引用或拿不准的不删。
+
+#### 改了什么
+
+- `HttpContext::ParaseRequest` 改为 `ParseRequest`。改名前只有 `http/HttpContext.h`、`http/HttpContext.cpp`、`http/HttpServer.cpp`。枚举 `HttpRequestParaseState` 没改名。
+- 去掉两端空格和行尾 `\r`/`\n` 的 Trim，13 处改为调用 `base/ConfigLineTrim.h` 的 `ConfigLineTrim`（11 个 cpp 加 `BrpcSslUtil.h`、`GatewayConfigPath.h`）。`GatewayIdentity.cpp` 行首还去 tab，函数体未改。`social::TrimCopy` 两端都去 tab，未并入。测试里的 Trim 未改。
+- `base/TimeNow.h`：`SteadyNowMs`（steady_clock 毫秒）、`WallNowMs`（system_clock 毫秒）。`gamelogic_internal::NowMs`、`GatewayConnGuard`、`ReplyStage`、`HoldNowMs` 转调 steady。`PublicNowMs` 转调 wall。`HealthProbe`、`MapLineSync`、`IServiceRegistry`、`FriendService` 里原来的墙上 `NowMs` 调用改为 `WallNowMs`。`MapRuntime::NowMs` 和 `EvidenceNowMs` 仍先看测试覆盖值，覆盖为空才走 `SteadyNowMs`。
+- 删除 `ClusterMonitor.cpp` 末尾 `#if 0` 崩溃样例（123 行）。删后 `TestHandlePrometheusRange`、`TestCppDump`、`RecursiveStackOverflow` 无引用。删除 `HttpContext.cpp` 里 4 行注释掉的 `std::cout`。
+- 生产注释里的阶段编号去掉 6 处：`IGameDbRepository.h`、`MapPlacement.h`、`SessionHandle.h`、`ITransport.h`、`GameDbOutbox.h`、`SessionRpcClient.cpp`。分阶段预算、两阶段重连这类设计说明留着。测试和脚本开头的阶段标题没动。
+- 注释里明确指 GlobalService 进程的 World，改成 GlobalService：`GameLogic.h`、`FriendService.h`、`MessageRoute.h`、`MessageRoute.cpp`、`SessionRpcClient.h`、`BrpcTransport.h`、`PlayerProfileStore.h`、`BrpcGameDbRepository.h`、`scripts/run_unity_integration_server.sh`。
+
+`using namespace std;`（后面不跟 `::`）全库为 0。`using namespace std::chrono` 仍在，这次不改。
+
+新头文件只有被 cpp 包含，不进 CMake 源列表。`TimeNow.h` 只含 `<chrono>`，`ConfigLineTrim.h` 只含 `<string>`，没有环。
+
+#### 没改及原因
+
+- `GameLogicForward` 仍由 `GameLogicBrpcServer` 注册。`BrpcTransport.cpp` 注释写正式路径不再走 Forward，服务还在，不删。
+- `chat.world.v1`、频道字符串 `"world"`、`WorldSnapshot`、`WorldToAoiCell`、`NextWorldChatMessageId` 是协议或坐标，不是进程名。
+- 日志 `BrpcTransport: World Channel::Init failed` 是日志关键字，不改。
+- `scripts/test_world_snapshot.sh` 和客户端命令 `s2-world-recovery` 被 `scripts/client_ready_gate.sh` 引用，不改名。
+- 测试文件和演练脚本里的「阶段 N」是用例说明，不是这次要清的生产过程注释。
+- `ParkProbe::Trim` 是连接上的方法，和配置行裁剪不是一回事。
+- 本机 Debug 构建没有 `rocksdb_demo_test` 目标，`DemoKvStore.cpp` 的 Trim 转发没有单独编进这次二进制。同写法的另外 12 处已随 `lunaserver_core` 编过。
+
+#### 待确认
+
+- `GameLogicForward` 是否还能从注册表拿掉。
+- `test_world_snapshot.sh` / `s2-world-recovery` 若以后只当历史脚本，再决定改名。
+- `HttpRequestParaseState` 仍是旧拼写。改枚举名会碰到状态机类型，这次只改了函数。
+- `HttpContext::ParseRequest` 的状态机仍不拆（方向 2 的结论）。
+
+#### 检查
+
+- 编译：已有 Debug 构建目录，`cmake --build build --target lunaserver_core -j1` 通过，并编过基线 15 个测试目标。Release 这次没重配。
+- 基线：10 个用例 exit 0；五个已知失败的 exit 与去掉时间戳后的 FAIL/OK/PASS 行，和 `docs/refactor_logs/baseline/` 一致。
+- `git diff` 检索 `getenv`、`LUNASERVER_`、`lunaserver_.*_total`、`mutex`、`lock_guard`：无匹配行。
+- 不是纯搬迁。函数体改成转调，时钟和裁剪的比较逻辑与原来相同；带覆盖值的两个 NowMs 仍先读覆盖。
+- 全量 `all` 仍会停在既有的 `gateway_disconnect_async_test` 链接错误，未修。
+
+行数：相对方向 3 末尾 `3542684`，46 个文件，+151 / -322。提交：`e9dc2f1` 改名，`2bbdeab` 与 `c1b73e9` 合并 Trim，`1d7eab6` 时钟，`174462a` 死代码，`070231b` 注释。
