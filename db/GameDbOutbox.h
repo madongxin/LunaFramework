@@ -2,7 +2,7 @@
 
 /**
  * @file GameDbOutbox.h
- * @brief 本地 outbox 表：与资产事务同提交，后台发布（阶段 4 先落库+标记，不上 NATS）
+ * @brief 本地 outbox 表：与资产事务同提交，后台发布（先落库+标记，不上 NATS）
  */
 
 #include <cstdint>

@@ -28,7 +28,7 @@ struct GameDbChannelSnapshot {
     uint64_t version = 0;
 };
 
-/** World/Logic 侧：经 brpc 调用独立 GameDB；支持多地址 + ApplySnapshot */
+/** GlobalService/Logic 侧：经 brpc 调用独立 GameDB；支持多地址 + ApplySnapshot */
 class BrpcGameDbRepository : public IGameDbRepository {
 public:
     /** 进程单例 */
@@ -96,7 +96,7 @@ public:
                               const std::string &operation_type, bool *found, bool *completed_ok,
                               bool *idempotent_hit, uint64_t *asset_version, uint32_t *remain_count,
                               std::string *err, std::string *status = nullptr);
-    /** Formal World 邮件：把 GameRequest payload 交给 GameDB MailService */
+    /** Formal GlobalService 邮件：把 GameRequest payload 交给 GameDB MailService */
     bool HandleGameFrame(uint64_t player_id, const std::string &request_payload,
                          std::string *response_frame, std::string *err);
     /** 好友事务 RPC */

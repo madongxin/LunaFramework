@@ -5,7 +5,7 @@
  * @brief 玩法业务单例：处理已鉴权的 GameRequest（移动/AOI/邮件领取等）
  *
  * 由 GameService::HandleFrame / Gateway 转发在反序列化后调用。
- * Formal 下不接受密码/凭证；好友命令可关（正式集群好友在 World）；
+ * Formal 下不接受密码/凭证；好友命令可关（正式集群好友在 GlobalService）；
  * 资产权威在 GameDB，内存背包仅缓存；AOI 推送必须在 MapRuntime 锁外。
  * BindAuthenticatedPlayer 只加载已认证身份，不得经此入口做 Login 验密。
  */
@@ -40,8 +40,8 @@ public:
      */
     bool Handle(const game::GameRequest &req, game::GameResponse *rsp);
     /**
-     * 正式集群的 GameLogic 不处理好友命令（好友在 World）。
-     * 默认开启，供单进程和 World 复用同一分发。
+     * 正式集群的 GameLogic 不处理好友命令（好友在 GlobalService）。
+     * 默认开启，供单进程和 GlobalService 复用同一分发。
      */
     void SetFriendCommandsEnabled(bool enabled);
 

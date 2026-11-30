@@ -4,7 +4,7 @@
  * @file ITransport.h
  * @brief 玩家请求投递抽象：Gateway → 业务处理 → ReplySink
  *
- * 阶段 1 仅 InProcessTransport（同进程串行队列）；阶段 2+ 可换 BrpcTransport
+ * InProcessTransport 走同进程串行队列；也可换 BrpcTransport
  * 跨进程投递。调用方经 GameRequestTransport::Get() 取得当前后端，禁止直接依赖具体实现。
  *
  * 约束：PostPlayerRequest 不得在调用线程同步跑重业务；实现侧负责投递到正确执行上下文。

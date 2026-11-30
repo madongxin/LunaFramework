@@ -22,7 +22,7 @@ bool IsGlobalServiceRequest(const game::GameRequest &req) {
     return s && s->global_service;
 }
 
-/** 非 Global 即走 GameLogic（含邮件经 Logic/World 再转的路径判定由上层组合）。 */
+/** 非 Global 即走 GameLogic（含邮件经 Logic/GlobalService 再转的路径判定由上层组合）。 */
 bool IsLogicBoundRequest(const game::GameRequest &req) {
     return !IsGlobalServiceRequest(req);
 }

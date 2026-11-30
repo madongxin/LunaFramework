@@ -6,7 +6,7 @@
  *
  * Gateway 绑定玩家后在投递与推送路径携带本结构。generation/fence_token 用于
  * 防重入与 Session fence 校验；map_instance_id / owner_epoch / route_version /
- * gamelogic_instance_id 支撑阶段 5 地图归属与跨 Logic 路由。
+ * gamelogic_instance_id 支撑地图归属与跨 Logic 路由。
  *
  * 协作：ITransport::PostPlayerRequest、Push 路径、EnterMap 编排。
  */
@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <string>
 
-/** 业务侧会话句柄（阶段 3 fence + 阶段 5 地图路由）。 */
+/** 业务侧会话句柄（fence + 地图路由）。 */
 struct SessionHandle {
     uint64_t player_id = 0;
     uint64_t connection_id = 0;

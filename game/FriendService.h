@@ -4,7 +4,7 @@
  * @file FriendService.h
  * @brief 好友业务：列表/申请/拉黑/私聊门禁与在线态扇出
  *
- * 正式集群多在 GlobalService/World 侧启用；GameLogic 可通过
+ * 正式集群多在 GlobalService 侧启用；GameLogic 可通过
  * SetFriendCommandsEnabled(false) 关闭本进程好友命令。
  * 持久化经 GameDB；在线态/推送目标旁路 SessionStore；
  * FanoutPresence 异步推好友上线/下线，停服前须 StopPresenceFanout。

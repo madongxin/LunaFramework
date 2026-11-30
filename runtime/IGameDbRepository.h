@@ -2,7 +2,7 @@
 
 /**
  * @file IGameDbRepository.h
- * @brief GameDB 异步仓储接口（阶段 4）：账号/角色等持久化抽象
+ * @brief GameDB 异步仓储接口：账号/角色等持久化抽象
  *
  * Auth/Logic 经 brpc 或本接口访问；Formal 下非 gamedb 进程禁止直连 MySQL。
  */

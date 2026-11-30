@@ -17,7 +17,7 @@ namespace brpc {
 class Channel;
 }
 
-/** Gateway → GameLogic / World 的 brpc 异步转发 */
+/** Gateway → GameLogic / GlobalService 的 brpc 异步转发 */
 class BrpcTransport : public ITransport {
 public:
     static BrpcTransport &Instance();

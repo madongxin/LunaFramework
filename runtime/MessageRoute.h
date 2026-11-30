@@ -24,7 +24,7 @@ bool IsGlobalServiceRequest(const game::GameRequest &req);
 
 /**
  * 是否为邮件读写类请求。
- * Formal 下 World/Global 再转 GameDB（MailStore 只在 GameDB 进程）。
+ * Formal 下 GlobalService 再转 GameDB（MailStore 只在 GameDB 进程）。
  */
 bool IsMailBoundRequest(const game::GameRequest &req);
 

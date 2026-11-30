@@ -19,7 +19,7 @@ namespace brpc {
 class Channel;
 }
 
-/** Gateway/Logic/World → 独立 Session 进程；未 Init 时调用方应走本地 SessionStore */
+/** Gateway/Logic/GlobalService → 独立 Session 进程；未 Init 时调用方应走本地 SessionStore */
 class SessionRpcClient {
 public:
     static SessionRpcClient &Instance();

@@ -2,7 +2,7 @@
 
 /**
  * @file PlayerProfileStore.h
- * @brief 玩家资料表 player_profile（仅 GameDB/World 写；GameLogic 经 RPC 读）
+ * @brief 玩家资料表 player_profile（仅 GameDB/GlobalService 写；GameLogic 经 RPC 读）
  */
 
 #include <cstdint>

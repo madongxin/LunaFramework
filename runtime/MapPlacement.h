@@ -2,7 +2,7 @@
 
 /**
  * @file MapPlacement.h
- * @brief 地图 Placement 表（阶段 5 骨架）：map_instance → owner + epoch + route_version
+ * @brief 地图 Placement 表（骨架）：map_instance → owner + epoch + route_version
  *
  * 进程内权威（Gateway / role=all）；多 Gateway 共享需后续 Redis。无 AOI/Tick。
  * ResolveOrAllocate 在 map_instance_id==0 时 RR 选 owner 并分配新实例 ID；
