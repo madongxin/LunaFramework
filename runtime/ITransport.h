@@ -29,7 +29,6 @@ public:
      * @param request_payload 已序列化的 GameRequest（或帧载荷）
      * @param sink 异步回复出口；实现不得假设 sink 在 Post 返回后仍仅由本线程持有
      */
-    virtual void PostPlayerRequest(const SessionHandle &handle,
-                                   std::string request_payload,
+    virtual void PostPlayerRequest(const SessionHandle &handle, std::string request_payload,
                                    std::shared_ptr<ReplySink> sink) = 0;
 };

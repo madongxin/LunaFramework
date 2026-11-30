@@ -34,8 +34,8 @@ bool AsFloat3(const Json::Value &v, MapVec3 *out) {
 }  // namespace
 
 std::string MapStaticData::NormalizeSha256Hex(std::string hex) {
-    while (!hex.empty() && (hex.back() == '\n' || hex.back() == '\r' || hex.back() == ' ' ||
-                            hex.back() == '\t'))
+    while (!hex.empty() &&
+           (hex.back() == '\n' || hex.back() == '\r' || hex.back() == ' ' || hex.back() == '\t'))
         hex.pop_back();
     size_t i = 0;
     while (i < hex.size() && (hex[i] == ' ' || hex[i] == '\t'))
@@ -126,7 +126,8 @@ bool MapStaticData::Parse(const std::string &json, MapStaticData *out, std::stri
         SetErr(err, "walkable_rle must be even-length [value,count,...]");
         return false;
     }
-    const size_t cells = static_cast<size_t>(out->grid_width_) * static_cast<size_t>(out->grid_height_);
+    const size_t cells =
+        static_cast<size_t>(out->grid_width_) * static_cast<size_t>(out->grid_height_);
     out->walkable_.assign(cells, 0);
     size_t pos = 0;
     for (Json::ArrayIndex i = 0; i + 1 < rle.size(); i += 2) {
@@ -145,7 +146,8 @@ bool MapStaticData::Parse(const std::string &json, MapStaticData *out, std::stri
             return false;
         }
         std::fill(out->walkable_.begin() + static_cast<std::ptrdiff_t>(pos),
-                  out->walkable_.begin() + static_cast<std::ptrdiff_t>(pos + static_cast<size_t>(count)),
+                  out->walkable_.begin() +
+                      static_cast<std::ptrdiff_t>(pos + static_cast<size_t>(count)),
                   static_cast<uint8_t>(value));
         pos += static_cast<size_t>(count);
     }
@@ -264,8 +266,8 @@ bool MapStaticData::WorldToWalkableCell(float x, float z, int *col, int *row) co
 bool MapStaticData::CellWalkable(int col, int row) const {
     if (col < 0 || row < 0 || col >= grid_width_ || row >= grid_height_)
         return false;
-    const size_t idx = static_cast<size_t>(row) * static_cast<size_t>(grid_width_) +
-                       static_cast<size_t>(col);
+    const size_t idx =
+        static_cast<size_t>(row) * static_cast<size_t>(grid_width_) + static_cast<size_t>(col);
     return idx < walkable_.size() && walkable_[idx] != 0;
 }
 
@@ -368,8 +370,7 @@ bool MapStaticData::FindScatteredSpawn(float cx, float cy, float cz, float radiu
     const int tries = 24;
     for (int i = 0; i < tries; ++i) {
         s = s * 6364136223846793005ULL + 1;
-        const float ang =
-            static_cast<float>((s >> 11) % 360) * 3.14159265f / 180.f;
+        const float ang = static_cast<float>((s >> 11) % 360) * 3.14159265f / 180.f;
         s = s * 6364136223846793005ULL + 1;
         const float t = static_cast<float>((s >> 11) % 1000) / 1000.f;
         const float r = radius * std::sqrt(t);
@@ -437,8 +438,7 @@ bool MapStaticData::FindNearbySpawn(uint64_t player_id, float cx, float cy, floa
     if (points.empty())
         return false;
     const size_t n = points.size();
-    const size_t index =
-        static_cast<size_t>(MixPlayer(player_id == 0 ? 1 : player_id) % n);
+    const size_t index = static_cast<size_t>(MixPlayer(player_id == 0 ? 1 : player_id) % n);
     if (ox)
         *ox = points[index].first;
     if (oy)
@@ -603,8 +603,8 @@ bool MapStaticData::FindSpreadSpawn(uint64_t player_id, float y,
     return false;
 }
 
-std::shared_ptr<const MapStaticData> MapStaticData::CloneWithTemplateId(
-    uint64_t map_template_id) const {
+std::shared_ptr<const MapStaticData>
+MapStaticData::CloneWithTemplateId(uint64_t map_template_id) const {
     auto copy = std::shared_ptr<MapStaticData>(new MapStaticData(*this));
     copy->map_template_id_ = map_template_id;
     return copy;

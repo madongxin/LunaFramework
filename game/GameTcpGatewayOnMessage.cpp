@@ -174,8 +174,7 @@ void HandleClientHelloFrame(const std::shared_ptr<TcpConnection> &conn,
     } else {
         GatewayConnGuard::Instance().SetHelloOk(conn->id(), false);
         OpsMetrics::Instance().IncHelloFail();
-        LOG_WARN << "ClientHello fail conn#" << conn->id()
-                 << " code=" << hello.error_code();
+        LOG_WARN << "ClientHello fail conn#" << conn->id() << " code=" << hello.error_code();
     }
     std::string body, out;
     if (outer.SerializeToString(&body) && gameproto::EncodeFrame(body, &out))
@@ -183,17 +182,15 @@ void HandleClientHelloFrame(const std::shared_ptr<TcpConnection> &conn,
 }
 
 void HandleHeartbeatFrame(const std::shared_ptr<TcpConnection> &conn,
-                          const std::shared_ptr<ReplySink> &tcp_sink,
-                          const game::GameRequest &peek, bool bound,
-                          std::chrono::steady_clock::time_point handler_t0) {
+                          const std::shared_ptr<ReplySink> &tcp_sink, const game::GameRequest &peek,
+                          bool bound, std::chrono::steady_clock::time_point handler_t0) {
     AoiNoteHeartbeatRequest();
     if (ClientHelloRequired() && !GatewayConnGuard::Instance().HelloOk(conn->id())) {
         SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrUnauthenticated,
                       "hello required");
         return;
     }
-    const std::string hb_lim =
-        GatewayConnGuard::Instance().CheckHeartbeatRate(conn->id(), bound);
+    const std::string hb_lim = GatewayConnGuard::Instance().CheckHeartbeatRate(conn->id(), bound);
     if (!hb_lim.empty()) {
         OpsMetrics::Instance().IncHeartbeatLimited();
         SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrRateLimited,
@@ -230,49 +227,44 @@ void HandleHeartbeatFrame(const std::shared_ptr<TcpConnection> &conn,
         OpsMetrics::Instance().IncSlowReply("heartbeat");
         LOG_WARN << "slow heartbeat conn#" << conn->id() << " ms=" << hb_ms
                  << " wrote=" << (hb_rc > 0 ? 1 : 0) << " queued=" << (hb_rc == 0 ? 1 : 0)
-                 << " send_buf="
-                 << (conn->send_buf() ? conn->send_buf()->readablebytes() : 0)
+                 << " send_buf=" << (conn->send_buf() ? conn->send_buf()->readablebytes() : 0)
                  << " unsent=" << conn->unsent_bytes()
                  << " loop_todo=" << (conn->loop() ? conn->loop()->TodoDepth() : 0);
     }
 }
 
-using BoundMapBeginFn =
-    std::function<bool(const SessionHandle &, const std::string &,
-                       std::function<void(bool, std::string, SessionHandle)>)>;
+using BoundMapBeginFn = std::function<bool(const SessionHandle &, const std::string &,
+                                           std::function<void(bool, std::string, SessionHandle)>)>;
 
 bool BeginBoundMapOrchestration(const std::shared_ptr<TcpConnection> &conn,
-                                 const std::shared_ptr<ReplySink> &tcp_sink,
-                                 const SessionHandle &handle, const std::string &payload,
-                                 uint64_t req_seq, const char *pkt_kind,
-                                 bool reject_if_draining, bool apply_route_on_ok,
-                                 const BoundMapBeginFn &begin_fn) {
+                                const std::shared_ptr<ReplySink> &tcp_sink,
+                                const SessionHandle &handle, const std::string &payload,
+                                uint64_t req_seq, const char *pkt_kind, bool reject_if_draining,
+                                bool apply_route_on_ok, const BoundMapBeginFn &begin_fn) {
     if (reject_if_draining && ServiceHealth::Instance().draining()) {
         OpsMetrics::Instance().IncDrainReject();
-        SendPublicErr(tcp_sink, conn->id(), req_seq, gameproto::kErrOverloaded,
-                      "gateway draining");
+        SendPublicErr(tcp_sink, conn->id(), req_seq, gameproto::kErrOverloaded, "gateway draining");
         return true;  // handled
     }
     const uint64_t conn_id = conn->id();
     auto sink = tcp_sink;
     SessionHandle h = handle;
     ReplyStage::Inc(pkt_kind, ReplyStage::LogicDispatchStarted);
-    const bool started = begin_fn(
-        h, payload,
-        [conn_id, sink, apply_route_on_ok](bool ok, std::string out, SessionHandle route) {
-            if (apply_route_on_ok && ok) {
-                GatewayConnRegistry::Instance().ApplyRoute(
-                    conn_id, route.gamelogic_instance_id, route.map_instance_id,
-                    route.owner_epoch, route.route_version);
-            }
-            (void)ok;
-            if (!out.empty() && sink)
-                sink->SendFrame(out);
-        });
+    const bool started =
+        begin_fn(h, payload,
+                 [conn_id, sink, apply_route_on_ok](bool ok, std::string out, SessionHandle route) {
+                     if (apply_route_on_ok && ok) {
+                         GatewayConnRegistry::Instance().ApplyRoute(
+                             conn_id, route.gamelogic_instance_id, route.map_instance_id,
+                             route.owner_epoch, route.route_version);
+                     }
+                     (void)ok;
+                     if (!out.empty() && sink)
+                         sink->SendFrame(out);
+                 });
     if (!started) {
         OpsMetrics::Instance().IncQueueOverload();
-        SendPublicErr(tcp_sink, conn->id(), req_seq, gameproto::kErrOverloaded,
-                      "queue overloaded");
+        SendPublicErr(tcp_sink, conn->id(), req_seq, gameproto::kErrOverloaded, "queue overloaded");
     }
     return true;
 }
@@ -287,18 +279,14 @@ bool HandlePushAckFrame(const std::shared_ptr<TcpConnection> &conn,
     game::GameResponse rsp;
     rsp.set_seq(peek.seq());
     auto *ack = rsp.mutable_push_ack();
-    const uint64_t pid = sticky.player_id != 0 ? sticky.player_id
-                                              : peek.push_ack().player_id();
+    const uint64_t pid = sticky.player_id != 0 ? sticky.player_id : peek.push_ack().player_id();
     const uint64_t aseq = peek.push_ack().ack_server_seq();
-    const std::string ack_sid = peek.push_ack().session_id().empty()
-                                   ? sticky.session_id
-                                   : peek.push_ack().session_id();
-    const std::string ack_fence = peek.push_ack().fence_token().empty()
-                                     ? sticky.token
-                                     : peek.push_ack().fence_token();
-    const uint64_t ack_gen = peek.push_ack().generation() != 0
-                                ? peek.push_ack().generation()
-                                : sticky.generation;
+    const std::string ack_sid =
+        peek.push_ack().session_id().empty() ? sticky.session_id : peek.push_ack().session_id();
+    const std::string ack_fence =
+        peek.push_ack().fence_token().empty() ? sticky.token : peek.push_ack().fence_token();
+    const uint64_t ack_gen =
+        peek.push_ack().generation() != 0 ? peek.push_ack().generation() : sticky.generation;
     bool ok_ack = false;
     std::string ack_msg = "ack rejected";
     uint64_t trimmed = 0;
@@ -358,10 +346,8 @@ bool HandlePushAckFrame(const std::shared_ptr<TcpConnection> &conn,
     if (ack_ms >= 500) {
         OpsMetrics::Instance().IncSlowReply("push_ack");
         LOG_WARN << "slow push_ack conn#" << conn->id() << " ms=" << ack_ms
-                 << " wrote=" << (ack_rc > 0 ? 1 : 0)
-                 << " queued=" << (ack_rc == 0 ? 1 : 0)
-                 << " send_buf="
-                 << (conn->send_buf() ? conn->send_buf()->readablebytes() : 0)
+                 << " wrote=" << (ack_rc > 0 ? 1 : 0) << " queued=" << (ack_rc == 0 ? 1 : 0)
+                 << " send_buf=" << (conn->send_buf() ? conn->send_buf()->readablebytes() : 0)
                  << " unsent=" << conn->unsent_bytes()
                  << " loop_todo=" << (conn->loop() ? conn->loop()->TodoDepth() : 0);
     }
@@ -370,14 +356,13 @@ bool HandlePushAckFrame(const std::shared_ptr<TcpConnection> &conn,
 
 // Auth-owned payloads (login/register/reconnect/logout). Returns true if handled.
 bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
-                              const std::shared_ptr<ReplySink> &tcp_sink,
-                              bool bound, const GatewayConnRegistry::Bind &sticky,
-                              const std::string &frame, const char *pkt_kind) {
+                              const std::shared_ptr<ReplySink> &tcp_sink, bool bound,
+                              const GatewayConnRegistry::Bind &sticky, const std::string &frame,
+                              const char *pkt_kind) {
     game::GameRequest peek;
     peek.ParseFromString(frame);
     // 摘流：拒绝新 Login/Register；Reconnect/Logout 仍放行以便迁移
-    if (ServiceHealth::Instance().draining() &&
-        (peek.has_login() || peek.has_register_())) {
+    if (ServiceHealth::Instance().draining() && (peek.has_login() || peek.has_register_())) {
         OpsMetrics::Instance().IncDrainReject();
         SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrOverloaded,
                       "gateway draining");
@@ -389,11 +374,11 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
                       "auth rate limited");
         return true;
     }
-    const uint64_t shard_key = bound                          ? sticky.player_id
-                               : peek.has_login()              ? peek.login().player_id()
-                               : peek.has_reconnect()          ? peek.reconnect().player_id()
-                               : peek.has_logout()             ? peek.logout().player_id()
-                                                               : conn->id();
+    const uint64_t shard_key = bound                  ? sticky.player_id
+                               : peek.has_login()     ? peek.login().player_id()
+                               : peek.has_reconnect() ? peek.reconnect().player_id()
+                               : peek.has_logout()    ? peek.logout().player_id()
+                                                      : conn->id();
     const uint64_t conn_id = conn->id();
     const std::string gw = g_gateway_id;
     auto sink = tcp_sink;
@@ -419,9 +404,9 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
         return true;
     }
 
-    auto finish = [sink, conn_id, flow_gen, needs_flow](
-                      bool ok, std::string out, gameproto::GatewayLoginRoute route,
-                      bool is_login, bool is_reconnect, bool is_register) {
+    auto finish = [sink, conn_id, flow_gen,
+                   needs_flow](bool ok, std::string out, gameproto::GatewayLoginRoute route,
+                               bool is_login, bool is_reconnect, bool is_register) {
         if (is_login) {
             if (ok)
                 OpsMetrics::Instance().IncLoginOk();
@@ -429,13 +414,13 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
                 OpsMetrics::Instance().IncLoginFail();
             if (ok && route.player_id != 0) {
                 if (GatewayAuthFlow::Instance().AcceptCallback(conn_id, flow_gen)) {
-                    RememberBind(conn_id, route.player_id, route.fence_token,
-                                 route.session_id, route.generation, sink, &route);
+                    RememberBind(conn_id, route.player_id, route.fence_token, route.session_id,
+                                 route.generation, sink, &route);
                 } else {
                     gameproto::CompensateGatewaySession(route.player_id, route.session_id,
                                                         route.fence_token, route.generation);
-                    LOG_WARN << "login bind skipped (stale flow/conn) player="
-                             << route.player_id << " conn=" << conn_id;
+                    LOG_WARN << "login bind skipped (stale flow/conn) player=" << route.player_id
+                             << " conn=" << conn_id;
                     out.clear();
                 }
             }
@@ -451,27 +436,24 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
                 OpsMetrics::Instance().IncReconnectFail();
             if (ok && route.player_id != 0) {
                 if (GatewayAuthFlow::Instance().AcceptCallback(conn_id, flow_gen)) {
-                    RememberBind(conn_id, route.player_id, route.fence_token,
-                                 route.session_id, route.generation, sink, &route);
-                    if (!out.empty() && sink &&
-                        GatewayAuthFlow::Instance().Alive(conn_id)) {
+                    RememberBind(conn_id, route.player_id, route.fence_token, route.session_id,
+                                 route.generation, sink, &route);
+                    if (!out.empty() && sink && GatewayAuthFlow::Instance().Alive(conn_id)) {
                         sink->SendFrame(out);
                         out.clear();
                         for (const auto &pl : route.pending_push_payloads) {
                             std::string frame;
                             if (pl.size() >= 4) {
-                                const uint32_t be =
-                                    (static_cast<uint8_t>(pl[0]) << 24) |
-                                    (static_cast<uint8_t>(pl[1]) << 16) |
-                                    (static_cast<uint8_t>(pl[2]) << 8) |
-                                    static_cast<uint8_t>(pl[3]);
+                                const uint32_t be = (static_cast<uint8_t>(pl[0]) << 24) |
+                                                    (static_cast<uint8_t>(pl[1]) << 16) |
+                                                    (static_cast<uint8_t>(pl[2]) << 8) |
+                                                    static_cast<uint8_t>(pl[3]);
                                 if (be + 4 == pl.size())
                                     frame = pl;
                             }
                             if (frame.empty() && !gameproto::EncodeFrame(pl, &frame))
                                 continue;
-                            GatewayConnRegistry::Instance().SendBySession(route.session_id,
-                                                                        frame);
+                            GatewayConnRegistry::Instance().SendBySession(route.session_id, frame);
                         }
                     }
                 } else {
@@ -487,8 +469,7 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
             GatewayAuthFlow::Instance().End(conn_id, flow_gen);
             LoginAdmission::Instance().Release();
         }
-        if (!out.empty() && sink &&
-            (!needs_flow || GatewayAuthFlow::Instance().Alive(conn_id))) {
+        if (!out.empty() && sink && (!needs_flow || GatewayAuthFlow::Instance().Alive(conn_id))) {
             sink->SendFrame(out);
         }
     };
@@ -514,36 +495,34 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
                 finish(ok, std::move(out), std::move(route), false, true, false);
             });
     } else {
-        started = PlayerSerialQueue::Instance().TryPost(
-            shard_key, [gw, conn_id, payload, sink]() {
-                std::string out;
-                gameproto::GatewayLogoutResult lr;
-                if (HasAuthoritativeLogout(conn_id)) {
-                    game::GameRequest req;
-                    game::GameResponse rsp;
-                    if (req.ParseFromString(payload))
-                        rsp.set_seq(req.seq());
-                    rsp.set_ok(true);
-                    rsp.set_error_code("OK");
-                    rsp.set_message("already offline");
-                    auto *body = rsp.mutable_logout();
-                    body->set_ok(true);
-                    body->set_message("already offline");
-                    std::string b;
-                    if (rsp.SerializeToString(&b))
-                        gameproto::EncodeFrame(b, &out);
-                    lr.encoded = !out.empty();
-                    lr.session_ok = true;
-                    lr.logic_ok = true;
-                } else {
-                    (void)gameproto::OrchestrateGatewayLogout(gw, conn_id, payload, &out,
-                                                              &lr);
-                    if (lr.clear_bind)
-                        MarkAuthoritativeLogout(conn_id);
-                }
-                if (!out.empty() && sink)
-                    sink->SendFrame(out);
-            });
+        started = PlayerSerialQueue::Instance().TryPost(shard_key, [gw, conn_id, payload, sink]() {
+            std::string out;
+            gameproto::GatewayLogoutResult lr;
+            if (HasAuthoritativeLogout(conn_id)) {
+                game::GameRequest req;
+                game::GameResponse rsp;
+                if (req.ParseFromString(payload))
+                    rsp.set_seq(req.seq());
+                rsp.set_ok(true);
+                rsp.set_error_code("OK");
+                rsp.set_message("already offline");
+                auto *body = rsp.mutable_logout();
+                body->set_ok(true);
+                body->set_message("already offline");
+                std::string b;
+                if (rsp.SerializeToString(&b))
+                    gameproto::EncodeFrame(b, &out);
+                lr.encoded = !out.empty();
+                lr.session_ok = true;
+                lr.logic_ok = true;
+            } else {
+                (void)gameproto::OrchestrateGatewayLogout(gw, conn_id, payload, &out, &lr);
+                if (lr.clear_bind)
+                    MarkAuthoritativeLogout(conn_id);
+            }
+            if (!out.empty() && sink)
+                sink->SendFrame(out);
+        });
     }
     if (!started) {
         if (needs_flow) {
@@ -613,7 +592,6 @@ bool TryHandleBoundMapCommands(const std::shared_ptr<TcpConnection> &conn,
     return false;
 }
 
-
 // 拆帧 / 排序 / 每唤醒帧上限。失败（坏帧或溢出）时已关连，返回 false。
 bool DecodeAndCapInboundFrames(const std::shared_ptr<TcpConnection> &conn, Buffer *rb,
                                std::vector<InboundFrame> *frames, size_t *out_frame_count) {
@@ -638,8 +616,9 @@ bool DecodeAndCapInboundFrames(const std::shared_ptr<TcpConnection> &conn, Buffe
     if (offset > 0)
         rb->Retrieve(static_cast<int>(offset));
     if (frames->size() > 1) {
-        std::stable_sort(frames->begin(), frames->end(),
-                         [](const InboundFrame &a, const InboundFrame &b) { return a.rank < b.rank; });
+        std::stable_sort(
+            frames->begin(), frames->end(),
+            [](const InboundFrame &a, const InboundFrame &b) { return a.rank < b.rank; });
     }
     if (static_cast<size_t>(rb->readablebytes()) > conn->max_read_buf_bytes()) {
         LOG_WARN << "GameTcpGateway stream overflow conn#" << conn->id();
@@ -704,15 +683,15 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
         const std::string &frame = item.payload;
         auto tcp_sink = std::make_shared<TcpReplySink>(conn);
         GatewayConnRegistry::Bind sticky;
-        const bool bound =
-            GatewayConnRegistry::Instance().FindByConnection(conn->id(), &sticky);
+        const bool bound = GatewayConnRegistry::Instance().FindByConnection(conn->id(), &sticky);
 
         const std::string frame_lim =
             GatewayConnGuard::Instance().CheckFrameRate(conn->id(), frame.size());
         if (!frame_lim.empty()) {
             ServerStats::gateway_rate_drop_frames.fetch_add(1, std::memory_order_relaxed);
             if (GatewayConnGuard::Instance().AllowRateError(conn->id()))
-                SendPublicErr(tcp_sink, conn->id(), 0, gameproto::kErrRateLimited, "frame rate limited");
+                SendPublicErr(tcp_sink, conn->id(), 0, gameproto::kErrRateLimited,
+                              "frame rate limited");
             if (GatewayConnGuard::Instance().RateLimitedTooLong(conn->id(), 10000)) {
                 ServerStats::gateway_rate_close.fetch_add(1, std::memory_order_relaxed);
                 conn->CloseForSlowClient("frame_rate");
@@ -729,7 +708,8 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
         }
         const bool wide = item.ok && (item.req.has_world_snapshot() || item.req.has_enter_map());
         if (!wide && frame.size() > cap) {
-            LOG_WARN << "GameTcpGateway frame too large conn#" << conn->id() << " bytes=" << frame.size();
+            LOG_WARN << "GameTcpGateway frame too large conn#" << conn->id()
+                     << " bytes=" << frame.size();
             conn->CloseForSlowClient("frame_too_large");
             return;
         }
@@ -738,7 +718,8 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
         game::GameRequest peek = item.req;
         if (!item.ok) {
             OpsMetrics::Instance().IncIllegalFrame();
-            SendPublicErr(tcp_sink, conn->id(), 0, gameproto::kErrInvalidArgument, "invalid protobuf");
+            SendPublicErr(tcp_sink, conn->id(), 0, gameproto::kErrInvalidArgument,
+                          "invalid protobuf");
             LOG_WARN << "GameTcpGateway illegal protobuf conn#" << conn->id();
             conn->HandleClose();
             return;
@@ -868,6 +849,6 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
 
         ReplyStage::Inc(pkt_kind, ReplyStage::LogicDispatchStarted);
         GameRequestTransport::Get().PostPlayerRequest(handle, std::move(frame),
-                                                     std::move(tcp_sink));
+                                                      std::move(tcp_sink));
     }
 }

@@ -35,12 +35,16 @@ inline int NearQuotaPercent() { return MoveEnvInt("LUNASERVER_NEAR_QUOTA_PERCENT
  * 名字: LUNASERVER_NEAR_SILENCE_MS
  * 默认: 3000；作用: 近层硬静默上限；实验性: 否
  */
-inline int NearHardSilenceMs() { return MoveEnvInt("LUNASERVER_NEAR_SILENCE_MS", 3000, 200, 120000); }
+inline int NearHardSilenceMs() {
+    return MoveEnvInt("LUNASERVER_NEAR_SILENCE_MS", 3000, 200, 120000);
+}
 /**
  * 名字: LUNASERVER_FAR_SILENCE_MS
  * 默认: 15000；作用: 远层硬静默上限；实验性: 否
  */
-inline int FarHardSilenceMs() { return MoveEnvInt("LUNASERVER_FAR_SILENCE_MS", 15000, 200, 120000); }
+inline int FarHardSilenceMs() {
+    return MoveEnvInt("LUNASERVER_FAR_SILENCE_MS", 15000, 200, 120000);
+}
 /**
  * 名字: LUNASERVER_AOI_EXTRAPOLATE
  * 默认: 开（未设置/空=开；显式 0 关）
@@ -75,37 +79,51 @@ inline bool AoiV2Hysteresis() { return AoiV2Flag("LUNASERVER_AOI_V2_HYSTERESIS")
 /** 名字: LUNASERVER_AOI_V2_NEAR_METERS；默认: 32；实验性: 是 */
 inline int AoiV2NearMeters() { return MoveEnvInt("LUNASERVER_AOI_V2_NEAR_METERS", 32, 1, 512); }
 /** 名字: LUNASERVER_AOI_V2_FAR_INTERVAL_MS；默认: 1000；实验性: 是 */
-inline int AoiV2FarIntervalMs() { return MoveEnvInt("LUNASERVER_AOI_V2_FAR_INTERVAL_MS", 1000, 200, 120000); }
+inline int AoiV2FarIntervalMs() {
+    return MoveEnvInt("LUNASERVER_AOI_V2_FAR_INTERVAL_MS", 1000, 200, 120000);
+}
 /** 名字: LUNASERVER_AOI_V2_CAP_SLACK；默认: 8；实验性: 是 */
 inline int AoiV2CapSlack() { return MoveEnvInt("LUNASERVER_AOI_V2_CAP_SLACK", 8, 0, 64); }
 /** 名字: LUNASERVER_AOI_V2_LEAVE_EXTRA_CELLS；默认: 1；实验性: 是 */
-inline int AoiV2LeaveExtraCells() { return MoveEnvInt("LUNASERVER_AOI_V2_LEAVE_EXTRA_CELLS", 1, 0, 4); }
+inline int AoiV2LeaveExtraCells() {
+    return MoveEnvInt("LUNASERVER_AOI_V2_LEAVE_EXTRA_CELLS", 1, 0, 4);
+}
 
 /**
  * 名字: LUNASERVER_AOI_PRESENT_SLICE_N
  * 默认: 64；作用: 呈现线程一次持锁最多处理实体数；实验性: 否（待压测校准）
  */
-inline int AoiPresentSliceEntities() { return MoveEnvInt("LUNASERVER_AOI_PRESENT_SLICE_N", 64, 1, 100000); }
+inline int AoiPresentSliceEntities() {
+    return MoveEnvInt("LUNASERVER_AOI_PRESENT_SLICE_N", 64, 1, 100000);
+}
 /**
  * 名字: LUNASERVER_AOI_PRESENT_SLICE_US
  * 默认: 2000；作用: 呈现线程一次持锁最长微秒；实验性: 否（待压测校准）
  */
-inline int AoiPresentSliceUs() { return MoveEnvInt("LUNASERVER_AOI_PRESENT_SLICE_US", 2000, 200, 50000); }
+inline int AoiPresentSliceUs() {
+    return MoveEnvInt("LUNASERVER_AOI_PRESENT_SLICE_US", 2000, 200, 50000);
+}
 /**
  * 名字: LUNASERVER_AOI_PRESENT_SLICE_PAUSE_US
  * 默认: 200；作用: 两片之间停顿，让 Move 抢锁；实验性: 否（待压测校准）
  */
-inline int AoiPresentSlicePauseUs() { return MoveEnvInt("LUNASERVER_AOI_PRESENT_SLICE_PAUSE_US", 200, 0, 5000); }
+inline int AoiPresentSlicePauseUs() {
+    return MoveEnvInt("LUNASERVER_AOI_PRESENT_SLICE_PAUSE_US", 200, 0, 5000);
+}
 /**
  * 名字: LUNASERVER_AOI_LEAVE_RETRY_MAX_MS
  * 默认: 600000；作用: LEAVE 未确认最长补发；实验性: 否
  */
-inline int AoiLeaveRetryMaxMs() { return MoveEnvInt("LUNASERVER_AOI_LEAVE_RETRY_MAX_MS", 600000, 1000, 3600000); }
+inline int AoiLeaveRetryMaxMs() {
+    return MoveEnvInt("LUNASERVER_AOI_LEAVE_RETRY_MAX_MS", 600000, 1000, 3600000);
+}
 /**
  * 名字: LUNASERVER_EXTRAP_KEYFRAME_MS
  * 默认: 4000；作用: 近处移动实体关键帧间隔；实验性: 否（待压测校准）
  */
-inline int ExtrapKeyframeMs() { return MoveEnvInt("LUNASERVER_EXTRAP_KEYFRAME_MS", 4000, 3000, 5000); }
+inline int ExtrapKeyframeMs() {
+    return MoveEnvInt("LUNASERVER_EXTRAP_KEYFRAME_MS", 4000, 3000, 5000);
+}
 /**
  * 名字: LUNASERVER_AOI_FAR_KEYFRAME_MS
  * 默认: 10000；作用: 远处移动实体关键帧间隔（C1）；实验性: 否
@@ -146,9 +164,13 @@ inline int EgressSharedClassKbit() {
     return MoveEnvInt("LUNASERVER_EGRESS_SHARED_CLASS_KBIT", 0, 1, 1000000);
 }
 /** 名字: LUNASERVER_EGRESS_HEADROOM_PERCENT；默认: 85；实验性: 否 */
-inline int EgressHeadroomPercent() { return MoveEnvInt("LUNASERVER_EGRESS_HEADROOM_PERCENT", 85, 1, 100); }
+inline int EgressHeadroomPercent() {
+    return MoveEnvInt("LUNASERVER_EGRESS_HEADROOM_PERCENT", 85, 1, 100);
+}
 /** 名字: LUNASERVER_EGRESS_MOVE_FLOOR_PERCENT；默认: 20；实验性: 否 */
-inline int EgressMoveFloorPercent() { return MoveEnvInt("LUNASERVER_EGRESS_MOVE_FLOOR_PERCENT", 20, 0, 100); }
+inline int EgressMoveFloorPercent() {
+    return MoveEnvInt("LUNASERVER_EGRESS_MOVE_FLOOR_PERCENT", 20, 0, 100);
+}
 /**
  * 名字: LUNASERVER_EGRESS_RETRANS_RESERVE_PERCENT
  * 默认: 5；作用: 重传预留，可用额度乘 (100-该值)%；实验性: 否
@@ -157,25 +179,31 @@ inline int EgressRetransReservePercent() {
     return MoveEnvInt("LUNASERVER_EGRESS_RETRANS_RESERVE_PERCENT", 5, 0, 90);
 }
 /** 名字: LUNASERVER_GATEWAY_INSTANCES；默认: 2；作用: 出口预算按网关实例均分；实验性: 否 */
-inline int EgressGatewayInstances() {
-    return MoveEnvInt("LUNASERVER_GATEWAY_INSTANCES", 2, 1, 64);
-}
+inline int EgressGatewayInstances() { return MoveEnvInt("LUNASERVER_GATEWAY_INSTANCES", 2, 1, 64); }
 /** 名字: LUNASERVER_FRAME_CAP_PRELOGIN；默认: 16KiB；实验性: 否 */
-inline int FrameCapPreLogin() { return MoveEnvInt("LUNASERVER_FRAME_CAP_PRELOGIN", 16 * 1024, 1024, 1024 * 1024); }
+inline int FrameCapPreLogin() {
+    return MoveEnvInt("LUNASERVER_FRAME_CAP_PRELOGIN", 16 * 1024, 1024, 1024 * 1024);
+}
 /** 名字: LUNASERVER_FRAME_CAP_LOGIN；默认: 64KiB；实验性: 否 */
-inline int FrameCapLogin() { return MoveEnvInt("LUNASERVER_FRAME_CAP_LOGIN", 64 * 1024, 1024, 4 * 1024 * 1024); }
+inline int FrameCapLogin() {
+    return MoveEnvInt("LUNASERVER_FRAME_CAP_LOGIN", 64 * 1024, 1024, 4 * 1024 * 1024);
+}
 /** 名字: LUNASERVER_FRAMES_PER_WAKE；默认: 64；实验性: 否 */
 inline int FramesPerWake() { return MoveEnvInt("LUNASERVER_FRAMES_PER_WAKE", 64, 1, 1024); }
 /**
  * 名字: LUNASERVER_READ_PAUSE_HIGH_PERCENT
  * 默认: 50；作用: 回包队列高水位（相对 Outbox 上限）；经 ReplyQueueHigh 使用；实验性: 否
  */
-inline int ReadPauseHighPercent() { return MoveEnvInt("LUNASERVER_READ_PAUSE_HIGH_PERCENT", 50, 1, 100); }
+inline int ReadPauseHighPercent() {
+    return MoveEnvInt("LUNASERVER_READ_PAUSE_HIGH_PERCENT", 50, 1, 100);
+}
 /**
  * 名字: LUNASERVER_READ_PAUSE_LOW_PERCENT
  * 默认: 25；作用: 回包队列低水位；经 ReplyQueueLow 使用；实验性: 否
  */
-inline int ReadPauseLowPercent() { return MoveEnvInt("LUNASERVER_READ_PAUSE_LOW_PERCENT", 25, 0, 99); }
+inline int ReadPauseLowPercent() {
+    return MoveEnvInt("LUNASERVER_READ_PAUSE_LOW_PERCENT", 25, 0, 99);
+}
 /** 名字: LUNASERVER_READ_PAUSE_MAX_MS；默认: 3000；实验性: 否 */
 inline int ReadPauseMaxMs() { return MoveEnvInt("LUNASERVER_READ_PAUSE_MAX_MS", 3000, 100, 60000); }
 

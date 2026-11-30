@@ -68,7 +68,8 @@ void LoginAdmission::Release() {
 }
 
 LoginAdmission::StagePermit::StagePermit(StagePermit &&other) noexcept
-    : stage_(other.stage_), held_(other.held_) {
+    : stage_(other.stage_)
+    , held_(other.held_) {
     other.held_ = false;
 }
 

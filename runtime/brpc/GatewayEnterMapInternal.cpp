@@ -30,7 +30,6 @@
 #include <memory>
 #include <utility>
 
-
 namespace gameproto {
 
 namespace enter_internal {

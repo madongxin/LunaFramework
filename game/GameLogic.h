@@ -56,7 +56,8 @@ public:
      * 邮件领取成功：同锁内应用 grants 并设为 DB 提交后的 asset_version（禁止回退）。
      * 版本无法衔接时在锁外从 GameDB 重载完整背包。
      */
-    bool ApplyItemRewardsWithVersion(uint64_t player_id, const std::vector<GameDbGrantedItem> &grants,
+    bool ApplyItemRewardsWithVersion(uint64_t player_id,
+                                     const std::vector<GameDbGrantedItem> &grants,
                                      uint64_t committed_asset_version);
     /** 当前内存资产版本（与 GameDB asset_version 对齐；测试/调试可读）。 */
     uint64_t GetAssetVersion(uint64_t player_id);
@@ -166,7 +167,8 @@ private:
     bool HandleWorldSnapshot(const game::WorldSnapshotReq &req, game::GameResponse *rsp);
     bool HandleRespawn(const game::RespawnReq &req, game::GameResponse *rsp);
     bool HandleInteractPortal(const game::InteractPortalReq &req, game::GameResponse *rsp);
-    bool RequireSessionToken(const game::GameRequest &req, uint64_t player_id, game::GameResponse *rsp);
+    bool RequireSessionToken(const game::GameRequest &req, uint64_t player_id,
+                             game::GameResponse *rsp);
     /** 不得在持有 mu_ 时调用。远程加载在锁外完成，写回内存时才加锁。 */
     bool EnsurePlayerLoaded(uint64_t player_id, std::string *err);
     /** 调用方已持有 mu_。只补内存槽，不做网络或磁盘 IO。 */

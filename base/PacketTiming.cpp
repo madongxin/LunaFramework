@@ -19,8 +19,8 @@ namespace {
 constexpr int kKindCount = 11;
 
 const char *kKindNames[kKindCount] = {
-    "heartbeat", "reconnect", "login",    "register", "enter_map", "query_lines",
-    "move",      "snapshot",  "friend",   "push_ack", "other",
+    "heartbeat", "reconnect", "login",  "register", "enter_map", "query_lines",
+    "move",      "snapshot",  "friend", "push_ack", "other",
 };
 
 int KindIndex(const char *kind) {
@@ -87,8 +87,7 @@ void UnlockWorst() { g_worst_lock.store(0, std::memory_order_release); }
 
 void StoreMax(std::atomic<int> *slot, int value) {
     int prev = slot->load(std::memory_order_relaxed);
-    while (value > prev &&
-           !slot->compare_exchange_weak(prev, value, std::memory_order_relaxed)) {
+    while (value > prev && !slot->compare_exchange_weak(prev, value, std::memory_order_relaxed)) {
     }
 }
 
@@ -151,10 +150,9 @@ void NotePktStage(const char *kind, const char *stage, int64_t ms, uint64_t conn
 
     if (ms_i < 1000 || !AllowSlowLog())
         return;
-    LOG_WARN << "slow pkt stage=" << StageName(si) << " kind=" << kKindNames[ki]
-             << " conn=" << conn << " player=" << player << " seq=" << seq << " ms=" << ms_i
-             << " app=" << app_bytes << " unsent=" << unsent_bytes
-             << " todo=" << EventLoopMetrics::LastTodoDepth();
+    LOG_WARN << "slow pkt stage=" << StageName(si) << " kind=" << kKindNames[ki] << " conn=" << conn
+             << " player=" << player << " seq=" << seq << " ms=" << ms_i << " app=" << app_bytes
+             << " unsent=" << unsent_bytes << " todo=" << EventLoopMetrics::LastTodoDepth();
 }
 
 void NoteSendPending(int app_bytes, int unsent_bytes) {
@@ -199,7 +197,8 @@ uint64_t ReadCounterFile(const char *path, const char *key) {
     while (std::getline(in, line)) {
         if (key && line.find(key) == std::string::npos)
             continue;
-        if (std::strncmp(line.c_str(), "Tcp:", 4) == 0 && std::strstr(line.c_str(), "RtoAlgorithm") == nullptr) {
+        if (std::strncmp(line.c_str(), "Tcp:", 4) == 0 &&
+            std::strstr(line.c_str(), "RtoAlgorithm") == nullptr) {
             std::istringstream is(line);
             std::string tag;
             uint64_t v = 0;
@@ -285,8 +284,7 @@ void PacketTimingLogWindow() {
              << " aoi_skip_unsent=" << g_aoi_skip_unsent.load(std::memory_order_relaxed)
              << " aoi_write_room=" << g_aoi_write_room.load(std::memory_order_relaxed)
              << " aoi_write_starved=" << g_aoi_write_starved.load(std::memory_order_relaxed)
-             << " eth0_tx_bytes_10s=" << eth_delta
-             << " host_retrans_10s=" << retrans_delta;
+             << " eth0_tx_bytes_10s=" << eth_delta << " host_retrans_10s=" << retrans_delta;
     if (worst.ms >= 200) {
         LOG_INFO << "pkt window=10s slowest stage=" << StageName(worst.stage)
                  << " kind=" << kKindNames[worst.kind] << " ms=" << worst.ms
@@ -306,51 +304,64 @@ std::string PacketTimingPrometheus() {
        << g_pending_export.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_eventloop_todo_last Callbacks waiting on one event loop.\n"
           "# TYPE lunaserver_eventloop_todo_last gauge\n"
-          "lunaserver_eventloop_todo_last " << EventLoopMetrics::LastTodoDepth() << "\n";
+          "lunaserver_eventloop_todo_last "
+       << EventLoopMetrics::LastTodoDepth() << "\n";
     os << "# HELP lunaserver_eventloop_batch_last Callbacks run in the last DoToDoList.\n"
           "# TYPE lunaserver_eventloop_batch_last gauge\n"
-          "lunaserver_eventloop_batch_last " << EventLoopMetrics::LastBatchSize() << "\n";
+          "lunaserver_eventloop_batch_last "
+       << EventLoopMetrics::LastBatchSize() << "\n";
     os << "# HELP lunaserver_eventloop_batch_ms_last Milliseconds spent in the last DoToDoList.\n"
           "# TYPE lunaserver_eventloop_batch_ms_last gauge\n"
           "lunaserver_eventloop_batch_ms_last "
        << static_cast<int>(EventLoopMetrics::LastBatchSeconds() * 1000.0) << "\n";
     os << "# HELP lunaserver_eventloop_tick_p99_ms Upper edge of the bucket containing the 99th percentile tick.\n"
           "# TYPE lunaserver_eventloop_tick_p99_ms gauge\n"
-          "lunaserver_eventloop_tick_p99_ms " << EventLoopMetrics::TickP99Ms() << "\n";
+          "lunaserver_eventloop_tick_p99_ms "
+       << EventLoopMetrics::TickP99Ms() << "\n";
     os << "# HELP lunaserver_eventloop_tick_max_ms Peak event loop iteration since process start, milliseconds.\n"
           "# TYPE lunaserver_eventloop_tick_max_ms gauge\n"
           "lunaserver_eventloop_tick_max_ms "
        << static_cast<int>(EventLoopMetrics::PeakTickSeconds() * 1000.0) << "\n";
     os << "# HELP lunaserver_move_offer_total Move AOI frames accepted into the per-connection coalesce slot.\n"
           "# TYPE lunaserver_move_offer_total counter\n"
-          "lunaserver_move_offer_total " << g_move_offer.load(std::memory_order_relaxed) << "\n";
+          "lunaserver_move_offer_total "
+       << g_move_offer.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_move_coalesce_total Move frames merged into an already scheduled flush.\n"
           "# TYPE lunaserver_move_coalesce_total counter\n"
-          "lunaserver_move_coalesce_total " << g_move_coalesce.load(std::memory_order_relaxed) << "\n";
+          "lunaserver_move_coalesce_total "
+       << g_move_coalesce.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_move_flush_total Coalesced move frames handed to the kernel write path.\n"
           "# TYPE lunaserver_move_flush_total counter\n"
-          "lunaserver_move_flush_total " << g_move_flush.load(std::memory_order_relaxed) << "\n";
+          "lunaserver_move_flush_total "
+       << g_move_flush.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_move_hold_total Latest move frame parked in the app buffer because kernel unsent exceeded 1KB.\n"
           "# TYPE lunaserver_move_hold_total counter\n"
-          "lunaserver_move_hold_total " << g_move_hold.load(std::memory_order_relaxed) << "\n";
+          "lunaserver_move_hold_total "
+       << g_move_hold.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_aoi_skip_retrans_total AOI position kept parked because the connection was retransmitting and the frame was younger than 1s.\n"
           "# TYPE lunaserver_aoi_skip_retrans_total counter\n"
-          "lunaserver_aoi_skip_retrans_total " << g_aoi_skip_retrans.load(std::memory_order_relaxed) << "\n";
+          "lunaserver_aoi_skip_retrans_total "
+       << g_aoi_skip_retrans.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_aoi_skip_unsent_total AOI position not written because kernel unsent exceeded 16KB and the frame was younger than 1s.\n"
           "# TYPE lunaserver_aoi_skip_unsent_total counter\n"
-          "lunaserver_aoi_skip_unsent_total " << g_aoi_skip_unsent.load(std::memory_order_relaxed) << "\n";
+          "lunaserver_aoi_skip_unsent_total "
+       << g_aoi_skip_unsent.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_aoi_write_room_total AOI position written because kernel unsent was within 16KB.\n"
           "# TYPE lunaserver_aoi_write_room_total counter\n"
-          "lunaserver_aoi_write_room_total " << g_aoi_write_room.load(std::memory_order_relaxed) << "\n";
+          "lunaserver_aoi_write_room_total "
+       << g_aoi_write_room.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_aoi_write_starved_total AOI position written because it had been parked for at least 1s.\n"
           "# TYPE lunaserver_aoi_write_starved_total counter\n"
-          "lunaserver_aoi_write_starved_total " << g_aoi_write_starved.load(std::memory_order_relaxed) << "\n";
+          "lunaserver_aoi_write_starved_total "
+       << g_aoi_write_starved.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_move_drop_total Coalesced move frames not queued because non-move app bytes already exceeded 64KB.\n"
           "# TYPE lunaserver_move_drop_total counter\n"
-          "lunaserver_move_drop_total " << g_move_drop.load(std::memory_order_relaxed) << "\n";
+          "lunaserver_move_drop_total "
+       << g_move_drop.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_move_pending_entities Entities held in the latest move coalesce slot.\n"
           "# TYPE lunaserver_move_pending_entities gauge\n"
-          "lunaserver_move_pending_entities " << g_move_pending.load(std::memory_order_relaxed) << "\n";
+          "lunaserver_move_pending_entities "
+       << g_move_pending.load(std::memory_order_relaxed) << "\n";
 
     os << "# HELP lunaserver_pkt_stage_ms_sum Sum of packet stage latency in milliseconds.\n"
           "# TYPE lunaserver_pkt_stage_ms_sum counter\n";

@@ -23,8 +23,8 @@ enum class ClientSeqDecision { Execute, Idempotent, Reject };
  * @param err Reject 时写入公开错误码
  */
 inline ClientSeqDecision EvaluateClientSeq(uint64_t last_client_seq, uint64_t client_seq,
-                                           const std::string &cached_frame,
-                                           std::string *out_cached, std::string *err) {
+                                           const std::string &cached_frame, std::string *out_cached,
+                                           std::string *err) {
     if (client_seq == 0)
         return ClientSeqDecision::Execute;
     if (client_seq == last_client_seq && last_client_seq != 0) {

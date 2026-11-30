@@ -66,9 +66,8 @@ void AttachOnline(std::vector<game::FriendBrief *> briefs) {
         briefs[i]->set_online(on);
         if (on) {
             const int64_t seen = pres[i].last_online_unix;
-            briefs[i]->set_last_online_time(
-                seen > 0 ? static_cast<uint64_t>(seen)
-                         : static_cast<uint64_t>(WallNowMs() / 1000));
+            briefs[i]->set_last_online_time(seen > 0 ? static_cast<uint64_t>(seen)
+                                                     : static_cast<uint64_t>(WallNowMs() / 1000));
         }
     }
     std::vector<uint64_t> offline_ids;
@@ -109,9 +108,9 @@ bool CallFriendOp(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp, std::strin
             rsp->set_message("gamedb unavailable");
         }
     }
-    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                        std::chrono::steady_clock::now() - t0)
-                        .count();
+    const auto ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0)
+            .count();
     ServerStats::friend_gamedb_latency_ms_sum.fetch_add(static_cast<uint64_t>(ms),
                                                         std::memory_order_relaxed);
     ServerStats::friend_gamedb_latency_count.fetch_add(1, std::memory_order_relaxed);
@@ -161,9 +160,7 @@ bool LoadAllFriendIds(uint64_t player_id, std::vector<uint64_t> *out) {
 }
 
 void NotePush(const std::string &message_type, bool ok) {
-    auto bump = [&](std::atomic<uint64_t> &slot) {
-        slot.fetch_add(1, std::memory_order_relaxed);
-    };
+    auto bump = [&](std::atomic<uint64_t> &slot) { slot.fetch_add(1, std::memory_order_relaxed); };
     if (message_type == "friend.request.v1")
         bump(ok ? ServerStats::friend_push_ok_request : ServerStats::friend_push_fail_request);
     else if (message_type == "friend.added.v1")
@@ -250,13 +247,11 @@ FriendService &FriendService::Instance() {
 namespace {
 struct FriendPresenceInstall {
     FriendPresenceInstall() {
-        SessionStore::Instance().SetFriendPresenceFn([](uint64_t pid, bool on) {
-            FriendService::Instance().FanoutPresence(pid, on);
-        });
+        SessionStore::Instance().SetFriendPresenceFn(
+            [](uint64_t pid, bool on) { FriendService::Instance().FanoutPresence(pid, on); });
     }
 } g_friend_presence_install;
 }  // namespace
-
 
 bool FriendService::HandleList(const game::FriendListReq &req, game::GameResponse *rsp) {
     auto *body = rsp->mutable_friend_list();
@@ -429,11 +424,13 @@ bool FriendService::HandleApply(const game::FriendApplyReq &req, game::GameRespo
         ServerStats::friend_request_error.fetch_add(1, std::memory_order_relaxed);
     else
         ServerStats::friend_request_denied.fetch_add(1, std::memory_order_relaxed);
-    LogFriend("apply", req.player_id(), req.target_player_id(), orsp.request_id(), orsp.error_code());
+    LogFriend("apply", req.player_id(), req.target_player_id(), orsp.request_id(),
+              orsp.error_code());
     return orsp.ok();
 }
 
-bool FriendService::HandleRequestList(const game::FriendRequestListReq &req, game::GameResponse *rsp) {
+bool FriendService::HandleRequestList(const game::FriendRequestListReq &req,
+                                      game::GameResponse *rsp) {
     auto *body = rsp->mutable_friend_request_list();
     gdb::FriendOpReq op;
     op.set_op("REQUEST_LIST");
@@ -507,7 +504,8 @@ bool FriendService::HandleAccept(const game::FriendAcceptReq &req, game::GameRes
     rsp->set_message(orsp.message());
     if (orsp.ok())
         ServerStats::friend_accept_total.fetch_add(1, std::memory_order_relaxed);
-    LogFriend("accept", req.player_id(), orsp.peer_player_id(), req.request_id(), orsp.error_code());
+    LogFriend("accept", req.player_id(), orsp.peer_player_id(), req.request_id(),
+              orsp.error_code());
     return orsp.ok();
 }
 
@@ -764,9 +762,9 @@ void RunPresenceFanout(uint64_t player_id, bool online) {
     const auto t0 = std::chrono::steady_clock::now();
     std::vector<SessionStore::OnlinePushTarget> targets;
     const bool listed = SessionStore::Instance().BatchOnlinePushTargets(ids, &targets);
-    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                        std::chrono::steady_clock::now() - t0)
-                        .count();
+    const auto ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0)
+            .count();
     ServerStats::friend_online_batch_latency_ms_sum.fetch_add(static_cast<uint64_t>(ms),
                                                               std::memory_order_relaxed);
     ServerStats::friend_online_batch_latency_count.fetch_add(1, std::memory_order_relaxed);
@@ -791,12 +789,11 @@ void RunPresenceFanout(uint64_t player_id, bool online) {
         dests.push_back(dest);
         by_id[target.player_id] = target;
     }
-    const size_t batch_max =
-        static_cast<size_t>(FriendPresenceBatchMax());
+    const size_t batch_max = static_cast<size_t>(FriendPresenceBatchMax());
     const auto batches = SplitPresenceBatches(dests, batch_max);
     for (const auto &batch : batches) {
         ServerStats::friend_presence_batch_size.store(batch.player_ids.size(),
-                                                     std::memory_order_relaxed);
+                                                      std::memory_order_relaxed);
         gwpush::PushBatchRequest preq;
         preq.set_gateway_instance_id(batch.gateway_id);
         for (uint64_t id : batch.player_ids) {
@@ -938,4 +935,3 @@ void FriendService::FanoutPresence(uint64_t player_id, bool online) {
     }
     q.cv.notify_one();
 }
-

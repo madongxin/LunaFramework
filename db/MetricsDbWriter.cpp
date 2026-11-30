@@ -52,9 +52,7 @@ std::string SqlInt64(int64_t v) {
     return std::to_string(v);
 }
 
-std::string SqlUInt64(uint64_t v) {
-    return std::to_string(v);
-}
+std::string SqlUInt64(uint64_t v) { return std::to_string(v); }
 
 }  // namespace
 
@@ -71,9 +69,7 @@ void MetricsDbWriter::StartPeriodic(EventLoop *loop, double interval_sec) {
     loop->RunEvery(interval_sec, [this]() { OnTick(); });
 }
 
-MetricsDbWriter::~MetricsDbWriter() {
-    Stop();
-}
+MetricsDbWriter::~MetricsDbWriter() { Stop(); }
 
 void MetricsDbWriter::EnsureWorker() {
     std::lock_guard<std::mutex> lk(life_mu_);
@@ -123,22 +119,21 @@ bool MetricsDbWriter::EnsureTable() {
     auto conn = ConnectionPool::getconnectionPool()->getConnection();
     if (!conn)
         return false;
-    const char *sql =
-        "CREATE TABLE IF NOT EXISTS lunaserver_metrics ("
-        "id BIGINT AUTO_INCREMENT PRIMARY KEY,"
-        "ts_unix BIGINT NOT NULL,"
-        "cpu_seconds_total DOUBLE,"
-        "rss_bytes BIGINT,"
-        "vm_size_bytes BIGINT,"
-        "open_fds INT,"
-        "process_threads INT,"
-        "eventloop_tick_sec DOUBLE,"
-        "eventloop_tick_peak_sec DOUBLE,"
-        "thread_states_json TEXT,"
-        "tcp_send_queue_bytes BIGINT,"
-        "tcp_recv_queue_bytes BIGINT,"
-        "KEY idx_ts (ts_unix)"
-        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+    const char *sql = "CREATE TABLE IF NOT EXISTS lunaserver_metrics ("
+                      "id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                      "ts_unix BIGINT NOT NULL,"
+                      "cpu_seconds_total DOUBLE,"
+                      "rss_bytes BIGINT,"
+                      "vm_size_bytes BIGINT,"
+                      "open_fds INT,"
+                      "process_threads INT,"
+                      "eventloop_tick_sec DOUBLE,"
+                      "eventloop_tick_peak_sec DOUBLE,"
+                      "thread_states_json TEXT,"
+                      "tcp_send_queue_bytes BIGINT,"
+                      "tcp_recv_queue_bytes BIGINT,"
+                      "KEY idx_ts (ts_unix)"
+                      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
     const bool ok = conn->update(sql);
     if (ok && !logged_ready) {
         logged_ready = true;
@@ -156,24 +151,17 @@ bool MetricsDbWriter::InsertSnapshot() {
     if (!FillProcessMetricsSnapshot(&m))
         return false;
 
-    const std::string thread_json =
-        m.thread_states_json.empty() ? "{}" : m.thread_states_json;
+    const std::string thread_json = m.thread_states_json.empty() ? "{}" : m.thread_states_json;
 
     std::ostringstream sql;
     sql << "INSERT INTO lunaserver_metrics ("
            "ts_unix,cpu_seconds_total,rss_bytes,vm_size_bytes,open_fds,process_threads,"
            "eventloop_tick_sec,eventloop_tick_peak_sec,thread_states_json,"
            "tcp_send_queue_bytes,tcp_recv_queue_bytes) VALUES ("
-        << m.time_unix << ","
-        << SqlDouble(m.cpu_seconds_total) << ","
-        << SqlInt64(m.rss_bytes) << ","
-        << SqlInt64(m.vm_size_bytes) << ","
-        << SqlInt64(m.open_fds) << ","
-        << SqlInt64(m.threads) << ","
-        << m.eventloop_tick_sec << ","
-        << m.eventloop_tick_peak_sec << ","
-        << SqlQuoted(thread_json) << ","
-        << SqlUInt64(m.tcp_send_queue_bytes) << ","
+        << m.time_unix << "," << SqlDouble(m.cpu_seconds_total) << "," << SqlInt64(m.rss_bytes)
+        << "," << SqlInt64(m.vm_size_bytes) << "," << SqlInt64(m.open_fds) << ","
+        << SqlInt64(m.threads) << "," << m.eventloop_tick_sec << "," << m.eventloop_tick_peak_sec
+        << "," << SqlQuoted(thread_json) << "," << SqlUInt64(m.tcp_send_queue_bytes) << ","
         << SqlUInt64(m.tcp_recv_queue_bytes) << ")";
     const bool ok = conn->update(sql.str());
     if (ok) {
@@ -186,17 +174,11 @@ bool MetricsDbWriter::InsertSnapshot() {
 
 namespace {
 
-int64_t ParseI64(const char *s) {
-    return s ? std::strtoll(s, nullptr, 10) : 0;
-}
+int64_t ParseI64(const char *s) { return s ? std::strtoll(s, nullptr, 10) : 0; }
 
-uint64_t ParseU64(const char *s) {
-    return s ? std::strtoull(s, nullptr, 10) : 0;
-}
+uint64_t ParseU64(const char *s) { return s ? std::strtoull(s, nullptr, 10) : 0; }
 
-double ParseD(const char *s) {
-    return s ? std::strtod(s, nullptr) : 0;
-}
+double ParseD(const char *s) { return s ? std::strtod(s, nullptr) : 0; }
 
 }  // namespace
 
@@ -245,8 +227,7 @@ bool MetricsDbWriter::QueryHistory(int hours, int limit, MetricsHistoryQuery *ou
            "SELECT ts_unix,cpu_seconds_total,rss_bytes,vm_size_bytes,open_fds,process_threads,"
            "eventloop_tick_sec,eventloop_tick_peak_sec,thread_states_json,"
            "tcp_send_queue_bytes,tcp_recv_queue_bytes FROM lunaserver_metrics WHERE ts_unix>="
-        << since << " ORDER BY ts_unix DESC LIMIT " << limit
-        << ") t ORDER BY ts_unix ASC";
+        << since << " ORDER BY ts_unix DESC LIMIT " << limit << ") t ORDER BY ts_unix ASC";
     MYSQL_RES *res = conn->query(sql.str());
     if (!res) {
         out->error = "query failed";

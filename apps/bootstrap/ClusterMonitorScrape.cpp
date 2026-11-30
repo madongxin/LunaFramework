@@ -56,7 +56,8 @@ double MetricMax(const std::string &text, const char *name, const char *need) {
     const std::string key(name);
     while (pos < text.size()) {
         const size_t nl = text.find('\n', pos);
-        const std::string line = text.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
+        const std::string line =
+            text.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
         pos = nl == std::string::npos ? text.size() : nl + 1;
         if (line.compare(0, key.size(), key) != 0)
             continue;
@@ -81,7 +82,8 @@ double MetricSum(const std::string &text, const char *name, const char *need) {
     const std::string key(name);
     while (pos < text.size()) {
         const size_t nl = text.find('\n', pos);
-        const std::string line = text.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
+        const std::string line =
+            text.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
         pos = nl == std::string::npos ? text.size() : nl + 1;
         if (line.compare(0, key.size(), key) != 0)
             continue;
@@ -103,7 +105,8 @@ int MetricCount(const std::string &text, const char *name) {
     const std::string key(name);
     while (pos < text.size()) {
         const size_t nl = text.find('\n', pos);
-        const std::string line = text.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
+        const std::string line =
+            text.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
         pos = nl == std::string::npos ? text.size() : nl + 1;
         if (line.compare(0, key.size(), key) != 0)
             continue;
@@ -113,7 +116,6 @@ int MetricCount(const std::string &text, const char *name) {
     }
     return n;
 }
-
 
 // ----- /api/monitor/live：网关在线、出口、Move 等摘要 -----
 Json::Value BuildMonitorLiveJson() {
@@ -147,7 +149,8 @@ Json::Value BuildMonitorLiveJson() {
         rx += MetricSum(body, "lunaserver_gateway_rx_bytes_total", nullptr);
         tx += MetricSum(body, "lunaserver_gateway_tx_bytes_total", nullptr);
         sendq = std::max(sendq, MetricMax(body, "lunaserver_send_pending_max_bytes", nullptr));
-        reply_ms = std::max(reply_ms, MetricMax(body, "lunaserver_pkt_stage_max_ms", "stage=\"reply_queue\""));
+        reply_ms = std::max(
+            reply_ms, MetricMax(body, "lunaserver_pkt_stage_max_ms", "stage=\"reply_queue\""));
         outbox += MetricSum(body, "lunaserver_control_outbox_current_frames", nullptr);
         if (h > hold)
             hold = h;
@@ -183,4 +186,3 @@ Json::Value BuildMonitorLiveJson() {
     out["dungeon_players"] = MetricSum(session, "lunaserver_map_dungeon_occupancy", nullptr);
     return out;
 }
-

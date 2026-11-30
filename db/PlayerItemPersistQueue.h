@@ -61,7 +61,7 @@ private:
     void OnFlushTick();
     void FlushOnlinePlayers();
     /** 刷某玩家积压到 MySQL */
-void FlushPlayer(uint64_t player_id);
+    void FlushPlayer(uint64_t player_id);
 
     mutable std::mutex mu_;
     std::condition_variable cv_;

@@ -72,7 +72,8 @@ struct PushAdmitOut {
 };
 
 /** 对单条 Push 做完整准入；结果含 reason、是否入队、是否待回放与 server_seq。 */
-PushAdmitOut AdmitPushItem(const PushMsgView &msg, const PushBindView &bind, const PushAdmitEnv &env);
+PushAdmitOut AdmitPushItem(const PushMsgView &msg, const PushBindView &bind,
+                           const PushAdmitEnv &env);
 
 inline const char *PushAdmitReasonName(PushAdmitReason reason) {
     switch (reason) {

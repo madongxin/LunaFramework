@@ -20,8 +20,7 @@
  * emit 期间新来的事件继续停住，下一轮再交给 emit，所以新事件排在旧事件后面。
  * emit 在锁外调用，调用方用它把批次推进 AOI 队列。
  */
-template <typename Event>
-class AoiHoldGate {
+template <typename Event> class AoiHoldGate {
 public:
     /** 将收件人标记为 hold：后续 Admit 停放，直至 Release。 */
     void Hold(uint64_t id) {
@@ -50,8 +49,7 @@ public:
      * 解除 hold：循环取出已停放批次，在锁外调用 emit，再清 held。
      * emit 期间新 Admit 仍停放，下一轮再交给 emit，保证旧事件在前。
      */
-    template <typename Emit>
-    void Release(uint64_t id, Emit emit) {
+    template <typename Emit> void Release(uint64_t id, Emit emit) {
         if (id == 0)
             return;
         for (;;) {

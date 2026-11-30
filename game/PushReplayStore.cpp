@@ -35,8 +35,8 @@ bool UnpackEntry(const std::string &raw, PushReplayEntry *out) {
     const size_t p2 = raw.find('\t', plen_start);
     if (p2 == std::string::npos)
         return false;
-    const size_t payload_len =
-        static_cast<size_t>(std::strtoul(raw.substr(plen_start, p2 - plen_start).c_str(), nullptr, 10));
+    const size_t payload_len = static_cast<size_t>(
+        std::strtoul(raw.substr(plen_start, p2 - plen_start).c_str(), nullptr, 10));
     const size_t payload_start = p2 + 1;
     if (payload_start + payload_len != raw.size())
         return false;

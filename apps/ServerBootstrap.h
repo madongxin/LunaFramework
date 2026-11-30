@@ -24,8 +24,8 @@
 struct LaunchOpts {
     std::string role = "all";
     int http_port = 8080;
-    int game_port = 0;              // gateway/all 玩家 TCP；0=默认 http+1
-    int logic_port_override = -1;   // gamelogic/session/gamedb 的 brpc 端口覆盖；-1=未指定
+    int game_port = 0;             // gateway/all 玩家 TCP；0=默认 http+1
+    int logic_port_override = -1;  // gamelogic/session/gamedb 的 brpc 端口覆盖；-1=未指定
     std::string log_basename = "server";
     /** 若非空，跳过 argv 里的 role 解析，强制该 role（多二进制入口用） */
     std::string force_role;
@@ -61,4 +61,5 @@ bool ParseLaunchArgs(int argc, char *argv[], LaunchOpts *opts);
 int RunServer(const LaunchOpts &opts);
 
 /** 五个角色入口共用。usage 须自带换行，失败时原样 fprintf 到 stderr。 */
-int RunRoleMain(int argc, char *argv[], const char *role, const char *log_basename, const char *usage);
+int RunRoleMain(int argc, char *argv[], const char *role, const char *log_basename,
+                const char *usage);

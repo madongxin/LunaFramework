@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file GatewayLoginOrchestrator.h
  * @brief Gateway 登录编排：Auth.Login → Session.AcquireSession → GameLogic.BindPlayer
@@ -26,7 +25,8 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
                              const std::string &request_payload, std::string *response_frame,
                              GatewayLoginRoute *route_out);
 
-using GatewayAuthDone = std::function<void(bool ok, std::string response_frame, GatewayLoginRoute route)>;
+using GatewayAuthDone =
+    std::function<void(bool ok, std::string response_frame, GatewayLoginRoute route)>;
 
 /**
  * 异步登录：RPC 在 offload/bthread 执行，完成后经 done 回投。
@@ -47,9 +47,9 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
                                  const std::string &request_payload, std::string *response_frame,
                                  GatewayLoginRoute *route_out);
 /** 异步重连；过载返回 false。 */
-bool BeginOrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_t connection_id,
-                                      const std::string &request_payload, uint64_t shard_key,
-                                      GatewayAuthDone done);
+bool BeginOrchestrateGatewayReconnect(const std::string &gateway_instance_id,
+                                      uint64_t connection_id, const std::string &request_payload,
+                                      uint64_t shard_key, GatewayAuthDone done);
 
 /**
  * 登出编排：Session Logout + Logic/AOI 清理。

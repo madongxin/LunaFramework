@@ -27,10 +27,18 @@ const char *kKinds[kKindCount] = {
 };
 
 const char *kStages[ReplyStage::StageCount] = {
-    "request_received",      "logic_dispatch_started", "logic_response_ready",
-    "event_loop_enqueued",   "control_outbox_queued",  "socket_write_accepted",
-    "response_soft_drop",    "gateway_callback_received", "write_complete",
-    "connection_closed_before_reply", "event_loop_enqueue_failed", "outbox_wakeup_missed",
+    "request_received",
+    "logic_dispatch_started",
+    "logic_response_ready",
+    "event_loop_enqueued",
+    "control_outbox_queued",
+    "socket_write_accepted",
+    "response_soft_drop",
+    "gateway_callback_received",
+    "write_complete",
+    "connection_closed_before_reply",
+    "event_loop_enqueue_failed",
+    "outbox_wakeup_missed",
 };
 
 const int kBucketMs[kBucketCount] = {5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 1000000000};
@@ -126,8 +134,7 @@ void ReplyStage::Inc(const char *kind, Stage stage) {
     if (!TerminalStage(stage))
         return;
     int64_t cur = g_inflight.load(std::memory_order_relaxed);
-    while (cur > 0 &&
-           !g_inflight.compare_exchange_weak(cur, cur - 1, std::memory_order_relaxed)) {
+    while (cur > 0 && !g_inflight.compare_exchange_weak(cur, cur - 1, std::memory_order_relaxed)) {
     }
     if (stage == WriteComplete)
         g_last_complete_ms.store(NowMs(), std::memory_order_relaxed);
@@ -203,8 +210,8 @@ std::string ReplyStage::Prometheus() {
             cum += g_bucket[k][b].load(std::memory_order_relaxed);
             const char *le = b == kBucketCount - 1 ? "+Inf" : nullptr;
             if (le) {
-                os << "lunaserver_reply_latency_ms_bucket{kind=\"" << kKinds[k] << "\",le=\"+Inf\"} "
-                   << cum << "\n";
+                os << "lunaserver_reply_latency_ms_bucket{kind=\"" << kKinds[k]
+                   << "\",le=\"+Inf\"} " << cum << "\n";
             } else {
                 os << "lunaserver_reply_latency_ms_bucket{kind=\"" << kKinds[k] << "\",le=\""
                    << kBucketMs[b] << "\"} " << cum << "\n";
@@ -230,7 +237,8 @@ std::string ReplyStage::Prometheus() {
     }
     const int64_t inflight = g_inflight.load(std::memory_order_relaxed);
     const int64_t residual = static_cast<int64_t>(received_n) - static_cast<int64_t>(completed_n) -
-                             static_cast<int64_t>(closed_n) - static_cast<int64_t>(soft_n) - inflight;
+                             static_cast<int64_t>(closed_n) - static_cast<int64_t>(soft_n) -
+                             inflight;
     int64_t idle_ms = 0;
     if (inflight > 0) {
         const int64_t now = NowMs();
@@ -259,9 +267,7 @@ std::string ReplyStage::Prometheus() {
 
 namespace {
 struct InstallReplyStagePrometheus {
-    InstallReplyStagePrometheus() {
-        OpsMetrics::SetReplyStagePrometheus(&ReplyStage::Prometheus);
-    }
+    InstallReplyStagePrometheus() { OpsMetrics::SetReplyStagePrometheus(&ReplyStage::Prometheus); }
 };
 InstallReplyStagePrometheus g_install_reply_stage_prometheus;
 }  // namespace

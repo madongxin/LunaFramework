@@ -42,10 +42,9 @@ void StaticServiceRegistry::SetStaticAddrs(const std::string &service,
         }
         ServiceInstance in;
         in.service = service;
-        in.instance_id =
-            i < instance_ids.size() && !instance_ids[i].empty()
-                ? instance_ids[i]
-                : (service + "-" + std::to_string(i));
+        in.instance_id = i < instance_ids.size() && !instance_ids[i].empty()
+                             ? instance_ids[i]
+                             : (service + "-" + std::to_string(i));
         in.address = addrs[i];
         const auto colon = addrs[i].rfind(':');
         if (colon != std::string::npos)

@@ -35,8 +35,8 @@ const char kDdl[] =
     "updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
     ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 
-const char *kCols[] = {"player_id",    "realm_id",     "map_template_id", "last_safe_x",
-                       "last_safe_y",  "last_safe_z",  "last_safe_yaw",   "position_version"};
+const char *kCols[] = {"player_id",   "realm_id",    "map_template_id", "last_safe_x",
+                       "last_safe_y", "last_safe_z", "last_safe_yaw",   "position_version"};
 
 bool TableExists(Connection *conn) {
     MYSQL_RES *res = conn->query("SHOW TABLES LIKE 'player_last_safe_position'");
@@ -159,8 +159,7 @@ bool LastSafePositionStore::Load(uint64_t player_id, LastSafePositionRow *out, s
     out->exists = true;
     out->player_id = static_cast<uint64_t>(std::strtoull(row[0] ? row[0] : "0", nullptr, 10));
     out->realm_id = static_cast<uint32_t>(std::strtoul(row[1] ? row[1] : "1", nullptr, 10));
-    out->map_template_id =
-        static_cast<uint64_t>(std::strtoull(row[2] ? row[2] : "0", nullptr, 10));
+    out->map_template_id = static_cast<uint64_t>(std::strtoull(row[2] ? row[2] : "0", nullptr, 10));
     out->x = row[3] ? std::strtof(row[3], nullptr) : 0.f;
     out->y = row[4] ? std::strtof(row[4], nullptr) : 0.f;
     out->z = row[5] ? std::strtof(row[5], nullptr) : 0.f;

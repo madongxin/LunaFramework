@@ -31,8 +31,9 @@ inline int InboundRank(const game::GameRequest &req) {
  * 每个完整帧只 ParseFromString 一次。
  * 返回 false 表示帧头非法，调用方应关连接。*parses 与 frames 一一对应。
  */
-inline bool DecodeInboundFrames(const std::string &raw, size_t scan_cap, std::vector<InboundFrame> *frames,
-                                size_t *consumed, size_t *parses) {
+inline bool DecodeInboundFrames(const std::string &raw, size_t scan_cap,
+                                std::vector<InboundFrame> *frames, size_t *consumed,
+                                size_t *parses) {
     frames->clear();
     *consumed = 0;
     *parses = 0;

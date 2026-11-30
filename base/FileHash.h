@@ -35,11 +35,11 @@ public:
 
     /** 按块读取文件并计算哈希（默认 64KB 块） */
     static std::string HashFile(const std::string &path, Algo algo = Algo::Sha256,
-                               size_t chunk_size = 64 * 1024);
+                                size_t chunk_size = 64 * 1024);
 
     /** 从任意 istream 流式计算（直至 EOF） */
     static std::string HashStream(std::istream &in, Algo algo = Algo::Sha256,
-                                 size_t chunk_size = 64 * 1024);
+                                  size_t chunk_size = 64 * 1024);
 
 private:
     bool Init(Algo algo);

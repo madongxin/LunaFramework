@@ -73,7 +73,8 @@ void GatewayConnRegistry::Forget(uint64_t connection_id) {
     by_conn_.erase(it);
 }
 
-bool GatewayConnRegistry::ApplyRoute(uint64_t connection_id, const std::string &gamelogic_instance_id,
+bool GatewayConnRegistry::ApplyRoute(uint64_t connection_id,
+                                     const std::string &gamelogic_instance_id,
                                      uint64_t map_instance_id, uint64_t map_owner_epoch,
                                      uint64_t route_version) {
     std::lock_guard<std::mutex> lk(mu_);
@@ -97,8 +98,8 @@ bool GatewayConnRegistry::ApplyRoute(uint64_t connection_id, const std::string &
 }
 
 bool GatewayConnRegistry::RetargetSession(uint64_t connection_id, uint64_t player_id,
-                                         const std::string &session_id, uint64_t generation,
-                                         const std::string &token) {
+                                          const std::string &session_id, uint64_t generation,
+                                          const std::string &token) {
     std::lock_guard<std::mutex> lk(mu_);
     auto it = by_conn_.find(connection_id);
     if (it == by_conn_.end() || it->second.player_id != player_id || player_id == 0)

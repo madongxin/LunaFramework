@@ -78,16 +78,15 @@ public:
      * 1 已入队，0 没入队，<0 会话还在表里但连接没了，找不到会话时也返回 <0。
      * PushBatch 在调用前已经 FindBySession，这里的 <0 表示发送时连接消失。
      */
-    int SendBySession(const std::string &session_id, const std::string &frame,
-                      bool urgent = false);
+    int SendBySession(const std::string &session_id, const std::string &frame, bool urgent = false);
     /** 仅关闭匹配 player_id+session_id+generation 的旧连接；generation=0 时忽略 generation。 */
     bool CloseIfMatch(uint64_t player_id, const std::string &session_id, uint64_t generation);
     /**
      * 先向匹配连接发送 frame（顶号通知），再经 run_after 有界延迟关闭。
      * 发送失败仍关闭。删除索引前校验仍指向旧 connection。
      */
-    bool NotifyAndCloseIfMatch(uint64_t player_id, const std::string &session_id, uint64_t generation,
-                               const std::string &frame, double grace_sec);
+    bool NotifyAndCloseIfMatch(uint64_t player_id, const std::string &session_id,
+                               uint64_t generation, const std::string &frame, double grace_sec);
 
 private:
     GatewayConnRegistry() = default;

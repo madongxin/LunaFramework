@@ -16,9 +16,9 @@
 #include <brpc/controller.h>
 
 void GlobalServiceForwardServiceImpl::Forward(::google::protobuf::RpcController *controller,
-                                      const ::fwd::ForwardReq *request,
-                                      ::fwd::ForwardRsp *response,
-                                      ::google::protobuf::Closure *done) {
+                                              const ::fwd::ForwardReq *request,
+                                              ::fwd::ForwardRsp *response,
+                                              ::google::protobuf::Closure *done) {
     (void)controller;
     brpc::ClosureGuard done_guard(done);
     response->Clear();
@@ -43,7 +43,8 @@ void GlobalServiceForwardServiceImpl::Forward(::google::protobuf::RpcController 
     done_guard.release();
     auto *rsp = response;
     auto *closure = done;
-    if (!PlayerSerialQueue::Instance().TryPost(player_id, [payload, meta, rsp, closure, player_id]() {
+    if (!PlayerSerialQueue::Instance().TryPost(player_id, [payload, meta, rsp, closure,
+                                                           player_id]() {
             brpc::ClosureGuard g(closure);
             std::string out;
             bool ok = false;
@@ -55,8 +56,8 @@ void GlobalServiceForwardServiceImpl::Forward(::google::protobuf::RpcController 
                 ok = BrpcGameDbRepository::Instance().HandleGameFrame(player_id, payload, &out,
                                                                       &err);
                 if (!ok) {
-                    LOG_ERROR << "GlobalServiceForward: GameDB mail frame failed player_id=" << player_id
-                              << " msg=" << err;
+                    LOG_ERROR << "GlobalServiceForward: GameDB mail frame failed player_id="
+                              << player_id << " msg=" << err;
                     rsp->set_ok(false);
                     rsp->set_message(err.empty() ? "gamedb_mail_failed" : err);
                     return;

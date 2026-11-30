@@ -38,12 +38,12 @@ void HttpServer::HttpDefaultCallBack(const HttpRequest &request, HttpResponse *r
 }
 
 HttpServer::HttpServer(EventLoop *loop, const char *ip, const int port, bool auto_close_conn)
-    : loop_(loop), auto_close_conn_(auto_close_conn) {
+    : loop_(loop)
+    , auto_close_conn_(auto_close_conn) {
     server_ = std::make_unique<TcpServer>(loop_, ip, port);
     server_->set_connection_callback(
         std::bind(&HttpServer::onConnection, this, std::placeholders::_1));
-    server_->set_message_callback(
-        std::bind(&HttpServer::onMessage, this, std::placeholders::_1));
+    server_->set_message_callback(std::bind(&HttpServer::onMessage, this, std::placeholders::_1));
     SetHttpCallback(std::bind(&HttpServer::HttpDefaultCallBack, this, std::placeholders::_1,
                               std::placeholders::_2));
     LOG_INFO << "HttpServer Listening on [ " << ip << ":" << port << " ]";
@@ -63,9 +63,8 @@ void HttpServer::onConnection(const TcpConnectionPtr &conn) {
              << " from " << inet_ntoa(peeraddr.sin_addr) << ":" << ntohs(peeraddr.sin_port);
 
     if (auto_close_conn_) {
-        loop_->RunAfter(AUTOCLOSETIMEOUT,
-                        std::bind(&HttpServer::ActiveCloseConn, this,
-                                  std::weak_ptr<TcpConnection>(conn)));
+        loop_->RunAfter(AUTOCLOSETIMEOUT, std::bind(&HttpServer::ActiveCloseConn, this,
+                                                    std::weak_ptr<TcpConnection>(conn)));
     }
 }
 
@@ -131,14 +130,14 @@ void HttpServer::onRequest(const TcpConnectionPtr &conn, const HttpRequest &requ
         presented = query_token;
 
     // 观察页路径可在 MONITOR_OPEN 下免令牌；GM 等仍走 EvaluateHttpAdminAccess
-    const bool monitor_open =
-        HttpMonitorOpenFromEnv() && IsHttpMonitorPublicPath(request.url());
+    const bool monitor_open = HttpMonitorOpenFromEnv() && IsHttpMonitorPublicPath(request.url());
     const HttpAdminAccessDecision access =
         monitor_open ? HttpAdminAccessDecision{true, "monitor_open"}
                      : EvaluateHttpAdminAccess(FormalModeEnabled(), peer, configured, presented);
     if (!access.allow) {
         LOG_WARN << "HttpServer refused admin request from " << peer << " reason=" << access.reason;
-        conn->Send("HTTP/1.1 403 Forbidden\r\nContent-Length: 10\r\nConnection: close\r\n\r\nforbidden\n");
+        conn->Send(
+            "HTTP/1.1 403 Forbidden\r\nContent-Length: 10\r\nConnection: close\r\n\r\nforbidden\n");
         conn->HandleClose();
         return;
     }
@@ -156,15 +155,15 @@ void HttpServer::onRequest(const TcpConnectionPtr &conn, const HttpRequest &requ
              << "[ fd#" << conn->fd() << "-id#" << conn->id() << " ]";
 
     std::string connection_state = request.GetHeader("Connection");
-    bool isclose = (connection_state == "Close" ||
-                    (request.version() == HttpRequest::Version::kHttp10 &&
-                     connection_state != "keep-alive"));
+    bool isclose =
+        (connection_state == "Close" ||
+         (request.version() == HttpRequest::Version::kHttp10 && connection_state != "keep-alive"));
 
     // multipart 上传：落盘到 files/（SafeBasename / SafeJoinUnderRoot 防穿越）
     if (request.GetHeader("Content-Type").find("multipart/form-data") != std::string::npos) {
         size_t boundary_index = request.GetHeader("Content-Type").find("boundary");
-        std::string boundary =
-            request.GetHeader("Content-Type").substr(boundary_index + std::string("boundary=").size());
+        std::string boundary = request.GetHeader("Content-Type")
+                                   .substr(boundary_index + std::string("boundary=").size());
 
         std::string filemessage = request.body();
         size_t begin_index = filemessage.find("filename");

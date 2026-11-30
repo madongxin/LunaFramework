@@ -44,8 +44,8 @@ std::string BuildPrometheusMetricsText() {
 
     std::ostringstream os;
     // Prometheus client_golang process collector 同名指标
-    EmitCounter(os, "process_cpu_seconds_total",
-                "Total user and system CPU time spent in seconds.", m.cpu_seconds_total);
+    EmitCounter(os, "process_cpu_seconds_total", "Total user and system CPU time spent in seconds.",
+                m.cpu_seconds_total);
     if (m.rss_bytes >= 0)
         EmitGauge(os, "process_resident_memory_bytes", "Resident memory size in bytes.",
                   static_cast<double>(m.rss_bytes));
@@ -65,8 +65,8 @@ std::string BuildPrometheusMetricsText() {
     if (m.start_time_seconds > 0) {
         os << "# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.\n"
               "# TYPE process_start_time_seconds gauge\n"
-           << "process_start_time_seconds " << std::fixed << std::setprecision(0) << m.start_time_seconds
-           << "\n\n";
+           << "process_start_time_seconds " << std::fixed << std::setprecision(0)
+           << m.start_time_seconds << "\n\n";
         os.unsetf(std::ios::fixed);
         os << std::setprecision(6);
     }
@@ -128,9 +128,10 @@ std::string BuildPrometheusMetricsText() {
             int at = 0;
             while (vs >> val) {
                 if (at == retrans_idx) {
-                    EmitCounter(os, "lunaserver_host_tcp_retrans_segs_total",
-                                "Host-wide TcpRetransSegs from /proc/net/snmp. Same value on every process; do not sum.",
-                                std::strtod(val.c_str(), nullptr));
+                    EmitCounter(
+                        os, "lunaserver_host_tcp_retrans_segs_total",
+                        "Host-wide TcpRetransSegs from /proc/net/snmp. Same value on every process; do not sum.",
+                        std::strtod(val.c_str(), nullptr));
                     break;
                 }
                 ++at;

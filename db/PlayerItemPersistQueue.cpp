@@ -37,9 +37,7 @@ void PlayerItemPersistQueue::StartPeriodic(EventLoop *loop, double interval_sec)
     loop->RunEvery(interval_sec, [this]() { OnFlushTick(); });
 }
 
-PlayerItemPersistQueue::~PlayerItemPersistQueue() {
-    Stop(std::chrono::milliseconds(3000));
-}
+PlayerItemPersistQueue::~PlayerItemPersistQueue() { Stop(std::chrono::milliseconds(3000)); }
 
 void PlayerItemPersistQueue::EnsureWorker() {
     std::lock_guard<std::mutex> lk(mu_);
@@ -83,8 +81,7 @@ void PlayerItemPersistQueue::Stop(std::chrono::milliseconds timeout) {
     {
         std::unique_lock<std::mutex> lk(mu_);
         if (!cv_.wait_for(lk, timeout, [this]() { return flush_finished_; })) {
-            LOG_WARN << "PlayerItemPersistQueue: shutdown flush timed out remain="
-                     << queue_.size();
+            LOG_WARN << "PlayerItemPersistQueue: shutdown flush timed out remain=" << queue_.size();
         }
     }
     if (worker_.joinable())
@@ -113,8 +110,7 @@ bool PlayerItemPersistQueue::Enqueue(const PendingPlayerItem &item) {
     if (!item.snapshot && item.count == 0)
         return false;
     std::lock_guard<std::mutex> lk(mu_);
-    if (queue_.size() >= 10000 &&
-        !(item.snapshot && [&]() {
+    if (queue_.size() >= 10000 && !(item.snapshot && [&]() {
             for (const auto &e : queue_) {
                 if (e.player_id == item.player_id && e.item_id == item.item_id)
                     return true;
@@ -198,11 +194,11 @@ void PlayerItemPersistQueue::FlushOnlinePlayers() {
     size_t fail = 0;
     for (const auto &e : to_flush) {
         uint64_t instance_id = 0;
-        const bool wrote = e.snapshot
-                               ? PlayerItemStore::Instance().SetCount(e.player_id, e.item_id, e.count)
-                               : PlayerItemStore::Instance().Insert(e.player_id, e.item_id, e.count,
-                                                                    e.expire_time_sec, e.extra_data,
-                                                                    &instance_id);
+        const bool wrote =
+            e.snapshot
+                ? PlayerItemStore::Instance().SetCount(e.player_id, e.item_id, e.count)
+                : PlayerItemStore::Instance().Insert(e.player_id, e.item_id, e.count,
+                                                     e.expire_time_sec, e.extra_data, &instance_id);
         if (wrote) {
             ++ok;
         } else {
@@ -239,11 +235,11 @@ void PlayerItemPersistQueue::FlushPlayer(uint64_t player_id) {
     size_t ok = 0;
     for (const auto &e : to_flush) {
         uint64_t instance_id = 0;
-        const bool wrote = e.snapshot
-                               ? PlayerItemStore::Instance().SetCount(e.player_id, e.item_id, e.count)
-                               : PlayerItemStore::Instance().Insert(e.player_id, e.item_id, e.count,
-                                                                    e.expire_time_sec, e.extra_data,
-                                                                    &instance_id);
+        const bool wrote =
+            e.snapshot
+                ? PlayerItemStore::Instance().SetCount(e.player_id, e.item_id, e.count)
+                : PlayerItemStore::Instance().Insert(e.player_id, e.item_id, e.count,
+                                                     e.expire_time_sec, e.extra_data, &instance_id);
         if (wrote)
             ++ok;
         else {

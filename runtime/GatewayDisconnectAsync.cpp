@@ -17,9 +17,7 @@ GatewayDisconnectAsync &GatewayDisconnectAsync::Instance() {
     return inst;
 }
 
-GatewayDisconnectAsync::~GatewayDisconnectAsync() {
-    Stop(std::chrono::milliseconds(2000));
-}
+GatewayDisconnectAsync::~GatewayDisconnectAsync() { Stop(std::chrono::milliseconds(2000)); }
 
 void GatewayDisconnectAsync::Start(size_t max_queue) {
     std::thread leftover;
@@ -136,7 +134,8 @@ void GatewayDisconnectAsync::WorkerLoop(std::shared_ptr<State> st) {
         Task t;
         {
             std::unique_lock<std::mutex> lk(st->mu);
-            st->cv.wait(lk, [&] { return st->stop.load(std::memory_order_acquire) || !st->q.empty(); });
+            st->cv.wait(lk,
+                        [&] { return st->stop.load(std::memory_order_acquire) || !st->q.empty(); });
             if (st->stop.load(std::memory_order_acquire)) {
                 while (!st->q.empty()) {
                     st->q.pop_front();

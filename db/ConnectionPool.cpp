@@ -27,7 +27,6 @@ std::atomic<bool> g_mysql_forbidden{false};
 /** 去掉行首尾空白与 \r\n，便于解析 key=value */
 std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
 
-
 }  // namespace
 
 /** Formal 数据边界：禁止本进程建 MySQL 池 */
@@ -107,9 +106,7 @@ ConnectionPool::ConnectionPool() {
     recycler_ = std::thread([this]() { recycleConnectionTask(); });
 }
 
-ConnectionPool::~ConnectionPool() {
-    Stop();
-}
+ConnectionPool::~ConnectionPool() { Stop(); }
 
 void ConnectionPool::Stop() {
     stop_.store(true, std::memory_order_release);
@@ -144,7 +141,9 @@ void ConnectionPool::produceConnectionTask() {
     // 策略：仅当「空闲队列为空」时扩容，有空闲则复用、不主动建连
     for (;;) {
         std::unique_lock<std::mutex> lock(_queueMutex);
-        cv.wait(lock, [this]() { return stop_.load(std::memory_order_acquire) || _connectionQue.empty(); });
+        cv.wait(lock, [this]() {
+            return stop_.load(std::memory_order_acquire) || _connectionQue.empty();
+        });
         if (stop_.load(std::memory_order_acquire))
             return;
         if (_connectionCnt.load() < _maxSize) {
@@ -197,10 +196,10 @@ std::shared_ptr<Connection> ConnectionPool::getConnection() {
         if (cv.wait_for(lock, std::chrono::milliseconds(_connectionTimeout)) ==
             std::cv_status::timeout) {
             if (_connectionQue.empty()) {
-                const auto ms = static_cast<uint64_t>(
-                    std::chrono::duration_cast<std::chrono::milliseconds>(
-                        std::chrono::steady_clock::now() - wait_started)
-                        .count());
+                const auto ms =
+                    static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                              std::chrono::steady_clock::now() - wait_started)
+                                              .count());
                 ServerStats::ObserveDbWaitMs(ms);
                 ServerStats::db_pool_exhausted.fetch_add(1, std::memory_order_relaxed);
                 LOG_ERROR << "getConnection: timeout";
@@ -210,17 +209,16 @@ std::shared_ptr<Connection> ConnectionPool::getConnection() {
         // 被虚假唤醒或超时瞬间有人归还：循环再检查 empty
     }
     {
-        const auto ms = static_cast<uint64_t>(
-            std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::steady_clock::now() - wait_started)
-                .count());
+        const auto ms = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                  std::chrono::steady_clock::now() - wait_started)
+                                                  .count());
         ServerStats::ObserveDbWaitMs(ms);
     }
 
     Connection *raw = _connectionQue.front();
     _connectionQue.pop();
     ServerStats::mysql_pool_idle.store(static_cast<int64_t>(_connectionQue.size()),
-                                      std::memory_order_relaxed);
+                                       std::memory_order_relaxed);
     ServerStats::mysql_pool_in_use.store(
         _connectionCnt.load() - static_cast<int>(_connectionQue.size()), std::memory_order_relaxed);
 
@@ -230,10 +228,10 @@ std::shared_ptr<Connection> ConnectionPool::getConnection() {
         conn->refreshAliveTime();
         _connectionQue.push(conn);
         ServerStats::mysql_pool_idle.store(static_cast<int64_t>(_connectionQue.size()),
-                                          std::memory_order_relaxed);
-        ServerStats::mysql_pool_in_use.store(
-            _connectionCnt.load() - static_cast<int>(_connectionQue.size()),
-            std::memory_order_relaxed);
+                                           std::memory_order_relaxed);
+        ServerStats::mysql_pool_in_use.store(_connectionCnt.load() -
+                                                 static_cast<int>(_connectionQue.size()),
+                                             std::memory_order_relaxed);
         cv.notify_all();  // 唤醒等待借连接的线程，以及生产者（若队列曾空）
     });
 

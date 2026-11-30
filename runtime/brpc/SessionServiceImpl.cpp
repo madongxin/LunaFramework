@@ -306,9 +306,9 @@ void SessionServiceImpl::Kick(::google::protobuf::RpcController *controller,
     response->set_ok(ok);
     response->set_message(ok ? "kicked" : (kr.message.empty() ? "kick failed" : kr.message));
     if (ok && !kr.old_gateway_id.empty()) {
-        GatewayPushClient::Instance().KickConnectionAsync(
-            kr.old_gateway_id, request->player_id(), kr.old_session_id, kr.old_generation,
-            request->reason());
+        GatewayPushClient::Instance().KickConnectionAsync(kr.old_gateway_id, request->player_id(),
+                                                          kr.old_session_id, kr.old_generation,
+                                                          request->reason());
         OpsMetrics::Instance().IncKickGatewayAttempt();
     }
     LOG_INFO << "Kick player_id=" << request->player_id() << " ok=" << ok
@@ -316,10 +316,10 @@ void SessionServiceImpl::Kick(::google::protobuf::RpcController *controller,
              << " reason=" << request->reason();
 }
 
-void SessionServiceImpl::RestorePreviousSession(::google::protobuf::RpcController *controller,
-                                                const ::sess::RestorePreviousSessionRequest *request,
-                                                ::sess::RestorePreviousSessionResponse *response,
-                                                ::google::protobuf::Closure *done) {
+void SessionServiceImpl::RestorePreviousSession(
+    ::google::protobuf::RpcController *controller,
+    const ::sess::RestorePreviousSessionRequest *request,
+    ::sess::RestorePreviousSessionResponse *response, ::google::protobuf::Closure *done) {
     (void)controller;
     brpc::ClosureGuard done_guard(done);
     response->Clear();
@@ -354,8 +354,7 @@ void SessionServiceImpl::NotifySessionReplaced(::google::protobuf::RpcController
         response->set_message("invalid notify");
         return;
     }
-    const std::string reason =
-        request->reason().empty() ? "SESSION_REPLACED" : request->reason();
+    const std::string reason = request->reason().empty() ? "SESSION_REPLACED" : request->reason();
     GatewayPushClient::Instance().KickConnectionAsync(
         request->previous_gateway_instance_id(), request->player_id(),
         request->previous_session_id(), request->previous_generation(), reason);
@@ -432,8 +431,7 @@ void SessionServiceImpl::QueryMapLines(::google::protobuf::RpcController *contro
     response->set_kind(kind);
     std::vector<MapLineInfo> rows;
     const uint32_t realm = request->realm_id() == 0 ? 1 : request->realm_id();
-    if (!PlacementStore::Instance().ListLines(realm, request->map_template_id(),
-                                              &rows)) {
+    if (!PlacementStore::Instance().ListLines(realm, request->map_template_id(), &rows)) {
         response->set_ok(false);
         response->set_message("list lines failed");
         response->set_error_code("UNAVAILABLE");
@@ -605,8 +603,8 @@ void SessionServiceImpl::DrainMap(::google::protobuf::RpcController *controller,
     }
     PlacementRecord rec;
     std::string err;
-    const bool ok = PlacementStore::Instance().Drain(request->map_instance_id(), request->reason(),
-                                                     &rec, &err);
+    const bool ok =
+        PlacementStore::Instance().Drain(request->map_instance_id(), request->reason(), &rec, &err);
     response->set_ok(ok);
     response->set_message(ok ? "ok" : err);
     response->set_error_code(ok ? "" : "DRAIN_FAILED");
@@ -723,8 +721,8 @@ void SessionServiceImpl::MarkRecovering(::google::protobuf::RpcController *contr
     brpc::ClosureGuard done_guard(done);
     response->Clear();
     PlacementRecord rec;
-    const bool ok =
-        PlacementStore::Instance().MarkRecovering(request->map_instance_id(), request->reason(), &rec);
+    const bool ok = PlacementStore::Instance().MarkRecovering(request->map_instance_id(),
+                                                              request->reason(), &rec);
     response->set_ok(ok);
     response->set_message(ok ? "recovering" : "failed");
     if (ok)

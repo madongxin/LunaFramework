@@ -59,9 +59,7 @@ bool FileHasher::Init(Algo algo) {
     return true;
 }
 
-FileHasher::FileHasher(Algo algo) {
-    Init(algo);
-}
+FileHasher::FileHasher(Algo algo) { Init(algo); }
 
 FileHasher::~FileHasher() {
     if (ctx_) {

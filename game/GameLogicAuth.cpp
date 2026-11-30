@@ -213,11 +213,13 @@ bool GameLogic::RequireSessionToken(const game::GameRequest &req, uint64_t playe
             const std::string why = err.empty() ? "session invalid" : err;
             rsp->set_ok(false);
             rsp->set_message(why);
-            if (why.find("ONLINE") != std::string::npos || why.find("disconnected") != std::string::npos ||
+            if (why.find("ONLINE") != std::string::npos ||
+                why.find("disconnected") != std::string::npos ||
                 why.find("session invalid") != std::string::npos ||
                 why.find("invalid session token") != std::string::npos)
                 rsp->set_error_code(gameproto::kErrFenceStale);
-            else if (why.find("expired") != std::string::npos || why.find("not logged") != std::string::npos ||
+            else if (why.find("expired") != std::string::npos ||
+                     why.find("not logged") != std::string::npos ||
                      why.find("not found") != std::string::npos)
                 rsp->set_error_code(gameproto::kErrSessionExpired);
             LOG_WARN << "session token rejected player_id=" << player_id << " msg=" << why;
@@ -233,11 +235,13 @@ bool GameLogic::RequireSessionToken(const game::GameRequest &req, uint64_t playe
         const std::string why = err.empty() ? "session invalid" : err;
         rsp->set_ok(false);
         rsp->set_message(why);
-        if (why.find("ONLINE") != std::string::npos || why.find("disconnected") != std::string::npos ||
+        if (why.find("ONLINE") != std::string::npos ||
+            why.find("disconnected") != std::string::npos ||
             why.find("session invalid") != std::string::npos ||
             why.find("invalid session token") != std::string::npos)
             rsp->set_error_code(gameproto::kErrFenceStale);
-        else if (why.find("expired") != std::string::npos || why.find("not logged") != std::string::npos ||
+        else if (why.find("expired") != std::string::npos ||
+                 why.find("not logged") != std::string::npos ||
                  why.find("not found") != std::string::npos)
             rsp->set_error_code(gameproto::kErrSessionExpired);
         LOG_WARN << "session token rejected player_id=" << player_id << " msg=" << why;
@@ -253,7 +257,8 @@ bool GameLogic::HandleLogin(const game::LoginReq &req, game::GameResponse *rsp) 
     (void)req;
     auto *body = rsp->mutable_login();
     body->set_ok(false);
-    body->set_message("login must be orchestrated by Gateway via Auth+Session; GameLogic rejects credentials");
+    body->set_message(
+        "login must be orchestrated by Gateway via Auth+Session; GameLogic rejects credentials");
     rsp->set_ok(false);
     rsp->set_message(body->message());
     LOG_WARN << "HandleLogin rejected: GameLogic no longer performs Auth/Session Login RPC";
@@ -320,7 +325,8 @@ bool GameLogic::LoadProfileUnlocked(uint64_t player_id, game::PlayerAttributes *
         }
         return true;
     }
-    if (PlayerProfileStore::Instance().Available() || PlayerProfileStore::Instance().EnsureTable()) {
+    if (PlayerProfileStore::Instance().Available() ||
+        PlayerProfileStore::Instance().EnsureTable()) {
         PlayerProfileRow row;
         std::string load_err;
         if (!PlayerProfileStore::Instance().Load(player_id, &row, &load_err)) {
@@ -436,7 +442,8 @@ bool GameLogic::HandleReconnect(const game::ReconnectReq &req, game::GameRespons
     return body->ok();
 }
 
-bool GameLogic::HandleValidateSession(const game::ValidateSessionReq &req, game::GameResponse *rsp) {
+bool GameLogic::HandleValidateSession(const game::ValidateSessionReq &req,
+                                      game::GameResponse *rsp) {
     auto *body = rsp->mutable_validate_session();
     SessionStore::Instance().Validate(req, body);
     rsp->set_ok(body->ok());
@@ -484,7 +491,8 @@ bool GameLogic::HandleRegister(const game::RegisterReq &req, game::GameResponse 
     (void)req;
     auto *body = rsp->mutable_register_();
     body->set_ok(false);
-    body->set_message("register must be orchestrated by Gateway via Auth→GameDB; GameLogic rejects");
+    body->set_message(
+        "register must be orchestrated by Gateway via Auth→GameDB; GameLogic rejects");
     rsp->set_ok(false);
     rsp->set_message(body->message());
     LOG_WARN << "HandleRegister rejected: use Gateway→Auth→GameDB";
@@ -515,4 +523,3 @@ bool GameLogic::HandleGetSelfProfile(const game::GetSelfProfileReq &req, game::G
     rsp->set_message("ok");
     return true;
 }
-

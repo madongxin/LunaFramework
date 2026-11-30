@@ -10,8 +10,7 @@
 #include "common.h"
 #include <thread>
 #include <condition_variable>
-class Latch
-{
+class Latch {
 private:
     std::mutex mux_;
     std::condition_variable cv_;
@@ -20,20 +19,21 @@ private:
 public:
     DISALLOW_COPY_AND_MOVE(Latch);
 
-    explicit Latch(int count) : count_(count){}
+    explicit Latch(int count)
+        : count_(count) {}
     /** 阻塞直到 count_==0 */
-    void wait(){
+    void wait() {
         std::unique_lock<std::mutex> lock(mux_);
-        while(count_ > 0){
+        while (count_ > 0) {
             cv_.wait(lock);
         }
     }
 
     /** count_--；到 0 时 notify_all */
-    void notify(){
+    void notify() {
         std::unique_lock<std::mutex> lock(mux_);
         --count_;
-        if(count_ == 0){
+        if (count_ == 0) {
             cv_.notify_all();
         }
     }

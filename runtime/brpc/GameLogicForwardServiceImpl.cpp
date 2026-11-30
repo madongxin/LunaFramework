@@ -62,8 +62,7 @@ void GameLogicForwardServiceImpl::Forward(::google::protobuf::RpcController *con
         // 非进图请求：若带 map meta，必须通过本地 epoch 栅栏
         if (map_id != 0 && !IsEnterMapPayload(payload)) {
             if (!MapInstanceRegistry::Instance().AcceptWrite(map_id, epoch)) {
-                LOG_WARN << "GameLogicForward: stale epoch map=" << map_id
-                         << " req_epoch=" << epoch
+                LOG_WARN << "GameLogicForward: stale epoch map=" << map_id << " req_epoch=" << epoch
                          << " local=" << MapInstanceRegistry::Instance().Epoch(map_id)
                          << " player_id=" << player_id;
                 response->set_ok(true);

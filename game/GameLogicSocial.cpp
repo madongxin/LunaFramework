@@ -100,7 +100,8 @@ bool GameLogic::HandleChatSend(const game::ChatSendReq &req, game::GameResponse 
         const FriendWhisperGate gate = FriendService::Instance().GateWhisper(
             req.player_id(), req.target_player_id(), &gate_err);
         if (gate == FriendWhisperGate::Reject) {
-            const std::string code = gate_err.empty() ? std::string("ERR_ALREADY_BLOCKED") : gate_err;
+            const std::string code =
+                gate_err.empty() ? std::string("ERR_ALREADY_BLOCKED") : gate_err;
             const bool unavailable = code == "ERR_DEPENDENCY_UNAVAILABLE";
             fail(code.c_str(), unavailable ? "whisper check unavailable" : "blocked");
             if (unavailable)
@@ -110,8 +111,7 @@ bool GameLogic::HandleChatSend(const game::ChatSendReq &req, game::GameResponse 
         hide_whisper = gate == FriendWhisperGate::Hide;
     }
     const size_t max_cp = static_cast<size_t>(ChatMaxCodepoints());
-    const size_t max_bytes =
-        static_cast<size_t>(ChatMaxBytes());
+    const size_t max_bytes = static_cast<size_t>(ChatMaxBytes());
     std::string tec;
     if (!social::ValidWorldChatText(req.text(), max_cp, max_bytes, &tec))
         return fail(tec.empty() ? "ERR_TEXT_LENGTH" : tec.c_str(), "invalid chat text");
@@ -208,13 +208,13 @@ bool GameLogic::HandleFriendList(const game::FriendListReq &req, game::GameRespo
     return FriendService::Instance().HandleList(req, rsp);
 }
 
-static bool FillPublicBrief(uint64_t player_id, const std::string &exact_name, game::PlayerBrief *out,
-                     std::string *err_code, std::string *err) {
+static bool FillPublicBrief(uint64_t player_id, const std::string &exact_name,
+                            game::PlayerBrief *out, std::string *err_code, std::string *err) {
     if (!out)
         return false;
     if (BrpcGameDbRepository::Instance().started()) {
-        return BrpcGameDbRepository::Instance().LoadPlayerBrief(player_id, exact_name, out, err_code,
-                                                                err);
+        return BrpcGameDbRepository::Instance().LoadPlayerBrief(player_id, exact_name, out,
+                                                                err_code, err);
     }
     PlayerProfileRow row;
     std::string code, msg;
@@ -339,4 +339,3 @@ bool GameLogic::HandleQueryOnlineState(const game::QueryOnlineStateReq &req,
     rsp->set_message("ok");
     return true;
 }
-

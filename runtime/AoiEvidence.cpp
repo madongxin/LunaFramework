@@ -53,7 +53,7 @@ struct PairHash {
 };
 
 std::atomic<uint64_t> g_fail[static_cast<int>(AoiWriteFrame::Count)]
-                           [static_cast<int>(AoiWriteFailReason::Count)];
+                            [static_cast<int>(AoiWriteFailReason::Count)];
 std::atomic<uint64_t> g_tx[static_cast<int>(AoiWriteFrame::Count)];
 std::atomic<uint64_t> g_leave_fail{0};
 std::atomic<uint64_t> g_leave_recovered{0};
@@ -189,8 +189,8 @@ int TraceOn() {
 }
 
 int StageBucket(int64_t us) {
-    static const int64_t kEdge[] = {50, 100, 200, 500, 1000, 2000, 5000, 10000,
-                                    20000, 50000, 100000, 200000, 500000, 1000000};
+    static const int64_t kEdge[] = {50,    100,   200,   500,    1000,   2000,   5000,
+                                    10000, 20000, 50000, 100000, 200000, 500000, 1000000};
     for (int i = 0; i < 14; ++i) {
         if (us <= kEdge[i])
             return i;
@@ -228,15 +228,15 @@ void EmitQuantiles(std::ostream &os, const char *name, const char *help, std::ve
         return;
     std::sort(s.begin(), s.end());
     os << "# HELP " << name << " " << help << "\n# TYPE " << name << " gauge\n";
-        os << name << "{quantile=\"0.5\"} " << At(s, 0.50) << "\n";
-        os << name << "{quantile=\"0.9\"} " << At(s, 0.90) << "\n";
-        os << name << "{quantile=\"0.95\"} " << At(s, 0.95) << "\n";
-        os << name << "{quantile=\"0.99\"} " << At(s, 0.99) << "\n";
-        os << name << "{quantile=\"1\"} " << s.back() << "\n";
-        os << "# HELP " << name << "_count Samples behind the quantiles. Unit: samples.\n";
-        os << "# TYPE " << name << "_count gauge\n";
-        os << name << "_count " << s.size() << "\n";
-    }
+    os << name << "{quantile=\"0.5\"} " << At(s, 0.50) << "\n";
+    os << name << "{quantile=\"0.9\"} " << At(s, 0.90) << "\n";
+    os << name << "{quantile=\"0.95\"} " << At(s, 0.95) << "\n";
+    os << name << "{quantile=\"0.99\"} " << At(s, 0.99) << "\n";
+    os << name << "{quantile=\"1\"} " << s.back() << "\n";
+    os << "# HELP " << name << "_count Samples behind the quantiles. Unit: samples.\n";
+    os << "# TYPE " << name << "_count gauge\n";
+    os << name << "_count " << s.size() << "\n";
+}
 
 }  // namespace
 
@@ -426,13 +426,9 @@ void AoiNoteMoveRequest(const char *result, uint64_t conn_or_player_key) {
     g_move_req_window[conn_or_player_key] += 1;
 }
 
-void AoiNoteHeartbeatRequest() {
-    g_heartbeat_req.fetch_add(1, std::memory_order_relaxed);
-}
+void AoiNoteHeartbeatRequest() { g_heartbeat_req.fetch_add(1, std::memory_order_relaxed); }
 
-void AoiNoteDuplicateMoveTarget() {
-    g_move_req_dup_target.fetch_add(1, std::memory_order_relaxed);
-}
+void AoiNoteDuplicateMoveTarget() { g_move_req_dup_target.fetch_add(1, std::memory_order_relaxed); }
 
 void AoiNoteTxBytes(AoiWriteFrame frame, uint64_t bytes, uint64_t conn_id) {
     const int f = static_cast<int>(frame);
@@ -478,7 +474,8 @@ void AoiNoteLeaveWriteFail(uint64_t viewer_id, uint64_t subject_id, int64_t now_
         at = now_ms > 0 ? now_ms : 1;
 }
 
-bool AoiTakeLeaveFail(uint64_t viewer_id, uint64_t subject_id, int64_t now_ms, bool record_recovery) {
+bool AoiTakeLeaveFail(uint64_t viewer_id, uint64_t subject_id, int64_t now_ms,
+                      bool record_recovery) {
     if (viewer_id == 0 || subject_id == 0)
         return false;
     std::lock_guard<std::mutex> lk(g_mu);
@@ -513,7 +510,8 @@ uint64_t AoiLeaveDropCount(AoiLeaveDropReason reason) {
     return g_leave_drop[idx].load(std::memory_order_relaxed);
 }
 
-void AoiMeasureLeaveInconsistent(const std::vector<std::pair<uint64_t, uint64_t>> &queued_viewer_subject) {
+void AoiMeasureLeaveInconsistent(
+    const std::vector<std::pair<uint64_t, uint64_t>> &queued_viewer_subject) {
     std::unordered_set<PairKey, PairHash> queued;
     queued.reserve(queued_viewer_subject.size());
     for (const auto &row : queued_viewer_subject)
@@ -529,7 +527,9 @@ void AoiMeasureLeaveInconsistent(const std::vector<std::pair<uint64_t, uint64_t>
     g_leave_inconsistent.store(missing, std::memory_order_relaxed);
 }
 
-uint64_t AoiLeavePendingInconsistent() { return g_leave_inconsistent.load(std::memory_order_relaxed); }
+uint64_t AoiLeavePendingInconsistent() {
+    return g_leave_inconsistent.load(std::memory_order_relaxed);
+}
 
 void AoiNoteLeaveWriteOk(uint64_t viewer_id, uint64_t subject_id, int64_t now_ms) {
     if (!AoiTakeLeaveFail(viewer_id, subject_id, now_ms, true))
@@ -632,11 +632,12 @@ void AoiNotePresentSlice(int64_t us, int entities) {
     AoiNoteMoveStage(AoiMoveStage::PresentSlice, us, false, true);
     g_present_n.fetch_add(1, std::memory_order_relaxed);
     int64_t prev = g_present_us_max.load(std::memory_order_relaxed);
-    while (us > prev && !g_present_us_max.compare_exchange_weak(prev, us, std::memory_order_relaxed)) {
+    while (us > prev &&
+           !g_present_us_max.compare_exchange_weak(prev, us, std::memory_order_relaxed)) {
     }
     int ent_prev = g_present_entities_max.load(std::memory_order_relaxed);
-    while (entities > ent_prev &&
-           !g_present_entities_max.compare_exchange_weak(ent_prev, entities, std::memory_order_relaxed)) {
+    while (entities > ent_prev && !g_present_entities_max.compare_exchange_weak(
+                                      ent_prev, entities, std::memory_order_relaxed)) {
     }
 }
 
@@ -669,26 +670,21 @@ void AoiTrace(const AoiTraceFields &ev) {
         ++g_trace_n;
 }
 
-template <typename T>
-struct HasTcpNotSent {
+template <typename T> struct HasTcpNotSent {
     template <typename U>
     static auto probe(int) -> decltype(std::declval<U>().tcpi_notsent_bytes, std::true_type{});
-    template <typename>
-    static std::false_type probe(...);
+    template <typename> static std::false_type probe(...);
     static constexpr bool value = decltype(probe<T>(0))::value;
 };
 
-template <typename T>
-struct HasTcpBytesRetrans {
+template <typename T> struct HasTcpBytesRetrans {
     template <typename U>
     static auto probe(int) -> decltype(std::declval<U>().tcpi_bytes_retrans, std::true_type{});
-    template <typename>
-    static std::false_type probe(...);
+    template <typename> static std::false_type probe(...);
     static constexpr bool value = decltype(probe<T>(0))::value;
 };
 
-template <typename Info>
-void ReadOptionalTcp(const Info &info, socklen_t len, AoiTcpSample *out) {
+template <typename Info> void ReadOptionalTcp(const Info &info, socklen_t len, AoiTcpSample *out) {
     if constexpr (HasTcpNotSent<Info>::value) {
         const size_t need = offsetof(Info, tcpi_notsent_bytes) + sizeof(info.tcpi_notsent_bytes);
         if (static_cast<size_t>(len) >= need) {
@@ -884,7 +880,8 @@ void AoiObserveBusySocket(uint64_t conn_id, int fd, int app_bytes, int unsent_by
     }
     st.app = app_bytes > 0 ? app_bytes : 0;
     st.unsent = unsent_bytes > 0 ? unsent_bytes : 0;
-    if (st.last_tcp_ms != 0 && now_ms >= st.last_tcp_ms && now_ms - st.last_tcp_ms < kBusyMinIntervalMs)
+    if (st.last_tcp_ms != 0 && now_ms >= st.last_tcp_ms &&
+        now_ms - st.last_tcp_ms < kBusyMinIntervalMs)
         return;
     st.last_tcp_ms = now_ms;
     const int64_t wall_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -927,9 +924,9 @@ void WritePrometheusAcceptCounters(std::ostream &os) {
     for (int f = 0; f < static_cast<int>(AoiWriteFrame::Count); ++f) {
         for (int r = 0; r < static_cast<int>(AoiWriteFailReason::Count); ++r) {
             const uint64_t n = g_fail[f][r].load(std::memory_order_relaxed);
-            os << "lunaserver_write_fail_total{frame=\"" << AoiWriteFrameName(static_cast<AoiWriteFrame>(f))
-               << "\",reason=\"" << AoiWriteFailReasonName(static_cast<AoiWriteFailReason>(r)) << "\"} " << n
-               << "\n";
+            os << "lunaserver_write_fail_total{frame=\""
+               << AoiWriteFrameName(static_cast<AoiWriteFrame>(f)) << "\",reason=\""
+               << AoiWriteFailReasonName(static_cast<AoiWriteFailReason>(r)) << "\"} " << n << "\n";
         }
     }
     os << "# HELP lunaserver_tx_bytes_by_frame Bytes accepted into the connection, by frame kind. Unit: bytes.\n"
@@ -938,8 +935,8 @@ void WritePrometheusAcceptCounters(std::ostream &os) {
         const uint64_t n = g_tx[f].load(std::memory_order_relaxed);
         if (n == 0)
             continue;
-        os << "lunaserver_tx_bytes_by_frame{frame=\"" << AoiWriteFrameName(static_cast<AoiWriteFrame>(f))
-           << "\"} " << n << "\n";
+        os << "lunaserver_tx_bytes_by_frame{frame=\""
+           << AoiWriteFrameName(static_cast<AoiWriteFrame>(f)) << "\"} " << n << "\n";
     }
     os << "# HELP lunaserver_tx_frames_by_frame Frames accepted into the connection, by frame kind. Unit: frames.\n"
           "# TYPE lunaserver_tx_frames_by_frame counter\n";
@@ -959,20 +956,22 @@ void WritePrometheusAcceptCounters(std::ostream &os) {
         move_events = g_move_frame_events;
         move_payload = g_move_frame_payload;
     }
-    EmitQuantiles(os, "lunaserver_move_frame_events",
-                  "Events in one MOVE frame accepted by the connection. One sample is one frame. Capped at 4096. Unit: events.",
-                  move_events);
-    EmitQuantiles(os, "lunaserver_move_frame_payload_bytes",
-                  "Payload bytes of one MOVE frame accepted by the connection, including the 4 byte length prefix. One sample is one frame. Capped at 4096. Unit: bytes.",
-                  move_payload);
+    EmitQuantiles(
+        os, "lunaserver_move_frame_events",
+        "Events in one MOVE frame accepted by the connection. One sample is one frame. Capped at 4096. Unit: events.",
+        move_events);
+    EmitQuantiles(
+        os, "lunaserver_move_frame_payload_bytes",
+        "Payload bytes of one MOVE frame accepted by the connection, including the 4 byte length prefix. One sample is one frame. Capped at 4096. Unit: bytes.",
+        move_payload);
     os << "# HELP lunaserver_egress_control_bytes_total Control-frame on-wire bytes charged against the per-connection egress window (payload plus 66). Unit: bytes.\n"
           "# TYPE lunaserver_egress_control_bytes_total counter\n";
     for (int f = 0; f < static_cast<int>(AoiWriteFrame::Count); ++f) {
         if (static_cast<AoiWriteFrame>(f) == AoiWriteFrame::Move)
             continue;
         const uint64_t n = g_egress_control[f].load(std::memory_order_relaxed);
-        os << "lunaserver_egress_control_bytes_total{frame=\"" << AoiWriteFrameName(static_cast<AoiWriteFrame>(f))
-           << "\"} " << n << "\n";
+        os << "lunaserver_egress_control_bytes_total{frame=\""
+           << AoiWriteFrameName(static_cast<AoiWriteFrame>(f)) << "\"} " << n << "\n";
     }
 }
 
@@ -992,17 +991,20 @@ void WritePrometheusMoveAndLeave(std::ostream &os) {
         silence = g_move_silence_ms;
         visible = g_visible_per_viewer;
     }
-    EmitQuantiles(os, "lunaserver_egress_move_silence_ms",
-                  "Silence between two kernel-confirmed position writes for the same entity on one connection. Unit: milliseconds.",
-                  silence);
+    EmitQuantiles(
+        os, "lunaserver_egress_move_silence_ms",
+        "Silence between two kernel-confirmed position writes for the same entity on one connection. Unit: milliseconds.",
+        silence);
     EmitQuantiles(os, "lunaserver_aoi_visible_per_viewer",
                   "Visible entity count per viewer sample. Unit: entities.", visible);
     os << "# HELP lunaserver_move_requests_total MOVE requests by result. Unit: requests.\n"
           "# TYPE lunaserver_move_requests_total counter\n"
        << "lunaserver_move_requests_total{result=\"ok\"} " << g_move_req_ok.load() << "\n"
        << "lunaserver_move_requests_total{result=\"stale_seq\"} " << g_move_req_stale.load() << "\n"
-       << "lunaserver_move_requests_total{result=\"too_fast\"} " << g_move_req_too_fast.load() << "\n"
-       << "lunaserver_move_requests_total{result=\"out_of_bounds\"} " << g_move_req_oob.load() << "\n"
+       << "lunaserver_move_requests_total{result=\"too_fast\"} " << g_move_req_too_fast.load()
+       << "\n"
+       << "lunaserver_move_requests_total{result=\"out_of_bounds\"} " << g_move_req_oob.load()
+       << "\n"
        << "lunaserver_move_requests_total{result=\"not_on_map\"} " << g_move_req_not_on_map.load()
        << "\n"
        << "lunaserver_move_requests_total{result=\"duplicate_target\"} "
@@ -1018,60 +1020,67 @@ void WritePrometheusMoveAndLeave(std::ostream &os) {
         std::lock_guard<std::mutex> lk(g_move_req_mu);
         req_per = g_move_req_per_conn;
     }
-    EmitQuantiles(os, "lunaserver_move_requests_per_conn",
-                  "MOVE requests per connection (or player key) in one-second windows. Unit: requests per second.",
-                  req_per);
+    EmitQuantiles(
+        os, "lunaserver_move_requests_per_conn",
+        "MOVE requests per connection (or player key) in one-second windows. Unit: requests per second.",
+        req_per);
     os << "# HELP lunaserver_aoi_leave_write_fail_total LEAVE pushes the gateway did not accept. Unit: events.\n"
           "# TYPE lunaserver_aoi_leave_write_fail_total counter\n"
-       << "lunaserver_aoi_leave_write_fail_total " << g_leave_fail.load(std::memory_order_relaxed) << "\n";
+       << "lunaserver_aoi_leave_write_fail_total " << g_leave_fail.load(std::memory_order_relaxed)
+       << "\n";
     os << "# HELP lunaserver_aoi_leave_write_recovered_total Failed LEAVE that a later send accepted. Unit: events.\n"
           "# TYPE lunaserver_aoi_leave_write_recovered_total counter\n"
-       << "lunaserver_aoi_leave_write_recovered_total " << g_leave_recovered.load(std::memory_order_relaxed)
-       << "\n";
+       << "lunaserver_aoi_leave_write_recovered_total "
+       << g_leave_recovered.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_aoi_leave_write_given_up_total Failed LEAVE abandoned before a later send was accepted. Unit: events.\n"
           "# TYPE lunaserver_aoi_leave_write_given_up_total counter\n"
-       << "lunaserver_aoi_leave_write_given_up_total " << g_leave_give_up.load(std::memory_order_relaxed) << "\n";
+       << "lunaserver_aoi_leave_write_given_up_total "
+       << g_leave_give_up.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_aoi_leave_write_dropped_total Failed LEAVE dropped because the viewer was offline. Unit: events.\n"
           "# TYPE lunaserver_aoi_leave_write_dropped_total counter\n"
        << "lunaserver_aoi_leave_write_dropped_total{reason=\"viewer_offline\"} "
        << g_leave_dropped_offline.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_aoi_leave_pending_drop_total LEAVE pending pairs removed from the retry queue and the evidence table. Unit: pairs.\n"
           "# TYPE lunaserver_aoi_leave_pending_drop_total counter\n";
-    const char *drop_names[] = {"viewer_offline", "back_in_window", "version_superseded", "acked", "given_up"};
+    const char *drop_names[] = {"viewer_offline", "back_in_window", "version_superseded", "acked",
+                                "given_up"};
     for (int i = 0; i < static_cast<int>(AoiLeaveDropReason::Count); ++i) {
         os << "lunaserver_aoi_leave_pending_drop_total{reason=\"" << drop_names[i] << "\"} "
            << g_leave_drop[i].load(std::memory_order_relaxed) << "\n";
     }
     os << "# HELP lunaserver_aoi_leave_pending_inconsistent Evidence rows whose pair is absent from the leave retry queue. Unit: pairs.\n"
           "# TYPE lunaserver_aoi_leave_pending_inconsistent gauge\n"
-       << "lunaserver_aoi_leave_pending_inconsistent " << g_leave_inconsistent.load(std::memory_order_relaxed)
-       << "\n";
+       << "lunaserver_aoi_leave_pending_inconsistent "
+       << g_leave_inconsistent.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_aoi_tombstone_move_reject_total MOVE dropped by the post-LEAVE tombstone. Unit: events.\n"
           "# TYPE lunaserver_aoi_tombstone_move_reject_total counter\n"
-       << "lunaserver_aoi_tombstone_move_reject_total " << g_tomb_reject.load(std::memory_order_relaxed) << "\n";
+       << "lunaserver_aoi_tombstone_move_reject_total "
+       << g_tomb_reject.load(std::memory_order_relaxed) << "\n";
     os << "# HELP lunaserver_aoi_tombstone_reject_then_enter_total Tombstone-rejected entities that later got ENTER. Unit: entities.\n"
           "# TYPE lunaserver_aoi_tombstone_reject_then_enter_total counter\n"
-       << "lunaserver_aoi_tombstone_reject_then_enter_total " << g_tomb_then_enter.load(std::memory_order_relaxed)
-       << "\n";
+       << "lunaserver_aoi_tombstone_reject_then_enter_total "
+       << g_tomb_then_enter.load(std::memory_order_relaxed) << "\n";
 
     os << "# HELP lunaserver_aoi_leave_cells LEAVE events by reason and chebyshev cell distance. cells=8 means 8 or more. Unit: events.\n"
           "# TYPE lunaserver_aoi_leave_cells counter\n";
-    static const char *kReason[] = {"out_of_window", "cap_evict", "disconnect", "remove_interest",
-                                    "retry_resend", "reconnect_resync", "other", "other"};
+    static const char *kReason[] = {"out_of_window",   "cap_evict",    "disconnect",
+                                    "remove_interest", "retry_resend", "reconnect_resync",
+                                    "other",           "other"};
     for (int r = 0; r < 8; ++r) {
         for (int c = 0; c < kCellCap; ++c) {
             const uint64_t n = g_leave_cells[r][c].load(std::memory_order_relaxed);
             if (n == 0)
                 continue;
-            os << "lunaserver_aoi_leave_cells{reason=\"" << kReason[r] << "\",cells=\"" << c << "\"} " << n
-               << "\n";
+            os << "lunaserver_aoi_leave_cells{reason=\"" << kReason[r] << "\",cells=\"" << c
+               << "\"} " << n << "\n";
         }
     }
 
     os << "# HELP lunaserver_move_stage_us Move path stage samples. parked=1 means that connection's unsent queue was above 16KB. parked is omitted when the socket is not in this process. Unit: microseconds.\n"
           "# TYPE lunaserver_move_stage_us histogram\n";
-    static const char *kUs[] = {"50", "100", "200", "500", "1000", "2000", "5000", "10000",
-                                "20000", "50000", "100000", "200000", "500000", "1000000", "+Inf"};
+    static const char *kUs[] = {"50",     "100",    "200",    "500",     "1000",
+                                "2000",   "5000",   "10000",  "20000",   "50000",
+                                "100000", "200000", "500000", "1000000", "+Inf"};
     for (int s = 0; s < static_cast<int>(AoiMoveStage::Count); ++s) {
         const bool socket_known = s == static_cast<int>(AoiMoveStage::ReplyQueue) ||
                                   s == static_cast<int>(AoiMoveStage::ReplySend);
@@ -1082,19 +1091,20 @@ void WritePrometheusMoveAndLeave(std::ostream &os) {
             uint64_t acc = 0;
             for (int b = 0; b < 15; ++b) {
                 acc += g_stage[s][parked][b].load(std::memory_order_relaxed);
-                os << "lunaserver_move_stage_us_bucket{stage=\"" << AoiMoveStageName(static_cast<AoiMoveStage>(s))
-                   << "\",parked=\"" << parked_label << "\",le=\"" << kUs[b] << "\"} " << acc << "\n";
+                os << "lunaserver_move_stage_us_bucket{stage=\""
+                   << AoiMoveStageName(static_cast<AoiMoveStage>(s)) << "\",parked=\""
+                   << parked_label << "\",le=\"" << kUs[b] << "\"} " << acc << "\n";
             }
-            os << "lunaserver_move_stage_us_count{stage=\"" << AoiMoveStageName(static_cast<AoiMoveStage>(s))
-               << "\",parked=\"" << parked_label << "\"} "
-               << g_stage_n[s][parked].load(std::memory_order_relaxed) << "\n";
+            os << "lunaserver_move_stage_us_count{stage=\""
+               << AoiMoveStageName(static_cast<AoiMoveStage>(s)) << "\",parked=\"" << parked_label
+               << "\"} " << g_stage_n[s][parked].load(std::memory_order_relaxed) << "\n";
         }
     }
     if (g_present_n.load(std::memory_order_relaxed) > 0) {
         os << "# HELP lunaserver_aoi_present_slice_entities_max Largest entity count in one AdvancePresented slice. Unit: entities.\n"
               "# TYPE lunaserver_aoi_present_slice_entities_max gauge\n"
-           << "lunaserver_aoi_present_slice_entities_max " << g_present_entities_max.load(std::memory_order_relaxed)
-           << "\n";
+           << "lunaserver_aoi_present_slice_entities_max "
+           << g_present_entities_max.load(std::memory_order_relaxed) << "\n";
     }
 }
 
@@ -1104,7 +1114,8 @@ void WritePrometheusConnSamples(std::ostream &os) {
     std::vector<int64_t> tx;
     std::vector<int64_t> recover;
     std::vector<int64_t> unacked, retrans, rto, cwnd, rtt, notsent;
-    std::vector<int64_t> backoff, last_ack, last_sent, acked_delta, retrans_delta, total_retrans_delta;
+    std::vector<int64_t> backoff, last_ack, last_sent, acked_delta, retrans_delta,
+        total_retrans_delta;
     std::vector<std::pair<uint64_t, int64_t>> pending_pairs;
     std::vector<int64_t> stall_age;
     int64_t now_ms = 0;
@@ -1175,8 +1186,10 @@ void WritePrometheusConnSamples(std::ostream &os) {
     if (know_online) {
         os << "# HELP lunaserver_aoi_leave_write_pending_viewer Failed LEAVE split by whether the viewer is still connected. Unit: pairs.\n"
               "# TYPE lunaserver_aoi_leave_write_pending_viewer gauge\n";
-        os << "lunaserver_aoi_leave_write_pending_viewer{viewer=\"online\"} " << pending_online << "\n";
-        os << "lunaserver_aoi_leave_write_pending_viewer{viewer=\"offline\"} " << pending_offline << "\n";
+        os << "lunaserver_aoi_leave_write_pending_viewer{viewer=\"online\"} " << pending_online
+           << "\n";
+        os << "lunaserver_aoi_leave_write_pending_viewer{viewer=\"offline\"} " << pending_offline
+           << "\n";
     }
     if (oldest >= 0 && now_ms >= oldest) {
         os << "# HELP lunaserver_aoi_leave_write_pending_oldest_ms Age of the oldest failed LEAVE still pending. Unit: milliseconds.\n"
@@ -1200,28 +1213,30 @@ void WritePrometheusConnSamples(std::ostream &os) {
        << "lunaserver_stalled_conns " << stall_age.size() << "\n";
     os << "# HELP lunaserver_stalled_conn_total Distinct connections that have entered the stalled state. Capped at 8192. Unit: connections.\n"
           "# TYPE lunaserver_stalled_conn_total counter\n"
-       << "lunaserver_stalled_conn_total " << g_stalled_total.load(std::memory_order_relaxed) << "\n";
-    EmitQuantiles(os, "lunaserver_stalled_conn_age_ms",
-                  "Age of each connection currently above 16KB unsent. One sample is one connection at scrape time. Unit: milliseconds.",
-                  stall_age);
+       << "lunaserver_stalled_conn_total " << g_stalled_total.load(std::memory_order_relaxed)
+       << "\n";
+    EmitQuantiles(
+        os, "lunaserver_stalled_conn_age_ms",
+        "Age of each connection currently above 16KB unsent. One sample is one connection at scrape time. Unit: milliseconds.",
+        stall_age);
     if (fails.empty()) {
         os << "# HELP lunaserver_write_fail_per_conn_count Connections in the write_fail_per_conn quantiles. A connection is included after its first write failure. Unit: connections.\n"
               "# TYPE lunaserver_write_fail_per_conn_count gauge\n"
            << "lunaserver_write_fail_per_conn_count 0\n";
     } else {
-        EmitQuantiles(os, "lunaserver_write_fail_per_conn",
-                      "Write failures accumulated on one connection. One sample is one connection that has failed at least once. Connections with zero failures are omitted. Unit: events.",
-                      fails);
+        EmitQuantiles(
+            os, "lunaserver_write_fail_per_conn",
+            "Write failures accumulated on one connection. One sample is one connection that has failed at least once. Connections with zero failures are omitted. Unit: events.",
+            fails);
         std::sort(top.begin(), top.end(),
-                  [](const std::pair<uint64_t, uint64_t> &a, const std::pair<uint64_t, uint64_t> &b) {
-                      return a.second > b.second;
-                  });
+                  [](const std::pair<uint64_t, uint64_t> &a,
+                     const std::pair<uint64_t, uint64_t> &b) { return a.second > b.second; });
         os << "# HELP lunaserver_write_fail_conn_top Connections with the most write failures. Unit: events.\n"
               "# TYPE lunaserver_write_fail_conn_top gauge\n";
         const size_t n = std::min<size_t>(10, top.size());
         for (size_t i = 0; i < n; ++i) {
-            os << "lunaserver_write_fail_conn_top{rank=\"" << (i + 1) << "\",conn=\"" << top[i].first << "\"} "
-               << top[i].second << "\n";
+            os << "lunaserver_write_fail_conn_top{rank=\"" << (i + 1) << "\",conn=\""
+               << top[i].first << "\"} " << top[i].second << "\n";
         }
     }
     if (tx.empty()) {
@@ -1229,69 +1244,86 @@ void WritePrometheusConnSamples(std::ostream &os) {
               "# TYPE lunaserver_conn_tx_bytes_count gauge\n"
            << "lunaserver_conn_tx_bytes_count 0\n";
     } else {
-        EmitQuantiles(os, "lunaserver_conn_tx_bytes",
-                      "Bytes accepted on one connection during this process. One sample is one connection. Unit: bytes.",
-                      tx);
+        EmitQuantiles(
+            os, "lunaserver_conn_tx_bytes",
+            "Bytes accepted on one connection during this process. One sample is one connection. Unit: bytes.",
+            tx);
     }
-    EmitQuantiles(os, "lunaserver_aoi_leave_recover_ms",
-                  "Milliseconds from the first failed LEAVE write to a later accepted write. Unit: milliseconds.",
-                  recover);
+    EmitQuantiles(
+        os, "lunaserver_aoi_leave_recover_ms",
+        "Milliseconds from the first failed LEAVE write to a later accepted write. Unit: milliseconds.",
+        recover);
     if (g_busy_samples.load(std::memory_order_relaxed) > 0) {
         os << "# HELP lunaserver_unsent16_samples_total Samples of a connection whose app buffer plus kernel unsent exceeded 16KB. At most one TCP_INFO read per second per connection. Unit: samples.\n"
               "# TYPE lunaserver_unsent16_samples_total counter\n"
-           << "lunaserver_unsent16_samples_total " << g_busy_samples.load(std::memory_order_relaxed) << "\n";
+           << "lunaserver_unsent16_samples_total " << g_busy_samples.load(std::memory_order_relaxed)
+           << "\n";
         os << "# HELP lunaserver_unsent16_class_total How those samples looked. retrans is TCP retransmission. cwnd_low is snd_cwnd at most 2. quiet_tcp has neither. Unit: samples.\n"
               "# TYPE lunaserver_unsent16_class_total counter\n";
-        os << "lunaserver_unsent16_class_total{class=\"retrans\"} " << g_busy_retrans.load(std::memory_order_relaxed)
-           << "\n";
-        os << "lunaserver_unsent16_class_total{class=\"cwnd_low\"} " << g_busy_cwnd_low.load(std::memory_order_relaxed)
-           << "\n";
-        os << "lunaserver_unsent16_class_total{class=\"quiet_tcp\"} " << g_busy_quiet.load(std::memory_order_relaxed)
-           << "\n";
+        os << "lunaserver_unsent16_class_total{class=\"retrans\"} "
+           << g_busy_retrans.load(std::memory_order_relaxed) << "\n";
+        os << "lunaserver_unsent16_class_total{class=\"cwnd_low\"} "
+           << g_busy_cwnd_low.load(std::memory_order_relaxed) << "\n";
+        os << "lunaserver_unsent16_class_total{class=\"quiet_tcp\"} "
+           << g_busy_quiet.load(std::memory_order_relaxed) << "\n";
         os << "# HELP lunaserver_unsent16_with_enter_total Samples taken in a second that also accepted an ENTER frame. Unit: samples.\n"
               "# TYPE lunaserver_unsent16_with_enter_total counter\n"
-           << "lunaserver_unsent16_with_enter_total " << g_busy_with_enter.load(std::memory_order_relaxed) << "\n";
+           << "lunaserver_unsent16_with_enter_total "
+           << g_busy_with_enter.load(std::memory_order_relaxed) << "\n";
         os << "# HELP lunaserver_unsent16_with_snapshot_total Samples taken in a second that also accepted a full snapshot. Unit: samples.\n"
               "# TYPE lunaserver_unsent16_with_snapshot_total counter\n"
-           << "lunaserver_unsent16_with_snapshot_total " << g_busy_with_snapshot.load(std::memory_order_relaxed)
-           << "\n";
+           << "lunaserver_unsent16_with_snapshot_total "
+           << g_busy_with_snapshot.load(std::memory_order_relaxed) << "\n";
         os << "# HELP lunaserver_unsent16_tcp_ok_total Samples that read TCP_INFO. Unit: samples.\n"
               "# TYPE lunaserver_unsent16_tcp_ok_total counter\n"
-           << "lunaserver_unsent16_tcp_ok_total " << g_busy_tcp_ok.load(std::memory_order_relaxed) << "\n";
-        EmitQuantiles(os, "lunaserver_unsent16_tcpi_unacked",
-                      "tcpi_unacked while unsent exceeded 16KB. One sample is one TCP_INFO read. Unit: segments.",
-                      unacked);
-        EmitQuantiles(os, "lunaserver_unsent16_tcpi_retrans",
-                      "tcpi_retrans while unsent exceeded 16KB. One sample is one TCP_INFO read. Unit: segments.",
-                      retrans);
-        EmitQuantiles(os, "lunaserver_unsent16_tcpi_rto_us",
-                      "tcpi_rto while unsent exceeded 16KB. One sample is one TCP_INFO read. Unit: microseconds.",
-                      rto);
-        EmitQuantiles(os, "lunaserver_unsent16_tcpi_snd_cwnd",
-                      "tcpi_snd_cwnd while unsent exceeded 16KB. One sample is one TCP_INFO read. Unit: segments.",
-                      cwnd);
-        EmitQuantiles(os, "lunaserver_unsent16_tcpi_rtt_us",
-                      "tcpi_rtt while unsent exceeded 16KB. One sample is one TCP_INFO read. Unit: microseconds.",
-                      rtt);
-        EmitQuantiles(os, "lunaserver_unsent16_notsent_bytes",
-                      "Bytes not yet handed to the NIC, from SIOCOUTQNSD. This header has no tcpi_notsent_bytes. One sample is one read. Unit: bytes.",
-                      notsent);
-        EmitQuantiles(os, "lunaserver_unsent16_tcpi_backoff",
-                      "tcpi_backoff while unsent exceeded 16KB. Omitted when the kernel did not return the field. Unit: steps.",
-                      backoff);
+           << "lunaserver_unsent16_tcp_ok_total " << g_busy_tcp_ok.load(std::memory_order_relaxed)
+           << "\n";
+        EmitQuantiles(
+            os, "lunaserver_unsent16_tcpi_unacked",
+            "tcpi_unacked while unsent exceeded 16KB. One sample is one TCP_INFO read. Unit: segments.",
+            unacked);
+        EmitQuantiles(
+            os, "lunaserver_unsent16_tcpi_retrans",
+            "tcpi_retrans while unsent exceeded 16KB. One sample is one TCP_INFO read. Unit: segments.",
+            retrans);
+        EmitQuantiles(
+            os, "lunaserver_unsent16_tcpi_rto_us",
+            "tcpi_rto while unsent exceeded 16KB. One sample is one TCP_INFO read. Unit: microseconds.",
+            rto);
+        EmitQuantiles(
+            os, "lunaserver_unsent16_tcpi_snd_cwnd",
+            "tcpi_snd_cwnd while unsent exceeded 16KB. One sample is one TCP_INFO read. Unit: segments.",
+            cwnd);
+        EmitQuantiles(
+            os, "lunaserver_unsent16_tcpi_rtt_us",
+            "tcpi_rtt while unsent exceeded 16KB. One sample is one TCP_INFO read. Unit: microseconds.",
+            rtt);
+        EmitQuantiles(
+            os, "lunaserver_unsent16_notsent_bytes",
+            "Bytes not yet handed to the NIC, from SIOCOUTQNSD. This header has no tcpi_notsent_bytes. One sample is one read. Unit: bytes.",
+            notsent);
+        EmitQuantiles(
+            os, "lunaserver_unsent16_tcpi_backoff",
+            "tcpi_backoff while unsent exceeded 16KB. Omitted when the kernel did not return the field. Unit: steps.",
+            backoff);
         EmitQuantiles(os, "lunaserver_unsent16_tcpi_last_ack_recv_ms",
-                      "tcpi_last_ack_recv while unsent exceeded 16KB. Unit: milliseconds.", last_ack);
+                      "tcpi_last_ack_recv while unsent exceeded 16KB. Unit: milliseconds.",
+                      last_ack);
         EmitQuantiles(os, "lunaserver_unsent16_tcpi_last_data_sent_ms",
-                      "tcpi_last_data_sent while unsent exceeded 16KB. Unit: milliseconds.", last_sent);
-        EmitQuantiles(os, "lunaserver_unsent16_tcpi_bytes_acked_delta",
-                      "Increase of tcpi_bytes_acked between samples. Omitted when the kernel struct did not include the field. Unit: bytes.",
-                      acked_delta);
-        EmitQuantiles(os, "lunaserver_unsent16_tcpi_bytes_retrans_delta",
-                      "Increase of tcpi_bytes_retrans between samples. Omitted when the header has no such field. Unit: bytes.",
-                      retrans_delta);
-        EmitQuantiles(os, "lunaserver_unsent16_tcpi_total_retrans_delta",
-                      "Increase of tcpi_total_retrans between samples. This is the substitute for tcpi_bytes_retrans on headers that lack that field. Unit: segments.",
-                      total_retrans_delta);
+                      "tcpi_last_data_sent while unsent exceeded 16KB. Unit: milliseconds.",
+                      last_sent);
+        EmitQuantiles(
+            os, "lunaserver_unsent16_tcpi_bytes_acked_delta",
+            "Increase of tcpi_bytes_acked between samples. Omitted when the kernel struct did not include the field. Unit: bytes.",
+            acked_delta);
+        EmitQuantiles(
+            os, "lunaserver_unsent16_tcpi_bytes_retrans_delta",
+            "Increase of tcpi_bytes_retrans between samples. Omitted when the header has no such field. Unit: bytes.",
+            retrans_delta);
+        EmitQuantiles(
+            os, "lunaserver_unsent16_tcpi_total_retrans_delta",
+            "Increase of tcpi_total_retrans between samples. This is the substitute for tcpi_bytes_retrans on headers that lack that field. Unit: segments.",
+            total_retrans_delta);
     }
 }
 
@@ -1420,7 +1452,8 @@ std::string AoiStalledJson(int n) {
         const Row &row = rows[i];
         uint64_t player = 0;
         const bool have_player = g_player_fn != nullptr && g_player_fn(row.conn, &player);
-        const int64_t age = row.st.since_ms > 0 && now_ms >= row.st.since_ms ? now_ms - row.st.since_ms : 0;
+        const int64_t age =
+            row.st.since_ms > 0 && now_ms >= row.st.since_ms ? now_ms - row.st.since_ms : 0;
         uint64_t sum = 0;
         for (uint64_t b : row.bytes)
             sum += b;
@@ -1467,9 +1500,11 @@ std::string AoiStalledJson(int n) {
         out.push_back(',');
         add_i("tcpi_bytes_acked_delta", row.st.has_acked ? row.st.acked_delta : -1);
         out.push_back(',');
-        add_i("tcpi_bytes_retrans_delta", row.st.has_retrans_bytes ? row.st.retrans_bytes_delta : -1);
+        add_i("tcpi_bytes_retrans_delta",
+              row.st.has_retrans_bytes ? row.st.retrans_bytes_delta : -1);
         out.push_back(',');
-        add_i("tcpi_total_retrans_delta", row.st.has_total_retrans ? row.st.total_retrans_delta : -1);
+        add_i("tcpi_total_retrans_delta",
+              row.st.has_total_retrans ? row.st.total_retrans_delta : -1);
         out.push_back(',');
         add_i("notsent_bytes", row.st.notsent);
         out += ",\"notsent_source\":\"SIOCOUTQNSD\",\"age_ms\":" + std::to_string(age);
@@ -1483,7 +1518,8 @@ std::string AoiStalledJson(int n) {
             if (sum == 0)
                 std::snprintf(share, sizeof(share), "null");
             else
-                std::snprintf(share, sizeof(share), "%.4f", static_cast<double>(row.bytes[b]) / static_cast<double>(sum));
+                std::snprintf(share, sizeof(share), "%.4f",
+                              static_cast<double>(row.bytes[b]) / static_cast<double>(sum));
             char piece[96];
             std::snprintf(piece, sizeof(piece), "\"%s\":%llu,\"%s_share\":%s", names[b],
                           static_cast<unsigned long long>(row.bytes[b]), names[b], share);

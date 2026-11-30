@@ -62,6 +62,10 @@ inline int ChatPerPlayer() { return EnvBoundedInt("LUNASERVER_CHAT_PER_PLAYER", 
 /** 名字: LUNASERVER_CHAT_WINDOW_SEC；默认: 2；实验性: 否 */
 inline int ChatWindowSec() { return EnvBoundedInt("LUNASERVER_CHAT_WINDOW_SEC", 2, 1, 60); }
 /** 名字: LUNASERVER_NAME_QUERY_PER_PLAYER；默认: 8；实验性: 否 */
-inline int NameQueryPerPlayer() { return EnvBoundedInt("LUNASERVER_NAME_QUERY_PER_PLAYER", 8, 1, 60); }
+inline int NameQueryPerPlayer() {
+    return EnvBoundedInt("LUNASERVER_NAME_QUERY_PER_PLAYER", 8, 1, 60);
+}
 /** 名字: LUNASERVER_NAME_QUERY_WINDOW_SEC；默认: 10；实验性: 否 */
-inline int NameQueryWindowSec() { return EnvBoundedInt("LUNASERVER_NAME_QUERY_WINDOW_SEC", 10, 1, 120); }
+inline int NameQueryWindowSec() {
+    return EnvBoundedInt("LUNASERVER_NAME_QUERY_WINDOW_SEC", 10, 1, 120);
+}

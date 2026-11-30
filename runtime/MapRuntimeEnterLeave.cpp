@@ -48,7 +48,6 @@ void MapRuntime::ResetClientSeq(uint64_t player_id) {
         eit->second.last_client_seq = 0;
 }
 
-
 bool MapRuntime::Enter(uint64_t map_instance_id, std::shared_ptr<const MapStaticData> data,
                        MapEntity entity, MapEntity *self_out, std::vector<MapEntity> *aoi_snapshot,
                        AoiPushBatch *pushes, std::string *err, int view_radius_cells,
@@ -191,7 +190,6 @@ bool MapRuntime::Enter(uint64_t map_instance_id, std::shared_ptr<const MapStatic
     return true;
 }
 
-
 bool MapRuntime::Leave(uint64_t map_instance_id, uint64_t player_id, AoiPushBatch *pushes) {
     std::shared_ptr<InstanceState> st;
     {
@@ -327,8 +325,8 @@ size_t MapRuntime::ExpireDisconnected(int64_t grace_ms, AoiPushBatch *pushes) {
             if (st->unloaded)
                 continue;
             auto eit = st->entities.find(pid);
-            if (eit == st->entities.end() || eit->second.connected || eit->second.disconnected_ms <= 0 ||
-                now - eit->second.disconnected_ms < grace_ms)
+            if (eit == st->entities.end() || eit->second.connected ||
+                eit->second.disconnected_ms <= 0 || now - eit->second.disconnected_ms < grace_ms)
                 continue;
             const MapEntity gone = eit->second;
             const std::vector<uint64_t> viewers = NeighborhoodIds(*st, gone.x, gone.z);
@@ -432,7 +430,6 @@ bool MapRuntime::Reconnect(uint64_t player_id, const std::string &gateway_instan
     return true;
 }
 
-
 bool MapRuntime::Unload(uint64_t map_instance_id) {
     if (map_instance_id == 0)
         return false;
@@ -462,7 +459,8 @@ bool MapRuntime::Unload(uint64_t map_instance_id) {
                 for (const auto &vk : sk.second)
                     queued.emplace_back(vk.first, sk.first);
             for (const auto &row : queued)
-                DropPendingLeave(st.get(), row.first, row.second, AoiLeaveDropReason::ViewerOffline);
+                DropPendingLeave(st.get(), row.first, row.second,
+                                 AoiLeaveDropReason::ViewerOffline);
         }
         st->leave_again.clear();
         st->leave_backoff.clear();
@@ -479,5 +477,3 @@ bool MapRuntime::Unload(uint64_t map_instance_id) {
     }
     return true;
 }
-
-

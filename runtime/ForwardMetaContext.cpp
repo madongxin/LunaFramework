@@ -20,6 +20,4 @@ void ForwardMetaContext::Clear() {
     g_meta = ForwardRouteMeta{};
 }
 
-const ForwardRouteMeta *ForwardMetaContext::Get() {
-    return g_has ? &g_meta : nullptr;
-}
+const ForwardRouteMeta *ForwardMetaContext::Get() { return g_has ? &g_meta : nullptr; }

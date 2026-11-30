@@ -38,9 +38,7 @@ inline const char *SceneKindToString(SceneKind k) {
     }
 }
 
-inline bool IsLineKind(const std::string &s) {
-    return SceneKindFromString(s) == SceneKind::Line;
-}
+inline bool IsLineKind(const std::string &s) { return SceneKindFromString(s) == SceneKind::Line; }
 
 inline bool IsDungeonKind(const std::string &s) {
     return SceneKindFromString(s) == SceneKind::Dungeon;

@@ -9,7 +9,9 @@
 #include <memory>
 
 EventLoopThreadPool::EventLoopThreadPool(EventLoop *loop)
-    : main_reactor_(loop), thread_nums_(0), next_(0) {}
+    : main_reactor_(loop)
+    , thread_nums_(0)
+    , next_(0) {}
 
 EventLoopThreadPool::~EventLoopThreadPool() {}
 

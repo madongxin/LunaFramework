@@ -149,9 +149,11 @@ void OpsMetrics::AppendPrometheusSessionNet(std::ostringstream &os) const {
         push_ack_ahead_rejected_.load(std::memory_order_relaxed));
     ctr("lunaserver_push_ack_stale_rejected_total", "Reliable push ACK behind last_ack.",
         push_ack_stale_rejected_.load(std::memory_order_relaxed));
-    ctr("lunaserver_push_ack_gap_total", "Reliable push ACK rejected because a seq is missing inside the replay window.",
+    ctr("lunaserver_push_ack_gap_total",
+        "Reliable push ACK rejected because a seq is missing inside the replay window.",
         push_ack_gap_.load(std::memory_order_relaxed));
-    ctr("lunaserver_push_send_deferred_total", "Reliable push accepted onto the connection loop after the enqueue wait.",
+    ctr("lunaserver_push_send_deferred_total",
+        "Reliable push accepted onto the connection loop after the enqueue wait.",
         push_send_deferred_.load(std::memory_order_relaxed));
     os << "# HELP lunaserver_reliable_replay_pending_total Reliable frames held for an in-order resend.\n"
           "# TYPE lunaserver_reliable_replay_pending_total counter\n";
@@ -161,7 +163,8 @@ void OpsMetrics::AppendPrometheusSessionNet(std::ostringstream &os) const {
        << reliable_replay_pending_[1].load(std::memory_order_relaxed) << "\n";
     os << "lunaserver_reliable_replay_pending_total{reason=\"overflow\"} "
        << reliable_replay_pending_[2].load(std::memory_order_relaxed) << "\n\n";
-    ctr("lunaserver_reliable_resend_total", "Reliable frames written after an earlier send failure.",
+    ctr("lunaserver_reliable_resend_total",
+        "Reliable frames written after an earlier send failure.",
         reliable_resend_.load(std::memory_order_relaxed));
     ctr("lunaserver_reliable_outbox_overflow_total",
         "Connections closed because the reliable outbox exceeded its cap.",
@@ -172,8 +175,7 @@ void OpsMetrics::AppendPrometheusSessionNet(std::ostringstream &os) const {
     ctr("lunaserver_reliable_send_fail_buf_count",
         "Reliable send failures that recorded an output-buffer size.",
         reliable_send_fail_count_.load(std::memory_order_relaxed));
-    gauge("lunaserver_reliable_outbox_peak",
-          "Peak reliable frames waiting on one connection.",
+    gauge("lunaserver_reliable_outbox_peak", "Peak reliable frames waiting on one connection.",
           reliable_outbox_peak_.load(std::memory_order_relaxed));
     gauge("lunaserver_reliable_outbox_current",
           "Reliable frames waiting on the connection last updated.",
@@ -264,25 +266,35 @@ void OpsMetrics::AppendPrometheusSessionNet(std::ostringstream &os) const {
     ctr("lunaserver_move_overloaded_total",
         "Move dispatches rejected with ERR_OVERLOADED before HandleMove. Cumulative.",
         move_overloaded_.load(std::memory_order_relaxed));
-    ctr("lunaserver_pushbatch_total", "Synchronous Gateway PushBatch calls from GameLogic. Cumulative.",
+    ctr("lunaserver_pushbatch_total",
+        "Synchronous Gateway PushBatch calls from GameLogic. Cumulative.",
         pushbatch_total_.load(std::memory_order_relaxed));
     ctr("lunaserver_pushbatch_ms_sum", "Sum of PushBatch call durations. Cumulative milliseconds.",
         pushbatch_ms_sum_.load(std::memory_order_relaxed));
     ctr("lunaserver_pushbatch_slow_total", "PushBatch calls that took at least 200ms. Cumulative.",
         pushbatch_slow_.load(std::memory_order_relaxed));
-    gauge("lunaserver_pushbatch_last_ms",
-          "Duration of the most recent PushBatch call. Milliseconds. Kept for one version; use lunaserver_pushbatch_duration_ms histogram.",
-          pushbatch_last_ms_.load(std::memory_order_relaxed));
+    gauge(
+        "lunaserver_pushbatch_last_ms",
+        "Duration of the most recent PushBatch call. Milliseconds. Kept for one version; use lunaserver_pushbatch_duration_ms histogram.",
+        pushbatch_last_ms_.load(std::memory_order_relaxed));
     os << "# HELP lunaserver_pushbatch_duration_ms PushBatch call latency. Milliseconds. Cumulative since process start.\n"
           "# TYPE lunaserver_pushbatch_duration_ms histogram\n";
-    os << "lunaserver_pushbatch_duration_ms_bucket{le=\"5\"} " << pushbatch_le_5_.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_pushbatch_duration_ms_bucket{le=\"10\"} " << pushbatch_le_10_.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_pushbatch_duration_ms_bucket{le=\"50\"} " << pushbatch_le_50_.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_pushbatch_duration_ms_bucket{le=\"200\"} " << pushbatch_le_200_.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_pushbatch_duration_ms_bucket{le=\"1000\"} " << pushbatch_le_1000_.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_pushbatch_duration_ms_bucket{le=\"+Inf\"} " << pushbatch_le_inf_.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_pushbatch_duration_ms_sum " << pushbatch_ms_sum_.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_pushbatch_duration_ms_count " << pushbatch_total_.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_pushbatch_duration_ms_bucket{le=\"5\"} "
+       << pushbatch_le_5_.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_pushbatch_duration_ms_bucket{le=\"10\"} "
+       << pushbatch_le_10_.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_pushbatch_duration_ms_bucket{le=\"50\"} "
+       << pushbatch_le_50_.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_pushbatch_duration_ms_bucket{le=\"200\"} "
+       << pushbatch_le_200_.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_pushbatch_duration_ms_bucket{le=\"1000\"} "
+       << pushbatch_le_1000_.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_pushbatch_duration_ms_bucket{le=\"+Inf\"} "
+       << pushbatch_le_inf_.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_pushbatch_duration_ms_sum "
+       << pushbatch_ms_sum_.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_pushbatch_duration_ms_count "
+       << pushbatch_total_.load(std::memory_order_relaxed) << "\n";
     gauge("lunaserver_gateway_tcp_connections", "Current game TCP sockets (including pre-auth).",
           gateway_tcp_connections_.load(std::memory_order_relaxed));
     ctr("lunaserver_gateway_rx_bytes_total", "Game TCP bytes received (client → Gateway).",
@@ -307,11 +319,13 @@ void OpsMetrics::AppendPrometheusSessionNet(std::ostringstream &os) const {
         placement_recover_fail_.load(std::memory_order_relaxed));
     ctr("lunaserver_gamedb_unknown_result_total", "GameDB write unknown-result outcomes.",
         gamedb_unknown_result_.load(std::memory_order_relaxed));
-    ctr("lunaserver_logic_discover_not_ready_total", "GameLogic discover skipped (registry not ready).",
+    ctr("lunaserver_logic_discover_not_ready_total",
+        "GameLogic discover skipped (registry not ready).",
         logic_discover_not_ready_.load(std::memory_order_relaxed));
     ctr("lunaserver_logic_discover_fail_total", "GameLogic discover RPC/IO failed (snapshot kept).",
         logic_discover_fail_.load(std::memory_order_relaxed));
-    ctr("lunaserver_logic_discover_empty_total", "GameLogic discover succeeded with zero instances.",
+    ctr("lunaserver_logic_discover_empty_total",
+        "GameLogic discover succeeded with zero instances.",
         logic_discover_empty_.load(std::memory_order_relaxed));
     ctr("lunaserver_logic_discover_ok_total", "GameLogic discover succeeded nonempty.",
         logic_discover_ok_.load(std::memory_order_relaxed));
@@ -468,8 +482,8 @@ void OpsMetrics::AppendPrometheusAoiPush(std::ostringstream &os) const {
             "MOVE broadcast because silence reached the hard cap before the layer interval.",
             ServerStats::aoi_keyframe.load(std::memory_order_relaxed));
     {
-        static const char *kReasons[] = {"first",     "vel_changed", "drifted",
-                                         "keyframe",  "arrival_stop", "interval"};
+        static const char *kReasons[] = {"first",    "vel_changed",  "drifted",
+                                         "keyframe", "arrival_stop", "interval"};
         os << "# HELP lunaserver_aoi_move_emit_reason_total Why AllowMoveAoi allowed a position emit. Unit: events.\n"
               "# TYPE lunaserver_aoi_move_emit_reason_total counter\n";
         for (int i = 0; i < 6; ++i) {
@@ -493,8 +507,7 @@ void OpsMetrics::AppendPrometheusAoiPush(std::ostringstream &os) const {
         ctr("lunaserver_aoi_move_force_picks_total",
             "Picks that included an entity past its silence cap. Unit: picks.",
             ServerStats::aoi_move_force_picks.load(std::memory_order_relaxed));
-        ctr("lunaserver_aoi_move_force_bytes_total",
-            "Payload bytes in those picks. Unit: bytes.",
+        ctr("lunaserver_aoi_move_force_bytes_total", "Payload bytes in those picks. Unit: bytes.",
             ServerStats::aoi_move_force_bytes.load(std::memory_order_relaxed));
     }
     if (ServerStats::aoi_move_frames.load(std::memory_order_relaxed) > 0) {
@@ -505,7 +518,8 @@ void OpsMetrics::AppendPrometheusAoiPush(std::ostringstream &os) const {
             ServerStats::aoi_move_frame_events.load(std::memory_order_relaxed));
     }
     if (ServerStats::gateway_read_pause.load(std::memory_order_relaxed) > 0) {
-        ctr("lunaserver_gateway_read_pause_total", "Times a connection paused reads because its reply queue was high.",
+        ctr("lunaserver_gateway_read_pause_total",
+            "Times a connection paused reads because its reply queue was high.",
             ServerStats::gateway_read_pause.load(std::memory_order_relaxed));
         ctr("lunaserver_gateway_read_pause_ms_total",
             "Milliseconds those pauses lasted. Unit: milliseconds.",
@@ -538,23 +552,28 @@ void OpsMetrics::AppendPrometheusAoiPush(std::ostringstream &os) const {
         ctr("lunaserver_aoi_slow_clear_total", "Slow client coalesce slots cleared.",
             ServerStats::aoi_move_slow_clear.load(std::memory_order_relaxed));
     if (ServerStats::aoi_move_slow_close.load(std::memory_order_relaxed) > 0)
-        ctr("lunaserver_aoi_slow_close_total", "Connections closed because nothing could be written.",
+        ctr("lunaserver_aoi_slow_close_total",
+            "Connections closed because nothing could be written.",
             ServerStats::aoi_move_slow_close.load(std::memory_order_relaxed));
     if (ServerStats::aoi_move_snapshot_resync.load(std::memory_order_relaxed) > 0)
-        ctr("lunaserver_aoi_snapshot_resync_total", "Full position snapshots sent after a slot clear.",
+        ctr("lunaserver_aoi_snapshot_resync_total",
+            "Full position snapshots sent after a slot clear.",
             ServerStats::aoi_move_snapshot_resync.load(std::memory_order_relaxed));
     if (ServerStats::gateway_rate_drop_frames.load(std::memory_order_relaxed) > 0)
-        ctr("lunaserver_gateway_rate_drop_frames_total", "Inbound frames dropped by the per-connection rate limit.",
+        ctr("lunaserver_gateway_rate_drop_frames_total",
+            "Inbound frames dropped by the per-connection rate limit.",
             ServerStats::gateway_rate_drop_frames.load(std::memory_order_relaxed));
     if (ServerStats::gateway_rate_close.load(std::memory_order_relaxed) > 0)
-        ctr("lunaserver_gateway_rate_close_total", "Connections closed after sustained rate limiting.",
+        ctr("lunaserver_gateway_rate_close_total",
+            "Connections closed after sustained rate limiting.",
             ServerStats::gateway_rate_close.load(std::memory_order_relaxed));
     if (ServerStats::tcp_read_wakeups.load(std::memory_order_relaxed) > 0) {
         ctr("lunaserver_tcp_read_syscalls_total", "read system calls on game connections.",
             ServerStats::tcp_read_syscalls.load(std::memory_order_relaxed));
         ctr("lunaserver_tcp_read_wakeups_total", "Read wakeups on game connections.",
             ServerStats::tcp_read_wakeups.load(std::memory_order_relaxed));
-        ctr("lunaserver_tcp_read_wake_bytes_total", "Bytes read from game connections. Unit: bytes.",
+        ctr("lunaserver_tcp_read_wake_bytes_total",
+            "Bytes read from game connections. Unit: bytes.",
             ServerStats::tcp_read_wake_bytes.load(std::memory_order_relaxed));
     }
     os << "# HELP lunaserver_aoi_move_pending_oldest_ms Milliseconds the oldest entity position has been waiting in the coalesce slot. Zero when nothing is waiting.\n"
@@ -595,7 +614,8 @@ void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
     if (budget > 0) {
         os << "# HELP lunaserver_egress_budget_bytes_per_sec Configured game egress budget. Unit: bytes per second.\n"
               "# TYPE lunaserver_egress_budget_bytes_per_sec gauge\n"
-              "lunaserver_egress_budget_bytes_per_sec " << budget << "\n";
+              "lunaserver_egress_budget_bytes_per_sec "
+           << budget << "\n";
         os << "# HELP lunaserver_egress_admitted_bytes_total Bytes confirmed written into the kernel for AOI MOVE. Unit: bytes.\n"
               "# TYPE lunaserver_egress_admitted_bytes_total counter\n"
               "lunaserver_egress_admitted_bytes_total "
@@ -616,17 +636,25 @@ void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
                     idx = sorted.size() - 1;
                 return sorted[idx];
             };
-            os << "# HELP " << name << "_p50_ms Entity position silence, 50th percentile. Unit: milliseconds.\n"
-                  "# TYPE " << name << "_p50_ms gauge\n"
+            os << "# HELP " << name
+               << "_p50_ms Entity position silence, 50th percentile. Unit: milliseconds.\n"
+                  "# TYPE "
+               << name << "_p50_ms gauge\n"
                << name << "_p50_ms " << at(0.50) << "\n";
-            os << "# HELP " << name << "_p95_ms Entity position silence, 95th percentile. Unit: milliseconds.\n"
-                  "# TYPE " << name << "_p95_ms gauge\n"
+            os << "# HELP " << name
+               << "_p95_ms Entity position silence, 95th percentile. Unit: milliseconds.\n"
+                  "# TYPE "
+               << name << "_p95_ms gauge\n"
                << name << "_p95_ms " << at(0.95) << "\n";
-            os << "# HELP " << name << "_p99_ms Entity position silence, 99th percentile. Unit: milliseconds.\n"
-                  "# TYPE " << name << "_p99_ms gauge\n"
+            os << "# HELP " << name
+               << "_p99_ms Entity position silence, 99th percentile. Unit: milliseconds.\n"
+                  "# TYPE "
+               << name << "_p99_ms gauge\n"
                << name << "_p99_ms " << at(0.99) << "\n";
-            os << "# HELP " << name << "_max_ms Entity position silence, maximum. Unit: milliseconds.\n"
-                  "# TYPE " << name << "_max_ms gauge\n"
+            os << "# HELP " << name
+               << "_max_ms Entity position silence, maximum. Unit: milliseconds.\n"
+                  "# TYPE "
+               << name << "_max_ms gauge\n"
                << name << "_max_ms " << sorted.back() << "\n";
         };
         emit_q("lunaserver_aoi_move_silence_near", near);
@@ -704,8 +732,8 @@ void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
         os << "# HELP " << name << "_p99 " << unit << "\n# TYPE " << name << "_p99 gauge\n"
            << name << "_p99 " << p99 << "\n";
     };
-    emit_recent("lunaserver_tcp_read_wake_bytes", "Bytes returned by one read on a game connection.",
-                ReadWakeBytesSamples());
+    emit_recent("lunaserver_tcp_read_wake_bytes",
+                "Bytes returned by one read on a game connection.", ReadWakeBytesSamples());
     emit_recent("lunaserver_gateway_onmessage_us", "Microseconds spent in one OnMessage call.",
                 OnMessageUsSamples());
     emit_recent("lunaserver_gateway_batch_frames", "Frames observed in one OnMessage call.",
@@ -747,7 +775,8 @@ void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
         ServerStats::friend_block_total.load(std::memory_order_relaxed));
     ctr("lunaserver_friend_gamedb_error_total", "Friend GameDB calls that failed.",
         ServerStats::friend_gamedb_error.load(std::memory_order_relaxed));
-    ctr("lunaserver_friend_transaction_conflict_total", "Friend ops that hit ERR_RELATION_CONFLICT.",
+    ctr("lunaserver_friend_transaction_conflict_total",
+        "Friend ops that hit ERR_RELATION_CONFLICT.",
         ServerStats::friend_transaction_conflict.load(std::memory_order_relaxed));
     ctr("lunaserver_friend_replay_append_fail_total", "Reliable friend push could not be stored.",
         ServerStats::friend_replay_append_fail.load(std::memory_order_relaxed));
@@ -759,9 +788,11 @@ void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
         ServerStats::friend_block_gate_cache_hit.load(std::memory_order_relaxed));
     ctr("lunaserver_friend_block_gate_cache_miss_total", "Whisper block cache misses.",
         ServerStats::friend_block_gate_cache_miss.load(std::memory_order_relaxed));
-    ctr("lunaserver_friend_block_gate_degraded_total", "Whisper allowed because the block cache was down.",
+    ctr("lunaserver_friend_block_gate_degraded_total",
+        "Whisper allowed because the block cache was down.",
         ServerStats::friend_block_gate_degraded.load(std::memory_order_relaxed));
-    ctr("lunaserver_friend_presence_queue_drop_total", "Presence updates dropped because the queue was full.",
+    ctr("lunaserver_friend_presence_queue_drop_total",
+        "Presence updates dropped because the queue was full.",
         ServerStats::friend_presence_queue_drop.load(std::memory_order_relaxed));
     ctr("lunaserver_friend_presence_coalesced_total", "Presence updates merged inside the window.",
         ServerStats::friend_presence_coalesced.load(std::memory_order_relaxed));
@@ -832,26 +863,43 @@ void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
         ServerStats::redis_acquire_timeout.load(std::memory_order_relaxed));
     os << "# HELP lunaserver_redis_acquire_wait_ms Time spent waiting for a free Redis connection. Milliseconds.\n"
           "# TYPE lunaserver_redis_acquire_wait_ms histogram\n";
-    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"1\"} " << ServerStats::redis_wait_le_1.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"5\"} " << ServerStats::redis_wait_le_5.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"20\"} " << ServerStats::redis_wait_le_20.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"100\"} " << ServerStats::redis_wait_le_100.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"500\"} " << ServerStats::redis_wait_le_500.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"+Inf\"} " << ServerStats::redis_wait_le_inf.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_sum " << ServerStats::redis_wait_sum_ms.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_count " << ServerStats::redis_wait_count.load(std::memory_order_relaxed) << "\n";
-    ctr("lunaserver_session_fence_reject_total", "Acquire/validate calls rejected because the session token did not match.",
+    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"1\"} "
+       << ServerStats::redis_wait_le_1.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"5\"} "
+       << ServerStats::redis_wait_le_5.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"20\"} "
+       << ServerStats::redis_wait_le_20.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"100\"} "
+       << ServerStats::redis_wait_le_100.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"500\"} "
+       << ServerStats::redis_wait_le_500.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"+Inf\"} "
+       << ServerStats::redis_wait_le_inf.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_sum "
+       << ServerStats::redis_wait_sum_ms.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_count "
+       << ServerStats::redis_wait_count.load(std::memory_order_relaxed) << "\n";
+    ctr("lunaserver_session_fence_reject_total",
+        "Acquire/validate calls rejected because the session token did not match.",
         ServerStats::session_fence_reject.load(std::memory_order_relaxed));
     os << "# HELP lunaserver_session_acquire_ms AcquireSession latency. Milliseconds. Cumulative since process start.\n"
           "# TYPE lunaserver_session_acquire_ms histogram\n";
-    os << "lunaserver_session_acquire_ms_bucket{le=\"5\"} " << ServerStats::session_acquire_le_5.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_session_acquire_ms_bucket{le=\"20\"} " << ServerStats::session_acquire_le_20.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_session_acquire_ms_bucket{le=\"100\"} " << ServerStats::session_acquire_le_100.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_session_acquire_ms_bucket{le=\"500\"} " << ServerStats::session_acquire_le_500.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_session_acquire_ms_bucket{le=\"+Inf\"} " << ServerStats::session_acquire_le_inf.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_session_acquire_ms_sum " << ServerStats::session_acquire_sum_ms.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_session_acquire_ms_count " << ServerStats::session_acquire_count.load(std::memory_order_relaxed) << "\n";
-    ctr("lunaserver_gamedb_idempotent_hit_total", "Asset mutations that reused an existing idempotency row.",
+    os << "lunaserver_session_acquire_ms_bucket{le=\"5\"} "
+       << ServerStats::session_acquire_le_5.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_session_acquire_ms_bucket{le=\"20\"} "
+       << ServerStats::session_acquire_le_20.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_session_acquire_ms_bucket{le=\"100\"} "
+       << ServerStats::session_acquire_le_100.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_session_acquire_ms_bucket{le=\"500\"} "
+       << ServerStats::session_acquire_le_500.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_session_acquire_ms_bucket{le=\"+Inf\"} "
+       << ServerStats::session_acquire_le_inf.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_session_acquire_ms_sum "
+       << ServerStats::session_acquire_sum_ms.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_session_acquire_ms_count "
+       << ServerStats::session_acquire_count.load(std::memory_order_relaxed) << "\n";
+    ctr("lunaserver_gamedb_idempotent_hit_total",
+        "Asset mutations that reused an existing idempotency row.",
         ServerStats::gamedb_idempotent_hit.load(std::memory_order_relaxed));
     gauge("lunaserver_mysql_pool_in_use", "MySQL connections currently checked out.",
           ServerStats::mysql_pool_in_use.load(std::memory_order_relaxed));
@@ -862,5 +910,3 @@ void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
     if (g_control_outbox_prom)
         os << g_control_outbox_prom();
 }
-
-

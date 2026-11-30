@@ -25,7 +25,6 @@ std::atomic<bool> g_loaded{false};
 
 std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
 
-
 std::string ConfigPath() {
     if (const char *e = ProfileDefaultsEnvRaw()) {
         if (e && *e)

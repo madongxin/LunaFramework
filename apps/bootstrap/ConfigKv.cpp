@@ -92,8 +92,8 @@ void ApplyGatewayPushAddrsFromConfig() {
         const auto eq = e.find('=');
         if (eq == std::string::npos)
             continue;
-        const std::string id = e.substr(0, eq);    // gateway_instance_id
-        const std::string addr = e.substr(eq + 1); // host:push_port
+        const std::string id = e.substr(0, eq);     // gateway_instance_id
+        const std::string addr = e.substr(eq + 1);  // host:push_port
         GatewayPushClient::Instance().SetGatewayPushAddr(id, addr);
         IServiceRegistry::ServiceInstance inst;
         inst.service = "gateway_push";

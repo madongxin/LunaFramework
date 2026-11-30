@@ -15,9 +15,7 @@
 
 namespace MapLineView {
 
-uint32_t EffectiveRealm(uint32_t realm_id) {
-    return realm_id == 0 ? 1 : realm_id;
-}
+uint32_t EffectiveRealm(uint32_t realm_id) { return realm_id == 0 ? 1 : realm_id; }
 
 void CopyLine(const MapLineInfo &src, game::MapLineInfo *dst) {
     if (!dst)
@@ -103,8 +101,9 @@ std::string PrometheusText(const std::string &owner_only) {
             if (!any_line) {
                 os << "# HELP lunaserver_map_line_occupancy Players reserved on a LINE instance.\n"
                       "# TYPE lunaserver_map_line_occupancy gauge\n";
-                count_os << "# HELP lunaserver_map_line_count Ready LINE instances per owner/template.\n"
-                            "# TYPE lunaserver_map_line_count gauge\n";
+                count_os
+                    << "# HELP lunaserver_map_line_count Ready LINE instances per owner/template.\n"
+                       "# TYPE lunaserver_map_line_count gauge\n";
                 any_line = true;
             }
             const std::string owner =
@@ -147,12 +146,15 @@ std::string PrometheusText(const std::string &owner_only) {
             if (r.state == "CLOSED")
                 continue;
             if (!any_dungeon) {
-                d_os << "# HELP lunaserver_map_dungeon_occupancy Players reserved on a DUNGEON instance.\n"
-                        "# TYPE lunaserver_map_dungeon_occupancy gauge\n";
-                d_mem << "# HELP lunaserver_map_dungeon_members Allowed members on a DUNGEON instance.\n"
-                         "# TYPE lunaserver_map_dungeon_members gauge\n";
-                d_cnt << "# HELP lunaserver_map_dungeon_count Live DUNGEON instances per owner/template.\n"
-                         "# TYPE lunaserver_map_dungeon_count gauge\n";
+                d_os
+                    << "# HELP lunaserver_map_dungeon_occupancy Players reserved on a DUNGEON instance.\n"
+                       "# TYPE lunaserver_map_dungeon_occupancy gauge\n";
+                d_mem
+                    << "# HELP lunaserver_map_dungeon_members Allowed members on a DUNGEON instance.\n"
+                       "# TYPE lunaserver_map_dungeon_members gauge\n";
+                d_cnt
+                    << "# HELP lunaserver_map_dungeon_count Live DUNGEON instances per owner/template.\n"
+                       "# TYPE lunaserver_map_dungeon_count gauge\n";
                 any_dungeon = true;
             }
             const std::string owner =

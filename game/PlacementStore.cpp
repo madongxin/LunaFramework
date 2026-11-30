@@ -28,9 +28,7 @@ uint64_t ParseU64(const std::string &s) {
     return static_cast<uint64_t>(std::strtoull(s.c_str(), nullptr, 10));
 }
 
-uint32_t EffectiveRealmId(uint32_t realm_id) {
-    return realm_id == 0 ? 1u : realm_id;
-}
+uint32_t EffectiveRealmId(uint32_t realm_id) { return realm_id == 0 ? 1u : realm_id; }
 
 int64_t ParseI64(const std::string &s) {
     return static_cast<int64_t>(std::strtoll(s.c_str(), nullptr, 10));
@@ -61,7 +59,6 @@ bool FillFromReply(const std::vector<std::string> &r, PlacementRecord *out) {
 }
 
 using namespace placement_store_lua;
-
 
 }  // namespace
 
@@ -181,13 +178,9 @@ std::string PlacementStore::TplKey(uint32_t realm, uint64_t tpl) const {
     return buf;
 }
 
-std::string PlacementStore::IdGenKey() const {
-    return key_prefix_ + "map:idgen";
-}
+std::string PlacementStore::IdGenKey() const { return key_prefix_ + "map:idgen"; }
 
-bool PlacementStore::HasHealthyOwners() const {
-    return !OwnersForPick().empty();
-}
+bool PlacementStore::HasHealthyOwners() const { return !OwnersForPick().empty(); }
 
 std::string PlacementStore::CreateOwnerHint(const std::string &preferred) const {
     if (!HasHealthyOwners())
@@ -247,9 +240,7 @@ std::string PlacementStore::MembersKey(uint64_t map_instance_id) const {
     return buf;
 }
 
-std::string PlacementStore::IdleKey() const {
-    return key_prefix_ + "map:idle";
-}
+std::string PlacementStore::IdleKey() const { return key_prefix_ + "map:idle"; }
 
 void PlacementStore::SetPublicMapCapacity(uint32_t n) {
     if (n > 0)
@@ -283,10 +274,10 @@ bool PlacementStore::ReservePublicSlot(const ResolveOrCreateInput &in, ResolveOr
         return false;
     }
     const uint32_t cap = in.capacity > 0 ? in.capacity : public_capacity_;
-    const std::string op = in.operation_id.empty()
-                               ? ("enter:" + std::to_string(in.player_id) + ":" +
-                                  std::to_string(in.map_template_id))
-                               : in.operation_id;
+    const std::string op =
+        in.operation_id.empty()
+            ? ("enter:" + std::to_string(in.player_id) + ":" + std::to_string(in.map_template_id))
+            : in.operation_id;
     const uint32_t realm = EffectiveRealmId(in.realm_id);
     std::vector<std::string> keys{PoolKey(realm, in.map_template_id), IdGenKey(),
                                   PresKey(in.player_id), OpKey(in.player_id, op)};
@@ -392,8 +383,9 @@ bool PlacementStore::ResumeParked(uint64_t player_id) {
     return ok;
 }
 
-size_t PlacementStore::ReconcileGhostOccupancy(
-    const std::function<bool(uint64_t player_id)> &keep_online, size_t limit) {
+size_t
+PlacementStore::ReconcileGhostOccupancy(const std::function<bool(uint64_t player_id)> &keep_online,
+                                        size_t limit) {
     if (!available_)
         return 0;
     const size_t cap = limit > 0 ? limit : 128;
@@ -579,11 +571,10 @@ bool PlacementStore::SwitchLine(const SwitchLineInput &in, ResolveOrCreateResult
     const uint32_t realm = EffectiveRealmId(in.realm_id);
     const uint32_t soft = in.soft_cap > 0 ? in.soft_cap : 200;
     const uint32_t hard = in.hard_cap > 0 ? in.hard_cap : 400;
-    const std::string op = in.operation_id.empty()
-                               ? ("switch:" + std::to_string(in.player_id) + ":" +
-                                  std::to_string(in.map_template_id) + ":L" +
-                                  std::to_string(in.line_no))
-                               : in.operation_id;
+    const std::string op = in.operation_id.empty() ? ("switch:" + std::to_string(in.player_id) +
+                                                      ":" + std::to_string(in.map_template_id) +
+                                                      ":L" + std::to_string(in.line_no))
+                                                   : in.operation_id;
     std::vector<std::string> keys{PresKey(in.player_id), OpKey(in.player_id, op)};
     std::vector<std::string> args{
         key_prefix_,
@@ -851,11 +842,10 @@ bool PlacementStore::ReserveLine(const ResolveOrCreateInput &in, ResolveOrCreate
     const uint32_t soft = in.soft_cap > 0 ? in.soft_cap : 200;
     const uint32_t hard = in.hard_cap > 0 ? in.hard_cap : 400;
     const uint32_t max_lines = in.max_lines > 0 ? in.max_lines : 8;
-    const std::string op = in.operation_id.empty()
-                               ? ("enter:" + std::to_string(in.player_id) + ":" +
-                                  std::to_string(in.map_template_id) + ":L" +
-                                  std::to_string(in.line_no))
-                               : in.operation_id;
+    const std::string op = in.operation_id.empty() ? ("enter:" + std::to_string(in.player_id) +
+                                                      ":" + std::to_string(in.map_template_id) +
+                                                      ":L" + std::to_string(in.line_no))
+                                                   : in.operation_id;
     std::vector<std::string> keys{LinesKey(realm, in.map_template_id), IdGenKey(),
                                   PresKey(in.player_id), OpKey(in.player_id, op)};
     std::vector<std::string> args{
@@ -998,10 +988,10 @@ bool PlacementStore::CreateDungeon(const CreateDungeonInput &in, CreateDungeonRe
     const uint32_t soft = in.soft_cap > 0 ? in.soft_cap : 5;
     const uint32_t hard = in.hard_cap > 0 ? in.hard_cap : 5;
     const uint32_t delay = in.empty_close_delay > 0 ? in.empty_close_delay : 30;
-    const std::string op = in.operation_id.empty()
-                               ? ("dungeon:" + std::to_string(in.player_id) + ":" +
-                                  std::to_string(in.map_template_id))
-                               : in.operation_id;
+    const std::string op =
+        in.operation_id.empty()
+            ? ("dungeon:" + std::to_string(in.player_id) + ":" + std::to_string(in.map_template_id))
+            : in.operation_id;
     std::ostringstream mem;
     bool first = true;
     for (uint64_t pid : in.member_player_ids) {
@@ -1191,8 +1181,9 @@ bool PlacementStore::ResolveOrCreate(const ResolveOrCreateInput &in, ResolveOrCr
         out->error_code = "POOL_EXHAUSTED";
         return false;
     }
-    const std::string tpl_key =
-        (in.force_new || in.map_instance_id != 0) ? std::string() : TplKey(in.realm_id, in.map_template_id);
+    const std::string tpl_key = (in.force_new || in.map_instance_id != 0)
+                                    ? std::string()
+                                    : TplKey(in.realm_id, in.map_template_id);
     // KEYS[1] 空字符串时 Lua 仍需要占位；用 dummy 当 force_new
     std::vector<std::string> keys{
         tpl_key.empty() ? (key_prefix_ + "map:tpl:_none") : tpl_key,

@@ -24,8 +24,8 @@ namespace {
 
 std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
 
-
-bool ParseGlobalServiceConfig(const std::string &path, std::string *listen_addr, int *idle_timeout_sec) {
+bool ParseGlobalServiceConfig(const std::string &path, std::string *listen_addr,
+                              int *idle_timeout_sec) {
     std::ifstream in(path);
     if (!in)
         return false;
@@ -72,7 +72,8 @@ bool GlobalServiceBrpcServer::StartFromConfig() {
     std::string addr = "0.0.0.0:8301";
     int idle = 30;
     if (!ParseGlobalServiceConfig(GlobalServiceCnfPath(), &addr, &idle))
-        LOG_WARN << "GlobalServiceBrpcServer: use default listen, cannot parse " << GlobalServiceCnfPath();
+        LOG_WARN << "GlobalServiceBrpcServer: use default listen, cannot parse "
+                 << GlobalServiceCnfPath();
     return Start(addr, idle);
 }
 

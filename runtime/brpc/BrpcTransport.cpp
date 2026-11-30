@@ -97,8 +97,8 @@ void ApplySnapshotRoute(const std::shared_ptr<ReplySink> &sink, const std::strin
     if (!fs.ok() || fs.map_instance_id() == 0 || fs.gamelogic_instance_id().empty())
         return;
     GatewayConnRegistry::Instance().ApplyRoute(conn->id(), fs.gamelogic_instance_id(),
-                                              fs.map_instance_id(), fs.owner_epoch(),
-                                              fs.route_version());
+                                               fs.map_instance_id(), fs.owner_epoch(),
+                                               fs.route_version());
 }
 
 void OnDispatchDone(DispatchCallContext *ctx) {
@@ -107,17 +107,17 @@ void OnDispatchDone(DispatchCallContext *ctx) {
         return;
     if (ctx->cntl.Failed()) {
         LOG_ERROR << "BrpcTransport Dispatch failed: " << ctx->cntl.ErrorText();
-        const std::string err =
-            BuildErrorFrame(ctx->request_payload, std::string("rpc_failed: ") + ctx->cntl.ErrorText());
+        const std::string err = BuildErrorFrame(ctx->request_payload, std::string("rpc_failed: ") +
+                                                                          ctx->cntl.ErrorText());
         if (!err.empty())
             ctx->sink->SendFrame(err);
         return;
     }
     if (!ctx->rsp.ok() || ctx->rsp.response_frame().empty()) {
         const std::string msg =
-            ctx->rsp.message().empty() ? (ctx->rsp.error_code().empty() ? "dispatch_failed"
-                                                                        : ctx->rsp.error_code())
-                                       : ctx->rsp.message();
+            ctx->rsp.message().empty()
+                ? (ctx->rsp.error_code().empty() ? "dispatch_failed" : ctx->rsp.error_code())
+                : ctx->rsp.message();
         const std::string err = BuildErrorFrame(ctx->request_payload, msg, ctx->rsp.error_code());
         if (!err.empty())
             ctx->sink->SendFrame(err);
@@ -133,15 +133,14 @@ void OnGlobalServiceForwardDone(GlobalServiceForwardCallContext *ctx) {
         return;
     if (ctx->cntl.Failed()) {
         LOG_ERROR << "BrpcTransport GlobalServiceForward failed: " << ctx->cntl.ErrorText();
-        const std::string err =
-            BuildErrorFrame(ctx->request_payload, std::string("rpc_failed: ") + ctx->cntl.ErrorText());
+        const std::string err = BuildErrorFrame(ctx->request_payload, std::string("rpc_failed: ") +
+                                                                          ctx->cntl.ErrorText());
         if (!err.empty())
             ctx->sink->SendFrame(err);
         return;
     }
     if (!ctx->rsp.ok() || ctx->rsp.response_frame().empty()) {
-        const std::string msg =
-            ctx->rsp.message().empty() ? "empty_response" : ctx->rsp.message();
+        const std::string msg = ctx->rsp.message().empty() ? "empty_response" : ctx->rsp.message();
         const std::string err = BuildErrorFrame(ctx->request_payload, msg);
         if (!err.empty())
             ctx->sink->SendFrame(err);
@@ -175,8 +174,8 @@ bool PlacementFromPb(const sess::PlacementRecord &pb, MapPlacementRecord *out) {
     return !out->owner_gamelogic_id.empty();
 }
 
-bool ResolvePlacementAuthority(uint32_t realm_id, uint64_t map_template_id, uint64_t map_instance_id,
-                               MapPlacementRecord *out) {
+bool ResolvePlacementAuthority(uint32_t realm_id, uint64_t map_template_id,
+                               uint64_t map_instance_id, MapPlacementRecord *out) {
     if (!out)
         return false;
     if (SessionRpcClient::Instance().ready()) {
@@ -231,7 +230,8 @@ bool ResolvePlacementAuthority(uint32_t realm_id, uint64_t map_template_id, uint
     if (FormalModeEnabled() || MapInstanceRegistry::Instance().require_lease())
         return false;
     // 开发回退：进程内缓存（非权威）
-    return MapPlacement::Instance().ResolveOrAllocate(realm_id, map_template_id, map_instance_id, out);
+    return MapPlacement::Instance().ResolveOrAllocate(realm_id, map_template_id, map_instance_id,
+                                                      out);
 }
 
 bool FillMapRouteFromRequest(const game::GameRequest &req, SessionHandle *handle,
@@ -276,7 +276,8 @@ bool FillMapRouteFromRequest(const game::GameRequest &req, SessionHandle *handle
     return true;
 }
 
-bool InitGlobalServiceChannel(std::unique_ptr<brpc::Channel> *out, const std::string &addr, int timeout_ms) {
+bool InitGlobalServiceChannel(std::unique_ptr<brpc::Channel> *out, const std::string &addr,
+                              int timeout_ms) {
     if (!out || addr.empty())
         return false;
     auto ch = std::make_unique<brpc::Channel>();
@@ -312,13 +313,15 @@ bool BrpcTransport::EnsureStarted(const std::vector<std::string> &logic_addrs,
 
 bool BrpcTransport::EnsureStarted(const std::vector<std::string> &logic_addrs,
                                   const std::vector<std::string> &logic_instance_ids,
-                                  const std::vector<std::string> &globalservice_addrs, int timeout_ms) {
+                                  const std::vector<std::string> &globalservice_addrs,
+                                  int timeout_ms) {
     if (!BrpcChannelManager::Instance().Init(logic_addrs, logic_instance_ids, timeout_ms))
         return false;
     MapPlacement::Instance().ConfigureOwners(BrpcChannelManager::Instance().instance_ids());
     globalservice_channel_.reset();
     if (!globalservice_addrs.empty()) {
-        if (!InitGlobalServiceChannel(&globalservice_channel_, globalservice_addrs.front(), timeout_ms))
+        if (!InitGlobalServiceChannel(&globalservice_channel_, globalservice_addrs.front(),
+                                      timeout_ms))
             return false;
     } else {
         LOG_WARN << "BrpcTransport: globalservice_addrs empty; mail/chat will fail on gateway role";
@@ -357,7 +360,8 @@ void BrpcTransport::PostPlayerRequest(const SessionHandle &handle, std::string r
             parsed.body_case() == game::GameRequest::kMove) {
             if (!FillMapRouteFromRequest(parsed, &route, &placement)) {
                 if (sink) {
-                    const std::string err = BuildErrorFrame(request_payload, "map_placement_failed");
+                    const std::string err =
+                        BuildErrorFrame(request_payload, "map_placement_failed");
                     if (!err.empty())
                         sink->SendFrame(err);
                 }
@@ -370,7 +374,8 @@ void BrpcTransport::PostPlayerRequest(const SessionHandle &handle, std::string r
         brpc::Channel *ch = globalservice_channel_.get();
         if (!ch) {
             if (sink) {
-                const std::string err = BuildErrorFrame(request_payload, "no_globalservice_channel");
+                const std::string err =
+                    BuildErrorFrame(request_payload, "no_globalservice_channel");
                 if (!err.empty())
                     sink->SendFrame(err);
             }
@@ -384,7 +389,8 @@ void BrpcTransport::PostPlayerRequest(const SessionHandle &handle, std::string r
         ctx->req.mutable_meta()->set_generation(route.generation);
         ctx->req.set_request_payload(std::move(request_payload));
         fwd::GlobalServiceForward_Stub stub(ch);
-        stub.Forward(&ctx->cntl, &ctx->req, &ctx->rsp, brpc::NewCallback(&OnGlobalServiceForwardDone, ctx));
+        stub.Forward(&ctx->cntl, &ctx->req, &ctx->rsp,
+                     brpc::NewCallback(&OnGlobalServiceForwardDone, ctx));
         return;
     }
 

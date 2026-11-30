@@ -29,7 +29,7 @@ void MapInstanceRegistry::SetRequireLease(bool on) {
 }
 
 bool MapInstanceRegistry::Claim(uint64_t map_instance_id, uint64_t map_template_id,
-                               uint64_t owner_epoch, int64_t lease_until_unix) {
+                                uint64_t owner_epoch, int64_t lease_until_unix) {
     if (map_instance_id == 0 || owner_epoch == 0)
         return false;
     std::lock_guard<std::mutex> lk(mu_);

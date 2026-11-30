@@ -42,5 +42,4 @@ public:
 bool GameLogicGetPushTarget(uint64_t player_id, std::string *gateway_instance_id,
                             std::string *session_id);
 bool GameLogicGetBoundMeta(uint64_t player_id, std::string *gateway_instance_id,
-                           std::string *session_id, std::string *fence_token,
-                           uint64_t *generation);
+                           std::string *session_id, std::string *fence_token, uint64_t *generation);

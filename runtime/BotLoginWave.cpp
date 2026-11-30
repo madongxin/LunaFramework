@@ -95,8 +95,7 @@ void ApplyLocked(BotLoginWaveEvent ev, int64_t now_ms) {
     ReadState(fp, &state);
     const BotLoginWaveState before = state;
     BotLoginWaveSummary closed;
-    const bool finished =
-        ApplyBotLoginWave(&state, ev, now_ms, kBotLoginWaveQuietMs, &closed);
+    const bool finished = ApplyBotLoginWave(&state, ev, now_ms, kBotLoginWaveQuietMs, &closed);
     const bool changed = finished || state.started != before.started || state.done != before.done ||
                          state.failed != before.failed;
     if (changed)

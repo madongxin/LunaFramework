@@ -89,7 +89,8 @@ Json::Value ResourceWatchdog::HistoryJson(int max_points) const {
     if (max_points <= 0 || samples_.empty())
         return arr;
     const size_t n = samples_.size();
-    const size_t from = (n > static_cast<size_t>(max_points)) ? (n - static_cast<size_t>(max_points)) : 0;
+    const size_t from =
+        (n > static_cast<size_t>(max_points)) ? (n - static_cast<size_t>(max_points)) : 0;
     for (size_t i = from; i < n; ++i) {
         Json::Value p;
         p["t"] = Json::Int64(samples_[i].time_unix);
@@ -123,8 +124,7 @@ Json::Value ResourceWatchdog::AnalyzeTrends() const {
     const size_t q = std::max<size_t>(3, n / 4);
     const double early = MeanRss(samples_, 0, q);
     const double late = MeanRss(samples_, n - q, n);
-    const double rss_slope_kb_per_min =
-        (span_sec > 1.0) ? (late - early) * 60.0 / span_sec : 0.0;
+    const double rss_slope_kb_per_min = (span_sec > 1.0) ? (late - early) * 60.0 / span_sec : 0.0;
     root["early_avg_rss_kb"] = early;
     root["late_avg_rss_kb"] = late;
     root["rss_slope_kb_per_min"] = rss_slope_kb_per_min;
@@ -143,7 +143,8 @@ Json::Value ResourceWatchdog::AnalyzeTrends() const {
     const double spike_vs_med = (med > 0.1) ? (static_cast<double>(last_rss) / med) : 1.0;
     root["median_rss_kb_window"] = med;
     root["spike_ratio_vs_median"] = spike_vs_med;
-    if (last_rss > static_cast<int64_t>(med * 1.35) && static_cast<double>(last_rss - med) > 5120.0) {
+    if (last_rss > static_cast<int64_t>(med * 1.35) &&
+        static_cast<double>(last_rss - med) > 5120.0) {
         alerts.append("VmRSS 相对近期中位数明显跳升，疑似短时暴涨（尖峰或大分配）。");
         root["hint_rss_spike"] = true;
     } else {

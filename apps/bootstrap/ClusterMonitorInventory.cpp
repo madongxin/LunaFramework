@@ -170,7 +170,6 @@ void ProbeClusterProc(ClusterProc *p) {
         p->git_sha = JsonStringField(body, "git_sha");
 }
 
-
 // ----- /api/cluster：进程表 + alive/ready 汇总 -----
 Json::Value BuildClusterStatusJson() {
     Json::Value out;
@@ -249,4 +248,3 @@ Json::Value BuildClusterStatusJson() {
     }
     return out;
 }
-

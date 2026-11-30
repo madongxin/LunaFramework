@@ -35,7 +35,6 @@ namespace {
 
 std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
 
-
 bool ParseLogicConfig(const std::string &path, std::string *listen_addr, int *idle_timeout_sec,
                       std::string *instance_id, std::string *map_data_dir, uint32_t *capacity,
                       int *aoi_radius, int *tick_hz, bool *allow_public_bind) {
@@ -91,9 +90,7 @@ GameLogicBrpcServer &GameLogicBrpcServer::Instance() {
     return g;
 }
 
-GameLogicBrpcServer::~GameLogicBrpcServer() {
-    Stop();
-}
+GameLogicBrpcServer::~GameLogicBrpcServer() { Stop(); }
 
 void GameLogicBrpcServer::LoadMapRuntimeFromConfig() {
     std::string addr = "127.0.0.1:8201";
@@ -147,10 +144,9 @@ bool GameLogicBrpcServer::StartFromConfig() {
 }
 
 bool GameLogicBrpcServer::Start(const std::string &listen_addr, int idle_timeout_sec,
-                                 bool allow_public_bind) {
-    const ListenBindDecision bind =
-        EvaluateListenBind(listen_addr, FormalModeEnabled(),
-                           allow_public_bind || AllowPublicBindFromEnv());
+                                bool allow_public_bind) {
+    const ListenBindDecision bind = EvaluateListenBind(
+        listen_addr, FormalModeEnabled(), allow_public_bind || AllowPublicBindFromEnv());
     if (!bind.ok) {
         LOG_ERROR << "GameLogicBrpcServer: " << bind.error;
         return false;

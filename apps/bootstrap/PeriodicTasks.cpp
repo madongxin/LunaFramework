@@ -59,7 +59,6 @@ constexpr double kOutboxBacklogSec = 5.0;
 constexpr double kFriendExpireSec = 60.0;
 }  // namespace
 
-
 // ---------------------------------------------------------------------------
 // 入口：按 role 条件安装 RunEvery；具体间隔见各分支
 //
@@ -84,7 +83,8 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
         });
     }
     // GameLogic / GlobalService / GameDB / Session：Push 与 KickConnection 都走 gateway_push
-    if (RoleIn(role, {Role::Gamelogic, Role::GlobalService, Role::GameDb, Role::Session, Role::All})) {
+    if (RoleIn(role,
+               {Role::Gamelogic, Role::GlobalService, Role::GameDb, Role::Session, Role::All})) {
         loop->RunEvery(kPushDiscoverSec, []() {
             if (!RedisServiceRegistry::Get().ready())
                 return;
@@ -105,7 +105,8 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
         MapLeaseKeeper::Instance().SetLeaseSec(lease_sec);
         const double hb = std::max(5.0, static_cast<double>(lease_sec) / 3.0);
         loop->RunEvery(hb, []() { MapLeaseKeeper::Instance().Tick(); });
-        loop->RunEvery(kPresentAdvanceSec, []() { GameLogic::Instance().AdvancePresentedMotion(); });
+        loop->RunEvery(kPresentAdvanceSec,
+                       []() { GameLogic::Instance().AdvancePresentedMotion(); });
         loop->RunEvery(kDisconnectSweepSec, []() { GameLogic::Instance().SweepDisconnected(); });
         LOG_INFO << "MapLeaseKeeper interval_sec=" << hb << " lease_sec=" << lease_sec;
     }
@@ -194,7 +195,7 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
             OpsMetrics::Instance().SetOutboxBacklog(
                 static_cast<int64_t>(GameDbOutbox::Instance().CountUnpublished()));
         });
-        loop->RunEvery(kFriendExpireSec, []() { FriendStore::Instance().ExpireStaleRequests(200); });
+        loop->RunEvery(kFriendExpireSec,
+                       []() { FriendStore::Instance().ExpireStaleRequests(200); });
     }
-
 }

@@ -50,7 +50,7 @@ void MapLeaseKeeper::Tick() {
             }
             int64_t until = 0;
             if (!SessionRpcClient::Instance().HeartbeatOwner(p.first, owner, p.second, lease_sec_,
-                                                            &until)) {
+                                                             &until)) {
                 LOG_WARN << "MapLeaseKeeper: heartbeat failed map=" << p.first
                          << " epoch=" << p.second << " -> Release";
                 MapRuntime::Instance().Unload(p.first);
@@ -77,7 +77,8 @@ void MapLeaseKeeper::Tick() {
                 continue;
             }
             int64_t until = 0;
-            if (!PlacementStore::Instance().Heartbeat(p.first, owner, p.second, lease_sec_, &until)) {
+            if (!PlacementStore::Instance().Heartbeat(p.first, owner, p.second, lease_sec_,
+                                                      &until)) {
                 LOG_WARN << "MapLeaseKeeper: local Placement heartbeat failed map=" << p.first
                          << " -> Release";
                 MapRuntime::Instance().Unload(p.first);

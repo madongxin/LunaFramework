@@ -29,9 +29,7 @@ timeval CommandTimeoutTv() {
 
 }  // namespace
 
-RedisClient::~RedisClient() {
-    Disconnect();
-}
+RedisClient::~RedisClient() { Disconnect(); }
 
 /** redisConnectWithTimeout + AUTH + PING */
 bool RedisClient::Connect(const std::string &host, int port, const std::string &password) {
@@ -49,8 +47,7 @@ bool RedisClient::Connect(const std::string &host, int port, const std::string &
         return false;
     }
     if (!password.empty()) {
-        redisReply *auth =
-            static_cast<redisReply *>(redisCommand(c, "AUTH %s", password.c_str()));
+        redisReply *auth = static_cast<redisReply *>(redisCommand(c, "AUTH %s", password.c_str()));
         if (!CheckReply(auth, "AUTH")) {
             Disconnect();
             return false;
@@ -120,8 +117,8 @@ bool RedisClient::Del(const std::string &key) {
 bool RedisClient::Expire(const std::string &key, int ttl_sec) {
     if (!ctx_ || ttl_sec <= 0)
         return false;
-    redisReply *r = static_cast<redisReply *>(redisCommand(static_cast<redisContext *>(ctx_),
-                                                             "EXPIRE %s %d", key.c_str(), ttl_sec));
+    redisReply *r = static_cast<redisReply *>(
+        redisCommand(static_cast<redisContext *>(ctx_), "EXPIRE %s %d", key.c_str(), ttl_sec));
     if (!r || r->type != REDIS_REPLY_INTEGER) {
         if (!r)
             Disconnect();
@@ -149,8 +146,9 @@ bool RedisClient::HSet(const std::string &key, const std::map<std::string, std::
         argv.push_back(kv.second.c_str());
         argvlen.push_back(kv.second.size());
     }
-    redisReply *r = static_cast<redisReply *>(redisCommandArgv(
-        static_cast<redisContext *>(ctx_), static_cast<int>(argv.size()), argv.data(), argvlen.data()));
+    redisReply *r = static_cast<redisReply *>(redisCommandArgv(static_cast<redisContext *>(ctx_),
+                                                               static_cast<int>(argv.size()),
+                                                               argv.data(), argvlen.data()));
     return CheckReply(r, "HSET");
 }
 
@@ -280,8 +278,9 @@ bool RedisClient::Eval(const std::string &script, const std::vector<std::string>
         argv.push_back(a.c_str());
         argvlen.push_back(a.size());
     }
-    redisReply *r = static_cast<redisReply *>(redisCommandArgv(
-        static_cast<redisContext *>(ctx_), static_cast<int>(argv.size()), argv.data(), argvlen.data()));
+    redisReply *r = static_cast<redisReply *>(redisCommandArgv(static_cast<redisContext *>(ctx_),
+                                                               static_cast<int>(argv.size()),
+                                                               argv.data(), argvlen.data()));
     if (!r) {
         Disconnect();
         return false;

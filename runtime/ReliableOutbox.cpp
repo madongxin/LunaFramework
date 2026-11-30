@@ -84,7 +84,8 @@ int ReliableOutboxHub::Drain(uint64_t conn_id) {
     int first = 1;
     bool saw_first = false;
     GatewayConnRegistry::Bind bind;
-    if (!GatewayConnRegistry::Instance().FindByConnection(conn_id, &bind) || !bind.send_urgent_raw) {
+    if (!GatewayConnRegistry::Instance().FindByConnection(conn_id, &bind) ||
+        !bind.send_urgent_raw) {
         box->inside = false;
         box->flushing = false;
         box->blocked = true;
@@ -109,7 +110,8 @@ int ReliableOutboxHub::Drain(uint64_t conn_id) {
             box->flushing = false;
             box->inside = false;
             if (first_fail)
-                OpsMetrics::Instance().IncReliableReplayPending(code < 0 ? "closed" : "buffer_full");
+                OpsMetrics::Instance().IncReliableReplayPending(code < 0 ? "closed"
+                                                                         : "buffer_full");
             if (!saw_first)
                 first = code < 0 ? -1 : 0;
             const bool arm = !box->retry_armed && code == 0;
@@ -152,8 +154,7 @@ int ReliableOutboxHub::Accept(Order &order, uint64_t seq, std::string frame) {
     NotePeak(order.q->q.size());
     if (added == ReliableSendQueue::Add::Overflow) {
         LOG_WARN << "reliable outbox overflow conn#" << order.conn_id
-                 << " depth=" << order.q->q.size() << " bytes=" << order.q->bytes
-                 << " seq=" << seq;
+                 << " depth=" << order.q->q.size() << " bytes=" << order.q->bytes << " seq=" << seq;
         OpsMetrics::Instance().IncReliableReplayPending("overflow");
         OpsMetrics::Instance().IncReliableOutboxOverflow();
         if (order.closed)

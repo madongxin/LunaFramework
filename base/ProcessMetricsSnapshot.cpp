@@ -125,8 +125,7 @@ double ReadStartTimeSeconds() {
     }
     if (btime <= 0)
         return -1.0;
-    return static_cast<double>(btime) +
-           static_cast<double>(start_ticks) / static_cast<double>(hz);
+    return static_cast<double>(btime) + static_cast<double>(start_ticks) / static_cast<double>(hz);
 }
 
 void ReadIoBytes(int64_t *read_bytes, int64_t *write_bytes) {

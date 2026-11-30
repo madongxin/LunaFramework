@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file AuthTokenStore.h
  * @brief Auth access token 的 Redis 存取（与 Session fence 分离）
@@ -36,8 +35,8 @@ public:
      * 用 refresh_token 轮换：Redis Lua 原子校验并签发新 pair。
      * 并发第二路返回 TOKEN_ALREADY_ROTATED。
      */
-    bool RefreshAccessToken(uint64_t player_id, const std::string &refresh_token, int access_ttl_sec,
-                            std::string *new_access_out, std::string *err,
+    bool RefreshAccessToken(uint64_t player_id, const std::string &refresh_token,
+                            int access_ttl_sec, std::string *new_access_out, std::string *err,
                             std::string *new_refresh_out = nullptr);
 
     /** 测试/跨连接：对指定 RedisClient 执行同一 Lua（不持有进程 mutex）。 */

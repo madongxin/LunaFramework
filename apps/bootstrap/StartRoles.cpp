@@ -43,7 +43,6 @@
 #include <string>
 #include <vector>
 
-
 // ---------------------------------------------------------------------------
 // 入口：可选 etcd，再按 role 分支
 // ---------------------------------------------------------------------------
@@ -109,7 +108,8 @@ bool RegisterRoleInstance(const RoleRegistrySpec &spec) {
     return static_ok;
 }
 
-std::string JoinIdEqAddr(const std::vector<std::string> &ids, const std::vector<std::string> &addrs) {
+std::string JoinIdEqAddr(const std::vector<std::string> &ids,
+                         const std::vector<std::string> &addrs) {
     std::string key;
     for (size_t i = 0; i < addrs.size(); ++i) {
         if (i)
@@ -159,8 +159,8 @@ int StartRoleSession(EventLoop * /*loop*/, const RoleStartOpts &opts) {
     }
     const std::string listen = SessionBrpcServer::Instance().listen_addr();
     const int brpc_port = PortFromHostPort(listen);
-    const std::string sid =
-        LocalRegistry::ResolveInstanceId("session", brpc_port > 0 ? brpc_port : logic_port_override, nullptr);
+    const std::string sid = LocalRegistry::ResolveInstanceId(
+        "session", brpc_port > 0 ? brpc_port : logic_port_override, nullptr);
     const std::string adv = AdvertiseFromListen(listen);
     RoleRegistrySpec spec;
     spec.service = "session";
@@ -213,8 +213,7 @@ int StartRoleGamedb(EventLoop * /*loop*/, const RoleStartOpts &opts) {
             SessionRpcClient::Instance().Init(session_addr);
     }
     ApplyGatewayPushAddrsFromConfig();
-    LOG_INFO << "role=gamedb listen=" << listen << " instance_id=" << gid
-             << " advertise=" << adv;
+    LOG_INFO << "role=gamedb listen=" << listen << " instance_id=" << gid << " advertise=" << adv;
     return 0;
 }
 
@@ -231,8 +230,7 @@ int StartRoleGamelogic(EventLoop * /*loop*/, const RoleStartOpts &opts) {
     if (logic_port_override > 0) {
         // 必须尊重 LUNASERVER_INSTANCE_ID（start_formal/e2e 高端口 ≠ 8201）
         const char *fb = (logic_port_override == 8201) ? "gl-0" : "gl-1";
-        const std::string iid =
-            LocalRegistry::ResolveInstanceId("gl", logic_port_override, fb);
+        const std::string iid = LocalRegistry::ResolveInstanceId("gl", logic_port_override, fb);
         MapInstanceRegistry::Instance().SetLocalInstanceId(iid);
         if (FormalModeEnabled())
             MapInstanceRegistry::Instance().SetRequireLease(true);
@@ -263,9 +261,10 @@ int StartRoleGamelogic(EventLoop * /*loop*/, const RoleStartOpts &opts) {
         const std::string adv = AdvertiseFromListen(logic_listen);
         RoleRegistrySpec spec;
         spec.service = "gamelogic";
-        spec.instance_id = lid.empty() ? LocalRegistry::ResolveInstanceId("gl", PortFromHostPort(logic_listen),
-                                                            "gl-0")
-                                       : lid;
+        spec.instance_id =
+            lid.empty()
+                ? LocalRegistry::ResolveInstanceId("gl", PortFromHostPort(logic_listen), "gl-0")
+                : lid;
         spec.address = adv;
         spec.port = PortFromHostPort(logic_listen);
         RegisterRoleInstance(spec);
@@ -277,9 +276,7 @@ int StartRoleGamelogic(EventLoop * /*loop*/, const RoleStartOpts &opts) {
 void ScheduleGatewayDiscovery(EventLoop *loop, int timeout_ms) {
     // 进程内 lease 续租 + 可选 cnf 热加载（无 etcd v3 时的动态发现降级）
     const double poll_sec = DiscoveryPollSecFromEnv();
-    loop->RunEvery(poll_sec, []() {
-        LocalRegistry::RenewAll();
-    });
+    loop->RunEvery(poll_sec, []() { LocalRegistry::RenewAll(); });
     loop->RunEvery(poll_sec, [timeout_ms]() {
         static std::string last_logic;
         static std::string last_sess;
@@ -310,8 +307,7 @@ void ScheduleGatewayDiscovery(EventLoop *loop, int timeout_ms) {
         }
         std::vector<IServiceRegistry::ServiceInstance> redis_sess;
         if (RedisServiceRegistry::Get().ready() &&
-            RedisServiceRegistry::Get().Discover("session", &redis_sess) &&
-            !redis_sess.empty()) {
+            RedisServiceRegistry::Get().Discover("session", &redis_sess) && !redis_sess.empty()) {
             sess_addrs.clear();
             sess_ids.clear();
             for (const auto &i : redis_sess) {
@@ -355,8 +351,7 @@ void ScheduleGatewayDiscovery(EventLoop *loop, int timeout_ms) {
         std::vector<std::string> gdb_addrs;
         std::vector<IServiceRegistry::ServiceInstance> redis_gdb;
         if (RedisServiceRegistry::Get().ready() &&
-            RedisServiceRegistry::Get().Discover("gamedb", &redis_gdb) &&
-            !redis_gdb.empty()) {
+            RedisServiceRegistry::Get().Discover("gamedb", &redis_gdb) && !redis_gdb.empty()) {
             for (const auto &i : redis_gdb)
                 gdb_addrs.push_back(i.address);
         } else {
@@ -369,14 +364,13 @@ void ScheduleGatewayDiscovery(EventLoop *loop, int timeout_ms) {
             last_gamedb = gdb_key;
         }
     });
-
 }
 
 // ----- gateway：Push 服务端 + Auth/Session/Logic 客户端编排 -----
 int StartRoleGateway(EventLoop *loop, const RoleStartOpts &opts) {
     const int port = opts.http_port;
     const int game_port = opts.game_port;
-    
+
     std::vector<std::string> addrs;
     std::vector<std::string> ids;
     std::vector<std::string> globalservice_addrs;
@@ -402,7 +396,8 @@ int StartRoleGateway(EventLoop *loop, const RoleStartOpts &opts) {
             addrs = discovered;
             LOG_WARN << "legacy etcd v2 gamelogic addrs=" << addrs.size();
         }
-        if (EtcdDiscovery::Instance().Discover("globalservice", &discovered) && !discovered.empty()) {
+        if (EtcdDiscovery::Instance().Discover("globalservice", &discovered) &&
+            !discovered.empty()) {
             globalservice_addrs = discovered;
             LOG_WARN << "legacy etcd v2 globalservice addrs=" << globalservice_addrs.size();
         }
@@ -500,8 +495,8 @@ int StartRoleGlobalservice(EventLoop *loop, const RoleStartOpts &opts) {
         return 1;
     }
     const std::string listen = GlobalServiceBrpcServer::Instance().listen_addr();
-    const std::string wid =
-        LocalRegistry::ResolveInstanceId("globalservice", PortFromHostPort(listen), "globalservice-1");
+    const std::string wid = LocalRegistry::ResolveInstanceId(
+        "globalservice", PortFromHostPort(listen), "globalservice-1");
     const std::string adv = AdvertiseFromListen(listen);
     RoleRegistrySpec spec;
     spec.service = "globalservice";
@@ -523,7 +518,8 @@ int BootstrapStartRoleServices(EventLoop *loop, const RoleStartOpts &opts) {
     {
         const std::string etcd = GatewayConfigPath::ReadValue("etcd_endpoints");
         if (!etcd.empty())
-            EtcdDiscovery::Instance().Configure(etcd);  // 默认 no-op；需 LUNASERVER_ENABLE_ETCD_V2=1
+            EtcdDiscovery::Instance().Configure(
+                etcd);  // 默认 no-op；需 LUNASERVER_ENABLE_ETCD_V2=1
         else
             LOG_INFO << "etcd_endpoints empty; using static *_addrs + brpc list:// naming";
     }
@@ -541,7 +537,8 @@ int BootstrapStartRoleServices(EventLoop *loop, const RoleStartOpts &opts) {
         return StartRoleGlobalservice(loop, opts);
     case Role::All: {
         // 单进程调试：brpc 由各子系统按需拉起（Game TCP / BrpcGameServer）；不走多进程注册表
-        LOG_INFO << "role=all: skip dedicated brpc role branch (in-process / optional BrpcGameServer)";
+        LOG_INFO
+            << "role=all: skip dedicated brpc role branch (in-process / optional BrpcGameServer)";
         return 0;
     }
     case Role::Unknown:

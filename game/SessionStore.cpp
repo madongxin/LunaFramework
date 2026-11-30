@@ -49,7 +49,6 @@ std::string GenHex(size_t n) {
 
 std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
 
-
 bool ParseConfig(const std::string &path, std::string *host, int *port, std::string *password,
                  int *ttl, int *long_ttl, int *grace, int *pool_size, std::string *key_prefix) {
     std::ifstream in(path);
@@ -86,7 +85,6 @@ bool ParseConfig(const std::string &path, std::string *host, int *port, std::str
 }
 
 using namespace session_store_lua;
-
 
 uint64_t ParseU64(const std::string &s) {
     return static_cast<uint64_t>(std::strtoull(s.c_str(), nullptr, 10));
@@ -165,9 +163,9 @@ bool SessionStore::InitFromConfig() {
         return false;
     }
     available_ = true;
-    LOG_INFO << "SessionStore: Redis ok " << host << ":" << port
-             << " pool=" << pool_size_ << " prefix=" << key_prefix_
-             << " default_ttl_sec=" << default_ttl_sec_ << " grace_sec=" << grace_sec_;
+    LOG_INFO << "SessionStore: Redis ok " << host << ":" << port << " pool=" << pool_size_
+             << " prefix=" << key_prefix_ << " default_ttl_sec=" << default_ttl_sec_
+             << " grace_sec=" << grace_sec_;
     return true;
 }
 
@@ -203,8 +201,8 @@ std::string PackOpResult(const std::string &kind, const AcquireSessionResult &r)
         << SanitizeOpField(r.session_id) << '|' << SanitizeOpField(r.fence_token) << '|'
         << r.generation << '|' << SanitizeOpField(r.gamelogic_instance_id) << '|'
         << r.map_instance_id << '|' << r.map_owner_epoch << '|' << r.route_version << '|'
-        << (r.kicked_previous ? '1' : '0') << '|' << r.login_time_sec << '|' << r.server_id
-        << '|' << SanitizeOpField(r.previous_gateway_instance_id) << '|'
+        << (r.kicked_previous ? '1' : '0') << '|' << r.login_time_sec << '|' << r.server_id << '|'
+        << SanitizeOpField(r.previous_gateway_instance_id) << '|'
         << SanitizeOpField(r.previous_session_id) << '|' << r.previous_generation << '|'
         << SanitizeOpField(r.previous_fence_token) << '|' << SanitizeOpField(r.previous_device_id)
         << '|' << SanitizeOpField(r.previous_gamelogic_instance_id) << '|'
@@ -524,7 +522,8 @@ std::vector<std::string> SessionStore::LogicInstanceIds() const {
 // ---------------------------------------------------------------------------
 // AcquireSession / Login / Reconnect（含 Prepare-Commit）
 // ---------------------------------------------------------------------------
-bool SessionStore::AcquireSessionUnlocked(const AcquireSessionInput &in, AcquireSessionResult *out) {
+bool SessionStore::AcquireSessionUnlocked(const AcquireSessionInput &in,
+                                          AcquireSessionResult *out) {
     if (!out)
         return false;
     *out = AcquireSessionResult{};
@@ -651,7 +650,8 @@ bool SessionStore::AcquireSessionUnlocked(const AcquireSessionInput &in, Acquire
         out->previous_route_version = reply.size() > 18 ? ParseU64(reply[18]) : 0;
         out->previous_server_id =
             reply.size() > 19 ? static_cast<uint32_t>(ParseU64(reply[19])) : 0;
-        out->previous_login_time_sec = reply.size() > 20 ? static_cast<int64_t>(ParseU64(reply[20])) : 0;
+        out->previous_login_time_sec =
+            reply.size() > 20 ? static_cast<int64_t>(ParseU64(reply[20])) : 0;
     }
     LOG_INFO << "SessionStore: AcquireSession player_id=" << in.player_id
              << " generation=" << out->generation << " logic=" << out->gamelogic_instance_id
@@ -689,8 +689,8 @@ bool SessionStore::AcquireSession(const AcquireSessionInput &in, AcquireSessionR
                 SessionRecord rec;
                 if (!LoadSession(in.player_id, &rec) || rec.token.empty() ||
                     (!out->fence_token.empty() && rec.token != out->fence_token)) {
-                    LOG_WARN << "SessionStore: stale acquire DONE cache player_id="
-                             << in.player_id << " op=" << in.operation_id
+                    LOG_WARN << "SessionStore: stale acquire DONE cache player_id=" << in.player_id
+                             << " op=" << in.operation_id
                              << " — session missing or fence mismatch, re-acquire";
                     InvalidateOperation(in.operation_id);
                     continue;
@@ -917,9 +917,12 @@ bool SessionStore::PrepareReconnect(const ReconnectSessionInput &in, AcquireSess
         return false;
     }
     std::vector<std::string> keys{SessionKey(in.player_id), ReconnectPendingKey(in.operation_id)};
-    std::vector<std::string> args{in.session_id, in.reconnect_ticket, cand,
+    std::vector<std::string> args{in.session_id,
+                                  in.reconnect_ticket,
+                                  cand,
                                   std::to_string(kReconnectPrepareTtlSec),
-                                  std::to_string(NowUnixSec()), in.operation_id};
+                                  std::to_string(NowUnixSec()),
+                                  in.operation_id};
     std::vector<std::string> reply;
     if (!lease->Eval(kLuaPrepareReconnect, keys, args, &reply) || reply.size() < 3) {
         ServerStats::redis_lua_errors.fetch_add(1, std::memory_order_relaxed);
@@ -945,7 +948,8 @@ bool SessionStore::PrepareReconnect(const ReconnectSessionInput &in, AcquireSess
 }
 
 bool SessionStore::CommitReconnect(uint64_t player_id, const std::string &operation_id,
-                                   const std::string &candidate_fence, uint64_t candidate_generation,
+                                   const std::string &candidate_fence,
+                                   uint64_t candidate_generation,
                                    const std::string &gateway_instance_id, uint64_t connection_id,
                                    AcquireSessionResult *out) {
     if (!out)
@@ -970,9 +974,12 @@ bool SessionStore::CommitReconnect(uint64_t player_id, const std::string &operat
     SessionRecord rec;
     const std::string sid = LoadSession(player_id, &rec) ? rec.session_id : std::string();
     std::vector<std::string> keys{SessionKey(player_id), ReconnectPendingKey(operation_id)};
-    std::vector<std::string> args{sid, operation_id, candidate_fence,
+    std::vector<std::string> args{sid,
+                                  operation_id,
+                                  candidate_fence,
                                   std::to_string(candidate_generation),
-                                  std::to_string(default_ttl_sec_), gateway_instance_id,
+                                  std::to_string(default_ttl_sec_),
+                                  gateway_instance_id,
                                   std::to_string(connection_id)};
     std::vector<std::string> reply;
     if (!lease->Eval(kLuaCommitReconnect, keys, args, &reply) || reply.size() < 3) {
@@ -1057,9 +1064,13 @@ bool SessionStore::MarkDisconnected(uint64_t player_id, const std::string &token
     std::snprintf(pres_key, sizeof(pres_key), "%smap:pres:%llu", key_prefix_.c_str(),
                   static_cast<unsigned long long>(player_id));
     std::vector<std::string> keys{SessionKey(player_id), OnlineSetKey(), GraceIndexKey(), pres_key};
-    std::vector<std::string> args{token, std::to_string(generation), std::to_string(grace_sec_),
-                                  std::to_string(NowUnixSec()), std::to_string(default_ttl_sec_),
-                                  std::to_string(player_id), key_prefix_};
+    std::vector<std::string> args{token,
+                                  std::to_string(generation),
+                                  std::to_string(grace_sec_),
+                                  std::to_string(NowUnixSec()),
+                                  std::to_string(default_ttl_sec_),
+                                  std::to_string(player_id),
+                                  key_prefix_};
     std::vector<std::string> reply;
     if (!lease->Eval(kLuaMarkDisconnected, keys, args, &reply) || reply.size() < 2)
         return false;
@@ -1285,7 +1296,7 @@ bool SessionStore::Logout(const game::LogoutReq &req, game::LogoutRsp *rsp) {
     }
     rsp->set_ok(true);
     rsp->set_message(reply.size() > 1 && reply[1] == "ALREADY_OFFLINE" ? "already offline"
-                                                                        : "logout ok");
+                                                                       : "logout ok");
     lease = RedisPool::Lease();
     PlacementStore::Instance().ReleaseByPlayer(req.player_id());
     UntrackOnline(req.player_id());
@@ -1535,9 +1546,7 @@ bool SessionStore::ValidateToken(uint64_t player_id, const std::string &token, s
 // ---------------------------------------------------------------------------
 // 在线集合 / 宽限索引 / Session 定时过期与对账
 // ---------------------------------------------------------------------------
-std::string SessionStore::OnlineSetKey() const {
-    return key_prefix_ + "online:players";
-}
+std::string SessionStore::OnlineSetKey() const { return key_prefix_ + "online:players"; }
 
 int64_t SessionStore::OnlinePlayerCount() {
     if (!available_)
@@ -1547,10 +1556,9 @@ int64_t SessionStore::OnlinePlayerCount() {
     static std::mutex cache_mu;
     static int64_t cached = 0;
     static int64_t last_reconcile_ms = 0;
-    const int64_t now_ms =
-        std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now().time_since_epoch())
-            .count();
+    const int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                               std::chrono::steady_clock::now().time_since_epoch())
+                               .count();
     {
         std::lock_guard<std::mutex> lk(cache_mu);
         if (last_reconcile_ms != 0 && now_ms - last_reconcile_ms < 2000)
@@ -1610,13 +1618,9 @@ void SessionStore::TrackOnline(uint64_t player_id) {
     ClearGraceIndex(player_id);
 }
 
-std::string SessionStore::GraceIndexKey() const {
-    return key_prefix_ + "session:grace";
-}
+std::string SessionStore::GraceIndexKey() const { return key_prefix_ + "session:grace"; }
 
-std::string SessionStore::TransferDeadlineKey() const {
-    return key_prefix_ + "transfer:deadlines";
-}
+std::string SessionStore::TransferDeadlineKey() const { return key_prefix_ + "transfer:deadlines"; }
 
 void SessionStore::IndexGraceDeadline(uint64_t player_id, int64_t deadline_unix) {
     if (!available_ || player_id == 0)
@@ -1625,8 +1629,9 @@ void SessionStore::IndexGraceDeadline(uint64_t player_id, int64_t deadline_unix)
     if (!lease)
         return;
     std::vector<std::string> out;
-    (void)lease->Eval("redis.call('ZADD', KEYS[1], ARGV[1], ARGV[2]) return {'1'}", {GraceIndexKey()},
-                      {std::to_string(deadline_unix), std::to_string(player_id)}, &out);
+    (void)lease->Eval("redis.call('ZADD', KEYS[1], ARGV[1], ARGV[2]) return {'1'}",
+                      {GraceIndexKey()}, {std::to_string(deadline_unix), std::to_string(player_id)},
+                      &out);
 }
 
 void SessionStore::ClearGraceIndex(uint64_t player_id) {
@@ -1650,8 +1655,9 @@ size_t SessionStore::ExpireDueDisconnected(size_t limit) {
     if (!lease)
         return 0;
     std::vector<std::string> ids;
-    if (!lease->Eval("return redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, ARGV[2])",
-                     {GraceIndexKey()}, {std::to_string(NowUnixSec()), std::to_string(n)}, &ids))
+    if (!lease->Eval(
+            "return redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, ARGV[2])",
+            {GraceIndexKey()}, {std::to_string(NowUnixSec()), std::to_string(n)}, &ids))
         return 0;
     lease = RedisPool::Lease();
     size_t expired = 0;
@@ -1741,8 +1747,8 @@ size_t SessionStore::ReclaimOrphanMapReservations(size_t limit) {
             if (!lease)
                 return false;
             std::vector<std::string> reply;
-            if (!lease->Eval("return redis.call('SISMEMBER', KEYS[1], ARGV[1])",
-                             {OnlineSetKey()}, {std::to_string(player_id)}, &reply) ||
+            if (!lease->Eval("return redis.call('SISMEMBER', KEYS[1], ARGV[1])", {OnlineSetKey()},
+                             {std::to_string(player_id)}, &reply) ||
                 reply.empty())
                 return false;
             return reply[0] == "1";
@@ -1819,8 +1825,7 @@ for _, pid in ipairs(expired) do out[#out + 1] = pid end
 return out
 )LUA";
     std::vector<std::string> reply;
-    if (!lease->Eval(kLua, {OnlineSetKey()},
-                     {key_prefix_, std::to_string(n), cursor}, &reply) ||
+    if (!lease->Eval(kLua, {OnlineSetKey()}, {key_prefix_, std::to_string(n), cursor}, &reply) ||
         reply.empty())
         return 0;
     cursor = reply[0];
@@ -1880,8 +1885,7 @@ bool LocalFriendApplyQuota(uint64_t player_id) {
     if (stamps.size() > 10000 && stamps.find(player_id) == stamps.end())
         return false;
     auto &v = stamps[player_id];
-    v.erase(std::remove_if(v.begin(), v.end(),
-                           [&](int64_t t) { return now - t >= 86400; }),
+    v.erase(std::remove_if(v.begin(), v.end(), [&](int64_t t) { return now - t >= 86400; }),
             v.end());
     int minute = 0;
     int hour = 0;
@@ -1917,7 +1921,8 @@ bool SessionStore::ConsumeFriendApplyQuota(uint64_t player_id) {
 
 void SessionStore::SetFriendPresenceFn(FriendPresenceFn fn) { friend_presence_fn_ = fn; }
 
-bool SessionStore::ReplaceFriendIdCache(uint64_t player_id, const std::vector<uint64_t> &friend_ids) {
+bool SessionStore::ReplaceFriendIdCache(uint64_t player_id,
+                                        const std::vector<uint64_t> &friend_ids) {
     if (!available_ || player_id == 0)
         return false;
     auto lease = RedisPool::Instance().Acquire();
@@ -1995,7 +2000,8 @@ void SessionStore::RememberLastSeen(uint64_t player_id, int64_t unix_sec) {
                 {"2592000", std::to_string(unix_sec)}, &reply);
 }
 
-bool SessionStore::BatchLastSeen(const std::vector<uint64_t> &player_ids, std::vector<int64_t> *out) {
+bool SessionStore::BatchLastSeen(const std::vector<uint64_t> &player_ids,
+                                 std::vector<int64_t> *out) {
     if (!out)
         return false;
     out->assign(player_ids.size(), 0);

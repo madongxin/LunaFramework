@@ -45,9 +45,7 @@ void PlacementRecoveryScheduler::SetScanCount(size_t n) {
         scan_count_ = n;
 }
 
-void PlacementRecoveryScheduler::SetInstanceId(const std::string &id) {
-    instance_id_ = id;
-}
+void PlacementRecoveryScheduler::SetInstanceId(const std::string &id) { instance_id_ = id; }
 
 void PlacementRecoveryScheduler::SetKeyPrefix(const std::string &prefix) {
     if (!prefix.empty())
@@ -121,10 +119,9 @@ void PlacementRecoveryScheduler::Tick() {
                 LOG_WARN << "PlacementRecovery: expire failed map=" << mid << " err=" << err;
                 continue;
             }
-            PlacementStore::Instance().AppendAudit(mid, "EXPIRE_RECOVERING",
-                                                   before.owner_logic_server_id,
-                                                   after.owner_logic_server_id, before.owner_epoch,
-                                                   after.owner_epoch, "lease_expired");
+            PlacementStore::Instance().AppendAudit(
+                mid, "EXPIRE_RECOVERING", before.owner_logic_server_id, after.owner_logic_server_id,
+                before.owner_epoch, after.owner_epoch, "lease_expired");
             recovering.push_back(mid);
         }
 
@@ -153,9 +150,9 @@ void PlacementRecoveryScheduler::Tick() {
                 OpsMetrics::Instance().IncPlacementRecoverFail();
                 LOG_WARN << "PlacementRecovery: migrate failed map=" << mid << " -> " << new_owner
                          << " err=" << err;
-                PlacementStore::Instance().AppendAudit(mid, "MIGRATE_FAIL", cur.owner_logic_server_id,
-                                                       new_owner, cur.owner_epoch, cur.owner_epoch,
-                                                       err);
+                PlacementStore::Instance().AppendAudit(mid, "MIGRATE_FAIL",
+                                                       cur.owner_logic_server_id, new_owner,
+                                                       cur.owner_epoch, cur.owner_epoch, err);
                 continue;
             }
             ++recover_ok_;
@@ -165,12 +162,10 @@ void PlacementRecoveryScheduler::Tick() {
                                                    out.owner_epoch, "auto_scheduler");
             LOG_WARN << "PlacementRecovery: map=" << mid << " " << cur.owner_logic_server_id << "@"
                      << cur.owner_epoch << " -> " << out.owner_logic_server_id << "@"
-                     << out.owner_epoch
-                     << " (客户端需重新进图/安全点，非无损实时恢复)";
+                     << out.owner_epoch << " (客户端需重新进图/安全点，非无损实时恢复)";
         }
 
         if (cursor_ == "0")
             break;
     }
-
 }

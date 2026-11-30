@@ -68,8 +68,8 @@ bool GatewayAuthClients::InitAuthSession(const std::vector<std::string> &session
     BrpcSslUtil::SslFiles ssl;
     BrpcSslUtil::ApplyChannel(&opt, ssl);
     const std::string lb = SessionLoadBalancerName(session_addrs.size());
-    const int rc = lb.empty() ? ch->Init(naming.c_str(), &opt)
-                              : ch->Init(naming.c_str(), lb.c_str(), &opt);
+    const int rc =
+        lb.empty() ? ch->Init(naming.c_str(), &opt) : ch->Init(naming.c_str(), lb.c_str(), &opt);
     if (rc != 0) {
         LOG_ERROR << "GatewayAuthClients session Init failed naming=" << naming
                   << " (keep last snapshot)";
@@ -105,15 +105,15 @@ bool GatewayAuthClients::InitLogicChannels(const std::vector<std::string> &logic
     ids.reserve(logic_addrs.size());
     auto prev = CurrentSnapshot();
     for (size_t i = 0; i < logic_addrs.size(); ++i) {
-        const std::string id =
-            i < logic_ids.size() && !logic_ids[i].empty() ? logic_ids[i]
-                                                         : ("gl-" + std::to_string(i));
+        const std::string id = i < logic_ids.size() && !logic_ids[i].empty()
+                                   ? logic_ids[i]
+                                   : ("gl-" + std::to_string(i));
         ids.push_back(id);
         if (prev) {
             auto it = prev->logic.find(id);
             if (it != prev->logic.end() && it->second && i < prev->logic_addrs.size() &&
-                prev->logic_addrs[i] == logic_addrs[i] &&
-                i < prev->logic_ids.size() && prev->logic_ids[i] == id) {
+                prev->logic_addrs[i] == logic_addrs[i] && i < prev->logic_ids.size() &&
+                prev->logic_ids[i] == id) {
                 built[id] = it->second;
                 continue;
             }
@@ -191,7 +191,8 @@ bool GatewayAuthClients::AuthLogin(const auth::LoginRequest &req, auth::LoginRes
     return false;
 }
 
-bool GatewayAuthClients::AuthRegister(const auth::RegisterRequest &req, auth::RegisterResponse *rsp) {
+bool GatewayAuthClients::AuthRegister(const auth::RegisterRequest &req,
+                                      auth::RegisterResponse *rsp) {
     auto s = CurrentSnapshot();
     if (!s || !s->session || !rsp)
         return false;
@@ -541,8 +542,7 @@ void GatewayAuthClients::UnbindPlayerAsync(const std::string &logic_instance_id,
                               std::unique_ptr<UnbindCtx> guard(c);
                               if (c->cntl.Failed() || !c->rsp.ok()) {
                                   LOG_WARN << "UnbindPlayerAsync failed player=" << c->player_id
-                                           << " logic=" << c->logic_id
-                                           << " err="
+                                           << " logic=" << c->logic_id << " err="
                                            << (c->cntl.Failed() ? c->cntl.ErrorText()
                                                                 : c->rsp.message());
                               }

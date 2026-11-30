@@ -121,8 +121,8 @@ bool EtcdDiscovery::Register(const std::string &service, const std::string &inst
     if (!enabled_)
         return false;
     std::ostringstream path;
-    path << "/v2/keys/" << prefix_ << "/services/" << service << "/" << instance_id << "?ttl="
-         << (ttl_sec > 0 ? ttl_sec : 30);
+    path << "/v2/keys/" << prefix_ << "/services/" << service << "/" << instance_id
+         << "?ttl=" << (ttl_sec > 0 ? ttl_sec : 30);
     const std::string body = "value=" + addr;
     std::string resp;
     const bool ok = HttpPut(path.str(), body, &resp);

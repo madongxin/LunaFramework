@@ -35,13 +35,12 @@ void BrpcGameDbRepository::Publish(std::shared_ptr<GameDbChannelSnapshot> next) 
     if (!next)
         return;
     next->version = version_.fetch_add(1, std::memory_order_relaxed) + 1;
-    std::atomic_store_explicit(&snap_, std::shared_ptr<const GameDbChannelSnapshot>(std::move(next)),
+    std::atomic_store_explicit(&snap_,
+                               std::shared_ptr<const GameDbChannelSnapshot>(std::move(next)),
                                std::memory_order_release);
 }
 
-bool BrpcGameDbRepository::started() const {
-    return started_.load(std::memory_order_relaxed);
-}
+bool BrpcGameDbRepository::started() const { return started_.load(std::memory_order_relaxed); }
 
 bool BrpcGameDbRepository::Init(const std::string &addr, int timeout_ms) {
     if (addr.empty())
@@ -448,7 +447,8 @@ bool BrpcGameDbRepository::LoadPlayerBrief(uint64_t player_id, const std::string
         }
         if (!rsp.ok()) {
             if (err_code)
-                *err_code = rsp.error_code().empty() ? "ERR_DEPENDENCY_UNAVAILABLE" : rsp.error_code();
+                *err_code =
+                    rsp.error_code().empty() ? "ERR_DEPENDENCY_UNAVAILABLE" : rsp.error_code();
             if (err)
                 *err = rsp.message();
             return false;
@@ -654,7 +654,8 @@ bool BrpcGameDbRepository::FillMutationFromQuery(uint64_t player_id,
     return true;
 }
 
-bool BrpcGameDbRepository::ApplyAssetMutation(uint64_t player_id, const std::string &idempotency_key,
+bool BrpcGameDbRepository::ApplyAssetMutation(uint64_t player_id,
+                                              const std::string &idempotency_key,
                                               uint64_t expected_version,
                                               const std::string &mutation_type, uint32_t item_id,
                                               uint32_t count, const std::string &trace_id,

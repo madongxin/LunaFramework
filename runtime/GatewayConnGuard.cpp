@@ -156,7 +156,8 @@ std::string GatewayConnGuard::CheckFrameRate(uint64_t conn_id, size_t frame_byte
         st.bytes_in_window = 0;
     }
     ++st.frames_in_window;
-    st.bytes_in_window += static_cast<uint32_t>(frame_bytes > 0xffffffffULL ? 0xffffffffULL : frame_bytes);
+    st.bytes_in_window +=
+        static_cast<uint32_t>(frame_bytes > 0xffffffffULL ? 0xffffffffULL : frame_bytes);
     st.last_rx_ms = now;
     if (st.frames_in_window > 120 || st.bytes_in_window > 512 * 1024) {
         if (st.limited_since_ms == 0)

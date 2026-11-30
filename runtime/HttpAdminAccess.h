@@ -70,7 +70,8 @@ inline std::string HttpQueryParam(const std::string &url, const std::string &key
     size_t pos = qpos + 1;
     while (pos < url.size()) {
         const size_t amp = url.find('&', pos);
-        const std::string part = url.substr(pos, amp == std::string::npos ? std::string::npos : amp - pos);
+        const std::string part =
+            url.substr(pos, amp == std::string::npos ? std::string::npos : amp - pos);
         if (part.compare(0, prefix.size(), prefix) == 0)
             return part.substr(prefix.size());
         if (amp == std::string::npos)
@@ -88,7 +89,8 @@ inline std::string HttpCookieValue(const std::string &cookie_header, const std::
     const std::string prefix = key + "=";
     size_t pos = 0;
     while (pos < cookie_header.size()) {
-        while (pos < cookie_header.size() && (cookie_header[pos] == ' ' || cookie_header[pos] == ';'))
+        while (pos < cookie_header.size() &&
+               (cookie_header[pos] == ' ' || cookie_header[pos] == ';'))
             ++pos;
         const size_t semi = cookie_header.find(';', pos);
         const std::string part =

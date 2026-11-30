@@ -24,13 +24,9 @@ std::shared_ptr<brpc::Channel> SessionRpcClient::CurrentChannel() const {
     return std::atomic_load_explicit(&channel_, std::memory_order_acquire);
 }
 
-bool SessionRpcClient::ready() const {
-    return CurrentChannel() != nullptr;
-}
+bool SessionRpcClient::ready() const { return CurrentChannel() != nullptr; }
 
-size_t SessionRpcClient::peer_count() const {
-    return peer_count_.load(std::memory_order_relaxed);
-}
+size_t SessionRpcClient::peer_count() const { return peer_count_.load(std::memory_order_relaxed); }
 
 bool SessionRpcClient::Init(const std::string &addr_or_csv, int timeout_ms) {
     std::vector<std::string> addrs;
@@ -68,8 +64,8 @@ bool SessionRpcClient::Init(const std::vector<std::string> &addrs, int timeout_m
     if (BrpcSslUtil::ApplyChannel(&opt, ssl))
         LOG_INFO << "SessionRpcClient SSL enabled";
     const std::string lb = SessionLoadBalancerName(addrs.size());
-    const int rc = lb.empty() ? ch->Init(naming.c_str(), &opt)
-                              : ch->Init(naming.c_str(), lb.c_str(), &opt);
+    const int rc =
+        lb.empty() ? ch->Init(naming.c_str(), &opt) : ch->Init(naming.c_str(), lb.c_str(), &opt);
     if (rc != 0) {
         LOG_ERROR << "SessionRpcClient Init failed naming=" << naming << " lb=" << lb
                   << " (keep last channel)";
@@ -83,7 +79,8 @@ bool SessionRpcClient::Init(const std::vector<std::string> &addrs, int timeout_m
 }
 
 void SessionRpcClient::Shutdown() {
-    std::atomic_store_explicit(&channel_, std::shared_ptr<brpc::Channel>(), std::memory_order_release);
+    std::atomic_store_explicit(&channel_, std::shared_ptr<brpc::Channel>(),
+                               std::memory_order_release);
     peer_count_.store(0, std::memory_order_relaxed);
 }
 
@@ -117,7 +114,8 @@ bool SessionRpcClient::Logout(const game::LogoutReq &req, game::LogoutRsp *rsp) 
     return !cntl.Failed();
 }
 
-bool SessionRpcClient::ValidateToken(uint64_t player_id, const std::string &token, std::string *err) {
+bool SessionRpcClient::ValidateToken(uint64_t player_id, const std::string &token,
+                                     std::string *err) {
     auto ch = CurrentChannel();
     if (!ch)
         return false;
@@ -190,19 +188,17 @@ void SessionRpcClient::MarkDisconnectedAsync(uint64_t player_id, const std::stri
     ctx->req.set_token(token);
     ctx->req.set_generation(generation);
     sess::SessionService_Stub stub(ch.get());
-    stub.MarkDisconnected(&ctx->cntl, &ctx->req, &ctx->rsp,
-                          brpc::NewCallback(
-                              +[](MarkDisconnectedCtx *c) {
-                                  std::unique_ptr<MarkDisconnectedCtx> guard(c);
-                                  if (c->cntl.Failed() || !c->rsp.ok()) {
-                                      LOG_WARN << "MarkDisconnectedAsync failed player="
-                                               << c->player_id
-                                               << " err=" << (c->cntl.Failed()
-                                                                  ? c->cntl.ErrorText()
-                                                                  : c->rsp.message());
-                                  }
-                              },
-                              ctx));
+    stub.MarkDisconnected(
+        &ctx->cntl, &ctx->req, &ctx->rsp,
+        brpc::NewCallback(
+            +[](MarkDisconnectedCtx *c) {
+                std::unique_ptr<MarkDisconnectedCtx> guard(c);
+                if (c->cntl.Failed() || !c->rsp.ok()) {
+                    LOG_WARN << "MarkDisconnectedAsync failed player=" << c->player_id << " err="
+                             << (c->cntl.Failed() ? c->cntl.ErrorText() : c->rsp.message());
+                }
+            },
+            ctx));
 }
 
 bool SessionRpcClient::ResolveOrCreateMap(const sess::ResolveOrCreateMapRequest &req,
@@ -228,7 +224,8 @@ bool SessionRpcClient::GetPlacement(uint64_t map_instance_id, sess::GetPlacement
     return !cntl.Failed() && rsp->ok();
 }
 
-bool SessionRpcClient::MigrateMap(const sess::MigrateMapRequest &req, sess::MigrateMapResponse *rsp) {
+bool SessionRpcClient::MigrateMap(const sess::MigrateMapRequest &req,
+                                  sess::MigrateMapResponse *rsp) {
     auto ch = CurrentChannel();
     if (!ch || !rsp)
         return false;

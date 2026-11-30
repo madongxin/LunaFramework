@@ -179,7 +179,8 @@ public:
      */
     bool Reconnect(const game::ReconnectReq &req, game::ReconnectRsp *rsp);
     /** 同上，并额外写出权威路由字段到 *route_out（供 Gateway Bind / 粘性转发）。 */
-    bool Reconnect(const game::ReconnectReq &req, game::ReconnectRsp *rsp, SessionRecord *route_out);
+    bool Reconnect(const game::ReconnectReq &req, game::ReconnectRsp *rsp,
+                   SessionRecord *route_out);
     /**
      * Gateway ReconnectV2：带 operation_id 幂等的重连。
      * 同 operation_id 重试返回同一 fence/generation，避免双绑。
@@ -263,8 +264,8 @@ public:
      * previous_fence 为空则删除新会话。operation_id 非空时删除幂等 DONE，允许重试。
      */
     bool RestorePreviousSession(uint64_t player_id, const std::string &current_fence,
-                                const AcquireSessionResult &previous, const std::string &operation_id,
-                                std::string *err);
+                                const AcquireSessionResult &previous,
+                                const std::string &operation_id, std::string *err);
     bool InvalidateOperation(const std::string &operation_id);
 
     // ----- 路由 / 切线（GameLogic 权威，fence CAS）-----
@@ -445,7 +446,7 @@ private:
     bool available_ = false;
     int default_ttl_sec_ = 7200;
     int long_ttl_sec_ = 86400;
-    int grace_sec_ = 45;           // MarkDisconnected 后允许重连的秒数
+    int grace_sec_ = 45;  // MarkDisconnected 后允许重连的秒数
     int pool_size_ = 8;
     std::string key_prefix_ = "lunaserver:dev:";
     std::vector<std::string> logic_instance_ids_{"gl-0"};

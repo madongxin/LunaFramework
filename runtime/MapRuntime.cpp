@@ -31,10 +31,6 @@
 
 using namespace map_runtime_internal;
 
-
-
-
-
 MapRuntime &MapRuntime::Instance() {
     static MapRuntime g;
     static int wired = (OpsMetrics::SetMapEntityCount(&MapEntityCountForMetrics),
@@ -76,8 +72,6 @@ void MapRuntime::CopyMotionCounts(int64_t *moving, int64_t *stationary) const {
         *stationary = stn;
 }
 
-
-
 void MapRuntime::SetViewRadiusCells(int n) {
     if (n >= 0)
         view_radius_ = n;
@@ -111,10 +105,14 @@ void MapRuntime::InstLock::Release() noexcept {
 }
 
 MapRuntime::InstLock::InstLock(std::unique_lock<std::mutex> lk)
-    : lk_(std::move(lk)), held_at_(std::chrono::steady_clock::now()), live_(lk_.owns_lock()) {}
+    : lk_(std::move(lk))
+    , held_at_(std::chrono::steady_clock::now())
+    , live_(lk_.owns_lock()) {}
 
 MapRuntime::InstLock::InstLock(InstLock &&o) noexcept
-    : lk_(std::move(o.lk_)), held_at_(o.held_at_), live_(o.live_) {
+    : lk_(std::move(o.lk_))
+    , held_at_(o.held_at_)
+    , live_(o.live_) {
     o.live_ = false;
 }
 
@@ -129,9 +127,7 @@ MapRuntime::InstLock &MapRuntime::InstLock::operator=(InstLock &&o) noexcept {
     return *this;
 }
 
-MapRuntime::InstLock::~InstLock() {
-    Release();
-}
+MapRuntime::InstLock::~InstLock() { Release(); }
 
 MapRuntime::InstLock MapRuntime::LockInst(const std::shared_ptr<InstanceState> &st) const {
     const auto t0 = std::chrono::steady_clock::now();
@@ -169,15 +165,16 @@ void MapRuntime::RetireIfEmpty(uint64_t map_instance_id, const std::shared_ptr<I
 }
 
 uint64_t MapRuntime::CellKey(int cx, int cz) {
-    return (static_cast<uint64_t>(static_cast<uint32_t>(cx)) << 32) |
-           static_cast<uint32_t>(cz);
+    return (static_cast<uint64_t>(static_cast<uint32_t>(cx)) << 32) | static_cast<uint32_t>(cz);
 }
 
 namespace {
 std::atomic<int64_t> g_debug_now_ms{0};
 }
 
-void MapRuntime::SetNowMsForTest(int64_t ms) { g_debug_now_ms.store(ms, std::memory_order_relaxed); }
+void MapRuntime::SetNowMsForTest(int64_t ms) {
+    g_debug_now_ms.store(ms, std::memory_order_relaxed);
+}
 
 int64_t MapRuntime::NowMs() {
     const int64_t forced = g_debug_now_ms.load(std::memory_order_relaxed);
@@ -255,9 +252,9 @@ std::unordered_set<uint64_t> MapRuntime::VisibleIds(const InstanceState &st,
         cands.resize(cap);
     }
     ServerStats::aoi_selected_sum.fetch_add(cands.size(), std::memory_order_relaxed);
-    const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
-                        std::chrono::steady_clock::now() - t0)
-                        .count();
+    const auto us =
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0)
+            .count();
     ServerStats::ObserveAoiQueryUs(static_cast<uint64_t>(us < 0 ? 0 : us));
     std::unordered_set<uint64_t> out;
     out.reserve(cands.size());
@@ -267,7 +264,7 @@ std::unordered_set<uint64_t> MapRuntime::VisibleIds(const InstanceState &st,
 }
 
 std::vector<uint64_t> MapRuntime::NeighborhoodIdsRadius(const InstanceState &st, float x, float z,
-                                                         int radius) const {
+                                                        int radius) const {
     std::vector<uint64_t> ids;
     if (!st.data || radius < 0)
         return ids;
@@ -314,7 +311,8 @@ void MapRuntime::SyncVisibleSubject(InstanceState *st, MapEntity &subject, int64
                                            : (st->max_visible > 0 ? st->max_visible : max_visible_);
     const int slack = AoiV2CapSlack();
     std::unordered_set<uint64_t> viewers;
-    for (uint64_t id : NeighborhoodIdsRadius(*st, subject.PresentedX(), subject.PresentedZ(), leave_r)) {
+    for (uint64_t id :
+         NeighborhoodIdsRadius(*st, subject.PresentedX(), subject.PresentedZ(), leave_r)) {
         if (id != subject.player_id)
             viewers.insert(id);
     }
@@ -334,7 +332,8 @@ void MapRuntime::SyncVisibleSubject(InstanceState *st, MapEntity &subject, int64
         auto &book = st->notified[viewer_id];
         std::vector<AoiCand> cands;
         std::unordered_set<uint64_t> seen;
-        for (uint64_t id : NeighborhoodIdsRadius(*st, viewer.PresentedX(), viewer.PresentedZ(), leave_r)) {
+        for (uint64_t id :
+             NeighborhoodIdsRadius(*st, viewer.PresentedX(), viewer.PresentedZ(), leave_r)) {
             if (id == viewer_id)
                 continue;
             auto eit = st->entities.find(id);
@@ -349,7 +348,8 @@ void MapRuntime::SyncVisibleSubject(InstanceState *st, MapEntity &subject, int64
             c.in_enter = InCellRadius(*st, viewer.PresentedX(), viewer.PresentedZ(),
                                       eit->second.PresentedX(), eit->second.PresentedZ(), enter_r);
             auto nit = book.find(id);
-            c.in_notified = nit != book.end() && nit->second.pending != InstanceState::AoiPending::Leave;
+            c.in_notified =
+                nit != book.end() && nit->second.pending != InstanceState::AoiPending::Leave;
             cands.push_back(c);
             seen.insert(id);
         }
@@ -425,12 +425,14 @@ void MapRuntime::SyncVisibleSubject(InstanceState *st, MapEntity &subject, int64
                     inside = InCellRadius(*st, viewer.PresentedX(), viewer.PresentedZ(),
                                           eit->second.PresentedX(), eit->second.PresentedZ(),
                                           ResolvedRadius(*st));
-                const auto why = in_window(id) ? AoiLeaveReason::CapEvict : AoiLeaveReason::OutOfWindow;
+                const auto why =
+                    in_window(id) ? AoiLeaveReason::CapEvict : AoiLeaveReason::OutOfWindow;
                 CountAoiLeave(why, inside);
                 if (eit != st->entities.end())
                     AoiNoteLeaveCells(static_cast<int>(why),
-                                      LeaveCells(st->data.get(), viewer.PresentedX(), viewer.PresentedZ(),
-                                                 eit->second.PresentedX(), eit->second.PresentedZ()));
+                                      LeaveCells(st->data.get(), viewer.PresentedX(),
+                                                 viewer.PresentedZ(), eit->second.PresentedX(),
+                                                 eit->second.PresentedZ()));
             }
             unlink_id(id);
             it->second.pending = InstanceState::AoiPending::Leave;
@@ -485,7 +487,8 @@ std::unordered_set<uint64_t> MapRuntime::DesiredVisible(const InstanceState &st,
         slack = cap - 1;
     std::vector<AoiCand> cands;
     auto vis = st.visible_targets.find(viewer.player_id);
-    for (uint64_t id : NeighborhoodIdsRadius(st, viewer.PresentedX(), viewer.PresentedZ(), leave_r)) {
+    for (uint64_t id :
+         NeighborhoodIdsRadius(st, viewer.PresentedX(), viewer.PresentedZ(), leave_r)) {
         if (id == viewer.player_id)
             continue;
         auto eit = st.entities.find(id);
@@ -497,8 +500,8 @@ std::unordered_set<uint64_t> MapRuntime::DesiredVisible(const InstanceState &st,
         const float dz = eit->second.PresentedZ() - viewer.PresentedZ();
         c.d2 = dx * dx + dz * dz;
         c.in_leave = true;
-        c.in_enter = InCellRadius(st, viewer.PresentedX(), viewer.PresentedZ(), eit->second.PresentedX(),
-                                  eit->second.PresentedZ(), enter_r);
+        c.in_enter = InCellRadius(st, viewer.PresentedX(), viewer.PresentedZ(),
+                                  eit->second.PresentedX(), eit->second.PresentedZ(), enter_r);
         c.in_notified = vis != st.visible_targets.end() && vis->second.count(id) != 0;
         cands.push_back(c);
     }
@@ -513,7 +516,8 @@ void MapRuntime::SyncSubjectUnified(InstanceState *st, MapEntity &subject, int64
     const int enter_r = ResolvedRadius(*st);
     const int leave_r = enter_r + std::max(0, AoiV2LeaveExtraCells());
     std::unordered_set<uint64_t> viewers;
-    for (uint64_t id : NeighborhoodIdsRadius(*st, subject.PresentedX(), subject.PresentedZ(), leave_r)) {
+    for (uint64_t id :
+         NeighborhoodIdsRadius(*st, subject.PresentedX(), subject.PresentedZ(), leave_r)) {
         if (id != subject.player_id)
             viewers.insert(id);
     }
@@ -527,7 +531,8 @@ void MapRuntime::SyncSubjectUnified(InstanceState *st, MapEntity &subject, int64
         const auto desired = DesiredVisible(*st, rit->second);
         const bool want = desired.count(subject.player_id) != 0;
         auto vis = st->visible_targets.find(vid);
-        const bool known = vis != st->visible_targets.end() && vis->second.count(subject.player_id) != 0;
+        const bool known =
+            vis != st->visible_targets.end() && vis->second.count(subject.player_id) != 0;
         const bool in_enter = InCellRadius(*st, rit->second.PresentedX(), rit->second.PresentedZ(),
                                            subject.PresentedX(), subject.PresentedZ(), enter_r);
         // 外圈不把没看过的人记成已可见，否则走进进入范围时不会再发 ENTER。
@@ -564,10 +569,6 @@ void MapRuntime::SyncSubjectUnified(InstanceState *st, MapEntity &subject, int64
         }
     }
 }
-
-
-
-
 
 void MapRuntime::ForgetViewer(InstanceState *st, uint64_t viewer_id) {
     if (!st)
@@ -646,10 +647,12 @@ void MapRuntime::RefreshViewers(InstanceState *st, const std::vector<uint64_t> &
             EmitTo(st, pushes, map_instance_id, viewer, 3, snap);
             ServerStats::aoi_sub_leave.fetch_add(1, std::memory_order_relaxed);
             {
-                const bool inside = tit != st->entities.end() && tit->second.connected &&
-                                    InCellRadius(*st, viewer.PresentedX(), viewer.PresentedZ(),
-                                                 tit->second.PresentedX(), tit->second.PresentedZ(), radius);
-                CountAoiLeave(inside ? AoiLeaveReason::CapEvict : AoiLeaveReason::OutOfWindow, inside);
+                const bool inside =
+                    tit != st->entities.end() && tit->second.connected &&
+                    InCellRadius(*st, viewer.PresentedX(), viewer.PresentedZ(),
+                                 tit->second.PresentedX(), tit->second.PresentedZ(), radius);
+                CountAoiLeave(inside ? AoiLeaveReason::CapEvict : AoiLeaveReason::OutOfWindow,
+                              inside);
             }
             RememberLeave(st, pushes, snap, NowMs());
         }
@@ -680,9 +683,9 @@ void MapRuntime::RefreshViewers(InstanceState *st, const std::vector<uint64_t> &
             }
         }
     }
-    const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
-                        std::chrono::steady_clock::now() - t0)
-                        .count();
+    const auto us =
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0)
+            .count();
     ServerStats::aoi_refresh_us_sum.fetch_add(static_cast<uint64_t>(us < 0 ? 0 : us),
                                               std::memory_order_relaxed);
     ServerStats::aoi_refresh_count.fetch_add(1, std::memory_order_relaxed);
@@ -729,8 +732,8 @@ void MapRuntime::RemovePlayerInterest(InstanceState *st, uint64_t map_instance_i
         auto rit = st->entities.find(vid);
         if (rit != st->entities.end() && rit->second.connected) {
             EmitTo(st, pushes, map_instance_id, rit->second, 3, gone);
-            CountAoiLeave(erase_entity ? AoiLeaveReason::RemoveInterest : AoiLeaveReason::Disconnect,
-                          false);
+            CountAoiLeave(
+                erase_entity ? AoiLeaveReason::RemoveInterest : AoiLeaveReason::Disconnect, false);
             RememberLeave(st, pushes, gone, NowMs());
         }
     }
@@ -763,7 +766,8 @@ void MapRuntime::RemovePlayerInterest(InstanceState *st, uint64_t map_instance_i
             auto rit = st->entities.find(it->first);
             if (rit != st->entities.end() && rit->second.connected) {
                 EmitTo(st, pushes, map_instance_id, rit->second, 3, gone);
-                CountAoiLeave(erase_entity ? AoiLeaveReason::RemoveInterest : AoiLeaveReason::Disconnect,
+                CountAoiLeave(erase_entity ? AoiLeaveReason::RemoveInterest
+                                           : AoiLeaveReason::Disconnect,
                               false);
                 RememberLeave(st, pushes, gone, NowMs());
             }
@@ -791,7 +795,6 @@ void MapRuntime::RemovePlayerInterest(InstanceState *st, uint64_t map_instance_i
     if (!AoiV2VisibleSet())
         RefreshViewers(st, viewers, 0, 0, map_instance_id, pushes);
 }
-
 
 void MapRuntime::EmitTo(InstanceState *st, AoiPushBatch *pushes, uint64_t map_id,
                         const MapEntity &recipient, int op, const MapEntity &snapshot) {
@@ -828,9 +831,6 @@ void MapRuntime::EmitTo(InstanceState *st, AoiPushBatch *pushes, uint64_t map_id
     }
     pushes->events.push_back(std::move(ev));
 }
-
-
-
 
 bool MapRuntime::HasPlayer(uint64_t map_instance_id, uint64_t player_id) const {
     std::shared_ptr<InstanceState> st;
@@ -1066,7 +1066,8 @@ bool MapRuntime::SnapshotView(uint64_t player_id, MapEntity *self_out,
     return true;
 }
 
-void MapRuntime::CopyVisibleSets(std::vector<std::pair<uint64_t, std::vector<uint64_t>>> *out) const {
+void MapRuntime::CopyVisibleSets(
+    std::vector<std::pair<uint64_t, std::vector<uint64_t>>> *out) const {
     if (!out)
         return;
     out->clear();
@@ -1152,7 +1153,8 @@ void MapRuntime::ClearForTest() {
                 for (const auto &vk : sk.second)
                     queued.emplace_back(vk.first, sk.first);
             for (const auto &row : queued)
-                DropPendingLeave(st.get(), row.first, row.second, AoiLeaveDropReason::ViewerOffline);
+                DropPendingLeave(st.get(), row.first, row.second,
+                                 AoiLeaveDropReason::ViewerOffline);
         }
         st->leave_again.clear();
         st->leave_backoff.clear();
@@ -1162,4 +1164,3 @@ void MapRuntime::ClearForTest() {
         st->entity_count.store(0, std::memory_order_relaxed);
     }
 }
-

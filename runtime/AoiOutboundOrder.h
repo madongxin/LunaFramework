@@ -31,7 +31,9 @@ struct AoiOutboundBooks {
  * 默认: 5000；作用: LEAVE 后拒收该实体 MOVE 的墓碑窗口；ENTER 提前解除
  * 实验性: 否（待压测校准）
  */
-inline int AoiMoveTombstoneMs() { return MoveEnvInt("LUNASERVER_AOI_MOVE_TOMB_MS", 5000, 0, 120000); }
+inline int AoiMoveTombstoneMs() {
+    return MoveEnvInt("LUNASERVER_AOI_MOVE_TOMB_MS", 5000, 0, 120000);
+}
 
 inline bool KeepCoalescedMoveSeq(bool has_kept, uint64_t kept_seq, uint64_t incoming_seq) {
     return !has_kept || incoming_seq >= kept_seq;
@@ -72,7 +74,7 @@ inline void NoteLeaveVisible(AoiOutboundBooks *books, uint64_t id, int64_t now_m
 inline bool ReplayClearedMoves(bool visible_set_on) { return !visible_set_on; }
 
 inline bool ShouldReplayClearedMove(bool visible_set_on, const AoiOutboundBooks &books, uint64_t id,
-                                     int64_t now_ms) {
+                                    int64_t now_ms) {
     if (!ReplayClearedMoves(visible_set_on) || id == 0)
         return false;
     if (books.notified.count(id) == 0)
@@ -96,8 +98,8 @@ void ApplyUrgentAoi(SlotMap *by_entity, AoiMoveCoalesceLedger *ledger, EraseResy
         NoteLeaveVisible(books, entity_id, now_ms);
 }
 
-template <typename Map>
-void ApplyUrgentToCoalesceSlot(Map *by_entity, int op, uint64_t entity_id) {
-    ApplyUrgentAoi(by_entity, static_cast<AoiMoveCoalesceLedger *>(nullptr), [](uint64_t) {},
-                   static_cast<AoiOutboundBooks *>(nullptr), op, entity_id, 0);
+template <typename Map> void ApplyUrgentToCoalesceSlot(Map *by_entity, int op, uint64_t entity_id) {
+    ApplyUrgentAoi(
+        by_entity, static_cast<AoiMoveCoalesceLedger *>(nullptr), [](uint64_t) {},
+        static_cast<AoiOutboundBooks *>(nullptr), op, entity_id, 0);
 }

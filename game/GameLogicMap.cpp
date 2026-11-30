@@ -267,8 +267,7 @@ bool GameLogic::BuildFullStateSnapshot(uint64_t player_id, uint64_t baseline_ser
         out->set_error_code(gameproto::kErrAoiResyncRequired);
         out->set_message("snapshot not on this owner");
         LOG_INFO << "full snapshot not on owner player=" << player_id
-                 << " map=" << out->map_instance_id()
-                 << " logic=" << out->gamelogic_instance_id()
+                 << " map=" << out->map_instance_id() << " logic=" << out->gamelogic_instance_id()
                  << " baseline=" << baseline_server_seq;
         return false;
     }
@@ -326,9 +325,8 @@ void GameLogic::MaybePersistLastSafe(uint64_t player_id, const MapEntity &e,
     (void)mem;
     // 权威坐标已经写进 MapRuntime。节流落库走卸载池，避免同步 GameDB 占住这条线的 MoveRsp。
     if (!force) {
-        if (RpcOffloadPool::Instance().TryPost([player_id] {
-                GameLogic::Instance().FlushLastSafe(player_id, "throttle");
-            })) {
+        if (RpcOffloadPool::Instance().TryPost(
+                [player_id] { GameLogic::Instance().FlushLastSafe(player_id, "throttle"); })) {
             OpsMetrics::Instance().IncSafePosDeferred();
             return;
         }
@@ -411,8 +409,7 @@ bool ResolveEnterMapPlacement(const game::EnterMapReq &req, MapPlacementRecord *
         meta_snap = *meta;
         have_meta = true;
     }
-    const bool formalish =
-        MapInstanceRegistry::Instance().require_lease() || FormalModeEnabled();
+    const bool formalish = MapInstanceRegistry::Instance().require_lease() || FormalModeEnabled();
 
     if (have_meta && meta_snap.map_instance_id != 0) {
         if (formalish) {
@@ -528,13 +525,12 @@ bool ResolveEnterMapPlacement(const game::EnterMapReq &req, MapPlacementRecord *
             place.line_no = pout.placement.line_no;
             place.soft_cap = pout.placement.soft_cap;
             place.hard_cap = pout.placement.hard_cap;
-        } else
-        {
+        } else {
             if (MapPlacement::Instance().owners().empty())
                 MapPlacement::Instance().ConfigureOwners(
                     {MapInstanceRegistry::Instance().local_instance_id()});
             if (!MapPlacement::Instance().ResolveOrAllocate(req.realm_id(), req.map_template_id(),
-                                                           req.map_instance_id(), &place)) {
+                                                            req.map_instance_id(), &place)) {
                 body->set_message("placement failed");
                 rsp->set_ok(false);
                 rsp->set_message(body->message());
@@ -556,14 +552,12 @@ bool ResolveEnterMapPlacement(const game::EnterMapReq &req, MapPlacementRecord *
         return false;
     }
 
-
     *out_place = place;
     *out_meta = meta_snap;
     *out_have_meta = have_meta;
     *out_formalish = formalish;
     return true;
 }
-
 
 // 无 Gateway meta 时自行 UpdatePlayerRoute；失败已写 rsp。
 bool EnterMapUpdateRoute(const game::EnterMapReq &req, const MapPlacementRecord &place,
@@ -579,8 +573,8 @@ bool EnterMapUpdateRoute(const game::EnterMapReq &req, const MapPlacementRecord 
         uint64_t rv = 0;
         std::string err;
         bool route_ok = false;
-        const uint64_t pid = (have_meta && meta_snap.player_id != 0) ? meta_snap.player_id
-                                                                     : req.player_id();
+        const uint64_t pid =
+            (have_meta && meta_snap.player_id != 0) ? meta_snap.player_id : req.player_id();
         if (SessionRpcClient::Instance().ready()) {
             sess::UpdatePlayerRouteRequest ureq;
             ureq.set_player_id(pid);
@@ -595,8 +589,7 @@ bool EnterMapUpdateRoute(const game::EnterMapReq &req, const MapPlacementRecord 
                 rv = ursp.route_version();
             else
                 err = ursp.message();
-        } else
-            if (SessionStore::Instance().Available()) {
+        } else if (SessionStore::Instance().Available()) {
             route_ok = SessionStore::Instance().UpdatePlayerRoute(
                 pid, fence, MapInstanceRegistry::Instance().local_instance_id(),
                 place.map_instance_id, place.owner_epoch, 0, "", "", &rv, &err);
@@ -615,7 +608,6 @@ bool EnterMapUpdateRoute(const game::EnterMapReq &req, const MapPlacementRecord 
     } else if (gateway_routed && meta_snap.route_version != 0) {
         *route_ver = meta_snap.route_version;
     }
-
 
     return true;
 }
@@ -661,8 +653,7 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
             std::unordered_set<uint64_t> keep(occ.begin(), occ.end());
             keep.insert(req.player_id());
             AoiPushBatch drops;
-            const size_t n =
-                MapRuntime::Instance().DropExcept(place.map_instance_id, keep, &drops);
+            const size_t n = MapRuntime::Instance().DropExcept(place.map_instance_id, keep, &drops);
             if (n > 0) {
                 EmitAoi(drops);
                 LOG_INFO << "EnterMap drop ghost entities map=" << place.map_instance_id
@@ -688,8 +679,8 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
     }
     {
         const std::string client_hash = MapStaticData::NormalizeSha256Hex(req.map_data_sha256());
-        const bool ver_bad = req.map_data_version() != 0 &&
-                             req.map_data_version() != static_data->data_version();
+        const bool ver_bad =
+            req.map_data_version() != 0 && req.map_data_version() != static_data->data_version();
         const bool hash_bad = !client_hash.empty() && client_hash != static_data->sha256();
         if (ver_bad || hash_bad) {
             rollback_enter();
@@ -704,7 +695,8 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
     }
 
     uint64_t route_ver = 0;
-    if (!EnterMapUpdateRoute(req, place, meta_snap, have_meta, &route_ver, rollback_enter, body, rsp))
+    if (!EnterMapUpdateRoute(req, place, meta_snap, have_meta, &route_ver, rollback_enter, body,
+                             rsp))
         return false;
 
     body->set_ok(true);
@@ -724,13 +716,12 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
 
     if (static_data) {
         bool spawn_done = false;
-        if (!EnterMapApplySpawn(req, place, meta_snap, have_meta, route_ver, static_data, rollback_enter,
-                                body, rsp, &spawn_done))
+        if (!EnterMapApplySpawn(req, place, meta_snap, have_meta, route_ver, static_data,
+                                rollback_enter, body, rsp, &spawn_done))
             return false;
         if (spawn_done)
             return true;
     }
-
 
     PlacementStore::Instance().ConfirmSlot(req.player_id(), place.map_instance_id);
     rsp->set_ok(true);
@@ -747,11 +738,13 @@ bool GameLogic::HandleEnterMap(const game::EnterMapReq &req, game::GameResponse 
     return true;
 }
 
-bool GameLogic::EnterMapApplySpawn(
-    const game::EnterMapReq &req, const MapPlacementRecord &place, const ForwardRouteMeta &meta_snap,
-    bool have_meta, uint64_t route_ver, const std::shared_ptr<const MapStaticData> &static_data,
-    const std::function<void()> &rollback_enter, game::EnterMapRsp *body, game::GameResponse *rsp,
-    bool *finished) {
+bool GameLogic::EnterMapApplySpawn(const game::EnterMapReq &req, const MapPlacementRecord &place,
+                                   const ForwardRouteMeta &meta_snap, bool have_meta,
+                                   uint64_t route_ver,
+                                   const std::shared_ptr<const MapStaticData> &static_data,
+                                   const std::function<void()> &rollback_enter,
+                                   game::EnterMapRsp *body, game::GameResponse *rsp,
+                                   bool *finished) {
     if (finished)
         *finished = false;
     body->set_map_data_version(static_data->data_version());
@@ -775,8 +768,8 @@ bool GameLogic::EnterMapApplySpawn(
                 if (have_meta && !meta_snap.session_id.empty())
                     sid = meta_snap.session_id;
                 AoiPushBatch pushes;
-                if (MapRuntime::Instance().Reconnect(req.player_id(), gw, sid, &self_now,
-                                                     &aoi_now, &pushes))
+                if (MapRuntime::Instance().Reconnect(req.player_id(), gw, sid, &self_now, &aoi_now,
+                                                     &pushes))
                     EmitAoi(pushes);
             }
             body->set_ok(true);
@@ -793,7 +786,7 @@ bool GameLogic::EnterMapApplySpawn(
             body->set_occupancy(PlacementStore::Instance().Occupancy(place.map_instance_id));
             if (body->kind() == "LINE")
                 MapLineView::FillLines(req.realm_id(), place.map_template_id,
-                                      body->mutable_lines());
+                                       body->mutable_lines());
             body->mutable_spawn_position()->set_x(self_now.x);
             body->mutable_spawn_position()->set_y(self_now.y);
             body->mutable_spawn_position()->set_z(self_now.z);
@@ -807,8 +800,8 @@ bool GameLogic::EnterMapApplySpawn(
             rsp->set_ok(true);
             rsp->set_message("entered");
             if (finished)
-        *finished = true;
-    return true;
+                *finished = true;
+            return true;
         }
     }
     LastSafeMem cached;
@@ -880,8 +873,8 @@ bool GameLogic::EnterMapApplySpawn(
         }
     } else if (recovery == "SPAWN_FALLBACK" && have_pol && pol.spawn_scatter_radius > 0.f) {
         float nx = sx, ny = sy, nz = sz;
-        if (static_data->FindScatteredSpawn(sx, sy, sz, pol.spawn_scatter_radius,
-                                            req.player_id(), &nx, &ny, &nz)) {
+        if (static_data->FindScatteredSpawn(sx, sy, sz, pol.spawn_scatter_radius, req.player_id(),
+                                            &nx, &ny, &nz)) {
             sx = nx;
             sy = ny;
             sz = nz;
@@ -889,8 +882,8 @@ bool GameLogic::EnterMapApplySpawn(
     }
     if (PinObserverSpawn(req.player_id(), place.map_template_id, &sx, &sy, &sz))
         recovery = "SPAWN_FIXED_819";
-    const int view_r = (have_pol && pol.aoi_view_radius_cells >= 0) ? pol.aoi_view_radius_cells
-                                                                   : -1;
+    const int view_r =
+        (have_pol && pol.aoi_view_radius_cells >= 0) ? pol.aoi_view_radius_cells : -1;
     const int max_vis = have_pol ? pol.aoi_max_visible : -1;
     MapEntity me;
     me.player_id = req.player_id();
@@ -910,8 +903,8 @@ bool GameLogic::EnterMapApplySpawn(
     std::vector<MapEntity> snap;
     AoiPushBatch pushes;
     std::string rerr;
-    if (!MapRuntime::Instance().Enter(place.map_instance_id, static_data, me, &self, &snap,
-                                      &pushes, &rerr, view_r, max_vis)) {
+    if (!MapRuntime::Instance().Enter(place.map_instance_id, static_data, me, &self, &snap, &pushes,
+                                      &rerr, view_r, max_vis)) {
         rollback_enter();
         body->set_ok(false);
         body->set_message(rerr.empty() ? "map runtime enter failed" : rerr);
@@ -1030,11 +1023,10 @@ bool GameLogic::HandleMapPing(const game::MapPingReq &req, game::GameResponse *r
         meta_snap = *meta;
         have_meta = true;
     }
-    const bool formalish =
-        MapInstanceRegistry::Instance().require_lease() || FormalModeEnabled();
+    const bool formalish = MapInstanceRegistry::Instance().require_lease() || FormalModeEnabled();
     if (have_meta && meta_snap.map_instance_id != 0) {
         if (!MapInstanceRegistry::Instance().AcceptWrite(meta_snap.map_instance_id,
-                                                        meta_snap.owner_epoch)) {
+                                                         meta_snap.owner_epoch)) {
             body->set_message("ERR_STALE_EPOCH");
             rsp->set_ok(false);
             rsp->set_message(body->message());
@@ -1113,7 +1105,8 @@ bool GameLogic::HandleMove(const game::MoveReq &req, game::GameResponse *rsp) {
         return false;
     }
     if (have_meta && meta_snap.owner_epoch != 0 &&
-        !MapInstanceRegistry::Instance().AcceptWrite(req.map_instance_id(), meta_snap.owner_epoch)) {
+        !MapInstanceRegistry::Instance().AcceptWrite(req.map_instance_id(),
+                                                     meta_snap.owner_epoch)) {
         body->set_error_code("ERR_STALE_EPOCH");
         body->set_message("ERR_STALE_EPOCH");
         rsp->set_ok(false);
@@ -1130,7 +1123,8 @@ bool GameLogic::HandleMove(const game::MoveReq &req, game::GameResponse *rsp) {
     }
     {
         std::lock_guard<std::mutex> lk(mu_);
-        if (LifeStateOf(req.player_id()) == "DEAD" || LifeStateOf(req.player_id()) == "RESPAWNING") {
+        if (LifeStateOf(req.player_id()) == "DEAD" ||
+            LifeStateOf(req.player_id()) == "RESPAWNING") {
             body->set_error_code("ERR_PLAYER_DEAD");
             body->set_message("ERR_PLAYER_DEAD");
             rsp->set_ok(false);
@@ -1208,8 +1202,8 @@ bool GameLogic::HandleMove(const game::MoveReq &req, game::GameResponse *rsp) {
         rsp->set_ok(false);
         rsp->set_message(body->message());
         LOG_INFO << "move player_id=" << req.player_id() << " req=" << req.position().x() << ","
-                 << req.position().y() << "," << req.position().z() << " accepted="
-                 << (body->has_position() ? body->position().x() : 0) << ","
+                 << req.position().y() << "," << req.position().z()
+                 << " accepted=" << (body->has_position() ? body->position().x() : 0) << ","
                  << (body->has_position() ? body->position().y() : 0) << ","
                  << (body->has_position() ? body->position().z() : 0)
                  << " error_code=" << body->error_code();
@@ -1284,7 +1278,8 @@ bool GameLogic::HandleRespawn(const game::RespawnReq &req, game::GameResponse *r
     }
     {
         std::lock_guard<std::mutex> lk(mu_);
-        if (!req.operation_id().empty() && last_safe_[req.player_id()].respawn_op == req.operation_id()) {
+        if (!req.operation_id().empty() &&
+            last_safe_[req.player_id()].respawn_op == req.operation_id()) {
             body->set_ok(true);
             body->set_error_code("OK");
             body->set_message("idempotent");
@@ -1297,8 +1292,9 @@ bool GameLogic::HandleRespawn(const game::RespawnReq &req, game::GameResponse *r
         p.set_player_id(req.player_id());
         p.set_life_state("RESPAWNING");
     }
-    const uint64_t mid = req.map_instance_id() != 0 ? req.map_instance_id()
-                                                    : MapRuntime::Instance().PlayerMap(req.player_id());
+    const uint64_t mid = req.map_instance_id() != 0
+                             ? req.map_instance_id()
+                             : MapRuntime::Instance().PlayerMap(req.player_id());
     const uint64_t tpl = MapInstanceRegistry::Instance().TemplateId(mid);
     auto static_data = MapCatalog::Instance().Get(tpl);
     float x = 0, y = 0, z = 0, yaw = 0;
@@ -1315,9 +1311,9 @@ bool GameLogic::HandleRespawn(const game::RespawnReq &req, game::GameResponse *r
     AoiPushBatch pushes;
     std::string code;
     if (mid != 0 && MapRuntime::Instance().HasPlayer(mid, req.player_id())) {
-        const MapMoveReject st = MapRuntime::Instance().Move(
-            mid, req.player_id(), x, y, z, yaw, rsp->seq(), NowMs(), &confirmed, &pushes, &code,
-            true);
+        const MapMoveReject st =
+            MapRuntime::Instance().Move(mid, req.player_id(), x, y, z, yaw, rsp->seq(), NowMs(),
+                                        &confirmed, &pushes, &code, true);
         if (st != MapMoveReject::Ok) {
             std::lock_guard<std::mutex> lk(mu_);
             profiles_[req.player_id()].set_life_state("DEAD");

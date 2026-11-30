@@ -30,12 +30,12 @@ struct PromQuerySlot {
     }
 };
 
-
 // ----- /api/prometheus/query(_range)：限流后转发 Prometheus -----
 void HandlePrometheusInstant(const HttpRequest &request, HttpResponse *response, bool head_only) {
     PromQuerySlot slot;
     if (!slot.held) {
-        SendPlain(response, "prometheus busy", HttpResponse::HttpStatusCode::k503ServiceUnavailable);
+        SendPlain(response, "prometheus busy",
+                  HttpResponse::HttpStatusCode::k503ServiceUnavailable);
         return;
     }
     std::string q = UrlDecodeParam(UrlParam(request, "q"));
@@ -60,7 +60,8 @@ void HandlePrometheusInstant(const HttpRequest &request, HttpResponse *response,
 void HandlePrometheusRange(const HttpRequest &request, HttpResponse *response, bool head_only) {
     PromQuerySlot slot;
     if (!slot.held) {
-        SendPlain(response, "prometheus busy", HttpResponse::HttpStatusCode::k503ServiceUnavailable);
+        SendPlain(response, "prometheus busy",
+                  HttpResponse::HttpStatusCode::k503ServiceUnavailable);
         return;
     }
     std::string q = UrlDecodeParam(UrlParam(request, "q"));
@@ -84,5 +85,3 @@ void HandlePrometheusRange(const HttpRequest &request, HttpResponse *response, b
     response->SetContentLength(static_cast<int>(head_only ? 0 : r.body.size()));
     response->SetBody(head_only ? "" : r.body);
 }
-
-

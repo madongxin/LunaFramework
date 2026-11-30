@@ -18,7 +18,6 @@ namespace {
 
 std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
 
-
 }  // namespace
 
 MailConfig &MailConfig::Instance() {

@@ -16,7 +16,8 @@
 #include <cstring>
 
 Acceptor::Acceptor(EventLoop *loop, const char *ip, const int port)
-    : loop_(loop), listenfd_(-1) {
+    : loop_(loop)
+    , listenfd_(-1) {
     Create();
     Bind(ip, port);
     Listen();
@@ -64,9 +65,8 @@ void Acceptor::AcceptConnection() {
     assert(listenfd_ != -1);
 
     // ET 模式下 listen 可读时应循环 accept 直到 EAGAIN；此处单次 accept4
-    int clnt_fd =
-        ::accept4(listenfd_, reinterpret_cast<struct sockaddr *>(&client), &client_addrlength,
-                  SOCK_NONBLOCK | SOCK_CLOEXEC);
+    int clnt_fd = ::accept4(listenfd_, reinterpret_cast<struct sockaddr *>(&client),
+                            &client_addrlength, SOCK_NONBLOCK | SOCK_CLOEXEC);
 
     if (clnt_fd == -1) {
         LOG_ERROR << "Failed to Accept";

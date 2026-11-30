@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file GatewayEnterMapOrchestrator.h
  * @brief Gateway 进图编排：Session Placement → GameLogic EnterMap
@@ -25,16 +24,18 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
 using GatewayEnterMapDone =
     std::function<void(bool ok, std::string response_frame, SessionHandle route)>;
 
-bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &request_payload,
-                                     GatewayEnterMapDone done);
+bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky,
+                                     const std::string &request_payload, GatewayEnterMapDone done);
 
-bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky, const std::string &request_payload,
+bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
+                                     const std::string &request_payload,
                                      std::string *response_frame);
 bool BeginOrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
                                           const std::string &request_payload,
                                           GatewayEnterMapDone done);
 
-bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky, const std::string &request_payload,
+bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
+                                     const std::string &request_payload,
                                      std::string *response_frame);
 bool BeginOrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
                                           const std::string &request_payload,
@@ -52,7 +53,8 @@ bool BeginOrchestrateGatewayEnqueueMap(const SessionHandle &sticky,
                                        const std::string &request_payload,
                                        GatewayEnterMapDone done);
 
-bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky, const std::string &request_payload,
+bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
+                                      const std::string &request_payload,
                                       std::string *response_frame, SessionHandle *route_out);
 bool BeginOrchestrateGatewayInteractPortal(const SessionHandle &sticky,
                                            const std::string &request_payload,

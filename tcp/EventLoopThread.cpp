@@ -8,7 +8,8 @@
 #include <mutex>
 #include <thread>
 
-EventLoopThread::EventLoopThread() : loop_(nullptr) {}
+EventLoopThread::EventLoopThread()
+    : loop_(nullptr) {}
 
 EventLoopThread::~EventLoopThread() {}
 

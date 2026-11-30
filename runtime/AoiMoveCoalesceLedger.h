@@ -76,9 +76,7 @@ public:
         auto it = entities_.find(id);
         return it == entities_.end() ? 0 : it->second.pending_since_ms;
     }
-    static void ResetEgressBudgetCacheForTest() {
-        Cache().store(0, std::memory_order_relaxed);
-    }
+    static void ResetEgressBudgetCacheForTest() { Cache().store(0, std::memory_order_relaxed); }
     void SetEnforceByteBudget(bool on) { enforce_budget_ = on; }
     void SetQuotaPercent(int pct) { quota_numerator_ = pct; }
 
@@ -227,9 +225,8 @@ public:
             for (const auto &kv : entities_) {
                 if (kv.second.in_flight || kv.second.pending_since_ms <= 0)
                     continue;
-                const int64_t gap = kv.second.last_written_ms <= 0
-                                        ? 1000000
-                                        : now - kv.second.last_written_ms;
+                const int64_t gap =
+                    kv.second.last_written_ms <= 0 ? 1000000 : now - kv.second.last_written_ms;
                 if (gap >= 200)
                     ++due;
             }
@@ -414,13 +411,14 @@ public:
 
     void NoteKernelWrite(const std::vector<AoiMoveStamp> &frame, int64_t now, int frame_bytes) {
         ServerStats::aoi_move_commit.fetch_add(1, std::memory_order_relaxed);
-            ServerStats::aoi_move_park_written.fetch_add(1, std::memory_order_relaxed);
+        ServerStats::aoi_move_park_written.fetch_add(1, std::memory_order_relaxed);
         ServerStats::aoi_move_frame_events.fetch_add(frame.size(), std::memory_order_relaxed);
         ServerStats::aoi_move_frames.fetch_add(1, std::memory_order_relaxed);
         if (any_hard_pick_) {
             ServerStats::aoi_move_force_picks.fetch_add(1, std::memory_order_relaxed);
-            ServerStats::aoi_move_force_bytes.fetch_add(static_cast<uint64_t>(frame_bytes > 0 ? frame_bytes : 0),
-                                                        std::memory_order_relaxed);
+            ServerStats::aoi_move_force_bytes.fetch_add(
+                static_cast<uint64_t>(frame_bytes > 0 ? frame_bytes : 0),
+                std::memory_order_relaxed);
         }
         if (legacy_)
             return;
@@ -504,10 +502,9 @@ public:
         const int shared_kbit = EgressSharedClassKbit();
         if (shared_kbit > 0) {
             // 共用类 ceil（kbit）× 余量 ÷ 实例数 → 每网关字节/秒（线上口径）。
-            const double bytes =
-                static_cast<double>(shared_kbit) * 1000.0 / 8.0 *
-                static_cast<double>(EgressHeadroomPercent()) / 100.0 /
-                static_cast<double>(instances);
+            const double bytes = static_cast<double>(shared_kbit) * 1000.0 / 8.0 *
+                                 static_cast<double>(EgressHeadroomPercent()) / 100.0 /
+                                 static_cast<double>(instances);
             v = static_cast<int>(bytes);
         } else {
             double mbps = EgressBudgetMbpsFromEnv();

@@ -28,7 +28,6 @@ namespace {
 
 std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
 
-
 std::vector<std::string> SplitCsv(const std::string &s) {
     std::vector<std::string> out;
     std::stringstream ss(s);

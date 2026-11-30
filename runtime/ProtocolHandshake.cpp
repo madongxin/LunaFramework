@@ -92,9 +92,7 @@ uint32_t HelloDeadlineMs() {
     return hello < idle ? hello : idle;
 }
 
-uint32_t HeartbeatMinIntervalMs() {
-    return EnvU32("LUNASERVER_HEARTBEAT_MIN_INTERVAL_MS", 250);
-}
+uint32_t HeartbeatMinIntervalMs() { return EnvU32("LUNASERVER_HEARTBEAT_MIN_INTERVAL_MS", 250); }
 
 bool ClientVersionTooOld(const std::string &client_version) {
     const char *minv = MinClientVersionEnvRaw();
@@ -105,8 +103,8 @@ bool ClientVersionTooOld(const std::string &client_version) {
     return CmpDottedVersion(client_version, minv) < 0;
 }
 
-void HandleClientHello(const game::ClientHelloReq &req, uint64_t conn_id, game::ServerHelloRsp *hello,
-                       game::GameResponse *outer) {
+void HandleClientHello(const game::ClientHelloReq &req, uint64_t conn_id,
+                       game::ServerHelloRsp *hello, game::GameResponse *outer) {
     if (!hello || !outer)
         return;
     const std::string schema = EffectiveSchemaSha256();

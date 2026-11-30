@@ -91,7 +91,9 @@ inline int FriendStoreEnvInt(const char *k, int def, int lo, int hi) {
  * FriendStore 侧有界上限。
  * 名字: LUNASERVER_FRIEND_MAX_COUNT；默认: 100；范围 1..500；实验性: 否
  */
-inline int FriendStoreMaxCount() { return FriendStoreEnvInt("LUNASERVER_FRIEND_MAX_COUNT", 100, 1, 500); }
+inline int FriendStoreMaxCount() {
+    return FriendStoreEnvInt("LUNASERVER_FRIEND_MAX_COUNT", 100, 1, 500);
+}
 /**
  * 名字: LUNASERVER_FRIEND_BLOCK_MAX_COUNT；默认: 100；范围 1..500；实验性: 否
  */

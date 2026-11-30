@@ -16,7 +16,8 @@ RedisPool &RedisPool::Instance() {
     return g;
 }
 
-bool RedisPool::Init(const std::string &host, int port, const std::string &password, int pool_size) {
+bool RedisPool::Init(const std::string &host, int port, const std::string &password,
+                     int pool_size) {
     std::lock_guard<std::mutex> lk(life_mu_);
     if (state_ && state_->ready && !state_->closing)
         return true;
@@ -69,9 +70,7 @@ bool RedisPool::InitWithClientsForTest(std::vector<std::unique_ptr<RedisClient>>
 }
 
 /** 立即 Shutdown（无额外截止） */
-void RedisPool::Shutdown() {
-    Shutdown(std::chrono::milliseconds(3000));
-}
+void RedisPool::Shutdown() { Shutdown(std::chrono::milliseconds(3000)); }
 
 void RedisPool::Shutdown(std::chrono::milliseconds deadline) {
     std::shared_ptr<PoolState> st;
@@ -132,7 +131,8 @@ void RedisPool::ReturnToState(const std::shared_ptr<PoolState> &st, RedisClient 
     if (!st->closing && gen == st->generation && st->ready) {
         if (!c->IsConnected()) {
             if (!c->Connect(st->host, st->port, st->password)) {
-                LOG_WARN << "RedisPool: reconnect on release failed " << st->host << ":" << st->port;
+                LOG_WARN << "RedisPool: reconnect on release failed " << st->host << ":"
+                         << st->port;
             }
         }
         st->free.push_back(c);
@@ -141,11 +141,11 @@ void RedisPool::ReturnToState(const std::shared_ptr<PoolState> &st, RedisClient 
 }
 
 RedisPool::Lease::Lease(std::shared_ptr<PoolState> st, RedisClient *c, uint64_t generation)
-    : state_(std::move(st)), client_(c), generation_(generation) {}
+    : state_(std::move(st))
+    , client_(c)
+    , generation_(generation) {}
 
-RedisPool::Lease::~Lease() {
-    Release();
-}
+RedisPool::Lease::~Lease() { Release(); }
 
 void RedisPool::Lease::Release() {
     if (client_)
@@ -156,7 +156,9 @@ void RedisPool::Lease::Release() {
 }
 
 RedisPool::Lease::Lease(Lease &&o) noexcept
-    : state_(std::move(o.state_)), client_(o.client_), generation_(o.generation_) {
+    : state_(std::move(o.state_))
+    , client_(o.client_)
+    , generation_(o.generation_) {
     o.client_ = nullptr;
     o.generation_ = 0;
 }

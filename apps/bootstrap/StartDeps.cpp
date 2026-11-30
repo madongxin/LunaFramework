@@ -36,7 +36,6 @@
 #include <cstdlib>
 #include <string>
 
-
 // ---------------------------------------------------------------------------
 // BootstrapPrepareRole：AOI 钩子、Formal 禁 MySQL、ServiceHealth、brpc 编译检查
 // ---------------------------------------------------------------------------
@@ -66,21 +65,20 @@ bool BootstrapPrepareRole(const std::string &role, int http_port) {
     // Formal：非 gamedb 禁止初始化连接池，资产经 GameDB brpc
     if (!FormalModeAllowsMysql(role)) {
         ::setenv("LUNASERVER_FORBID_MYSQL", "1", 1);
-        ConnectionPool::ForbidInit(
-            "formal mode: MySQL only on role=gamedb (use GameDB brpc)");
+        ConnectionPool::ForbidInit("formal mode: MySQL only on role=gamedb (use GameDB brpc)");
     }
     // /live /ready 与监控页用的服务名
     ServiceHealth::Instance().Configure(role, role + "-" + std::to_string(http_port));
     return true;
 }
 
-
 // ---------------------------------------------------------------------------
 // MySQL：仅 Formal 允许的角色建池上 Store；gamedb 负责账号/资产/邮件过期扫描
 // ---------------------------------------------------------------------------
 void BootstrapInitMysql(EventLoop *loop, const std::string &role) {
-    const bool need_db = FormalModeAllowsMysql(role) &&
-                         RoleIn(role, {Role::All, Role::Gamelogic, Role::GlobalService, Role::GameDb});
+    const bool need_db =
+        FormalModeAllowsMysql(role) &&
+        RoleIn(role, {Role::All, Role::Gamelogic, Role::GlobalService, Role::GameDb});
     if (FormalModeEnabled() && !FormalModeAllowsMysql(role)) {
         LOG_INFO << "formal mode: skip MySQL pool/stores for role=" << role
                  << " (assets/mail via GameDB)";
@@ -113,13 +111,11 @@ void BootstrapInitMysql(EventLoop *loop, const std::string &role) {
     }
 }
 
-
 // ---------------------------------------------------------------------------
 // Redis：Session / Placement / PushReplay；可选登录限流与服务发现
 // ---------------------------------------------------------------------------
 bool BootstrapInitRedis(const std::string &role) {
-    const bool need_redis =
-        ParseRole(role) != Role::Unknown;
+    const bool need_redis = ParseRole(role) != Role::Unknown;
     if (!need_redis)
         return true;
     if (!SessionStore::Instance().InitFromConfig()) {
@@ -132,7 +128,8 @@ bool BootstrapInitRedis(const std::string &role) {
         LOG_WARN << "Redis session disabled (config/redis.cnf)";
         return true;
     }
-    if (RoleIn(role, {Role::All, Role::Session, Role::Gamelogic, Role::GlobalService, Role::Gateway})) {
+    if (RoleIn(role,
+               {Role::All, Role::Session, Role::Gamelogic, Role::GlobalService, Role::Gateway})) {
         PlacementStore::Instance().InitFromSessionPrefix(SessionStore::Instance().key_prefix());
     }
     if (ParseRole(role) != Role::Unknown) {
@@ -143,7 +140,6 @@ bool BootstrapInitRedis(const std::string &role) {
     RedisServiceRegistry::Get().InitFromRedisConfig();
     return true;
 }
-
 
 // ---------------------------------------------------------------------------
 // RocksDB demo（仅 role=all，默认构建通常关闭 ENABLE_ROCKSDB）

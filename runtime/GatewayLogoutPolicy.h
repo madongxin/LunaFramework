@@ -23,8 +23,6 @@ inline bool LogoutAuthoritativeOk(const GatewayLogoutResult &r) {
 }
 
 /** 仅权威成功时清除 Gateway 本地绑定。 */
-inline bool LogoutShouldClearBind(const GatewayLogoutResult &r) {
-    return LogoutAuthoritativeOk(r);
-}
+inline bool LogoutShouldClearBind(const GatewayLogoutResult &r) { return LogoutAuthoritativeOk(r); }
 
 }  // namespace gameproto

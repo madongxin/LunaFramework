@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file BrpcTransport.h
  * @brief 跨进程 ITransport：经 brpc 将玩家请求投递到 GameLogic
@@ -29,8 +28,7 @@ public:
                        const std::vector<std::string> &logic_instance_ids,
                        const std::vector<std::string> &globalservice_addrs, int timeout_ms = 3000);
 
-    void PostPlayerRequest(const SessionHandle &handle,
-                           std::string request_payload,
+    void PostPlayerRequest(const SessionHandle &handle, std::string request_payload,
                            std::shared_ptr<ReplySink> sink) override;
 
     bool globalservice_ready() const { return globalservice_channel_ != nullptr; }

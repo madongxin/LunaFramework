@@ -29,10 +29,9 @@ enum RequestStatus : int {
 };
 
 int64_t NowUnix() {
-    return static_cast<int64_t>(
-        std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::system_clock::now().time_since_epoch())
-            .count());
+    return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::seconds>(
+                                    std::chrono::system_clock::now().time_since_epoch())
+                                    .count());
 }
 
 int FriendCap() { return FriendStoreMaxCount(); }
@@ -95,9 +94,8 @@ bool LoadProfileByName(Connection *conn, const std::string &name, gdb::FriendBri
     if (!out || name.empty())
         return false;
     const std::string lit = conn->EscapeSql(name);
-    MYSQL_RES *res =
-        conn->query("SELECT player_id,player_name FROM player_profile WHERE player_name='" + lit +
-                    "' LIMIT 3");
+    MYSQL_RES *res = conn->query(
+        "SELECT player_id,player_name FROM player_profile WHERE player_name='" + lit + "' LIMIT 3");
     if (!res)
         return false;
     struct Hit {
@@ -229,9 +227,9 @@ IdemHit LoadIdempotency(Connection *conn, uint64_t actor, const std::string &key
     return IdemHit::Hit;
 }
 
-bool TakeIdempotency(Connection *conn, uint64_t actor, const std::string &key, const std::string &op,
-                     uint64_t subject, uint64_t request_id, gdb::FriendOpRsp *rsp,
-                     const std::string &subject_name = {}) {
+bool TakeIdempotency(Connection *conn, uint64_t actor, const std::string &key,
+                     const std::string &op, uint64_t subject, uint64_t request_id,
+                     gdb::FriendOpRsp *rsp, const std::string &subject_name = {}) {
     if (key.empty())
         return false;
     const IdemHit hit =
@@ -247,8 +245,9 @@ bool TakeIdempotency(Connection *conn, uint64_t actor, const std::string &key, c
     return true;
 }
 
-bool SaveIdempotency(Connection *conn, uint64_t actor, const std::string &key, const std::string &op,
-                     const gdb::FriendOpRsp &rsp, const std::string &subject_name = {}) {
+bool SaveIdempotency(Connection *conn, uint64_t actor, const std::string &key,
+                     const std::string &op, const gdb::FriendOpRsp &rsp,
+                     const std::string &subject_name = {}) {
     if (!conn || key.empty() || actor == 0)
         return true;
     const std::string k = conn->EscapeSql(key);
@@ -404,8 +403,9 @@ void FriendStore::ListFriends(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp
         rows.emplace_back(ParseU64(row[0]), row[1] ? row[1] : "", row[2] ? row[2] : "");
     }
     mysql_free_result(res);
-    const int64_t total = CountSql(conn.get(), "SELECT COUNT(*) FROM friend_relation WHERE player_id=" +
-                                                   std::to_string(req.actor_player_id()));
+    const int64_t total =
+        CountSql(conn.get(), "SELECT COUNT(*) FROM friend_relation WHERE player_id=" +
+                                 std::to_string(req.actor_player_id()));
     if (total < 0) {
         Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "count failed");
         return;
@@ -513,8 +513,8 @@ void FriendStore::Apply(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         }
         b = target.player_id();
     } else if (!LoadProfile(conn.get(), b, &target)) {
-        if (TakeIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "APPLY", b,
-                            0, rsp, name_fp)) {
+        if (TakeIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "APPLY", b, 0,
+                            rsp, name_fp)) {
             rollback();
             return;
         }
@@ -617,10 +617,10 @@ void FriendStore::Apply(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         PersistIdem(conn.get(), a, req.idempotency_key(), "APPLY", rsp, name_fp);
         return;
     }
-    const int64_t ac = CountSql(conn.get(), "SELECT COUNT(*) FROM friend_relation WHERE player_id=" +
-                                                std::to_string(a));
-    const int64_t bc = CountSql(conn.get(), "SELECT COUNT(*) FROM friend_relation WHERE player_id=" +
-                                                std::to_string(b));
+    const int64_t ac = CountSql(
+        conn.get(), "SELECT COUNT(*) FROM friend_relation WHERE player_id=" + std::to_string(a));
+    const int64_t bc = CountSql(
+        conn.get(), "SELECT COUNT(*) FROM friend_relation WHERE player_id=" + std::to_string(b));
     if (ac < 0 || bc < 0) {
         rollback();
         Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "count failed");
@@ -638,14 +638,13 @@ void FriendStore::Apply(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         PersistIdem(conn.get(), a, req.idempotency_key(), "APPLY", rsp, name_fp);
         return;
     }
-    const int64_t inbox =
-        CountSql(conn.get(), "SELECT COUNT(*) FROM friend_request WHERE to_player_id=" +
-                                 std::to_string(b) + " AND status=0 AND expire_at>=" +
-                                 std::to_string(now));
+    const int64_t inbox = CountSql(
+        conn.get(), "SELECT COUNT(*) FROM friend_request WHERE to_player_id=" + std::to_string(b) +
+                        " AND status=0 AND expire_at>=" + std::to_string(now));
     const int64_t outbox =
-        CountSql(conn.get(), "SELECT COUNT(*) FROM friend_request WHERE from_player_id=" +
-                                 std::to_string(a) + " AND status=0 AND expire_at>=" +
-                                 std::to_string(now));
+        CountSql(conn.get(),
+                 "SELECT COUNT(*) FROM friend_request WHERE from_player_id=" + std::to_string(a) +
+                     " AND status=0 AND expire_at>=" + std::to_string(now));
     if (inbox < 0 || outbox < 0) {
         rollback();
         Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "count failed");
@@ -658,19 +657,19 @@ void FriendStore::Apply(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         return;
     }
     const int64_t expire = now + static_cast<int64_t>(ExpireDays()) * 86400;
-    const std::string ikey = req.idempotency_key().empty()
-                                 ? ("n:" + std::to_string(now) + ":" + std::to_string(a) + ":" +
-                                    std::to_string(b))
-                                 : conn->EscapeSql(req.idempotency_key());
+    const std::string ikey =
+        req.idempotency_key().empty()
+            ? ("n:" + std::to_string(now) + ":" + std::to_string(a) + ":" + std::to_string(b))
+            : conn->EscapeSql(req.idempotency_key());
     uint64_t rid = 0;
     bool inserted = false;
     for (int n = 0; n < 5 && !inserted; ++n) {
-        rid = (static_cast<uint64_t>(now) << 20) ^ (a << 4) ^ b ^
-              (static_cast<uint64_t>(n) << 48);
+        rid = (static_cast<uint64_t>(now) << 20) ^ (a << 4) ^ b ^ (static_cast<uint64_t>(n) << 48);
         if (rid == 0)
             rid = a ^ (b << 1) ^ 1;
-        const int64_t used = CountSql(conn.get(), "SELECT COUNT(*) FROM friend_request WHERE request_id=" +
-                                                       std::to_string(rid));
+        const int64_t used =
+            CountSql(conn.get(),
+                     "SELECT COUNT(*) FROM friend_request WHERE request_id=" + std::to_string(rid));
         if (used < 0) {
             rollback();
             Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "count failed");
@@ -859,10 +858,10 @@ void FriendStore::Accept(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "ACCEPT", *rsp);
         return;
     }
-    const int64_t ac = CountSql(conn.get(), "SELECT COUNT(*) FROM friend_relation WHERE player_id=" +
-                                                std::to_string(to));
-    const int64_t bc = CountSql(conn.get(), "SELECT COUNT(*) FROM friend_relation WHERE player_id=" +
-                                                std::to_string(from));
+    const int64_t ac = CountSql(
+        conn.get(), "SELECT COUNT(*) FROM friend_relation WHERE player_id=" + std::to_string(to));
+    const int64_t bc = CountSql(
+        conn.get(), "SELECT COUNT(*) FROM friend_relation WHERE player_id=" + std::to_string(from));
     if (ac < 0 || bc < 0) {
         conn->rollback();
         Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "count failed");
@@ -919,7 +918,8 @@ void FriendStore::Accept(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
     }
     *rsp->add_requests()->mutable_applicant() = accepter;
     Ok(rsp);
-    if (!SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "ACCEPT", *rsp)) {
+    if (!SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "ACCEPT",
+                         *rsp)) {
         conn->rollback();
         Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "idempotency save failed");
         return;
@@ -988,9 +988,9 @@ void FriendStore::Reject(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         return;
     }
     if (!ExecSql(conn.get(),
-                 "UPDATE friend_request SET status=" + std::to_string(kRejected) + ",updated_at=" +
-                     std::to_string(NowUnix()) + " WHERE request_id=" +
-                     std::to_string(req.request_id()),
+                 "UPDATE friend_request SET status=" + std::to_string(kRejected) +
+                     ",updated_at=" + std::to_string(NowUnix()) +
+                     " WHERE request_id=" + std::to_string(req.request_id()),
                  true)) {
         conn->rollback();
         Fail(rsp, "ERR_INTERNAL", "reject update failed");
@@ -998,7 +998,8 @@ void FriendStore::Reject(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
     }
     rsp->set_request_id(req.request_id());
     Ok(rsp);
-    if (!SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "REJECT", *rsp)) {
+    if (!SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "REJECT",
+                         *rsp)) {
         conn->rollback();
         Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "idempotency save failed");
         return;
@@ -1120,8 +1121,8 @@ void FriendStore::Block(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         Fail(rsp, "ERR_INTERNAL", "begin failed");
         return;
     }
-    const int64_t n =
-        CountSql(conn.get(), "SELECT COUNT(*) FROM friend_block WHERE player_id=" + std::to_string(a));
+    const int64_t n = CountSql(conn.get(), "SELECT COUNT(*) FROM friend_block WHERE player_id=" +
+                                               std::to_string(a));
     const SqlBool already = Blocked(conn.get(), a, b);
     const SqlBool was_friend = IsFriend(conn.get(), a, b);
     if (n < 0 || already == SqlBool::Error || was_friend == SqlBool::Error) {
@@ -1201,7 +1202,8 @@ void FriendStore::Unblock(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
     }
     rsp->set_peer_player_id(b);
     Ok(rsp);
-    if (!SaveIdempotency(conn.get(), a, req.idempotency_key(), "UNBLOCK", *rsp) || !conn->commit()) {
+    if (!SaveIdempotency(conn.get(), a, req.idempotency_key(), "UNBLOCK", *rsp) ||
+        !conn->commit()) {
         conn->rollback();
         Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "unblock commit failed");
     }

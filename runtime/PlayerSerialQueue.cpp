@@ -20,9 +20,7 @@ PlayerSerialQueue &PlayerSerialQueue::MapMailbox() {
     return g;
 }
 
-PlayerSerialQueue::~PlayerSerialQueue() {
-    Stop(std::chrono::milliseconds(3000));
-}
+PlayerSerialQueue::~PlayerSerialQueue() { Stop(std::chrono::milliseconds(3000)); }
 
 size_t PlayerSerialQueue::ShardIndex(uint64_t player_id, size_t n) {
     if (n == 0)
@@ -316,7 +314,7 @@ void PlayerSerialQueue::ClearAsyncInFlight(uint64_t player_id) {
 }
 
 bool PlayerSerialQueue::CompleteAsyncInFlight(uint64_t player_id,
-                                             std::function<void()> completion) {
+                                              std::function<void()> completion) {
     Shard *shard = ShardFor(player_id);
     if (!shard)
         return false;

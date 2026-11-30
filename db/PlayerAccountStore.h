@@ -29,8 +29,8 @@ public:
     bool Available() const { return available_; }
 
     /** 兼容旧无密码注册 */
-    bool Register(const std::string &device_id, const std::string &display_name, uint64_t *player_id,
-                  std::string *err);
+    bool Register(const std::string &device_id, const std::string &display_name,
+                  uint64_t *player_id, std::string *err);
 
     /** 带密码注册 */
     bool RegisterWithPassword(const std::string &device_id, const std::string &display_name,
@@ -42,7 +42,8 @@ public:
      * idempotency_key 空则退化为非幂等 RegisterWithPassword。
      */
     /** 幂等注册：同 idempotency_key 重放返回原 player_id */
-    bool RegisterWithPasswordIdempotent(const std::string &device_id, const std::string &display_name,
+    bool RegisterWithPasswordIdempotent(const std::string &device_id,
+                                        const std::string &display_name,
                                         const std::string &password_hash,
                                         const std::string &password_salt, int password_iters,
                                         const std::string &idempotency_key, uint64_t *player_id,

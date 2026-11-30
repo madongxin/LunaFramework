@@ -197,8 +197,8 @@ bool RedisServiceRegistry::DiscoverAddrs(const std::string &service,
     return true;
 }
 
-bool RedisServiceRegistry::RenewInstance(const std::string &service,
-                                         const std::string &instance_id, int ttl_sec) {
+bool RedisServiceRegistry::RenewInstance(const std::string &service, const std::string &instance_id,
+                                         int ttl_sec) {
     if (ttl_sec <= 0)
         return false;
     if (!ready_ && !InitFromRedisConfig())

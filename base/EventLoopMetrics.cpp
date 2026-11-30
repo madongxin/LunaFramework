@@ -24,11 +24,9 @@ const int kTickMs[kTickBuckets] = {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 200
 std::atomic<uint64_t> g_tick_bucket[kTickBuckets];
 std::atomic<uint64_t> g_tick_count{0};
 
-template <typename T>
-void StoreMax(std::atomic<T> *slot, T value) {
+template <typename T> void StoreMax(std::atomic<T> *slot, T value) {
     T prev = slot->load(std::memory_order_relaxed);
-    while (value > prev &&
-           !slot->compare_exchange_weak(prev, value, std::memory_order_relaxed)) {
+    while (value > prev && !slot->compare_exchange_weak(prev, value, std::memory_order_relaxed)) {
     }
 }
 
@@ -56,13 +54,9 @@ void RecordTick(double seconds) {
     g_tick_count.fetch_add(1, std::memory_order_relaxed);
 }
 
-double LastTickSeconds() {
-    return g_last.load(std::memory_order_relaxed);
-}
+double LastTickSeconds() { return g_last.load(std::memory_order_relaxed); }
 
-double PeakTickSeconds() {
-    return g_peak.load(std::memory_order_relaxed);
-}
+double PeakTickSeconds() { return g_peak.load(std::memory_order_relaxed); }
 
 int TickP99Ms() {
     const uint64_t count = g_tick_count.load(std::memory_order_relaxed);

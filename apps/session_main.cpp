@@ -8,6 +8,5 @@
 #include "ServerBootstrap.h"
 
 int main(int argc, char *argv[]) {
-    return RunRoleMain(argc, argv, "session", "session",
-                       "usage: %s [http_port] [brpc_port]\n");
+    return RunRoleMain(argc, argv, "session", "session", "usage: %s [http_port] [brpc_port]\n");
 }

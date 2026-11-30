@@ -16,7 +16,7 @@ class GameDbAssetStore {
 public:
     static GameDbAssetStore &Instance();
 
-/** 建资产相关表 */
+    /** 建资产相关表 */
     bool EnsureTables();
     bool Available() const { return available_; }
 
@@ -35,9 +35,9 @@ public:
         uint32_t remain_count = 0;
     };
     /** 幂等资产变更 + outbox */
-bool ApplyMutation(uint64_t player_id, const std::string &idempotency_key,
-                       uint64_t expected_version, const std::string &mutation_type, uint32_t item_id,
-                       uint32_t count, MutationResult *out);
+    bool ApplyMutation(uint64_t player_id, const std::string &idempotency_key,
+                       uint64_t expected_version, const std::string &mutation_type,
+                       uint32_t item_id, uint32_t count, MutationResult *out);
 
     /**
      * 在已有事务连接上 GRANT 多个道具并 bump asset_version（不 Begin/Commit）。

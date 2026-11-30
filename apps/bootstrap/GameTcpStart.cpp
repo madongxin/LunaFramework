@@ -34,8 +34,7 @@ bool BootstrapStartGameTcp(const std::string &role, int game_port, int http_port
     {
         std::string id_err;
         // gateway_instance_id：Push 定向与 Bind 依赖；解析失败则无法安全启动
-        if (!GatewayIdentity::Instance().ready() &&
-            !GatewayIdentity::Instance().Resolve(&id_err)) {
+        if (!GatewayIdentity::Instance().ready() && !GatewayIdentity::Instance().Resolve(&id_err)) {
             LOG_ERROR << "GatewayIdentity resolve failed: " << id_err;
             return false;
         }

@@ -31,7 +31,6 @@ std::unordered_set<std::string> g_gm_sessions;
 
 }  // namespace
 
-
 // ----- GM 登录态（进程内 set，重启失效）-----
 std::string NewGmSessionId() {
     static const char hex[] = "0123456789abcdef";
@@ -64,9 +63,9 @@ std::string GmSidFromRequest(const HttpRequest &request) {
     if (p == std::string::npos)
         return "";
     const auto end = cookie.find(';', p);
-    return cookie.substr(p + key.size(), end == std::string::npos ? std::string::npos : end - p - key.size());
+    return cookie.substr(p + key.size(),
+                         end == std::string::npos ? std::string::npos : end - p - key.size());
 }
-
 
 // ----- files/ 目录列表与安全下载（SafeJoinUnderRoot 防路径穿越）-----
 void FindAllFiles(const std::string &dir, std::vector<std::string> *out) {
@@ -128,7 +127,6 @@ bool DownloadFile(const std::string &name, HttpResponse *response, bool head_onl
     return true;
 }
 
-
 // ----- GM 控制台页与命令执行 -----
 std::string GmConsolePage(const HttpRequest &, const std::string &sid) {
     std::ostringstream os;
@@ -166,7 +164,6 @@ Json::Value GmExecute(const std::string &cmd) {
     return root;
 }
 
-
 // ----- 仅调试：故意崩溃（需 ENABLE_ASAN_CRASH 等显式开关）-----
 static int *g_uaf_ptr = nullptr;
 
@@ -180,13 +177,10 @@ void CrashUseAfterFree() {
 
 void crash_stack_overflow(int depth);
 
-void trigger_stack_overflow() {
-    crash_stack_overflow(0);
-}
+void trigger_stack_overflow() { crash_stack_overflow(0); }
 
 void crash_stack_overflow(int depth) {
     char buf[1024 * 64];
     memset(buf, depth, sizeof(buf));
     crash_stack_overflow(depth + 1);
 }
-

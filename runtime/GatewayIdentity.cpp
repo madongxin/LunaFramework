@@ -99,9 +99,7 @@ GatewayIdentity &GatewayIdentity::Instance() {
 
 void GatewayIdentity::Set(const std::string &id) { id_ = id; }
 
-std::string GatewayIdentity::ClaimKey() const {
-    return ReadRedisKeyPrefix() + "gw_claim:" + id_;
-}
+std::string GatewayIdentity::ClaimKey() const { return ReadRedisKeyPrefix() + "gw_claim:" + id_; }
 
 bool GatewayIdentity::Resolve(std::string *err) {
     if (!id_.empty())

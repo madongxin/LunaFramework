@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file GatewayAuthClients.h
  * @brief Gateway 持有的 Auth/Session brpc 客户端集合
@@ -41,7 +40,8 @@ public:
     bool ReconnectV2(const sess::ReconnectRequest &req, sess::ReconnectResponse *rsp);
     bool PrepareReconnect(const sess::PrepareReconnectRequest &req,
                           sess::PrepareReconnectResponse *rsp);
-    bool CommitReconnect(const sess::CommitReconnectRequest &req, sess::CommitReconnectResponse *rsp);
+    bool CommitReconnect(const sess::CommitReconnectRequest &req,
+                         sess::CommitReconnectResponse *rsp);
     bool AbortReconnect(const sess::AbortReconnectRequest &req, sess::AbortReconnectResponse *rsp);
     bool MarkDisconnectedV2(const sess::MarkDisconnectedRequest &req,
                             sess::MarkDisconnectedResponse *rsp);

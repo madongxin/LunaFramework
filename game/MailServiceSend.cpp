@@ -62,8 +62,8 @@ bool MailService::HandleMailDeliver(const game::MailDeliverReq &req, game::GameR
     d.trace_id = req.trace_id();
     for (int i = 0; i < req.attachments_size(); ++i) {
         mail::DeliverAttachment a;
-        a.asset_type = req.attachments(i).asset_type().empty() ? "ITEM"
-                                                               : req.attachments(i).asset_type();
+        a.asset_type =
+            req.attachments(i).asset_type().empty() ? "ITEM" : req.attachments(i).asset_type();
         a.asset_id = req.attachments(i).asset_id();
         a.count = req.attachments(i).count();
         a.bind_type = req.attachments(i).bind_type();
@@ -139,8 +139,9 @@ void BestEffortMailboxChanged(uint64_t receiver_id) {
         return;
     int us = 0, ua = 0, uso = 0, ut = 0, unc = 0, exp = 0, cur = 0;
     const int64_t now = static_cast<int64_t>(std::time(nullptr));
-    (void)MailStore::Instance().Summarize(receiver_id, now, MailService::Instance().MailboxVersion(receiver_id),
-                                          &us, &ua, &uso, &ut, &unc, &exp, &cur);
+    (void)MailStore::Instance().Summarize(receiver_id, now,
+                                          MailService::Instance().MailboxVersion(receiver_id), &us,
+                                          &ua, &uso, &ut, &unc, &exp, &cur);
     const uint32_t unread = static_cast<uint32_t>(us + ua + uso + ut);
     game::GameResponse inner;
     inner.set_seq(0);
@@ -159,7 +160,8 @@ void BestEffortMailboxChanged(uint64_t receiver_id) {
 
 }  // namespace
 
-bool MailService::HandlePlayerMailSend(const game::PlayerMailSendReq &req, game::GameResponse *rsp) {
+bool MailService::HandlePlayerMailSend(const game::PlayerMailSendReq &req,
+                                       game::GameResponse *rsp) {
     auto *body = rsp->mutable_player_mail_send();
     auto fail = [&](const char *code, const char *msg) {
         body->set_ok(false);
@@ -227,4 +229,3 @@ bool MailService::HandlePlayerMailSend(const game::PlayerMailSendReq &req, game:
     }
     return ok;
 }
-

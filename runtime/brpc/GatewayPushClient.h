@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file GatewayPushClient.h
  * @brief 指向单 Gateway 的 PushBatch 客户端

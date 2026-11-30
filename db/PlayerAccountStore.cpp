@@ -41,25 +41,26 @@ bool PlayerAccountStore::EnsureTable() {
     auto conn = ConnectionPool::getconnectionPool()->getConnection();
     if (!conn)
         return false;
-    const char *sql =
-        "CREATE TABLE IF NOT EXISTS player_account ("
-        "player_id BIGINT AUTO_INCREMENT PRIMARY KEY,"
-        "device_id VARCHAR(128) NOT NULL DEFAULT '',"
-        "display_name VARCHAR(64) NOT NULL DEFAULT '',"
-        "password_hash VARCHAR(128) NOT NULL DEFAULT '',"
-        "password_salt VARCHAR(64) NOT NULL DEFAULT '',"
-        "password_iters INT NOT NULL DEFAULT 0,"
-        "banned TINYINT NOT NULL DEFAULT 0,"
-        "idempotency_key VARCHAR(128) NOT NULL DEFAULT '',"
-        "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-        "KEY idx_player_account_device (device_id),"
-        "UNIQUE KEY uk_player_account_idem (idempotency_key)"
-        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+    const char *sql = "CREATE TABLE IF NOT EXISTS player_account ("
+                      "player_id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                      "device_id VARCHAR(128) NOT NULL DEFAULT '',"
+                      "display_name VARCHAR(64) NOT NULL DEFAULT '',"
+                      "password_hash VARCHAR(128) NOT NULL DEFAULT '',"
+                      "password_salt VARCHAR(64) NOT NULL DEFAULT '',"
+                      "password_iters INT NOT NULL DEFAULT 0,"
+                      "banned TINYINT NOT NULL DEFAULT 0,"
+                      "idempotency_key VARCHAR(128) NOT NULL DEFAULT '',"
+                      "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                      "KEY idx_player_account_device (device_id),"
+                      "UNIQUE KEY uk_player_account_idem (idempotency_key)"
+                      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
     if (!conn->update(sql))
         return false;
     // 兼容旧表：尝试加列（已存在则忽略失败）
-    conn->update("ALTER TABLE player_account ADD COLUMN password_hash VARCHAR(128) NOT NULL DEFAULT ''");
-    conn->update("ALTER TABLE player_account ADD COLUMN password_salt VARCHAR(64) NOT NULL DEFAULT ''");
+    conn->update(
+        "ALTER TABLE player_account ADD COLUMN password_hash VARCHAR(128) NOT NULL DEFAULT ''");
+    conn->update(
+        "ALTER TABLE player_account ADD COLUMN password_salt VARCHAR(64) NOT NULL DEFAULT ''");
     conn->update("ALTER TABLE player_account ADD COLUMN password_iters INT NOT NULL DEFAULT 0");
     conn->update("ALTER TABLE player_account ADD COLUMN banned TINYINT NOT NULL DEFAULT 0");
     conn->update(
@@ -84,9 +85,8 @@ bool PlayerAccountStore::FindByIdempotencyKey(const std::string &idempotency_key
     if (!conn)
         return false;
     std::vector<std::vector<std::string>> rows;
-    if (!conn->QueryPrepared(
-            "SELECT player_id FROM player_account WHERE idempotency_key=? LIMIT 1",
-            {idempotency_key}, &rows))
+    if (!conn->QueryPrepared("SELECT player_id FROM player_account WHERE idempotency_key=? LIMIT 1",
+                             {idempotency_key}, &rows))
         return false;
     if (rows.empty() || rows[0].empty() || rows[0][0].empty())
         return false;
@@ -241,10 +241,10 @@ bool PlayerAccountStore::RegisterWithPassword(const std::string &device_id,
     // 无幂等键时用空串占位；uk 允许多个 '' 在 MySQL 中对 UNIQUE 空串特殊——用随机占位避免冲突
     // 非幂等路径：idempotency_key = 'na:' + player 将在插入后不可用，改用时间戳+随机
     char na[64];
-    std::snprintf(na, sizeof(na), "na:%lld:%u",
-                  static_cast<long long>(
-                      std::chrono::system_clock::now().time_since_epoch().count()),
-                  static_cast<unsigned>(std::rand()));
+    std::snprintf(
+        na, sizeof(na), "na:%lld:%u",
+        static_cast<long long>(std::chrono::system_clock::now().time_since_epoch().count()),
+        static_cast<unsigned>(std::rand()));
     if (!conn->begin()) {
         if (err)
             *err = "begin failed";
@@ -312,11 +312,10 @@ bool PlayerAccountStore::LoadAuth(uint64_t player_id, AccountAuthRow *out) {
     if (!conn)
         return false;
     std::vector<std::vector<std::string>> rows;
-    if (!conn->QueryPrepared(
-            "SELECT player_id,IFNULL(password_hash,''),IFNULL(password_salt,''),"
-            "IFNULL(password_iters,0),IFNULL(banned,0),IFNULL(display_name,'') "
-            "FROM player_account WHERE player_id=? LIMIT 1",
-            {std::to_string(player_id)}, &rows))
+    if (!conn->QueryPrepared("SELECT player_id,IFNULL(password_hash,''),IFNULL(password_salt,''),"
+                             "IFNULL(password_iters,0),IFNULL(banned,0),IFNULL(display_name,'') "
+                             "FROM player_account WHERE player_id=? LIMIT 1",
+                             {std::to_string(player_id)}, &rows))
         return false;
     if (rows.empty() || rows[0].size() < 6) {
         out->exists = false;
@@ -331,7 +330,7 @@ bool PlayerAccountStore::LoadAuth(uint64_t player_id, AccountAuthRow *out) {
     out->password_iters = std::atoi(row[3].c_str());
     out->banned = std::atoi(row[4].c_str()) != 0;
     out->display_name = row[5];
-    out->has_password = !out->password_hash.empty() && !out->password_salt.empty() &&
-                        out->password_iters > 0;
+    out->has_password =
+        !out->password_hash.empty() && !out->password_salt.empty() && out->password_iters > 0;
     return true;
 }

@@ -99,9 +99,8 @@ public:
     bool ListMails(uint64_t receiver_id, const MailListFilter &filter,
                    std::vector<MailListItem> *out, std::string *next_cursor);
     bool Summarize(uint64_t receiver_id, int64_t now_utc, int64_t mailbox_version,
-                   int *unread_system, int *unread_activity, int *unread_social,
-                   int *unread_trade, int *unclaimed_attach, int *expiring_soon,
-                   int *current_count);
+                   int *unread_system, int *unread_activity, int *unread_social, int *unread_trade,
+                   int *unclaimed_attach, int *expiring_soon, int *current_count);
 
     /** 查询失败是 kError，不能当成未命中后继续执行。 */
     MailLookup FindOpByIdempotency(const std::string &key, MailOpLogRow *out);

@@ -9,6 +9,5 @@
 #include "ServerBootstrap.h"
 
 int main(int argc, char *argv[]) {
-    return RunRoleMain(argc, argv, "gamedb", "gamedb",
-                       "usage: %s [http_port] [brpc_port]\n");
+    return RunRoleMain(argc, argv, "gamedb", "gamedb", "usage: %s [http_port] [brpc_port]\n");
 }

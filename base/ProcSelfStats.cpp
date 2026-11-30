@@ -192,10 +192,11 @@ bool FillProcResourceSnapshot(ProcResourceSnapshot *out, pid_t pid) {
 
 std::string ProcResourceSnapshotFormatLine(const ProcResourceSnapshot &s) {
     std::ostringstream os;
-    os << "pid=" << static_cast<int>(s.pid) << " VmRSS=" << s.vm_rss_kb << "kB VmSize=" << s.vm_size_kb
-       << "kB VmHWM=" << s.vm_hwm_kb << "kB threads=" << s.threads << " fds=" << s.open_fds
-       << " maps=" << s.map_entries << " maps_vsz=" << s.maps_vsize_total_kb
-       << "kB tcp_send_q=" << s.tcp_send_queue_bytes << "B tcp_recv_q=" << s.tcp_recv_queue_bytes << "B";
+    os << "pid=" << static_cast<int>(s.pid) << " VmRSS=" << s.vm_rss_kb
+       << "kB VmSize=" << s.vm_size_kb << "kB VmHWM=" << s.vm_hwm_kb << "kB threads=" << s.threads
+       << " fds=" << s.open_fds << " maps=" << s.map_entries
+       << " maps_vsz=" << s.maps_vsize_total_kb << "kB tcp_send_q=" << s.tcp_send_queue_bytes
+       << "B tcp_recv_q=" << s.tcp_recv_queue_bytes << "B";
     if (s.has_smaps_rollup)
         os << " smaps_Rss=" << s.smaps_rss_kb << "kB Pss=" << s.smaps_pss_kb << "kB";
     return os.str();

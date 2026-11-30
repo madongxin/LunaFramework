@@ -81,7 +81,6 @@
 
 namespace game_tcp_gateway_internal {
 
-
 std::mutex g_bind_mu;
 std::unordered_map<uint64_t, ConnBind> g_conn_bind;  // connection_id -> bind
 
@@ -291,7 +290,8 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
 
 void ApplyMoveCommit(const std::shared_ptr<MoveCoalesceSlot> &slot,
                      const std::shared_ptr<TcpConnection> &live,
-                     std::vector<TcpConnection::LatestMoveAck> ents, bool committed, int frame_bytes) {
+                     std::vector<TcpConnection::LatestMoveAck> ents, bool committed,
+                     int frame_bytes) {
     ServerStats::aoi_move_commit_callbacks.fetch_add(1, std::memory_order_relaxed);
     bool again = false;
     const uint64_t conn_id = live ? live->id() : 0;
@@ -378,7 +378,8 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
             std::lock_guard<std::mutex> lk(slot->mu);
             slot->slow.NoteServerDeferred(SteadyMs());
         }
-        live->loop()->RunAfter(0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+        live->loop()->RunAfter(0.2,
+                               [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
         return;
     }
     if (live->holding_latest_move()) {
@@ -402,17 +403,20 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
                 }
             }
             if (!swap) {
-                live->loop()->RunAfter(0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+                live->loop()->RunAfter(
+                    0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
                 return;
             }
             live->ReleaseParkedMoveForSwap();
             if (live->holding_latest_move() || live->latest_move_awaiting_write()) {
-                live->loop()->RunAfter(0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+                live->loop()->RunAfter(
+                    0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
                 return;
             }
         } else {
             // 队列已经降到 16KB。定时器负责写出，这里不能把还没进内核的帧丢掉。
-            live->loop()->RunAfter(0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+            live->loop()->RunAfter(0.2,
+                                   [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
             return;
         }
     }
@@ -444,7 +448,8 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
             slot->by_entity.clear();
             slot->ledger.ClearPending();
             ServerStats::aoi_move_slow_clear.fetch_add(1, std::memory_order_relaxed);
-            LOG_INFO << "slow client clear slot conn#" << conn_id << " entities=" << slot->resync.size();
+            LOG_INFO << "slow client clear slot conn#" << conn_id
+                     << " entities=" << slot->resync.size();
         } else if (slow_action == SlowClientAction::Close) {
             ServerStats::aoi_move_slow_close.fetch_add(1, std::memory_order_relaxed);
             LOG_WARN << "slow client close conn#" << conn_id;
@@ -482,8 +487,8 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
                 conns = OpsMetrics::Instance().gateway_tcp_connections();
             if (conns < 1)
                 conns = 1;
-            const int per = std::max(
-                1, AoiMoveCoalesceLedger::EgressBudgetBytesPerSec() / static_cast<int>(conns));
+            const int per = std::max(1, AoiMoveCoalesceLedger::EgressBudgetBytesPerSec() /
+                                            static_cast<int>(conns));
             const int event_bytes =
                 AoiExtrapolateEnabled() ? kAoiMoveExtrapEventBytes : kAoiMoveEventBytes;
             slot->ledger.SetEnforceByteBudget(EgressEnforce() || AoiV2Layers());
@@ -522,7 +527,8 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
                 slot->scheduled = true;
         }
         if (pending)
-            live->loop()->RunAfter(0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+            live->loop()->RunAfter(0.2,
+                                   [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
         return;
     }
     const int event_n = delta.events_size();
@@ -536,7 +542,8 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
     if (ReliableOutboxHub::Instance().Depth(conn_id) > 0 ||
         ControlResponseOutbox::Instance().BlocksMove(conn_id)) {
         give_back();
-        live->loop()->RunAfter(0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+        live->loop()->RunAfter(0.2,
+                               [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
         return;
     }
     // 还停在应用缓冲、定时器没接手的旧帧可以换成更新的位置。
@@ -552,7 +559,8 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
     if (!notify.SerializeToString(&body) || !gameproto::EncodeFrame(body, &frame)) {
         give_back();
         NoteMoveFlush(false, event_n);
-        live->loop()->RunAfter(0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+        live->loop()->RunAfter(0.2,
+                               [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
         return;
     }
     std::vector<TcpConnection::LatestMoveAck> acks;
@@ -574,8 +582,7 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
     if (sent) {
         AoiNoteTxBytes(AoiWriteFrame::Move, frame.size(), conn_id);
         AoiNoteMoveFrameSample(event_n, static_cast<int>(frame.size()));
-    }
-    else
+    } else
         AoiNoteWriteFail(conn_id, AoiWriteFrame::Move, AoiWriteFailReason::QueueFull);
     if (!sent) {
         NoteMoveFlush(false, event_n);
@@ -593,7 +600,8 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
                 slot->ledger.NoteReplaced(still);
         }
         NoteMovePendingEntities(event_n);
-        live->loop()->RunAfter(0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+        live->loop()->RunAfter(0.2,
+                               [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
         return;
     }
     if (held) {
@@ -609,7 +617,8 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
             if (!slot->scheduled && !slot->by_entity.empty())
                 slot->scheduled = true;
         }
-        live->loop()->RunAfter(0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+        live->loop()->RunAfter(0.2,
+                               [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
         return;
     }
     NoteMoveFlush(true, event_n);
@@ -625,7 +634,8 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
     }
     NoteMovePendingEntities(pending);
     if (leftover)
-        live->loop()->RunAfter(0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+        live->loop()->RunAfter(0.2,
+                               [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
 }
 
 // 纯移动帧被合并后返回 true。ENTER/LEAVE 或解析不了的帧返回 false，调用方照旧立刻发送。
@@ -699,9 +709,10 @@ void EraseResyncId(MoveCoalesceSlot *slot, uint64_t id) {
     if (!slot)
         return;
     auto &v = slot->resync;
-    v.erase(std::remove_if(v.begin(), v.end(),
-                           [id](const game::AoiEvent &ev) { return ev.entity().player_id() == id; }),
-            v.end());
+    v.erase(
+        std::remove_if(v.begin(), v.end(),
+                       [id](const game::AoiEvent &ev) { return ev.entity().player_id() == id; }),
+        v.end());
 }
 
 /** 在连接的 EventLoop 上，ENTER/LEAVE 写出前清掉该实体的合并槽、账本和 resync，并立墓碑。 */
@@ -735,9 +746,10 @@ void ForgetUrgentAoiFrame(const std::shared_ptr<TcpConnection> &live, const std:
         std::lock_guard<std::mutex> lk(slot->mu);
         const int64_t now = SteadyMs();
         for (const auto &el : els) {
-            ApplyUrgentAoi(&slot->by_entity, &slot->ledger,
-                           [&](uint64_t id) { EraseResyncId(slot.get(), id); }, &slot->books, el.first,
-                           el.second, now);
+            ApplyUrgentAoi(
+                &slot->by_entity, &slot->ledger,
+                [&](uint64_t id) { EraseResyncId(slot.get(), id); }, &slot->books, el.first,
+                el.second, now);
             if (el.first == 1)
                 AoiNoteTombstoneEnter(el.second);
             ids.push_back(el.second);
@@ -746,14 +758,14 @@ void ForgetUrgentAoiFrame(const std::shared_ptr<TcpConnection> &live, const std:
     FilterQueuedAoiEntities(live.get(), ids);
 }
 
-std::unordered_set<uint64_t> g_authoritative_logout;  // conn_id：主动 Logout 成功，断线不得 MarkDisconnected
+std::unordered_set<uint64_t>
+    g_authoritative_logout;  // conn_id：主动 Logout 成功，断线不得 MarkDisconnected
 std::string g_gateway_id = "gw-0";
 std::atomic<bool> g_tcp_listening{false};
 
 void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token,
                   const std::string &session_id, uint64_t generation,
-                  std::shared_ptr<ReplySink> sink,
-                  const gameproto::GatewayLoginRoute *route) {
+                  std::shared_ptr<ReplySink> sink, const gameproto::GatewayLoginRoute *route) {
     std::lock_guard<std::mutex> lk(g_bind_mu);
     ConnBind b;
     b.player_id = player_id;
@@ -775,7 +787,7 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
         gb.map_owner_epoch = route->map_owner_epoch;
         gb.route_version = route->route_version;
     }
-        if (sink) {
+    if (sink) {
         std::weak_ptr<TcpConnection> weak_conn = sink->tcp_connection();
         auto make_try_send = [weak_conn](bool urgent) {
             return [weak_conn, urgent](const std::string &frame) -> int {
@@ -797,8 +809,7 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
                         ForgetUrgentAoiFrame(live, frame);
                     bool ok = false;
                     if (urgent && SendBufV2Enabled()) {
-                        const auto rc =
-                            live->TrySendControl(frame, true, AoiStripEntityIds(frame));
+                        const auto rc = live->TrySendControl(frame, true, AoiStripEntityIds(frame));
                         ok = rc == TcpConnection::WrittenDirect || rc == TcpConnection::Buffered;
                     } else {
                         if (urgent)
@@ -812,7 +823,8 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
                         if (dropped != 0 && SendBufV2Enabled()) {
                             const auto rc =
                                 live->TrySendControl(frame, true, AoiStripEntityIds(frame));
-                            retried = rc == TcpConnection::WrittenDirect || rc == TcpConnection::Buffered;
+                            retried =
+                                rc == TcpConnection::WrittenDirect || rc == TcpConnection::Buffered;
                         } else if (dropped != 0) {
                             retried = live->TrySendUrgent(frame);
                         }
@@ -823,12 +835,14 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
                         }
                     }
                     if (!ok) {
-                        AoiNoteFrameWrite(live->id(), frame, false, AoiWriteFailReason::QueueFull, false);
+                        AoiNoteFrameWrite(live->id(), frame, false, AoiWriteFailReason::QueueFull,
+                                          false);
                         return 0;
                     }
                     OpsMetrics::Instance().AddGatewayTxBytes(frame.size());
                     OpsMetrics::Instance().AddGatewayTxFrames(1);
-                    AoiNoteFrameWrite(live->id(), frame, true, AoiWriteFailReason::QueueFull, false);
+                    AoiNoteFrameWrite(live->id(), frame, true, AoiWriteFailReason::QueueFull,
+                                      false);
                     return 1;
                 };
                 if (c->loop()->IsInLoopThread())
@@ -847,7 +861,8 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
                     // 急送超时还没写进缓冲。返回 0，调用方继续把 LEAVE 留在差集里。
                     // 已经入队的回调仍会写；写失败时下一轮再发，重复的 LEAVE 可以再收一次。
                     if (urgent) {
-                        AoiNoteFrameWrite(conn_id, frame, false, AoiWriteFailReason::TimedWait, false);
+                        AoiNoteFrameWrite(conn_id, frame, false, AoiWriteFailReason::TimedWait,
+                                          false);
                         return 0;
                     }
                     return 1;
@@ -893,7 +908,8 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
             const int pending = app + (unsent > 0 ? unsent : 0);
             OpsMetrics::Instance().NoteReliableSendFailBytes(
                 static_cast<uint64_t>(pending > 0 ? pending : 0));
-            return rc == TcpConnection::Closed || live->state() != TcpConnection::Connected ? -1 : 0;
+            return rc == TcpConnection::Closed || live->state() != TcpConnection::Connected ? -1
+                                                                                            : 0;
         };
         if (auto live = weak_conn.lock()) {
             live->set_drain_callback([weak_conn, conn_id]() {
@@ -1017,7 +1033,8 @@ void ScheduleIdleCheck(std::weak_ptr<TcpConnection> weak, uint64_t id) {
         if (c->fd() >= 0)
             ::ioctl(c->fd(), FIONREAD, &unread);
         if (unread > 0 || (c->read_buf() && c->read_buf()->readablebytes() > 0)) {
-            GatewayConnGuard::Instance().NoteActivity(id, static_cast<size_t>(unread > 0 ? unread : 1));
+            GatewayConnGuard::Instance().NoteActivity(id,
+                                                      static_cast<size_t>(unread > 0 ? unread : 1));
             ScheduleIdleCheck(weak, id);
             return;
         }
@@ -1035,16 +1052,17 @@ class BindingReplySink : public ReplySink {
 public:
     BindingReplySink(std::shared_ptr<ReplySink> inner, uint64_t conn_id, uint64_t player_id,
                      bool is_login_or_reconnect)
-        : inner_(std::move(inner)),
-          conn_id_(conn_id),
-          player_id_(player_id),
-          bindable_(is_login_or_reconnect) {}
+        : inner_(std::move(inner))
+        , conn_id_(conn_id)
+        , player_id_(player_id)
+        , bindable_(is_login_or_reconnect) {}
 
     void SendFrame(const std::string &response_frame) override {
         if (bindable_ && player_id_ != 0) {
             std::string buf = response_frame;
             std::string payload;
-            if (gameproto::DecodeOneFrame(&buf, &payload) == gameproto::FrameDecodeResult::Complete) {
+            if (gameproto::DecodeOneFrame(&buf, &payload) ==
+                gameproto::FrameDecodeResult::Complete) {
                 game::GameResponse rsp;
                 if (rsp.ParseFromString(payload) && rsp.ok()) {
                     std::string token;
@@ -1063,11 +1081,10 @@ public:
                         RememberBind(conn_id_, player_id_, token, session_id, generation, inner_);
                         if (SessionRpcClient::Instance().ready()) {
                             SessionRpcClient::Instance().BindConnection(player_id_, token,
-                                                                       g_gateway_id, conn_id_);
-                        } else
-                            if (SessionStore::Instance().Available()) {
+                                                                        g_gateway_id, conn_id_);
+                        } else if (SessionStore::Instance().Available()) {
                             SessionStore::Instance().BindConnection(player_id_, token, g_gateway_id,
-                                                                   conn_id_);
+                                                                    conn_id_);
                         }
                         LOG_INFO << "Gateway bind conn#" << conn_id_ << " player_id=" << player_id_
                                  << " generation=" << generation;
@@ -1090,138 +1107,135 @@ private:
     bool bindable_ = false;
 };
 
-
 void OnGatewayTcpConnected(const std::shared_ptr<TcpConnection> &c) {
-        OpsMetrics::Instance().IncTcpConnect();
-        if (ServiceHealth::Instance().draining()) {
-            OpsMetrics::Instance().IncDrainReject();
-            c->HandleClose();
-            return;
-        }
-        const std::string lim = GatewayConnGuard::Instance().CheckConnectRate(c->fd());
-        if (!lim.empty()) {
-            OpsMetrics::Instance().IncConnRateLimited();
-            LOG_WARN << "Gateway connect rate-limited conn#" << c->id();
-            c->HandleClose();
-            return;
-        }
-        GatewayConnGuard::Instance().OnConnected(c->id(), c->fd());
-        GatewayAuthFlow::Instance().OnConnected(c->id());
-        (void)ConsumeAuthoritativeLogout(c->id());
-        std::weak_ptr<TcpConnection> weak = c;
-        const uint64_t id = c->id();
-        c->loop()->QueueOneFunc([weak, id]() { ScheduleIdleCheck(weak, id); });
+    OpsMetrics::Instance().IncTcpConnect();
+    if (ServiceHealth::Instance().draining()) {
+        OpsMetrics::Instance().IncDrainReject();
+        c->HandleClose();
+        return;
+    }
+    const std::string lim = GatewayConnGuard::Instance().CheckConnectRate(c->fd());
+    if (!lim.empty()) {
+        OpsMetrics::Instance().IncConnRateLimited();
+        LOG_WARN << "Gateway connect rate-limited conn#" << c->id();
+        c->HandleClose();
+        return;
+    }
+    GatewayConnGuard::Instance().OnConnected(c->id(), c->fd());
+    GatewayAuthFlow::Instance().OnConnected(c->id());
+    (void)ConsumeAuthoritativeLogout(c->id());
+    std::weak_ptr<TcpConnection> weak = c;
+    const uint64_t id = c->id();
+    c->loop()->QueueOneFunc([weak, id]() { ScheduleIdleCheck(weak, id); });
 }
 
 void OnGatewayTcpDisconnected(const std::shared_ptr<TcpConnection> &c) {
-        OpsMetrics::Instance().IncTcpDisconnect();
-        GatewayAuthFlow::Instance().OnDisconnected(c->id());
-        GatewayConnGuard::Instance().OnDisconnected(c->id());
-        ConnBind bind;
-        {
-            std::lock_guard<std::mutex> lk(g_bind_mu);
-            auto it = g_conn_bind.find(c->id());
-            if (it != g_conn_bind.end()) {
-                bind = it->second;
-                g_conn_bind.erase(it);
-            }
+    OpsMetrics::Instance().IncTcpDisconnect();
+    GatewayAuthFlow::Instance().OnDisconnected(c->id());
+    GatewayConnGuard::Instance().OnDisconnected(c->id());
+    ConnBind bind;
+    {
+        std::lock_guard<std::mutex> lk(g_bind_mu);
+        auto it = g_conn_bind.find(c->id());
+        if (it != g_conn_bind.end()) {
+            bind = it->second;
+            g_conn_bind.erase(it);
         }
-        GatewayConnRegistry::Bind reg;
-        const bool taken_over =
-            GatewayConnRegistry::Instance().HasNewerBinding(c->id(), bind.player_id);
-        const bool has_reg =
-            !taken_over && GatewayConnRegistry::Instance().FindByConnection(c->id(), &reg);
-        // 必须在 g_bind_mu 之外 Forget：ForgetBind 会再锁同一把非递归 mutex。
-        // 未绑定连接（Register 超时后客户端断开）走旧 early-return 会把 acceptor EventLoop 卡死，
-        // listen backlog 堆满后所有新登录 no_response。
-        ForgetBind(c->id());
+    }
+    GatewayConnRegistry::Bind reg;
+    const bool taken_over =
+        GatewayConnRegistry::Instance().HasNewerBinding(c->id(), bind.player_id);
+    const bool has_reg =
+        !taken_over && GatewayConnRegistry::Instance().FindByConnection(c->id(), &reg);
+    // 必须在 g_bind_mu 之外 Forget：ForgetBind 会再锁同一把非递归 mutex。
+    // 未绑定连接（Register 超时后客户端断开）走旧 early-return 会把 acceptor EventLoop 卡死，
+    // listen backlog 堆满后所有新登录 no_response。
+    ForgetBind(c->id());
 
-        const bool logout_done = ConsumeAuthoritativeLogout(c->id());
-        if (logout_done) {
-            // 主动 Logout 已释放 Session；断线不得把 Session 写回 DISCONNECTED。
-            return;
-        }
+    const bool logout_done = ConsumeAuthoritativeLogout(c->id());
+    if (logout_done) {
+        // 主动 Logout 已释放 Session；断线不得把 Session 写回 DISCONNECTED。
+        return;
+    }
 
-        if (taken_over) {
-            LOG_INFO << "Gateway disconnect stale conn#" << c->id() << " player_id="
-                     << bind.player_id << " generation=" << bind.generation
-                     << " (player moved to a newer conn; skip MarkDisconnected/Unbind)";
-            return;
-        }
+    if (taken_over) {
+        LOG_INFO << "Gateway disconnect stale conn#" << c->id() << " player_id=" << bind.player_id
+                 << " generation=" << bind.generation
+                 << " (player moved to a newer conn; skip MarkDisconnected/Unbind)";
+        return;
+    }
 
-        if (bind.player_id != 0) {
-            if (SessionRpcClient::Instance().ready()) {
-                SessionRpcClient::Instance().MarkDisconnectedAsync(bind.player_id, bind.token,
-                                                                   bind.generation);
+    if (bind.player_id != 0) {
+        if (SessionRpcClient::Instance().ready()) {
+            SessionRpcClient::Instance().MarkDisconnectedAsync(bind.player_id, bind.token,
+                                                               bind.generation);
+            OpsMetrics::Instance().IncDisconnectAccepted();
+        } else if (SessionStore::Instance().Available()) {
+            // 本地 Redis 兜底：后台队列，禁止在 Reactor 同步访问 Redis
+            if (GatewayDisconnectAsync::Instance().EnqueueMarkDisconnected(
+                    bind.player_id, bind.token, bind.generation)) {
                 OpsMetrics::Instance().IncDisconnectAccepted();
-            } else
-                if (SessionStore::Instance().Available()) {
-                // 本地 Redis 兜底：后台队列，禁止在 Reactor 同步访问 Redis
-                if (GatewayDisconnectAsync::Instance().EnqueueMarkDisconnected(
-                        bind.player_id, bind.token, bind.generation)) {
+            } else {
+                if (SessionRpcClient::Instance().ready()) {
+                    SessionRpcClient::Instance().MarkDisconnectedAsync(bind.player_id, bind.token,
+                                                                       bind.generation);
+                    OpsMetrics::Instance().IncDisconnectRetried();
                     OpsMetrics::Instance().IncDisconnectAccepted();
+                    LOG_WARN << "disconnect queue full, rpc fallback player=" << bind.player_id;
                 } else {
-                    if (SessionRpcClient::Instance().ready()) {
-                        SessionRpcClient::Instance().MarkDisconnectedAsync(
-                            bind.player_id, bind.token, bind.generation);
-                        OpsMetrics::Instance().IncDisconnectRetried();
-                        OpsMetrics::Instance().IncDisconnectAccepted();
-                        LOG_WARN << "disconnect queue full, rpc fallback player=" << bind.player_id;
-                    } else
-                    {
-                        OpsMetrics::Instance().IncDisconnectDropped();
-                        OpsMetrics::Instance().IncDisconnectFailed();
-                        LOG_WARN << "disconnect redis enqueue failed player=" << bind.player_id;
-                    }
-                }
-            }
-            if (has_reg && !reg.gamelogic_instance_id.empty() &&
-                GatewayAuthClients::Instance().ready()) {
-                glrpc::UnbindPlayerRequest ureq;
-                ureq.set_player_id(bind.player_id);
-                ureq.set_session_id(bind.session_id);
-                ureq.set_fence_token(bind.token);
-                ureq.set_generation(bind.generation);
-                ureq.set_reason("tcp_disconnect");
-                GatewayAuthClients::Instance().UnbindPlayerAsync(reg.gamelogic_instance_id, ureq);
-            }
-            game::GameRequest flush_req;
-            flush_req.set_seq(0);
-            flush_req.set_session_token(bind.token);
-            auto *fb = flush_req.mutable_flush_bag();
-            fb->set_player_id(bind.player_id);
-            fb->set_reason("disconnect");
-            std::string payload;
-            if (flush_req.SerializeToString(&payload)) {
-                class DropSink : public ReplySink {
-                public:
-                    void SendFrame(const std::string &) override {}
-                };
-                SessionHandle h;
-                h.player_id = bind.player_id;
-                h.connection_id = c->id();
-                h.generation = bind.generation;
-                h.session_id = bind.session_id;
-                h.fence_token = bind.token;
-                if (has_reg) {
-                    h.gamelogic_instance_id = reg.gamelogic_instance_id;
-                    h.map_instance_id = reg.map_instance_id;
-                    h.owner_epoch = reg.map_owner_epoch;
-                    h.route_version = reg.route_version;
-                    if (h.session_id.empty())
-                        h.session_id = reg.session_id;
-                    if (h.fence_token.empty())
-                        h.fence_token = reg.token;
-                }
-                // 无 sticky 时跳过 flush，避免 BrpcTransport missing sticky 刷屏。
-                if (!h.gamelogic_instance_id.empty()) {
-                    GameRequestTransport::Get().PostPlayerRequest(
-                        h, std::move(payload), std::make_shared<DropSink>());
+                    OpsMetrics::Instance().IncDisconnectDropped();
+                    OpsMetrics::Instance().IncDisconnectFailed();
+                    LOG_WARN << "disconnect redis enqueue failed player=" << bind.player_id;
                 }
             }
         }
-        LOG_INFO << "Gateway disconnect conn#" << c->id() << " player_id=" << bind.player_id
-                 << " generation=" << bind.generation;
+        if (has_reg && !reg.gamelogic_instance_id.empty() &&
+            GatewayAuthClients::Instance().ready()) {
+            glrpc::UnbindPlayerRequest ureq;
+            ureq.set_player_id(bind.player_id);
+            ureq.set_session_id(bind.session_id);
+            ureq.set_fence_token(bind.token);
+            ureq.set_generation(bind.generation);
+            ureq.set_reason("tcp_disconnect");
+            GatewayAuthClients::Instance().UnbindPlayerAsync(reg.gamelogic_instance_id, ureq);
+        }
+        game::GameRequest flush_req;
+        flush_req.set_seq(0);
+        flush_req.set_session_token(bind.token);
+        auto *fb = flush_req.mutable_flush_bag();
+        fb->set_player_id(bind.player_id);
+        fb->set_reason("disconnect");
+        std::string payload;
+        if (flush_req.SerializeToString(&payload)) {
+            class DropSink : public ReplySink {
+            public:
+                void SendFrame(const std::string &) override {}
+            };
+            SessionHandle h;
+            h.player_id = bind.player_id;
+            h.connection_id = c->id();
+            h.generation = bind.generation;
+            h.session_id = bind.session_id;
+            h.fence_token = bind.token;
+            if (has_reg) {
+                h.gamelogic_instance_id = reg.gamelogic_instance_id;
+                h.map_instance_id = reg.map_instance_id;
+                h.owner_epoch = reg.map_owner_epoch;
+                h.route_version = reg.route_version;
+                if (h.session_id.empty())
+                    h.session_id = reg.session_id;
+                if (h.fence_token.empty())
+                    h.fence_token = reg.token;
+            }
+            // 无 sticky 时跳过 flush，避免 BrpcTransport missing sticky 刷屏。
+            if (!h.gamelogic_instance_id.empty()) {
+                GameRequestTransport::Get().PostPlayerRequest(h, std::move(payload),
+                                                              std::make_shared<DropSink>());
+            }
+        }
+    }
+    LOG_INFO << "Gateway disconnect conn#" << c->id() << " player_id=" << bind.player_id
+             << " generation=" << bind.generation;
 }
 
 }  // namespace game_tcp_gateway_internal

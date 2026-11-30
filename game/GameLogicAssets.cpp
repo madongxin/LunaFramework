@@ -271,7 +271,8 @@ void GameLogic::SetAssetApplyBlockedForTest(bool v) {
     apply_blocked_for_test_ = v;
 }
 
-void GameLogic::SetAssetReloadOverrideForTest(const std::map<uint32_t, uint32_t> &bag, uint64_t ver) {
+void GameLogic::SetAssetReloadOverrideForTest(const std::map<uint32_t, uint32_t> &bag,
+                                              uint64_t ver) {
     std::lock_guard<std::mutex> lk(mu_);
     reload_override_for_test_ = true;
     reload_override_bag_ = bag;
@@ -330,13 +331,12 @@ bool GameLogic::ApplyItemRewardsWithVersion(uint64_t player_id,
                 return true;
             }
             need_reload = true;
-            LOG_WARN << "ApplyItemRewardsWithVersion overflow player=" << player_id
-                     << " -> reload";
+            LOG_WARN << "ApplyItemRewardsWithVersion overflow player=" << player_id << " -> reload";
         } else {
             need_reload = true;
-            LOG_WARN << "ApplyItemRewardsWithVersion stale/gap player=" << player_id << " mem=" << cur
-                     << " committed=" << committed_asset_version << " apply_blocked="
-                     << (apply_blocked_for_test_ ? 1 : 0) << " -> reload";
+            LOG_WARN << "ApplyItemRewardsWithVersion stale/gap player=" << player_id
+                     << " mem=" << cur << " committed=" << committed_asset_version
+                     << " apply_blocked=" << (apply_blocked_for_test_ ? 1 : 0) << " -> reload";
         }
     }
     (void)need_reload;
@@ -377,7 +377,8 @@ bool GameLogic::RollbackItemReward(uint64_t player_id, uint32_t item_id, uint32_
 }
 
 bool GameLogic::ExportRuntimeState(uint64_t player_id, std::map<uint32_t, uint32_t> *bag,
-                                   std::map<uint32_t, int64_t> *skill_cds, uint64_t *asset_version) {
+                                   std::map<uint32_t, int64_t> *skill_cds,
+                                   uint64_t *asset_version) {
     if (!bag || !skill_cds)
         return false;
     std::string err;
@@ -474,9 +475,9 @@ bool GameLogic::HandleConsumeItem(const game::ConsumeItemReq &req, game::GameRes
         }
         std::string idem = "logic:consume:";
         if (const ForwardRouteMeta *m = ForwardMetaContext::Get()) {
-            idem += m->session_id + ":" + std::to_string(m->client_seq) + ":consume:" +
-                    std::to_string(req.player_id()) + ":" + std::to_string(req.item_id()) + ":" +
-                    std::to_string(req.count());
+            idem += m->session_id + ":" + std::to_string(m->client_seq) +
+                    ":consume:" + std::to_string(req.player_id()) + ":" +
+                    std::to_string(req.item_id()) + ":" + std::to_string(req.count());
         } else {
             idem += std::to_string(req.player_id()) + ":" + std::to_string(req.item_id()) + ":" +
                     std::to_string(req.count()) + ":v" + std::to_string(expect);
@@ -510,8 +511,8 @@ bool GameLogic::HandleConsumeItem(const game::ConsumeItemReq &req, game::GameRes
         *notify.mutable_consume_item() = *body;
         std::string payload;
         if (notify.SerializeToString(&payload))
-            GameLogicPush::PushToBoundGateway("", req.player_id(), "", "item_changed", payload, true,
-                                              true, 0);
+            GameLogicPush::PushToBoundGateway("", req.player_id(), "", "item_changed", payload,
+                                              true, true, 0);
         return true;
     }
     const std::string consume_idem =
@@ -595,8 +596,9 @@ bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameR
         std::string load_err;
         (void)EnsurePlayerLoaded(req.player_id(), &load_err);
     }
-    LOG_INFO << "[release_skill] recv player_id=" << req.player_id() << " skill_id=" << req.skill_id()
-             << " target=(" << req.target_x() << "," << req.target_y() << ")";
+    LOG_INFO << "[release_skill] recv player_id=" << req.player_id()
+             << " skill_id=" << req.skill_id() << " target=(" << req.target_x() << ","
+             << req.target_y() << ")";
     std::lock_guard<std::mutex> lk(mu_);
     EnsurePlayer(req.player_id());
     const int64_t now = NowMs();
@@ -700,9 +702,9 @@ bool GameLogic::HandleGrantItem(const game::GrantItemReq &req, game::GameRespons
         }
         std::string idem = "logic:grant:";
         if (const ForwardRouteMeta *m = ForwardMetaContext::Get()) {
-            idem += m->session_id + ":" + std::to_string(m->client_seq) + ":grant:" +
-                    std::to_string(req.player_id()) + ":" + std::to_string(item_id) + ":" +
-                    std::to_string(req.count());
+            idem += m->session_id + ":" + std::to_string(m->client_seq) +
+                    ":grant:" + std::to_string(req.player_id()) + ":" + std::to_string(item_id) +
+                    ":" + std::to_string(req.count());
         } else {
             idem += std::to_string(req.player_id()) + ":" + std::to_string(item_id) + ":" +
                     std::to_string(req.count()) + ":v" + std::to_string(expect);
@@ -735,8 +737,8 @@ bool GameLogic::HandleGrantItem(const game::GrantItemReq &req, game::GameRespons
         *notify.mutable_grant_item() = *body;
         std::string payload;
         if (notify.SerializeToString(&payload))
-            GameLogicPush::PushToBoundGateway("", req.player_id(), "", "item_changed", payload, true,
-                                              true, 0);
+            GameLogicPush::PushToBoundGateway("", req.player_id(), "", "item_changed", payload,
+                                              true, true, 0);
         return true;
     }
 
@@ -817,4 +819,3 @@ bool GameLogic::HandleFlushBag(const game::FlushBagReq &req, game::GameResponse 
     LOG_INFO << "FlushBag player_id=" << req.player_id() << " reason=" << req.reason();
     return true;
 }
-

@@ -41,7 +41,9 @@ public:
         static StagePermit Try(Stage stage, bool reconnect);
 
     private:
-        StagePermit(Stage stage, bool held) : stage_(stage), held_(held) {}
+        StagePermit(Stage stage, bool held)
+            : stage_(stage)
+            , held_(held) {}
         Stage stage_ = Stage::Auth;
         bool held_ = false;
         friend class LoginAdmission;

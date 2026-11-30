@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file BrpcNamingUtil.h
  * @brief brpc 命名/寻址字符串辅助
@@ -32,6 +31,4 @@ inline std::string BuildListNamingUrl(const std::vector<std::string> &addrs) {
     return os.str();
 }
 
-inline std::string SessionLoadBalancerName(size_t addr_count) {
-    return addr_count > 1 ? "rr" : "";
-}
+inline std::string SessionLoadBalancerName(size_t addr_count) { return addr_count > 1 ? "rr" : ""; }

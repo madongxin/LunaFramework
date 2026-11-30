@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file GameLogicForwardServiceImpl.h
  * @brief GameLogic Forward：跨进程转发已鉴权游戏帧

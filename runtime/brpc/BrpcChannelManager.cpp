@@ -16,12 +16,10 @@ BrpcChannelManager &BrpcChannelManager::Instance() {
     return g;
 }
 
-BrpcChannelManager::~BrpcChannelManager() {
-    Shutdown();
-}
+BrpcChannelManager::~BrpcChannelManager() { Shutdown(); }
 
 std::shared_ptr<brpc::Channel> BrpcChannelManager::MakeChannel(const std::string &addr,
-                                                              int timeout_ms) {
+                                                               int timeout_ms) {
     auto ch = std::make_shared<brpc::Channel>();
     brpc::ChannelOptions opt;
     opt.protocol = "baidu_std";
@@ -113,9 +111,7 @@ bool BrpcChannelManager::ApplySnapshot(const std::vector<std::string> &addrs,
     return true;
 }
 
-void BrpcChannelManager::Shutdown() {
-    Publish(std::make_shared<LogicChannelPoolSnapshot>());
-}
+void BrpcChannelManager::Shutdown() { Publish(std::make_shared<LogicChannelPoolSnapshot>()); }
 
 bool BrpcChannelManager::ready() const {
     auto s = Current();
@@ -149,8 +145,8 @@ std::shared_ptr<brpc::Channel> BrpcChannelManager::SharedChannelForPlayer(uint64
     return s->channels[idx];
 }
 
-std::shared_ptr<brpc::Channel> BrpcChannelManager::SharedChannelForInstance(
-    const std::string &gamelogic_instance_id) {
+std::shared_ptr<brpc::Channel>
+BrpcChannelManager::SharedChannelForInstance(const std::string &gamelogic_instance_id) {
     auto s = Current();
     if (!s || s->channels.empty() || gamelogic_instance_id.empty())
         return nullptr;

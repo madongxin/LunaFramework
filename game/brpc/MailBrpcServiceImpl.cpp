@@ -125,8 +125,7 @@ void MailBrpcServiceImpl::MailList(::google::protobuf::RpcController *controller
 
 void MailBrpcServiceImpl::MailGet(::google::protobuf::RpcController *controller,
                                   const ::mailrpc::AuthedMailGetReq *request,
-                                  ::game::MailGetRsp *response,
-                                  ::google::protobuf::Closure *done) {
+                                  ::game::MailGetRsp *response, ::google::protobuf::Closure *done) {
     brpc::ClosureGuard done_guard(done);
     (void)controller;
     if (!request || !response)
@@ -271,9 +270,9 @@ void MailBrpcServiceImpl::MailBatchDelete(::google::protobuf::RpcController *con
 }
 
 void MailBrpcServiceImpl::MailDeliver(::google::protobuf::RpcController *controller,
-                                     const ::mailrpc::AuthedMailDeliverReq *request,
-                                     ::game::MailDeliverRsp *response,
-                                     ::google::protobuf::Closure *done) {
+                                      const ::mailrpc::AuthedMailDeliverReq *request,
+                                      ::game::MailDeliverRsp *response,
+                                      ::google::protobuf::Closure *done) {
     brpc::ClosureGuard done_guard(done);
     (void)controller;
     if (!request || !response)

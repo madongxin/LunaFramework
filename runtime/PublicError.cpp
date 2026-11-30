@@ -115,8 +115,8 @@ std::string GuessFromMessage(const std::string &msg) {
         return kErrBanned;
     if ((ContainsFold(msg, "password") &&
          (ContainsFold(msg, "required") || ContainsFold(msg, ">=6"))) ||
-        ContainsFold(msg, "invalid login payload") || ContainsFold(msg, "invalid register payload") ||
-        ContainsFold(msg, "invalid_arg"))
+        ContainsFold(msg, "invalid login payload") ||
+        ContainsFold(msg, "invalid register payload") || ContainsFold(msg, "invalid_arg"))
         return kErrInvalidArgument;
     if (ContainsFold(msg, "unauthenticated") || ContainsFold(msg, "hello required"))
         return kErrUnauthenticated;
@@ -198,15 +198,15 @@ int64_t PublicNowMs() { return WallNowMs(); }
 std::string NewTraceId(uint64_t conn_id, uint64_t seq) {
     char buf[64];
     const uint64_t n = g_trace_seq.fetch_add(1, std::memory_order_relaxed);
-    std::snprintf(buf, sizeof(buf), "gw-%llx-%llx-%llx",
-                  static_cast<unsigned long long>(conn_id), static_cast<unsigned long long>(seq),
-                  static_cast<unsigned long long>(n));
+    std::snprintf(buf, sizeof(buf), "gw-%llx-%llx-%llx", static_cast<unsigned long long>(conn_id),
+                  static_cast<unsigned long long>(seq), static_cast<unsigned long long>(n));
     return buf;
 }
 
 std::string SanitizePublicMessage(const std::string &raw) {
     if (ContainsFold(raw, "mysql") || ContainsFold(raw, "redis") || ContainsFold(raw, "brpc") ||
-        ContainsFold(raw, "hiredis") || ContainsFold(raw, "innodb") || ContainsFold(raw, "sqlstate"))
+        ContainsFold(raw, "hiredis") || ContainsFold(raw, "innodb") ||
+        ContainsFold(raw, "sqlstate"))
         return "dependency unavailable";
     if (raw.size() > 256)
         return raw.substr(0, 256);

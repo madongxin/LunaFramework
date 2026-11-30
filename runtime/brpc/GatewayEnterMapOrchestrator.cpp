@@ -65,9 +65,10 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
     }
     static std::atomic<uint32_t> resolve_logs{0};
     if ((resolve_logs.fetch_add(1, std::memory_order_relaxed) & 31) == 0)
-        LOG_INFO << "EnterMap resolve player=" << sticky.player_id << " tpl=" << enter.map_template_id()
-             << " req_line=" << enter.line_no() << " req_inst=" << enter.map_instance_id()
-             << " -> inst=" << map_id << " logic=" << target_logic;
+        LOG_INFO << "EnterMap resolve player=" << sticky.player_id
+                 << " tpl=" << enter.map_template_id() << " req_line=" << enter.line_no()
+                 << " req_inst=" << enter.map_instance_id() << " -> inst=" << map_id
+                 << " logic=" << target_logic;
 
     const std::string &from_logic = sticky.gamelogic_instance_id;
     const bool cross = (target_logic != from_logic);
@@ -143,7 +144,8 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
         if (!GatewayAuthClients::Instance().ExportPlayerSnapshot(from_logic, xreq, &xrsp) ||
             !xrsp.ok() || !xrsp.has_snapshot()) {
             AbortTransfer(sticky.player_id, sticky.fence_token, transfer_id, from_logic);
-            return FailEnter(req, xrsp.message().empty() ? "export snapshot failed" : xrsp.message(),
+            return FailEnter(req,
+                             xrsp.message().empty() ? "export snapshot failed" : xrsp.message(),
                              response_frame, xrsp.error_code());
         }
 
@@ -197,13 +199,14 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
             thaw.set_map_owner_epoch(sticky.owner_epoch);
             glrpc::BindPlayerResponse tr;
             GatewayAuthClients::Instance().BindPlayer(from_logic, thaw, &tr);
-            return FailEnter(req, irsp.message().empty() ? "import snapshot failed" : irsp.message(),
+            return FailEnter(req,
+                             irsp.message().empty() ? "import snapshot failed" : irsp.message(),
                              response_frame, irsp.error_code());
         }
         static std::atomic<uint32_t> import_logs{0};
         if ((import_logs.fetch_add(1, std::memory_order_relaxed) & 31) == 0)
             LOG_INFO << "EnterMap snapshot imported player=" << sticky.player_id
-                 << " transfer=" << transfer_id << " idempotent=" << irsp.already_applied();
+                     << " transfer=" << transfer_id << " idempotent=" << irsp.already_applied();
 
         uint64_t committed_rv = 0;
         if (sess_rpc) {
@@ -237,9 +240,9 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
                 thaw.set_generation(sticky.generation);
                 glrpc::BindPlayerResponse tr;
                 GatewayAuthClients::Instance().BindPlayer(from_logic, thaw, &tr);
-                return FailEnter(
-                    req, crsp.message().empty() ? "commit transfer failed" : crsp.message(),
-                    response_frame);
+                return FailEnter(req,
+                                 crsp.message().empty() ? "commit transfer failed" : crsp.message(),
+                                 response_frame);
             }
             committed_rv = crsp.route_version();
             if (route_out) {
@@ -274,8 +277,8 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
         static std::atomic<uint32_t> transfer_logs{0};
         if ((transfer_logs.fetch_add(1, std::memory_order_relaxed) & 31) == 0)
             LOG_INFO << "EnterMap transfer committed player=" << sticky.player_id
-                 << " from=" << from_logic << " to=" << target_logic << " transfer=" << transfer_id
-                 << " rv=" << committed_rv;
+                     << " from=" << from_logic << " to=" << target_logic
+                     << " transfer=" << transfer_id << " rv=" << committed_rv;
     } else {
         // 同 Owner：Gateway 写权威 Session 路由，避免 Logic 在 brpc yield 后二次 Update 踩 fence
         uint64_t new_rv = 0;
@@ -297,9 +300,9 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
             new_rv = ursp.route_version();
         } else if (SessionStore::Instance().Available()) {
             std::string uerr;
-            if (!SessionStore::Instance().UpdatePlayerRoute(
-                    sticky.player_id, sticky.fence_token, target_logic, map_id, epoch, 0, gw_id, "",
-                    &new_rv, &uerr)) {
+            if (!SessionStore::Instance().UpdatePlayerRoute(sticky.player_id, sticky.fence_token,
+                                                            target_logic, map_id, epoch, 0, gw_id,
+                                                            "", &new_rv, &uerr)) {
                 return FailEnter(req, uerr.empty() ? "update route failed" : uerr, response_frame);
             }
         } else {
@@ -363,7 +366,8 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
             why.find("fence_token") != std::string::npos ||
             why.find("generation rejected") != std::string::npos)
             code = gameproto::kErrFenceStale;
-        else if (why.find("overload") != std::string::npos || why.find("queue full") != std::string::npos)
+        else if (why.find("overload") != std::string::npos ||
+                 why.find("queue full") != std::string::npos)
             code = gameproto::kErrOverloaded;
         return FailEnter(req, why, response_frame, code);
     }
@@ -375,8 +379,8 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
         std::string payload;
         if (DecodeOneFrame(&buf, &payload) == FrameDecodeResult::Complete) {
             game::GameResponse gr;
-            if (gr.ParseFromString(payload) && gr.ok() && gr.has_enter_map() && gr.enter_map().ok() &&
-                route_out) {
+            if (gr.ParseFromString(payload) && gr.ok() && gr.has_enter_map() &&
+                gr.enter_map().ok() && route_out) {
                 if (!gr.enter_map().gamelogic_instance_id().empty())
                     route_out->gamelogic_instance_id = gr.enter_map().gamelogic_instance_id();
                 if (gr.enter_map().map_instance_id() != 0)
@@ -406,8 +410,8 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
     return true;
 }
 
-bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &request_payload,
-                                     GatewayEnterMapDone done) {
+bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky,
+                                     const std::string &request_payload, GatewayEnterMapDone done) {
     if (!done)
         return false;
     const uint64_t shard_key = sticky.player_id;
@@ -439,9 +443,9 @@ bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::str
             static std::atomic<uint32_t> reply_logs{0};
             if ((reply_logs.fetch_add(1, std::memory_order_relaxed) & 31) == 0)
                 LOG_INFO << "EnterMap reply player=" << h->sticky.player_id
-                     << " conn=" << h->sticky.connection_id << " seq=" << FrameSeq(out)
-                     << " bytes=" << out.size() << " ok=" << ok
-                     << " map=" << route.map_instance_id;
+                         << " conn=" << h->sticky.connection_id << " seq=" << FrameSeq(out)
+                         << " bytes=" << out.size() << " ok=" << ok
+                         << " map=" << route.map_instance_id;
             if (h->done)
                 h->done(ok, std::move(out), std::move(route));
             PlayerSerialQueue::Instance().ClearAsyncInFlight(h->shard_key);

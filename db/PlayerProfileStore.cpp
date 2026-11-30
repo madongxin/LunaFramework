@@ -169,10 +169,10 @@ const char kPlayerProfileDdl[] =
     "KEY idx_player_profile_name (player_name)"
     ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 
-const char *kPlayerProfileCols[] = {
-    "player_id",     "player_name", "hp",          "max_hp",      "mp",
-    "max_mp",        "attack",      "spell_power", "defense",     "magic_resistance",
-    "crit_chance",   "crit_damage", "move_speed",  "attack_speed", "stats_version"};
+const char *kPlayerProfileCols[] = {"player_id",  "player_name",      "hp",           "max_hp",
+                                    "mp",         "max_mp",           "attack",       "spell_power",
+                                    "defense",    "magic_resistance", "crit_chance",  "crit_damage",
+                                    "move_speed", "attack_speed",     "stats_version"};
 
 void DrainResult(MYSQL_RES *res) {
     if (!res)
@@ -452,12 +452,12 @@ bool PlayerProfileStore::Save(const PlayerProfileRow &row, uint64_t expected_sta
     std::ostringstream upd;
     upd << "UPDATE player_profile SET player_name='" << SqlLit(conn.get(), row.player_name)
         << "',hp=" << row.hp << ",max_hp=" << row.max_hp << ",mp=" << row.mp
-        << ",max_mp=" << row.max_mp << ",attack=" << row.attack << ",spell_power=" << row.spell_power
-        << ",defense=" << row.defense << ",magic_resistance=" << row.magic_resistance
-        << ",crit_chance=" << row.crit_chance << ",crit_damage=" << row.crit_damage
-        << ",move_speed=" << row.move_speed << ",attack_speed=" << row.attack_speed
-        << ",stats_version=" << next << " WHERE player_id=" << row.player_id
-        << " AND stats_version=" << cur;
+        << ",max_mp=" << row.max_mp << ",attack=" << row.attack
+        << ",spell_power=" << row.spell_power << ",defense=" << row.defense
+        << ",magic_resistance=" << row.magic_resistance << ",crit_chance=" << row.crit_chance
+        << ",crit_damage=" << row.crit_damage << ",move_speed=" << row.move_speed
+        << ",attack_speed=" << row.attack_speed << ",stats_version=" << next
+        << " WHERE player_id=" << row.player_id << " AND stats_version=" << cur;
     if (!conn->update(upd.str())) {
         conn->rollback();
         if (err)

@@ -49,7 +49,8 @@ std::string SnapshotRequestHash(uint64_t expected_version,
 }
 
 std::string MutationRequestHash(uint64_t player_id, uint64_t expected_version,
-                                const std::string &mutation_type, uint32_t item_id, uint32_t count) {
+                                const std::string &mutation_type, uint32_t item_id,
+                                uint32_t count) {
     std::ostringstream os;
     os << mutation_type << "|player=" << player_id << "|v=" << expected_version
        << "|item=" << item_id << "|count=" << count;
@@ -97,33 +98,30 @@ bool GameDbAssetStore::EnsureTables() {
         available_ = false;
         return false;
     }
-    const char *meta =
-        "CREATE TABLE IF NOT EXISTS player_asset_meta ("
-        "player_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,"
-        "asset_version BIGINT UNSIGNED NOT NULL DEFAULT 1,"
-        "updated_at BIGINT NOT NULL DEFAULT 0"
-        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
-    const char *idem =
-        "CREATE TABLE IF NOT EXISTS player_asset_idem ("
-        "idempotency_key VARCHAR(128) NOT NULL PRIMARY KEY,"
-        "player_id BIGINT UNSIGNED NOT NULL,"
-        "ok TINYINT NOT NULL,"
-        "error_code VARCHAR(64) NOT NULL DEFAULT '',"
-        "message VARCHAR(256) NOT NULL DEFAULT '',"
-        "asset_version BIGINT UNSIGNED NOT NULL DEFAULT 0,"
-        "remain_count INT UNSIGNED NOT NULL DEFAULT 0,"
-        "operation_type VARCHAR(32) NOT NULL DEFAULT '',"
-        "request_hash VARCHAR(128) NOT NULL DEFAULT '',"
-        "created_at BIGINT NOT NULL,"
-        "KEY idx_player_op (player_id, operation_type)"
-        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
-    const char *bag =
-        "CREATE TABLE IF NOT EXISTS player_asset_bag ("
-        "player_id BIGINT UNSIGNED NOT NULL,"
-        "item_id INT UNSIGNED NOT NULL,"
-        "count INT UNSIGNED NOT NULL DEFAULT 0,"
-        "PRIMARY KEY (player_id, item_id)"
-        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+    const char *meta = "CREATE TABLE IF NOT EXISTS player_asset_meta ("
+                       "player_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,"
+                       "asset_version BIGINT UNSIGNED NOT NULL DEFAULT 1,"
+                       "updated_at BIGINT NOT NULL DEFAULT 0"
+                       ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+    const char *idem = "CREATE TABLE IF NOT EXISTS player_asset_idem ("
+                       "idempotency_key VARCHAR(128) NOT NULL PRIMARY KEY,"
+                       "player_id BIGINT UNSIGNED NOT NULL,"
+                       "ok TINYINT NOT NULL,"
+                       "error_code VARCHAR(64) NOT NULL DEFAULT '',"
+                       "message VARCHAR(256) NOT NULL DEFAULT '',"
+                       "asset_version BIGINT UNSIGNED NOT NULL DEFAULT 0,"
+                       "remain_count INT UNSIGNED NOT NULL DEFAULT 0,"
+                       "operation_type VARCHAR(32) NOT NULL DEFAULT '',"
+                       "request_hash VARCHAR(128) NOT NULL DEFAULT '',"
+                       "created_at BIGINT NOT NULL,"
+                       "KEY idx_player_op (player_id, operation_type)"
+                       ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+    const char *bag = "CREATE TABLE IF NOT EXISTS player_asset_bag ("
+                      "player_id BIGINT UNSIGNED NOT NULL,"
+                      "item_id INT UNSIGNED NOT NULL,"
+                      "count INT UNSIGNED NOT NULL DEFAULT 0,"
+                      "PRIMARY KEY (player_id, item_id)"
+                      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
     available_ = conn->update(meta) && conn->update(idem) && conn->update(bag);
     // 兼容旧表：仅当缺列时补齐（避免重复 ALTER 抢元数据锁）
     {
@@ -411,7 +409,7 @@ bool GameDbAssetStore::ApplyMutation(uint64_t player_id, const std::string &idem
         if (std::atoi(row[0]) != 0) {
             out->ok = true;
             out->idempotent_hit = true;
-        ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
+            ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
             out->error_code = row[1] ? row[1] : "";
             out->message = row[2] ? row[2] : "idempotent";
             out->asset_version = row[3] ? std::strtoull(row[3], nullptr, 10) : 0;
@@ -424,7 +422,7 @@ bool GameDbAssetStore::ApplyMutation(uint64_t player_id, const std::string &idem
             // 已持久化 FAILED：直接返回原始失败，禁止当成 BUSY
             out->ok = false;
             out->idempotent_hit = true;
-        ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
+            ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
             out->error_code = ecode;
             out->message = row[2] ? row[2] : "failed";
             out->asset_version = row[3] ? std::strtoull(row[3], nullptr, 10) : 0;
@@ -591,9 +589,9 @@ bool GameDbAssetStore::ApplyMutation(uint64_t player_id, const std::string &idem
             << "\",\"item_id\":" << item_id << ",\"count\":" << count << ",\"version\":" << new_ver
             << "}";
     if (failpoint("LUNASERVER_FAILPOINT_MUTATION_OUTBOX_FAIL") ||
-        !GameDbOutbox::Instance().InsertOnConnection(
-            conn.get(), "asset.mutated", "player", std::to_string(player_id), idempotency_key,
-            payload.str(), NowSec())) {
+        !GameDbOutbox::Instance().InsertOnConnection(conn.get(), "asset.mutated", "player",
+                                                     std::to_string(player_id), idempotency_key,
+                                                     payload.str(), NowSec())) {
         return fail("OUTBOX_FAILED", "outbox insert failed; asset tx rolled back");
     }
 
@@ -625,7 +623,7 @@ bool GameDbAssetStore::ApplyMutation(uint64_t player_id, const std::string &idem
             if (q.status == "SUCCEEDED") {
                 out->ok = true;
                 out->idempotent_hit = true;
-        ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
+                ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
                 out->message = "recovered_after_commit";
                 out->asset_version = q.asset_version;
                 out->remain_count = q.remain_count;
@@ -634,7 +632,7 @@ bool GameDbAssetStore::ApplyMutation(uint64_t player_id, const std::string &idem
             if (q.status == "FAILED") {
                 out->ok = false;
                 out->idempotent_hit = true;
-        ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
+                ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
                 out->error_code = q.error_code.empty() ? "OPERATION_FAILED" : q.error_code;
                 out->message = q.message.empty() ? "operation recorded as failed" : q.message;
                 out->asset_version = q.asset_version;
@@ -644,7 +642,7 @@ bool GameDbAssetStore::ApplyMutation(uint64_t player_id, const std::string &idem
             if (q.status == "IN_PROGRESS") {
                 out->ok = false;
                 out->error_code = "UNKNOWN_RESULT";
-        OpsMetrics::Instance().IncGamedbUnknownResult();
+                OpsMetrics::Instance().IncGamedbUnknownResult();
                 out->message = "commit unknown; still in progress";
                 return false;
             }
@@ -704,12 +702,11 @@ bool GameDbAssetStore::SaveSnapshot(uint64_t player_id, uint64_t expected_versio
         if (res) {
             MYSQL_ROW row = mysql_fetch_row(res);
             if (row && row[0]) {
-                const uint64_t pid =
-                    row[5] ? std::strtoull(row[5], nullptr, 10) : 0;
+                const uint64_t pid = row[5] ? std::strtoull(row[5], nullptr, 10) : 0;
                 const std::string old_hash = row[4] ? row[4] : "";
                 if (pid != 0 && pid != player_id) {
                     out->idempotent_hit = true;
-        ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
+                    ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
                     out->ok = false;
                     out->error_code = "IDEMPOTENCY_CONFLICT";
                     out->message = "idempotency_key bound to other player";
@@ -718,7 +715,7 @@ bool GameDbAssetStore::SaveSnapshot(uint64_t player_id, uint64_t expected_versio
                 }
                 if (!old_hash.empty() && old_hash != req_hash) {
                     out->idempotent_hit = true;
-        ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
+                    ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
                     out->ok = false;
                     out->error_code = "IDEMPOTENCY_CONFLICT";
                     out->message = "same key different payload";
@@ -727,7 +724,7 @@ bool GameDbAssetStore::SaveSnapshot(uint64_t player_id, uint64_t expected_versio
                 }
                 if (std::atoi(row[0]) != 0) {
                     out->idempotent_hit = true;
-        ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
+                    ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
                     out->ok = true;
                     out->error_code = row[1] ? row[1] : "";
                     out->message = row[2] ? row[2] : "idempotent";
@@ -749,12 +746,12 @@ bool GameDbAssetStore::SaveSnapshot(uint64_t player_id, uint64_t expected_versio
     // 先占幂等键，避免并发双写资产
     {
         char claim[768];
-        std::snprintf(claim, sizeof(claim),
-                      "INSERT INTO player_asset_idem(idempotency_key,player_id,ok,error_code,message,"
-                      "asset_version,remain_count,operation_type,request_hash,created_at) "
-                      "VALUES('%s',%llu,0,'IN_PROGRESS','in progress',0,0,'SAVE_SNAPSHOT','%s',%lld)",
-                      esc_key.c_str(), (unsigned long long)player_id, esc_hash.c_str(),
-                      (long long)NowSec());
+        std::snprintf(
+            claim, sizeof(claim),
+            "INSERT INTO player_asset_idem(idempotency_key,player_id,ok,error_code,message,"
+            "asset_version,remain_count,operation_type,request_hash,created_at) "
+            "VALUES('%s',%llu,0,'IN_PROGRESS','in progress',0,0,'SAVE_SNAPSHOT','%s',%lld)",
+            esc_key.c_str(), (unsigned long long)player_id, esc_hash.c_str(), (long long)NowSec());
         if (!conn->update(claim)) {
             conn->rollback();
             for (int i = 0; i < 40; ++i) {
@@ -771,14 +768,15 @@ bool GameDbAssetStore::SaveSnapshot(uint64_t player_id, uint64_t expected_versio
                         if (!old_hash.empty() && old_hash != req_hash) {
                             out->ok = false;
                             out->idempotent_hit = true;
-        ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
+                            ServerStats::gamedb_idempotent_hit.fetch_add(1,
+                                                                         std::memory_order_relaxed);
                             out->error_code = "IDEMPOTENCY_CONFLICT";
                             out->message = "same key different payload";
                             mysql_free_result(res2);
                             return false;
                         }
                         out->idempotent_hit = true;
-        ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
+                        ServerStats::gamedb_idempotent_hit.fetch_add(1, std::memory_order_relaxed);
                         out->ok = true;
                         out->error_code = row2[1] ? row2[1] : "";
                         out->message = row2[2] ? row2[2] : "idempotent";
@@ -914,8 +912,7 @@ bool GameDbAssetStore::QueryOperationResult(uint64_t player_id, const std::strin
     out->error_code = row[1] ? row[1] : "";
     out->message = row[2] ? row[2] : "";
     out->asset_version = row[3] ? std::strtoull(row[3], nullptr, 10) : 0;
-    out->remain_count =
-        row[4] ? static_cast<uint32_t>(std::strtoul(row[4], nullptr, 10)) : 0;
+    out->remain_count = row[4] ? static_cast<uint32_t>(std::strtoul(row[4], nullptr, 10)) : 0;
     out->request_hash = row[5] ? row[5] : "";
     out->operation_type = op;
     if (out->completed_ok) {

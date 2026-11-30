@@ -23,9 +23,7 @@
 #include "ServiceHealth.h"
 #include "IServiceRegistry.h"
 
-namespace {
-
-}  // namespace
+namespace {}  // namespace
 
 HealthProbeStore &HealthProbeStore::Instance() {
     static HealthProbeStore g;

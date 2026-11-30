@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file NatsThinClient.h
  * @brief 轻量 NATS 客户端（可选消息总线）

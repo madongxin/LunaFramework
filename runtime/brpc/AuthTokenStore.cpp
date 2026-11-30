@@ -136,10 +136,9 @@ bool AuthTokenStore::StoreTokenDigest(const char *kind, const std::string &raw_t
     std::map<std::string, std::string> fields;
     fields["playerId"] = std::to_string(player_id);
     fields["accountId"] = std::to_string(account_id);
-    fields["issuedAt"] = std::to_string(
-        std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::system_clock::now().time_since_epoch())
-            .count());
+    fields["issuedAt"] = std::to_string(std::chrono::duration_cast<std::chrono::seconds>(
+                                            std::chrono::system_clock::now().time_since_epoch())
+                                            .count());
     if (!AuthRedis().HSet(key, fields))
         return false;
     return AuthRedis().Expire(key, ttl_sec);
@@ -272,16 +271,15 @@ bool AuthTokenStore::RotateRefreshWithClient(RedisClient *c, uint64_t player_id,
     char pbuf[64];
     std::snprintf(pbuf, sizeof(pbuf), "game:auth:player:%llu",
                   static_cast<unsigned long long>(player_id));
-    const std::string issued = std::to_string(
-        std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::system_clock::now().time_since_epoch())
-            .count());
+    const std::string issued =
+        std::to_string(std::chrono::duration_cast<std::chrono::seconds>(
+                           std::chrono::system_clock::now().time_since_epoch())
+                           .count());
     std::vector<std::string> keys{old_key, std::string("game:auth:access:") + a_dig,
                                   std::string("game:auth:refresh:") + r_dig, pbuf};
-    std::vector<std::string> args{std::to_string(player_id),
-                                  std::to_string(account_id != 0 ? account_id : player_id),
-                                  std::to_string(access_ttl_sec), std::to_string(refresh_ttl_sec),
-                                  issued};
+    std::vector<std::string> args{
+        std::to_string(player_id), std::to_string(account_id != 0 ? account_id : player_id),
+        std::to_string(access_ttl_sec), std::to_string(refresh_ttl_sec), issued};
     std::vector<std::string> reply;
     if (!c->Eval(kLuaRotateRefresh, keys, args, &reply) || reply.empty()) {
         if (err)

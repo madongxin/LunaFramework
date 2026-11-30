@@ -60,8 +60,8 @@ inline std::vector<uint64_t> PickAoiMoveEntities(std::vector<AoiMoveCandidate> c
     if (max_n == 0 || candidates.empty())
         return out;
     if (candidates.size() > max_n) {
-        std::partial_sort(candidates.begin(), candidates.begin() + static_cast<std::ptrdiff_t>(max_n),
-                          candidates.end(),
+        std::partial_sort(candidates.begin(),
+                          candidates.begin() + static_cast<std::ptrdiff_t>(max_n), candidates.end(),
                           [](const AoiMoveCandidate &a, const AoiMoveCandidate &b) {
                               if (a.last_sent_ms != b.last_sent_ms)
                                   return a.last_sent_ms < b.last_sent_ms;

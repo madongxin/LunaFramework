@@ -85,7 +85,6 @@ void MapRuntime::StampEnter(InstanceState *st, AoiPushBatch *batch, const MapEnt
         cur = ver;
 }
 
-
 void MapRuntime::DropPendingLeave(InstanceState *st, uint64_t viewer, uint64_t subject,
                                   AoiLeaveDropReason reason) {
     if (!st || viewer == 0 || subject == 0)
@@ -278,8 +277,8 @@ void MapRuntime::RetryPendingEnters(InstanceState *st, uint64_t map_id, int64_t 
                 continue;
             }
             bool in_window = false;
-            for (uint64_t id :
-                 NeighborhoodIdsRadius(*st, eit->second.PresentedX(), eit->second.PresentedZ(), leave_r)) {
+            for (uint64_t id : NeighborhoodIdsRadius(*st, eit->second.PresentedX(),
+                                                     eit->second.PresentedZ(), leave_r)) {
                 if (id == vid) {
                     in_window = true;
                     break;
@@ -434,7 +433,6 @@ void MapRuntime::NoteAoiWrite(uint64_t viewer_id, uint64_t subject_id, int op, b
     }
 }
 
-
 int MapRuntime::LeavePendingCountForTest(uint64_t viewer_id) const {
     std::shared_ptr<InstanceState> st;
     {
@@ -458,5 +456,3 @@ int MapRuntime::LeavePendingCountForTest(uint64_t viewer_id) const {
     }
     return n;
 }
-
-

@@ -37,7 +37,6 @@ namespace {
 
 std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
 
-
 std::string ReadCnfValue(const std::string &path, const char *key) {
     std::ifstream in(path);
     if (!in || !key)
@@ -61,7 +60,8 @@ std::vector<std::string> SplitAddrs(const std::string &gamedb) {
     std::size_t i = 0;
     while (i < gamedb.size()) {
         const auto comma = gamedb.find(',', i);
-        const auto part = Trim(gamedb.substr(i, comma == std::string::npos ? std::string::npos : comma - i));
+        const auto part =
+            Trim(gamedb.substr(i, comma == std::string::npos ? std::string::npos : comma - i));
         if (!part.empty())
             out.push_back(part);
         if (comma == std::string::npos)
@@ -103,8 +103,8 @@ brpc::Channel *CachedGameDbChannel() {
     brpc::ChannelOptions opt;
     opt.timeout_ms = 2000;
     opt.max_retry = 0;
-    const int rc = lb.empty() ? neu->Init(naming.c_str(), &opt)
-                              : neu->Init(naming.c_str(), lb.c_str(), &opt);
+    const int rc =
+        lb.empty() ? neu->Init(naming.c_str(), &opt) : neu->Init(naming.c_str(), lb.c_str(), &opt);
     if (rc != 0) {
         LOG_WARN << "AuthService GameDB channel init failed naming=" << naming;
         return ch.get();
@@ -194,13 +194,9 @@ bool LoginRateLimited(uint64_t player_id) {
     return AuthLoginRateLimit::Instance().IsLimited(player_id);
 }
 
-void RecordLoginFail(uint64_t player_id) {
-    AuthLoginRateLimit::Instance().RecordFail(player_id);
-}
+void RecordLoginFail(uint64_t player_id) { AuthLoginRateLimit::Instance().RecordFail(player_id); }
 
-void ClearLoginFail(uint64_t player_id) {
-    AuthLoginRateLimit::Instance().Clear(player_id);
-}
+void ClearLoginFail(uint64_t player_id) { AuthLoginRateLimit::Instance().Clear(player_id); }
 
 // PBKDF2 一次大约几百毫秒。放在 brpc 工作线程上会把同进程的进图、改路由全部排在后面。
 void FinishLoginOk(uint64_t player_id, uint64_t account_id, ::auth::LoginResponse *response) {
@@ -450,8 +446,8 @@ void AuthServiceImpl::VerifyToken(::google::protobuf::RpcController *controller,
     if (!AuthTokenStore::Instance().Available())
         AuthTokenStore::Instance().InitFromConfig();
     std::string err;
-    const bool ok = AuthTokenStore::Instance().VerifyAccessToken(
-        request->player_id(), request->access_token(), &err);
+    const bool ok = AuthTokenStore::Instance().VerifyAccessToken(request->player_id(),
+                                                                 request->access_token(), &err);
     response->set_ok(ok);
     response->set_message(ok ? "ok" : err);
     if (ok) {

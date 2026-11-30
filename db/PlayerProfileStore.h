@@ -35,7 +35,7 @@ public:
     static PlayerProfileStore &Instance();
 
     /** 结构存在性检查。生产建表走 scripts/migrate_db.sh；仅 LUNASERVER_BOOTSTRAP_DDL=1 时才 CREATE。 */
-/** 建 player_profile */
+    /** 建 player_profile */
     bool EnsureTable();
     bool Available() const { return available_; }
 
@@ -47,7 +47,7 @@ public:
     bool EnsureDefault(uint64_t player_id, const std::string &player_name, std::string *err);
 
     /** 加载档案；不存在时 exists=false */
-bool Load(uint64_t player_id, PlayerProfileRow *out, std::string *err);
+    bool Load(uint64_t player_id, PlayerProfileRow *out, std::string *err);
 
     /**
      * 精确名字（调用方已规范化）。0 行 exists=false；1 行成功；≥2 行失败 ERR_NAME_AMBIGUOUS。

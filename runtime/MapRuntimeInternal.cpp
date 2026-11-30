@@ -19,7 +19,6 @@
 
 namespace map_runtime_internal {
 
-
 void CountAoiLeave(AoiLeaveReason reason, bool unexpected) {
     const int idx = static_cast<int>(reason);
     if (idx >= 0 && idx < static_cast<int>(AoiLeaveReason::Count))
@@ -53,12 +52,12 @@ void LogMoveTrace(const char *step, const MapEntity &e, float from_x, float from
     std::snprintf(nums, sizeof(nums),
                   "from=%.1f,%.1f to=%.1f,%.1f presented=%.1f,%.1f dist=%.1f dt=%.3f speed=%.1f",
                   from_x, from_z, e.x, e.z, e.PresentedX(), e.PresentedZ(), dist, dt, speed);
-    LOG_INFO << "move-trace step=" << step << " player_id=" << e.player_id << " name=" << e.player_name
-             << " state_seq=" << e.state_seq << " client_seq=" << e.last_client_seq << " " << nums
-             << " glide=" << (glide ? 1 : 0) << " route=" << (route ? 1 : 0)
-             << " clamp=" << (clamped ? 1 : 0) << " watchers=" << watchers;
+    LOG_INFO << "move-trace step=" << step << " player_id=" << e.player_id
+             << " name=" << e.player_name << " state_seq=" << e.state_seq
+             << " client_seq=" << e.last_client_seq << " " << nums << " glide=" << (glide ? 1 : 0)
+             << " route=" << (route ? 1 : 0) << " clamp=" << (clamped ? 1 : 0)
+             << " watchers=" << watchers;
 }
-
 
 int64_t MapEntityCountForMetrics() { return MapRuntime::Instance().TotalEntityCount(); }
 
@@ -86,7 +85,6 @@ void SampleAoiMotion(int64_t *moving, int64_t *stationary, std::vector<int64_t> 
     *intervals_ms = g_move_intervals_ms;
 }
 
-
 int64_t PercentileOf(std::vector<int64_t> values, double q) {
     if (values.empty())
         return -1;
@@ -96,8 +94,6 @@ int64_t PercentileOf(std::vector<int64_t> values, double q) {
         i = values.size() - 1;
     return values[i];
 }
-
-
 
 int64_t LeaveRetryGapMs(int tries_sent) {
     if (tries_sent <= 1)
@@ -131,6 +127,5 @@ int64_t EnterRetryGapMs(int tries_sent) {
         return 2000;
     return 5000;
 }
-
 
 }  // namespace map_runtime_internal

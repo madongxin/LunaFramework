@@ -64,14 +64,12 @@ inline bool RoleIn(const std::string &role, std::initializer_list<Role> accepted
 }
 
 /** 玩家 Game TCP：gateway 与单进程 all。 */
-inline bool HasGameTcp(const std::string &role) {
-    return RoleIn(role, {Role::All, Role::Gateway});
-}
+inline bool HasGameTcp(const std::string &role) { return RoleIn(role, {Role::All, Role::Gateway}); }
 
 /** 独立 brpc 角色。单进程 all 不走这条分支。 */
 inline bool HasBrpcServer(const std::string &role) {
-    return RoleIn(role, {Role::Gateway, Role::Gamelogic, Role::GlobalService, Role::Session,
-                         Role::GameDb});
+    return RoleIn(
+        role, {Role::Gateway, Role::Gamelogic, Role::GlobalService, Role::Session, Role::GameDb});
 }
 
 /** 无玩家 Game TCP 的数据面角色。不含 gateway，也不含 all。 */

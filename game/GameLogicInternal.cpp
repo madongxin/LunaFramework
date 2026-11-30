@@ -261,9 +261,8 @@ void AoiLaneMain(AoiLane *lane) {
         std::vector<AoiPushBatch> taken;
         {
             std::unique_lock<std::mutex> lk(lane->mu);
-            lane->cv.wait(lk, [&] {
-                return g_aoi_stop.load(std::memory_order_relaxed) || !lane->q.empty();
-            });
+            lane->cv.wait(
+                lk, [&] { return g_aoi_stop.load(std::memory_order_relaxed) || !lane->q.empty(); });
             if (lane->q.empty())
                 return;
             const int64_t queued_at = lane->q.front().enqueued_ms;
@@ -405,7 +404,8 @@ void PublishAoiBatch(const AoiPushBatch &batch) {
     std::vector<ElNote> el_notes;
     for (const auto &ev : live.events) {
         if (ev.op == 1 || ev.op == 3)
-            el_notes.push_back(ElNote{ev.recipient_id, ev.snapshot.player_id, ev.op, ev.notify_version});
+            el_notes.push_back(
+                ElNote{ev.recipient_id, ev.snapshot.player_id, ev.op, ev.notify_version});
     }
     for (auto &kv : by_player) {
         bool has_el = false;
@@ -443,7 +443,8 @@ void PublishAoiBatch(const AoiPushBatch &batch) {
             auto it = written.find(note.viewer);
             if (it != written.end())
                 ok = it->second;
-            MapRuntime::Instance().NoteAoiWrite(note.viewer, note.subject, note.op, ok, note.version);
+            MapRuntime::Instance().NoteAoiWrite(note.viewer, note.subject, note.op, ok,
+                                                note.version);
         }
     }
 }
@@ -456,13 +457,9 @@ using gamelogic_internal::StopAoiWorker;
 using gamelogic_internal::g_aoi_hold;
 
 /** 锁外投递 AOI 发布队列；持 MapRuntime 锁时禁止调用。 */
-void GameLogic::EmitAoi(const AoiPushBatch &batch) {
-    EnqueueAoi(batch);
-}
+void GameLogic::EmitAoi(const AoiPushBatch &batch) { EnqueueAoi(batch); }
 
-void GameLogic::StopAoiPublisher() {
-    StopAoiWorker();
-}
+void GameLogic::StopAoiPublisher() { StopAoiWorker(); }
 
 void GameLogic::SetAoiHold(uint64_t player_id, bool hold) {
     if (player_id == 0)

@@ -105,7 +105,7 @@ private:
                 return false;
             q.push_back(std::move(fn));
             OpsMetrics::Instance().SetRpcOffloadPending(static_cast<int64_t>(q_.size()),
-                                                       static_cast<int64_t>(q_fast_.size()));
+                                                        static_cast<int64_t>(q_fast_.size()));
         }
         cv_.notify_all();
         return true;
@@ -137,7 +137,7 @@ private:
                     continue;
                 }
                 OpsMetrics::Instance().SetRpcOffloadPending(static_cast<int64_t>(q_.size()),
-                                                           static_cast<int64_t>(q_fast_.size()));
+                                                            static_cast<int64_t>(q_fast_.size()));
             }
             try {
                 if (fn)
@@ -168,13 +168,9 @@ RpcOffloadPool &RpcOffloadPool::Instance() {
 
 RpcOffloadPool::~RpcOffloadPool() = default;
 
-void RpcOffloadPool::Start(int n) {
-    Pool::Get().Start(n);
-}
+void RpcOffloadPool::Start(int n) { Pool::Get().Start(n); }
 
-void RpcOffloadPool::Stop() {
-    Pool::Get().Stop();
-}
+void RpcOffloadPool::Stop() { Pool::Get().Stop(); }
 
 bool RpcOffloadPool::TryPost(std::function<void()> fn) {
     return Pool::Get().TryPost(std::move(fn));
@@ -184,10 +180,6 @@ bool RpcOffloadPool::TryPostFast(std::function<void()> fn) {
     return Pool::Get().TryPostFast(std::move(fn));
 }
 
-bool RpcOffloadPool::started() const {
-    return Pool::Get().started();
-}
+bool RpcOffloadPool::started() const { return Pool::Get().started(); }
 
-bool RpcOffloadPool::Saturated() {
-    return Pool::Get().Saturated();
-}
+bool RpcOffloadPool::Saturated() { return Pool::Get().Saturated(); }

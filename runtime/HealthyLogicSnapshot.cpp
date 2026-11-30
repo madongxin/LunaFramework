@@ -48,9 +48,8 @@ bool HealthyLogicSnapshotStore::Publish(std::shared_ptr<HealthyLogicSnapshot> ne
                                          .count();
         }
         std::shared_ptr<const HealthyLogicSnapshot> desired = next;
-        if (std::atomic_compare_exchange_weak_explicit(&snap_, &cur, desired,
-                                                       std::memory_order_release,
-                                                       std::memory_order_acquire))
+        if (std::atomic_compare_exchange_weak_explicit(
+                &snap_, &cur, desired, std::memory_order_release, std::memory_order_acquire))
             return true;
     }
 }

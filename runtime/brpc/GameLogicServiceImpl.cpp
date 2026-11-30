@@ -232,10 +232,9 @@ void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *
         // 非 Formal 保留空 message_type 兼容旧客户端。
         const bool is_enter_map = request.message_type() == "enter_map" ||
                                   (!FormalModeEnabled() && request.message_type().empty());
-        const bool allow_enter_reclaim =
-            is_enter_map && (fence == MapWriteFence::NotClaimed ||
-                             fence == MapWriteFence::LeaseExpired ||
-                             fence == MapWriteFence::LeaseMissing);
+        const bool allow_enter_reclaim = is_enter_map && (fence == MapWriteFence::NotClaimed ||
+                                                          fence == MapWriteFence::LeaseExpired ||
+                                                          fence == MapWriteFence::LeaseMissing);
         if (allow_enter_reclaim &&
             (fence == MapWriteFence::LeaseExpired || fence == MapWriteFence::LeaseMissing)) {
             MapInstanceRegistry::Instance().Release(request.map_instance_id());
@@ -289,14 +288,13 @@ void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *
         // 只把信号放在任务对象里：任务跑完或被丢掉时才 signal，等待方让出 worker。
         auto ev = std::make_shared<bthread::CountdownEvent>();
         std::atomic<bool> ran{false};
-        std::function<void()> task = [&, ev, guard = std::shared_ptr<void>(nullptr, [ev](void *) {
-                                          ev->signal();
-                                      })]() {
-            ForwardMetaContext::Set(meta);
-            ok = gameproto::HandleFrame(request.payload(), &out_frame);
-            ForwardMetaContext::Clear();
-            ran.store(true, std::memory_order_release);
-        };
+        std::function<void()> task =
+            [&, ev, guard = std::shared_ptr<void>(nullptr, [ev](void *) { ev->signal(); })]() {
+                ForwardMetaContext::Set(meta);
+                ok = gameproto::HandleFrame(request.payload(), &out_frame);
+                ForwardMetaContext::Clear();
+                ran.store(true, std::memory_order_release);
+            };
         if (!PlayerSerialQueue::MapMailbox().TryPost(map_key, std::move(task))) {
             response->set_ok(false);
             response->set_error_code("ERR_OVERLOADED");
@@ -474,9 +472,9 @@ void GameLogicServiceImpl::BindPlayer(::google::protobuf::RpcController *control
             AoiPushBatch pushes;
             MapEntity self;
             std::vector<MapEntity> snap;
-            bool on_map = MapRuntime::Instance().Reconnect(player_id, req_copy.gateway_instance_id(),
-                                                           req_copy.session_id(), &self, &snap,
-                                                           &pushes);
+            bool on_map =
+                MapRuntime::Instance().Reconnect(player_id, req_copy.gateway_instance_id(),
+                                                 req_copy.session_id(), &self, &snap, &pushes);
             if (on_map)
                 GameLogic::Instance().EmitAoi(pushes);
             if (!on_map && req_copy.map_instance_id() != 0 &&
@@ -539,65 +537,66 @@ void GameLogicServiceImpl::Dispatch(::google::protobuf::RpcController *controlle
     done_guard.release();
     const uint64_t pid = cmd->player_id();
     const auto queued_at = std::chrono::steady_clock::now();
-    const bool posted = PlayerSerialQueue::Instance().TryPost(pid, [cmd, rsp, closure, queued_at]() {
-        const auto queued_us = std::chrono::duration_cast<std::chrono::microseconds>(
-                                   std::chrono::steady_clock::now() - queued_at)
-                                   .count();
-        // MailClaim：真异步 GameDB，不阻塞同 shard 其他玩家
-        game::GameRequest greq;
-        const bool parsed = greq.ParseFromString(cmd->payload());
-        if (parsed && greq.has_move())
-            AoiNoteMoveStage(AoiMoveStage::SerialQueue, queued_us, false, false);
-        if (parsed && (greq.has_mail_claim() || greq.has_mail_batch_claim())) {
-            std::string err;
-            if (!LocalLogicOk(cmd->gamelogic_instance_id(), &err) ||
-                !FenceOk(cmd->player_id(), cmd->session_id(), cmd->fence_token(), cmd->generation(),
-                         &err)) {
-                brpc::ClosureGuard g(closure);
-                rsp->Clear();
-                rsp->set_ok(false);
-                rsp->set_error_code("FENCE_REJECT");
-                rsp->set_message(err);
+    const bool posted =
+        PlayerSerialQueue::Instance().TryPost(pid, [cmd, rsp, closure, queued_at]() {
+            const auto queued_us = std::chrono::duration_cast<std::chrono::microseconds>(
+                                       std::chrono::steady_clock::now() - queued_at)
+                                       .count();
+            // MailClaim：真异步 GameDB，不阻塞同 shard 其他玩家
+            game::GameRequest greq;
+            const bool parsed = greq.ParseFromString(cmd->payload());
+            if (parsed && greq.has_move())
+                AoiNoteMoveStage(AoiMoveStage::SerialQueue, queued_us, false, false);
+            if (parsed && (greq.has_mail_claim() || greq.has_mail_batch_claim())) {
+                std::string err;
+                if (!LocalLogicOk(cmd->gamelogic_instance_id(), &err) ||
+                    !FenceOk(cmd->player_id(), cmd->session_id(), cmd->fence_token(),
+                             cmd->generation(), &err)) {
+                    brpc::ClosureGuard g(closure);
+                    rsp->Clear();
+                    rsp->set_ok(false);
+                    rsp->set_error_code("FENCE_REJECT");
+                    rsp->set_message(err);
+                    return;
+                }
+                PlayerSerialQueue::Instance().MarkAsyncInFlight(cmd->player_id());
+                game::GameResponse placeholder;
+                auto on_done = [cmd, rsp, closure](game::GameResponse gr) {
+                    brpc::ClosureGuard g(closure);
+                    std::string out_frame;
+                    gr.SerializeToString(&out_frame);
+                    rsp->Clear();
+                    rsp->set_ok(gr.ok());
+                    rsp->set_message(gr.message());
+                    if (!out_frame.empty())
+                        rsp->set_response_frame(out_frame);
+                    if (gr.ok())
+                        CommitClientSeq(cmd->player_id(), cmd->client_seq(), out_frame);
+                };
+                bool started = false;
+                if (greq.has_mail_claim()) {
+                    started = MailService::Instance().BeginHandleMailClaimAsync(
+                        greq.mail_claim(), &placeholder, on_done);
+                } else {
+                    started = MailService::Instance().BeginHandleMailBatchClaimAsync(
+                        greq.mail_batch_claim(), &placeholder, on_done);
+                }
+                if (!started) {
+                    PlayerSerialQueue::Instance().ClearAsyncInFlight(cmd->player_id());
+                    brpc::ClosureGuard g(closure);
+                    std::string out_frame;
+                    placeholder.SerializeToString(&out_frame);
+                    rsp->Clear();
+                    rsp->set_ok(placeholder.ok());
+                    rsp->set_message(placeholder.message());
+                    if (!out_frame.empty())
+                        rsp->set_response_frame(out_frame);
+                }
                 return;
             }
-            PlayerSerialQueue::Instance().MarkAsyncInFlight(cmd->player_id());
-            game::GameResponse placeholder;
-            auto on_done = [cmd, rsp, closure](game::GameResponse gr) {
-                brpc::ClosureGuard g(closure);
-                std::string out_frame;
-                gr.SerializeToString(&out_frame);
-                rsp->Clear();
-                rsp->set_ok(gr.ok());
-                rsp->set_message(gr.message());
-                if (!out_frame.empty())
-                    rsp->set_response_frame(out_frame);
-                if (gr.ok())
-                    CommitClientSeq(cmd->player_id(), cmd->client_seq(), out_frame);
-            };
-            bool started = false;
-            if (greq.has_mail_claim()) {
-                started = MailService::Instance().BeginHandleMailClaimAsync(greq.mail_claim(),
-                                                                            &placeholder, on_done);
-            } else {
-                started = MailService::Instance().BeginHandleMailBatchClaimAsync(
-                    greq.mail_batch_claim(), &placeholder, on_done);
-            }
-            if (!started) {
-                PlayerSerialQueue::Instance().ClearAsyncInFlight(cmd->player_id());
-                brpc::ClosureGuard g(closure);
-                std::string out_frame;
-                placeholder.SerializeToString(&out_frame);
-                rsp->Clear();
-                rsp->set_ok(placeholder.ok());
-                rsp->set_message(placeholder.message());
-                if (!out_frame.empty())
-                    rsp->set_response_frame(out_frame);
-            }
-            return;
-        }
-        brpc::ClosureGuard g(closure);
-        ExecuteDispatch(*cmd, rsp);
-    });
+            brpc::ClosureGuard g(closure);
+            ExecuteDispatch(*cmd, rsp);
+        });
     if (!posted) {
         brpc::ClosureGuard g(closure);
         rsp->Clear();
@@ -627,7 +626,8 @@ void GameLogicServiceImpl::UnbindPlayer(::google::protobuf::RpcController *contr
                 response->set_message("stale unbind skipped (session replaced)");
                 return;
             }
-            if (!request->fence_token().empty() && it->second.fence_token != request->fence_token()) {
+            if (!request->fence_token().empty() &&
+                it->second.fence_token != request->fence_token()) {
                 response->set_ok(true);
                 response->set_message("stale unbind skipped (fence replaced)");
                 return;
@@ -647,50 +647,52 @@ void GameLogicServiceImpl::UnbindPlayer(::google::protobuf::RpcController *contr
     auto *closure = done;
     const bool urgent_unbind = reason == "tcp_disconnect" || reason == "transfer_finalize";
     if (!PlayerSerialQueue::Instance().TryPost(
-            pid, [pid, reason, expect_sid, expect_fence, expect_gen, rsp, closure]() {
-            brpc::ClosureGuard g(closure);
-            {
-                std::lock_guard<std::mutex> lk(g_bound_mu);
-                auto it = g_bound.find(pid);
-                if (it != g_bound.end()) {
-                    // 重连已写入新 fence/generation：旧 TCP 的迟到 Unbind 必须跳过，
-                    // 否则会在 Reconnect 成功后再次 Disconnect，客户端表现为 reconnect failed。
-                    if (!expect_sid.empty() && it->second.session_id != expect_sid) {
-                        rsp->set_ok(true);
-                        rsp->set_message("stale unbind skipped (session replaced)");
-                        return;
+            pid,
+            [pid, reason, expect_sid, expect_fence, expect_gen, rsp, closure]() {
+                brpc::ClosureGuard g(closure);
+                {
+                    std::lock_guard<std::mutex> lk(g_bound_mu);
+                    auto it = g_bound.find(pid);
+                    if (it != g_bound.end()) {
+                        // 重连已写入新 fence/generation：旧 TCP 的迟到 Unbind 必须跳过，
+                        // 否则会在 Reconnect 成功后再次 Disconnect，客户端表现为 reconnect failed。
+                        if (!expect_sid.empty() && it->second.session_id != expect_sid) {
+                            rsp->set_ok(true);
+                            rsp->set_message("stale unbind skipped (session replaced)");
+                            return;
+                        }
+                        if (!expect_fence.empty() && it->second.fence_token != expect_fence) {
+                            rsp->set_ok(true);
+                            rsp->set_message("stale unbind skipped (fence replaced)");
+                            return;
+                        }
+                        if (expect_gen != 0 && it->second.generation != 0 &&
+                            expect_gen < it->second.generation) {
+                            rsp->set_ok(true);
+                            rsp->set_message("stale unbind skipped (generation)");
+                            return;
+                        }
+                        g_bound.erase(it);
                     }
-                    if (!expect_fence.empty() && it->second.fence_token != expect_fence) {
-                        rsp->set_ok(true);
-                        rsp->set_message("stale unbind skipped (fence replaced)");
-                        return;
-                    }
-                    if (expect_gen != 0 && it->second.generation != 0 &&
-                        expect_gen < it->second.generation) {
-                        rsp->set_ok(true);
-                        rsp->set_message("stale unbind skipped (generation)");
-                        return;
-                    }
-                    g_bound.erase(it);
                 }
-            }
-            AoiPushBatch pushes;
-            if (reason == "tcp_disconnect") {
-                MapRuntime::Instance().Disconnect(pid, &pushes);
-            } else if (reason == "transfer_finalize") {
-                MapRuntime::Instance().LeaveAll(pid, &pushes);
-                MapInstanceRegistry::Instance().RemovePlayerFromAll(pid);
-            } else {
-                MapRuntime::Instance().LeaveAll(pid, &pushes);
-                MapInstanceRegistry::Instance().RemovePlayerFromAll(pid);
-                PlacementStore::Instance().ReleaseByPlayer(pid);
-            }
-            GameLogic::Instance().EmitAoi(pushes);
-            GameLogic::Instance().FlushLastSafe(pid, reason.c_str());
-            GameLogic::Instance().FlushBag(pid, reason);
-            rsp->set_ok(true);
-            rsp->set_message("unbound");
-        }, urgent_unbind)) {
+                AoiPushBatch pushes;
+                if (reason == "tcp_disconnect") {
+                    MapRuntime::Instance().Disconnect(pid, &pushes);
+                } else if (reason == "transfer_finalize") {
+                    MapRuntime::Instance().LeaveAll(pid, &pushes);
+                    MapInstanceRegistry::Instance().RemovePlayerFromAll(pid);
+                } else {
+                    MapRuntime::Instance().LeaveAll(pid, &pushes);
+                    MapInstanceRegistry::Instance().RemovePlayerFromAll(pid);
+                    PlacementStore::Instance().ReleaseByPlayer(pid);
+                }
+                GameLogic::Instance().EmitAoi(pushes);
+                GameLogic::Instance().FlushLastSafe(pid, reason.c_str());
+                GameLogic::Instance().FlushBag(pid, reason);
+                rsp->set_ok(true);
+                rsp->set_message("unbound");
+            },
+            urgent_unbind)) {
         brpc::ClosureGuard g(closure);
         rsp->set_ok(false);
         rsp->set_message("ERR_OVERLOAD: player serial queue full; unbind not applied");
@@ -753,10 +755,10 @@ void GameLogicServiceImpl::FreezePlayer(::google::protobuf::RpcController *contr
     }
 }
 
-void GameLogicServiceImpl::ExportPlayerSnapshot(
-    ::google::protobuf::RpcController *controller,
-    const ::glrpc::ExportPlayerSnapshotRequest *request,
-    ::glrpc::ExportPlayerSnapshotResponse *response, ::google::protobuf::Closure *done) {
+void GameLogicServiceImpl::ExportPlayerSnapshot(::google::protobuf::RpcController *controller,
+                                                const ::glrpc::ExportPlayerSnapshotRequest *request,
+                                                ::glrpc::ExportPlayerSnapshotResponse *response,
+                                                ::google::protobuf::Closure *done) {
     (void)controller;
     brpc::ClosureGuard done_guard(done);
     response->Clear();
@@ -858,10 +860,10 @@ void GameLogicServiceImpl::ExportPlayerSnapshot(
     }
 }
 
-void GameLogicServiceImpl::ImportPlayerSnapshot(
-    ::google::protobuf::RpcController *controller,
-    const ::glrpc::ImportPlayerSnapshotRequest *request,
-    ::glrpc::ImportPlayerSnapshotResponse *response, ::google::protobuf::Closure *done) {
+void GameLogicServiceImpl::ImportPlayerSnapshot(::google::protobuf::RpcController *controller,
+                                                const ::glrpc::ImportPlayerSnapshotRequest *request,
+                                                ::glrpc::ImportPlayerSnapshotResponse *response,
+                                                ::google::protobuf::Closure *done) {
     (void)controller;
     brpc::ClosureGuard done_guard(done);
     response->Clear();
@@ -928,8 +930,7 @@ void GameLogicServiceImpl::ImportPlayerSnapshot(
                 if (it != g_bound.end()) {
                     const bool reconnect =
                         snap.transfer_id().find("reconnect") != std::string::npos;
-                    it->second.last_client_seq =
-                        reconnect ? 0 : snap.state().last_client_seq();
+                    it->second.last_client_seq = reconnect ? 0 : snap.state().last_client_seq();
                     if (reconnect)
                         it->second.last_response_frame.clear();
                     it->second.last_import_checksum =
@@ -943,8 +944,7 @@ void GameLogicServiceImpl::ImportPlayerSnapshot(
                         it->second.map_owner_epoch = snap.target_owner_epoch();
                 }
             }
-            const bool reconnect_snap =
-                snap.transfer_id().find("reconnect") != std::string::npos;
+            const bool reconnect_snap = snap.transfer_id().find("reconnect") != std::string::npos;
             if (reconnect_snap)
                 MapRuntime::Instance().ResetClientSeq(snap.player_id());
             GameLogic::Instance().SetAoiHold(snap.player_id(), false);

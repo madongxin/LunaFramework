@@ -37,11 +37,7 @@ ParkedMoveDecision DecideParkedMove(bool retransmitting, int unsent_bytes, int64
 
 class TcpConnection : public std::enable_shared_from_this<TcpConnection> {
 public:
-    enum ConnectionState {
-        Invalid = 1,
-        Connected,
-        Disconected
-    };
+    enum ConnectionState { Invalid = 1, Connected, Disconected };
 
     DISALLOW_COPY_AND_MOVE(TcpConnection);
 
@@ -51,9 +47,11 @@ public:
     void ConnectionEstablished();
     void ConnectionDestructor();
 
-    void set_connection_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn);
+    void
+    set_connection_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn);
     void set_close_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn);
-    void set_message_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn);
+    void
+    set_message_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn);
     /** 写出过字节且应用缓冲降到可靠水位以下时调用。只在所属 EventLoop 上触发。 */
     void set_drain_callback(std::function<void()> fn);
 
@@ -229,7 +227,8 @@ private:
     size_t move_commit_skip_ = 0;
     int move_commit_left_ = 0;
     int move_commit_bytes_ = 0;
-    std::function<void(std::vector<LatestMoveAck>, bool committed, int frame_bytes)> move_commit_cb_;
+    std::function<void(std::vector<LatestMoveAck>, bool committed, int frame_bytes)>
+        move_commit_cb_;
 
     std::function<void(const std::shared_ptr<TcpConnection> &)> on_close_;
     std::function<void(const std::shared_ptr<TcpConnection> &)> on_message_;

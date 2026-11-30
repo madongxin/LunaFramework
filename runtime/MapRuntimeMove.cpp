@@ -85,8 +85,8 @@ bool MapRuntime::AllowMoveAoiByExtrapolation(InstanceState *st, const MapEntity 
     if (subject.last_present_ms > 0 && now > subject.last_present_ms) {
         const float pdt = static_cast<float>(now - subject.last_present_ms) / 1000.f;
         if (std::fabs(subject.vx) > 0.05f || std::fabs(subject.vz) > 0.05f) {
-            auto live = ClampPredToAuth(subject, base_x + subject.vx * pdt, base_z + subject.vz * pdt,
-                                        base_x, base_z);
+            auto live = ClampPredToAuth(subject, base_x + subject.vx * pdt,
+                                        base_z + subject.vz * pdt, base_x, base_z);
             cur_x = live.first;
             cur_z = live.second;
         }
@@ -98,7 +98,8 @@ bool MapRuntime::AllowMoveAoiByExtrapolation(InstanceState *st, const MapEntity 
     bool arrival_stop = false;
     const char *reason = "first";
     if (rec.has) {
-        vel_changed = std::fabs(rec.vx - subject.vx) > 0.05f || std::fabs(rec.vz - subject.vz) > 0.05f;
+        vel_changed =
+            std::fabs(rec.vx - subject.vx) > 0.05f || std::fabs(rec.vz - subject.vz) > 0.05f;
         const bool was_moving = std::fabs(rec.vx) > 0.05f || std::fabs(rec.vz) > 0.05f;
         arrival_stop = was_moving && !moving;
         const float elapsed = static_cast<float>(now - rec.ms) / 1000.f;
@@ -355,7 +356,8 @@ bool MapRuntime::EvaluateMembershipStable(InstanceState *st, MapEntity &e, uint6
         membership_stable = true;
     } else if (!AoiMembershipUnified()) {
         *neigh = NeighborhoodIds(*st, e.PresentedX(), e.PresentedZ());
-        membership_stable = same_cell && neigh->size() <= static_cast<size_t>(st->max_visible) + 1 &&
+        membership_stable = same_cell &&
+                            neigh->size() <= static_cast<size_t>(st->max_visible) + 1 &&
                             self_vis != st->visible_targets.end();
         if (membership_stable) {
             for (uint64_t pid : *neigh) {

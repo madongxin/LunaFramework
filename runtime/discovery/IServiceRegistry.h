@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file IServiceRegistry.h
  * @brief 服务注册发现接口 + Static 实现
@@ -19,9 +18,9 @@ public:
     virtual ~IServiceRegistry() = default;
 
     struct ServiceInstance {
-        std::string service;       // service_name
+        std::string service;  // service_name
         std::string instance_id;
-        std::string address;       // advertise_addr host:port（必须可路由）
+        std::string address;  // advertise_addr host:port（必须可路由）
         int port = 0;
         std::string protocol = "baidu_std";
         std::string version;

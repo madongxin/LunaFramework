@@ -23,7 +23,8 @@ bool ReplayOpOrConflict(const MailOpLogRow &existed, uint64_t actor, uint64_t ma
 bool PayloadNeedsManualClaim(const std::vector<mail::MailAttachmentRow> &atts);
 void FillManualClaimSkip(uint64_t mail_id, game::MailClaimResult *result);
 void FillClaimReceipt(const GameDbMailClaimResult &db, game::MailClaimResult *result);
-bool FillDetailReceipt(uint64_t player_id, const mail::MailInstanceRow &row, game::MailDetail *detail);
+bool FillDetailReceipt(uint64_t player_id, const mail::MailInstanceRow &row,
+                       game::MailDetail *detail);
 std::string CanonicalMailIds(const google::protobuf::RepeatedField<uint64_t> &ids);
 void FillBatchDeleteReplay(const std::string &after, game::MailBatchDeleteRsp *body);
 

@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file BrpcChannelManager.h
  * @brief brpc Channel 池：按地址复用，避免每次 RPC 新建连接
@@ -41,7 +40,8 @@ public:
     uint64_t snapshot_version() const;
 
     std::shared_ptr<brpc::Channel> SharedChannelForPlayer(uint64_t player_id);
-    std::shared_ptr<brpc::Channel> SharedChannelForInstance(const std::string &gamelogic_instance_id);
+    std::shared_ptr<brpc::Channel>
+    SharedChannelForInstance(const std::string &gamelogic_instance_id);
 
     /** @deprecated 优先 SharedChannel*；裸指针仅在锁外立即使用且无异步回调时安全 */
     brpc::Channel *ChannelForPlayer(uint64_t player_id);

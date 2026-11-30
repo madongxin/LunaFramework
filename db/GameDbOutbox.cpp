@@ -47,19 +47,18 @@ bool GameDbOutbox::EnsureTable() {
     auto conn = ConnectionPool::getconnectionPool()->getConnection();
     if (!conn)
         return false;
-    const char *sql =
-        "CREATE TABLE IF NOT EXISTS gamedb_outbox ("
-        "id BIGINT AUTO_INCREMENT PRIMARY KEY,"
-        "event_type VARCHAR(64) NOT NULL,"
-        "aggregate_type VARCHAR(64) NOT NULL,"
-        "aggregate_id VARCHAR(128) NOT NULL,"
-        "idempotency_key VARCHAR(128) NOT NULL,"
-        "payload TEXT NOT NULL,"
-        "created_at BIGINT NOT NULL,"
-        "published_at BIGINT NULL,"
-        "UNIQUE KEY uk_gamedb_outbox_idem (idempotency_key),"
-        "KEY idx_gamedb_outbox_unpub (published_at, id)"
-        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+    const char *sql = "CREATE TABLE IF NOT EXISTS gamedb_outbox ("
+                      "id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                      "event_type VARCHAR(64) NOT NULL,"
+                      "aggregate_type VARCHAR(64) NOT NULL,"
+                      "aggregate_id VARCHAR(128) NOT NULL,"
+                      "idempotency_key VARCHAR(128) NOT NULL,"
+                      "payload TEXT NOT NULL,"
+                      "created_at BIGINT NOT NULL,"
+                      "published_at BIGINT NULL,"
+                      "UNIQUE KEY uk_gamedb_outbox_idem (idempotency_key),"
+                      "KEY idx_gamedb_outbox_unpub (published_at, id)"
+                      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
     if (!conn->update(sql)) {
         LOG_WARN << "GameDbOutbox: CREATE TABLE failed";
         return false;
@@ -73,8 +72,8 @@ bool GameDbOutbox::EnsureTable() {
 bool GameDbOutbox::InsertOnConnection(Connection *conn, const std::string &event_type,
                                       const std::string &aggregate_type,
                                       const std::string &aggregate_id,
-                                      const std::string &idempotency_key, const std::string &payload,
-                                      int64_t created_at) {
+                                      const std::string &idempotency_key,
+                                      const std::string &payload, int64_t created_at) {
     if (!conn)
         return false;
     std::ostringstream sql;

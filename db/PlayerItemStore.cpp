@@ -22,7 +22,8 @@ std::mutex g_mu;
 
 struct MysqlResGuard {
     MYSQL_RES *res = nullptr;
-    explicit MysqlResGuard(MYSQL_RES *r) : res(r) {}
+    explicit MysqlResGuard(MYSQL_RES *r)
+        : res(r) {}
     ~MysqlResGuard() {
         if (res)
             mysql_free_result(res);
@@ -65,17 +66,16 @@ bool PlayerItemStore::EnsureTable() {
         return false;
 
     // 每条发放记录一行；id 为道具实例唯一 ID，非配置表 item_id
-    const char *sql =
-        "CREATE TABLE IF NOT EXISTS player_item ("
-        "id BIGINT AUTO_INCREMENT PRIMARY KEY,"
-        "player_id BIGINT NOT NULL,"
-        "item_id BIGINT NOT NULL,"
-        "count INT NOT NULL DEFAULT 1,"
-        "create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,"
-        "expire_time DATETIME NULL,"
-        "extra_data JSON,"
-        "KEY idx_player_item (player_id, item_id)"
-        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+    const char *sql = "CREATE TABLE IF NOT EXISTS player_item ("
+                      "id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                      "player_id BIGINT NOT NULL,"
+                      "item_id BIGINT NOT NULL,"
+                      "count INT NOT NULL DEFAULT 1,"
+                      "create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                      "expire_time DATETIME NULL,"
+                      "extra_data JSON,"
+                      "KEY idx_player_item (player_id, item_id)"
+                      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
     if (!conn->update(sql))
         return false;
     table_ready_ = true;
@@ -101,8 +101,8 @@ bool PlayerItemStore::Insert(uint64_t player_id, uint64_t item_id, uint32_t coun
     sql << "INSERT INTO player_item (player_id,item_id,count,extra_data";
     if (expire_time_sec > 0)
         sql << ",expire_time";
-    sql << ") VALUES (" << player_id << "," << item_id << "," << count << ",'"
-        << SqlEscape(extra) << "'";
+    sql << ") VALUES (" << player_id << "," << item_id << "," << count << ",'" << SqlEscape(extra)
+        << "'";
     if (expire_time_sec > 0)
         sql << ",FROM_UNIXTIME(" << expire_time_sec << ")";
     sql << ")";
@@ -194,7 +194,8 @@ bool PlayerItemStore::SetCount(uint64_t player_id, uint64_t item_id, uint32_t co
     return conn->update(upd.str());
 }
 
-bool PlayerItemStore::LoadInventoryAggregate(uint64_t player_id, std::map<uint32_t, uint32_t> *out) {
+bool PlayerItemStore::LoadInventoryAggregate(uint64_t player_id,
+                                             std::map<uint32_t, uint32_t> *out) {
     if (!out || player_id == 0)
         return false;
     out->clear();

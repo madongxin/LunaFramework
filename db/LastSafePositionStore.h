@@ -27,10 +27,10 @@ public:
     static LastSafePositionStore &Instance();
 
     /** 建表 */
-bool EnsureTable();
+    bool EnsureTable();
     bool Available() const { return available_; }
 
-/** 读上次安全坐标 */
+    /** 读上次安全坐标 */
     bool Load(uint64_t player_id, LastSafePositionRow *out, std::string *err);
 
     /**

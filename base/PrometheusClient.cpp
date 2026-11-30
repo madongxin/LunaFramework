@@ -36,7 +36,8 @@ std::string UrlEncode(const std::string &s) {
 bool SendAll(int fd, const std::string &data) {
     ssize_t sent = 0;
     while (sent < static_cast<ssize_t>(data.size())) {
-        const ssize_t n = ::send(fd, data.data() + sent, data.size() - static_cast<size_t>(sent), 0);
+        const ssize_t n =
+            ::send(fd, data.data() + sent, data.size() - static_cast<size_t>(sent), 0);
         if (n <= 0)
             return false;
         sent += n;
@@ -131,7 +132,8 @@ struct PrometheusSlot {
     PrometheusSlot() {
         int cur = g_prometheus_inflight.load(std::memory_order_relaxed);
         while (cur < 4) {
-            if (g_prometheus_inflight.compare_exchange_weak(cur, cur + 1, std::memory_order_relaxed)) {
+            if (g_prometheus_inflight.compare_exchange_weak(cur, cur + 1,
+                                                            std::memory_order_relaxed)) {
                 held = true;
                 return;
             }
@@ -193,6 +195,6 @@ PrometheusClientResult PrometheusInstantQuery(const std::string &query) {
 /** GET /api/v1/query_range */
 PrometheusClientResult PrometheusQueryRange(const std::string &query, const std::string &start,
                                             const std::string &end, const std::string &step) {
-    return QueryPath("/api/v1/query_range?query=" + UrlEncode(query) + "&start=" + UrlEncode(start) +
-                     "&end=" + UrlEncode(end) + "&step=" + UrlEncode(step));
+    return QueryPath("/api/v1/query_range?query=" + UrlEncode(query) + "&start=" +
+                     UrlEncode(start) + "&end=" + UrlEncode(end) + "&step=" + UrlEncode(step));
 }

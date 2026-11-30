@@ -32,8 +32,8 @@ void GameDbServiceImpl::ClaimMailAttachments(::google::protobuf::RpcController *
     req.mail_id = request->mail_id();
     req.idempotency_key = request->idempotency_key();
     req.trace_id = request->trace_id();
-    req.inventory_soft_cap = request->inventory_soft_cap() > 0 ? request->inventory_soft_cap()
-                                                               : 999999;
+    req.inventory_soft_cap =
+        request->inventory_soft_cap() > 0 ? request->inventory_soft_cap() : 999999;
     for (int i = 0; i < request->bag_snapshot_size(); ++i)
         req.bag_snapshot[request->bag_snapshot(i).item_id()] = request->bag_snapshot(i).count();
 
@@ -240,8 +240,9 @@ void GameDbServiceImpl::SavePlayerSnapshot(::google::protobuf::RpcController *co
     for (int i = 0; i < request->bag_size(); ++i)
         bag[request->bag(i).item_id()] = request->bag(i).count();
     GameDbAssetStore::SnapshotResult sr;
-    if (!GameDbAssetStore::Instance().SaveSnapshot(request->player_id(), request->expected_version(),
-                                                   bag, request->idempotency_key(), &sr)) {
+    if (!GameDbAssetStore::Instance().SaveSnapshot(request->player_id(),
+                                                   request->expected_version(), bag,
+                                                   request->idempotency_key(), &sr)) {
         response->set_ok(false);
         response->set_idempotent_hit(sr.idempotent_hit);
         response->set_error_code(sr.error_code.empty() ? "SAVE_FAILED" : sr.error_code);
@@ -283,9 +284,9 @@ void GameDbServiceImpl::QueryOperationResult(::google::protobuf::RpcController *
     response->set_asset_version(q.asset_version);
     response->set_remain_count(q.remain_count);
     response->set_request_hash(q.request_hash);
-    response->set_status(q.status.empty() ? (q.found ? (q.completed_ok ? "SUCCEEDED" : "FAILED")
-                                                     : "NOT_FOUND")
-                                          : q.status);
+    response->set_status(q.status.empty()
+                             ? (q.found ? (q.completed_ok ? "SUCCEEDED" : "FAILED") : "NOT_FOUND")
+                             : q.status);
 }
 
 void GameDbServiceImpl::FlushPlayer(::google::protobuf::RpcController *controller,

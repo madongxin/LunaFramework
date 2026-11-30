@@ -28,7 +28,6 @@ public:
      * 按 handle.player_id 投递到串行队列；队列线程内 HandleFrame 后 ReplySink::Reply。
      * 不得在 Gateway reactor 线程同步执行业务。
      */
-    void PostPlayerRequest(const SessionHandle &handle,
-                           std::string request_payload,
+    void PostPlayerRequest(const SessionHandle &handle, std::string request_payload,
                            std::shared_ptr<ReplySink> sink) override;
 };

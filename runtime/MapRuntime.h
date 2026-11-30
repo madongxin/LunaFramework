@@ -256,36 +256,45 @@ private:
     void ForgetViewer(InstanceState *st, uint64_t viewer_id);
     // silent_viewer updates indexes but does not receive ENTER/LEAVE (enter snapshot covers them).
     // mover_id != 0 emits MOVE to viewers who already subscribed and still subscribe.
-    void RefreshViewers(InstanceState *st, const std::vector<uint64_t> &viewer_ids, uint64_t mover_id,
-                        uint64_t silent_viewer, uint64_t map_instance_id, AoiPushBatch *pushes);
+    void RefreshViewers(InstanceState *st, const std::vector<uint64_t> &viewer_ids,
+                        uint64_t mover_id, uint64_t silent_viewer, uint64_t map_instance_id,
+                        AoiPushBatch *pushes);
     void RemovePlayerInterest(InstanceState *st, uint64_t map_instance_id, uint64_t player_id,
                               AoiPushBatch *pushes, bool erase_entity);
-    void FillSnapshot(const InstanceState &st, uint64_t viewer_id, std::vector<MapEntity> *aoi_snapshot) const;
+    void FillSnapshot(const InstanceState &st, uint64_t viewer_id,
+                      std::vector<MapEntity> *aoi_snapshot) const;
     void PlaceInCell(InstanceState *st, const MapEntity &e);
     void RemoveFromCell(InstanceState *st, const MapEntity &e);
-    void EmitTo(InstanceState *st, AoiPushBatch *pushes, uint64_t map_id, const MapEntity &recipient,
-                int op, const MapEntity &snapshot);
-    void RememberLeave(InstanceState *st, AoiPushBatch *batch, const MapEntity &subject, int64_t now_ms);
+    void EmitTo(InstanceState *st, AoiPushBatch *pushes, uint64_t map_id,
+                const MapEntity &recipient, int op, const MapEntity &snapshot);
+    void RememberLeave(InstanceState *st, AoiPushBatch *batch, const MapEntity &subject,
+                       int64_t now_ms);
     void StampEnter(InstanceState *st, AoiPushBatch *batch, const MapEntity &subject);
-    void RetryPendingLeaves(InstanceState *st, uint64_t map_id, int64_t now_ms, AoiPushBatch *batch);
+    void RetryPendingLeaves(InstanceState *st, uint64_t map_id, int64_t now_ms,
+                            AoiPushBatch *batch);
     /** 从补发队列删掉这一对时，同时删掉证据表里的同一对。 */
-    void DropPendingLeave(InstanceState *st, uint64_t viewer, uint64_t subject, AoiLeaveDropReason reason);
-    void RetryPendingEnters(InstanceState *st, uint64_t map_id, int64_t now_ms, AoiPushBatch *batch);
+    void DropPendingLeave(InstanceState *st, uint64_t viewer, uint64_t subject,
+                          AoiLeaveDropReason reason);
+    void RetryPendingEnters(InstanceState *st, uint64_t map_id, int64_t now_ms,
+                            AoiPushBatch *batch);
     void SyncVisibleSubject(InstanceState *st, MapEntity &subject, int64_t now_ms, uint64_t map_id,
                             AoiPushBatch *batch);
     void SyncSubjectUnified(InstanceState *st, MapEntity &subject, int64_t now_ms, uint64_t map_id,
                             AoiPushBatch *batch);
     void SyncPresentedPose(InstanceState *st, MapEntity &subject, int64_t now_ms, uint64_t map_id,
-                          AoiPushBatch *batch);
+                           AoiPushBatch *batch);
     void AdvancePresentedMap(const std::pair<uint64_t, std::shared_ptr<InstanceState>> &item,
-                            std::vector<AoiPushBatch> *batches, int64_t *pending_n,
-                            std::vector<int64_t> *leave_ages,
-                            std::vector<int64_t> *visible_counts, bool *scanned);
+                             std::vector<AoiPushBatch> *batches, int64_t *pending_n,
+                             std::vector<int64_t> *leave_ages, std::vector<int64_t> *visible_counts,
+                             bool *scanned);
     void PublishPresentScanStats(int64_t pending_n, std::vector<int64_t> leave_ages,
-                               std::vector<int64_t> visible_counts);
-    std::unordered_set<uint64_t> DesiredVisible(const InstanceState &st, const MapEntity &viewer) const;
-    std::vector<uint64_t> NeighborhoodIdsRadius(const InstanceState &st, float x, float z, int radius) const;
-    bool InCellRadius(const InstanceState &st, float x0, float z0, float x1, float z1, int radius) const;
+                                 std::vector<int64_t> visible_counts);
+    std::unordered_set<uint64_t> DesiredVisible(const InstanceState &st,
+                                                const MapEntity &viewer) const;
+    std::vector<uint64_t> NeighborhoodIdsRadius(const InstanceState &st, float x, float z,
+                                                int radius) const;
+    bool InCellRadius(const InstanceState &st, float x0, float z0, float x1, float z1,
+                      int radius) const;
     /** 允许发 MOVE 时会写 subject.last_present_ms / aoi，与外推 rec 对齐（C1c/C1d）。 */
     bool AllowMoveAoi(InstanceState *st, const MapEntity &watcher, MapEntity &subject,
                       int64_t now_ms);
@@ -297,13 +306,14 @@ private:
         bool route = false, clamped = false, walked_slide = false, glide = false, displaced = false;
         int old_cx = 0, old_cz = 0, new_cx = 0, new_cz = 0;
     };
-    bool AllowMoveAoiByExtrapolation(InstanceState *st, const MapEntity &watcher, MapEntity &subject,
-                                     int64_t now_ms, float dist2);
+    bool AllowMoveAoiByExtrapolation(InstanceState *st, const MapEntity &watcher,
+                                     MapEntity &subject, int64_t now_ms, float dist2);
     bool AllowMoveAoiByInterval(MapEntity &subject, InstanceState::MoveNotify &rec, int64_t now,
                                 float dist2);
     MapMoveReject ResolveMoveDestination(InstanceState *st, MapEntity &e, float x, float y, float z,
                                          float yaw, bool ignore_speed, int64_t t1,
-                                         int64_t client_time_ms, MoveWork *work, std::string *err_code);
+                                         int64_t client_time_ms, MoveWork *work,
+                                         std::string *err_code);
     void ApplyAcceptedMovePose(InstanceState *st, MapEntity &e, uint64_t client_seq,
                                int64_t client_time_ms, MoveWork *work);
     bool EvaluateMembershipStable(InstanceState *st, MapEntity &e, uint64_t player_id,

@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file GlobalServiceBrpcServer.h
  * @brief GlobalService（globalservice）brpc Server 启动封装

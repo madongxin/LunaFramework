@@ -131,8 +131,7 @@ void RollbackAcquiredSession(uint64_t player_id, const sess::AcquireSessionRespo
         sess::RestorePreviousSessionResponse rrsp;
         GatewayAuthClients::Instance().RestorePreviousSession(rreq, &rrsp);
         if (log_bind_fail) {
-            LOG_WARN << "Bind failed, restore previous player=" << player_id
-                     << " ok=" << rrsp.ok();
+            LOG_WARN << "Bind failed, restore previous player=" << player_id << " ok=" << rrsp.ok();
         }
     } else {
         CompensateLogout(player_id, srsp.session_id(), srsp.fence_token());
@@ -157,8 +156,8 @@ void BuildAcquireSessionRequest(const std::string &gateway_instance_id, uint64_t
     sreq->set_kick_other_device(login.kick_other_device());
     sreq->set_gateway_instance_id(gateway_instance_id);
     // 同连接同登录请求的稳定幂等键：RPC 超时重试不会创建双 Session
-    sreq->set_operation_id("acq:" + gateway_instance_id + ":" + std::to_string(connection_id) + ":" +
-                           std::to_string(arsp.player_id()) + ":" + login.device_id());
+    sreq->set_operation_id("acq:" + gateway_instance_id + ":" + std::to_string(connection_id) +
+                           ":" + std::to_string(arsp.player_id()) + ":" + login.device_id());
 }
 
 void BuildLoginBindRequest(const std::string &gateway_instance_id, uint64_t connection_id,
@@ -242,8 +241,8 @@ void BuildPrepareReconnectRequest(const std::string &gateway_instance_id, uint64
     preq->set_reconnect_ticket(rec.reconnect_ticket());
     preq->set_gateway_instance_id(gateway_instance_id);
     preq->set_last_server_seq(rec.last_server_seq());
-    preq->set_operation_id("rec:" + gateway_instance_id + ":" + std::to_string(connection_id) + ":" +
-                           rec.session_id() + ":" + rec.reconnect_ticket());
+    preq->set_operation_id("rec:" + gateway_instance_id + ":" + std::to_string(connection_id) +
+                           ":" + rec.session_id() + ":" + rec.reconnect_ticket());
 }
 
 void BuildReconnectBindRequest(const std::string &gateway_instance_id, uint64_t connection_id,
@@ -330,10 +329,9 @@ void ExportAndEnqueueFullSnapshot(uint64_t player_id, const sess::CommitReconnec
     er.set_transfer_id("reconnect-full-snap");
     er.set_target_gamelogic_id(crsp.gamelogic_instance_id());
     glrpc::ExportPlayerSnapshotResponse xrsp;
-    const bool export_ok =
-        GatewayAuthClients::Instance().ExportPlayerSnapshot(crsp.gamelogic_instance_id(), er,
-                                                            &xrsp) &&
-        xrsp.ok() && xrsp.has_snapshot();
+    const bool export_ok = GatewayAuthClients::Instance().ExportPlayerSnapshot(
+                               crsp.gamelogic_instance_id(), er, &xrsp) &&
+                           xrsp.ok() && xrsp.has_snapshot();
     if (!export_ok) {
         body->set_need_full_snapshot(true);
         body->set_message("reconnect ok; full_snapshot_export_failed_retry");
@@ -373,7 +371,7 @@ void ExportAndEnqueueFullSnapshot(uint64_t player_id, const sess::CommitReconnec
                 body->set_message("reconnect ok; full_snapshot_encode_failed_retry");
                 stored = false;
             } else if (!PushReplayStore::Instance().AppendReserved(player_id, sid, seq,
-                                                                  "full_snapshot", snap_payload)) {
+                                                                   "full_snapshot", snap_payload)) {
                 body->set_need_full_snapshot(true);
                 body->set_message("reconnect ok; full_snapshot_store_failed_retry");
                 stored = false;
@@ -450,8 +448,8 @@ bool LogoutUnbindLogic(const GatewayConnRegistry::Bind &bind, uint64_t player_id
         auto *body = rsp->mutable_logout();
         body->set_ok(false);
         body->set_message("logic client not ready");
-        LOG_WARN << "Logout logic unavailable player=" << player_id
-                 << " gw=" << gateway_instance_id << " logic=" << bind.gamelogic_instance_id;
+        LOG_WARN << "Logout logic unavailable player=" << player_id << " gw=" << gateway_instance_id
+                 << " logic=" << bind.gamelogic_instance_id;
         return false;
     }
     glrpc::UnbindPlayerRequest ureq;
@@ -549,8 +547,7 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
                             connection_id);
     }
     if (!GatewayAuthClients::Instance().AcquireSession(sreq, &srsp) || !srsp.ok()) {
-        return FailLoginRsp(rsp,
-                            srsp.message().empty() ? "acquire session failed" : srsp.message(),
+        return FailLoginRsp(rsp, srsp.message().empty() ? "acquire session failed" : srsp.message(),
                             srsp.error_code(), response_frame, connection_id);
     }
 
@@ -576,9 +573,9 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
     }
 
     if (connection_id != 0) {
-        GatewayConnRegistry::Instance().RetargetSession(
-            connection_id, arsp.player_id(), srsp.session_id(), srsp.generation(),
-            srsp.fence_token());
+        GatewayConnRegistry::Instance().RetargetSession(connection_id, arsp.player_id(),
+                                                        srsp.session_id(), srsp.generation(),
+                                                        srsp.fence_token());
     }
 
     NotifyLoginSessionReplaced(arsp.player_id(), srsp);
@@ -702,9 +699,9 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
         ureq.set_reason("commit_reconnect_failed");
         glrpc::UnbindPlayerResponse ursp;
         GatewayAuthClients::Instance().UnbindPlayer(prsp.gamelogic_instance_id(), ureq, &ursp);
-        return FailReconnectRsp(
-            rsp, crsp.message().empty() ? "commit reconnect failed" : crsp.message(),
-            response_frame);
+        return FailReconnectRsp(rsp,
+                                crsp.message().empty() ? "commit reconnect failed" : crsp.message(),
+                                response_frame);
     }
 
     if (SessionRpcClient::Instance().ready()) {
@@ -823,8 +820,7 @@ bool OrchestrateGatewayLogout(const std::string &gateway_instance_id, uint64_t c
 
 namespace {
 
-template <typename Fn>
-bool LaunchRpcOffload(uint64_t shard_key, Fn fn) {
+template <typename Fn> bool LaunchRpcOffload(uint64_t shard_key, Fn fn) {
     PlayerSerialQueue::Instance().MarkAsyncInFlight(shard_key);
     auto heap = std::make_shared<Fn>(std::move(fn));
     if (!RpcOffloadPool::Instance().TryPostFast([heap]() { (*heap)(); })) {
@@ -851,10 +847,10 @@ bool BeginOrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64
             device_id = wave_req.login().device_id();
         NoteLoadTestBotLogin(device_id, BotLoginWaveEvent::Start);
         const auto rpc_t0 = std::chrono::steady_clock::now();
-        const bool ok =
-            OrchestrateGatewayLogin(gateway_instance_id, connection_id, request_payload, &out,
-                                    &route);
-        NoteLoadTestBotLogin(device_id, ok ? BotLoginWaveEvent::FinishOk : BotLoginWaveEvent::FinishFail);
+        const bool ok = OrchestrateGatewayLogin(gateway_instance_id, connection_id, request_payload,
+                                                &out, &route);
+        NoteLoadTestBotLogin(device_id,
+                             ok ? BotLoginWaveEvent::FinishOk : BotLoginWaveEvent::FinishFail);
         NotePktStage("login", "rpc",
                      std::chrono::duration_cast<std::chrono::milliseconds>(
                          std::chrono::steady_clock::now() - rpc_t0)
@@ -870,23 +866,24 @@ bool BeginOrchestrateGatewayRegister(const std::string &request_payload, uint64_
                                      GatewayAuthDone done) {
     if (!done)
         return false;
-    return LaunchRpcOffload(shard_key, [request_payload, shard_key, done = std::move(done)]() mutable {
-        std::string out;
-        const auto rpc_t0 = std::chrono::steady_clock::now();
-        const bool ok = OrchestrateGatewayRegister(request_payload, &out);
-        NotePktStage("register", "rpc",
-                     std::chrono::duration_cast<std::chrono::milliseconds>(
-                         std::chrono::steady_clock::now() - rpc_t0)
-                         .count(),
-                     0, 0, 0, 0, 0);
-        done(ok, std::move(out), GatewayLoginRoute{});
-        PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
-    });
+    return LaunchRpcOffload(shard_key,
+                            [request_payload, shard_key, done = std::move(done)]() mutable {
+                                std::string out;
+                                const auto rpc_t0 = std::chrono::steady_clock::now();
+                                const bool ok = OrchestrateGatewayRegister(request_payload, &out);
+                                NotePktStage("register", "rpc",
+                                             std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                 std::chrono::steady_clock::now() - rpc_t0)
+                                                 .count(),
+                                             0, 0, 0, 0, 0);
+                                done(ok, std::move(out), GatewayLoginRoute{});
+                                PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
+                            });
 }
 
-bool BeginOrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_t connection_id,
-                                      const std::string &request_payload, uint64_t shard_key,
-                                      GatewayAuthDone done) {
+bool BeginOrchestrateGatewayReconnect(const std::string &gateway_instance_id,
+                                      uint64_t connection_id, const std::string &request_payload,
+                                      uint64_t shard_key, GatewayAuthDone done) {
     if (!done)
         return false;
     return LaunchRpcOffload(shard_key, [gateway_instance_id, connection_id, request_payload,

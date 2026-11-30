@@ -106,144 +106,143 @@ void MapRuntime::AdvancePresentedMap(
     size_t cursor = 0;
     while (cursor < order.size()) {
         {
-        auto lock = LockInst(item.second);
-        const auto slice_t0 = std::chrono::steady_clock::now();
-        int processed = 0;
-        for (; cursor < order.size(); ++cursor) {
-            if (processed > 0) {
-                const auto used = std::chrono::duration_cast<std::chrono::microseconds>(
-                                      std::chrono::steady_clock::now() - slice_t0)
-                                      .count();
-                if (processed >= slice_n || used >= slice_us)
-                    break;
-            }
-            ++processed;
-            auto found = st->entities.find(order[cursor]);
-            if (found == st->entities.end())
-                continue;
-            MapEntity &e = found->second;
-        if (!e.connected || !e.aoi_live)
-            continue;
-        const float dx = e.x - e.aoi_x;
-        const float dz = e.z - e.aoi_z;
-        const float dist = std::sqrt(dx * dx + dz * dz);
-        const int64_t now_present = NowMs();
-        if (dist < 0.4f) {
-            if (std::fabs(e.vx) > 0.05f || std::fabs(e.vz) > 0.05f) {
-                e.vx = 0.f;
-                e.vz = 0.f;
-                e.move_start_ms = now_present;
-                e.aoi_x = e.x;
-                e.aoi_z = e.z;
+            auto lock = LockInst(item.second);
+            const auto slice_t0 = std::chrono::steady_clock::now();
+            int processed = 0;
+            for (; cursor < order.size(); ++cursor) {
+                if (processed > 0) {
+                    const auto used = std::chrono::duration_cast<std::chrono::microseconds>(
+                                          std::chrono::steady_clock::now() - slice_t0)
+                                          .count();
+                    if (processed >= slice_n || used >= slice_us)
+                        break;
+                }
+                ++processed;
+                auto found = st->entities.find(order[cursor]);
+                if (found == st->entities.end())
+                    continue;
+                MapEntity &e = found->second;
+                if (!e.connected || !e.aoi_live)
+                    continue;
+                const float dx = e.x - e.aoi_x;
+                const float dz = e.z - e.aoi_z;
+                const float dist = std::sqrt(dx * dx + dz * dz);
+                const int64_t now_present = NowMs();
+                if (dist < 0.4f) {
+                    if (std::fabs(e.vx) > 0.05f || std::fabs(e.vz) > 0.05f) {
+                        e.vx = 0.f;
+                        e.vz = 0.f;
+                        e.move_start_ms = now_present;
+                        e.aoi_x = e.x;
+                        e.aoi_z = e.z;
+                        e.last_present_ms = now_present;
+                        int arrived_watchers = 0;
+                        auto arrived_wit = st->watchers.find(e.player_id);
+                        if (arrived_wit != st->watchers.end())
+                            arrived_watchers = static_cast<int>(arrived_wit->second.size());
+                        LogMoveTrace("arrive", e, e.x, e.z, 0.f, 0.f, arrived_watchers, false,
+                                     false, false);
+                        sync_pose(e, now_present);
+                    }
+                    continue;
+                }
+                // 尚未对齐过呈现时钟：先打戳，本拍不迈大步，避免与刚 emit 的 rec 错位。
+                if (e.last_present_ms <= 0) {
+                    e.last_present_ms = now_present;
+                    continue;
+                }
+                float dt_sec = static_cast<float>(now_present - e.last_present_ms) / 1000.f;
+                if (dt_sec < 0.001f)
+                    dt_sec = 0.001f;
                 e.last_present_ms = now_present;
-                int arrived_watchers = 0;
-                auto arrived_wit = st->watchers.find(e.player_id);
-                if (arrived_wit != st->watchers.end())
-                    arrived_watchers = static_cast<int>(arrived_wit->second.size());
-                LogMoveTrace("arrive", e, e.x, e.z, 0.f, 0.f, arrived_watchers, false, false,
-                             false);
-                sync_pose(e, now_present);
-            }
-            continue;
-        }
-        // 尚未对齐过呈现时钟：先打戳，本拍不迈大步，避免与刚 emit 的 rec 错位。
-        if (e.last_present_ms <= 0) {
-            e.last_present_ms = now_present;
-            continue;
-        }
-        float dt_sec = static_cast<float>(now_present - e.last_present_ms) / 1000.f;
-        if (dt_sec < 0.001f)
-            dt_sec = 0.001f;
-        e.last_present_ms = now_present;
-        const float speed = std::sqrt(e.vx * e.vx + e.vz * e.vz);
-        float nx = e.aoi_x;
-        float nz = e.aoi_z;
-        if (speed > 0.05f) {
-            // 与客户端外推同一模型：pos += vel * dt，再钳到不超过权威点。
-            nx = e.aoi_x + e.vx * dt_sec;
-            nz = e.aoi_z + e.vz * dt_sec;
-            const float mx = nx - e.aoi_x;
-            const float mz = nz - e.aoi_z;
-            if (mx * dx + mz * dz >= dist * dist) {
-                nx = e.x;
-                nz = e.z;
-            }
-        } else {
-            const float step = std::min(dist, 10.f * dt_sec);
-            nx = e.aoi_x + dx / dist * step;
-            nz = e.aoi_z + dz / dist * step;
-        }
-        int ocx = 0, ocz = 0, ncx = 0, ncz = 0;
-        st->data->WorldToAoiCell(e.aoi_x, e.aoi_z, &ocx, &ocz);
-        st->data->WorldToAoiCell(nx, nz, &ncx, &ncz);
-        RemoveFromCell(st, e);
-        e.aoi_x = nx;
-        e.aoi_z = nz;
-        PlaceInCell(st, e);
-        const bool same_cell = ocx == ncx && ocz == ncz;
-        // 格子没变时成员关系不变。重扫整片视野会占住这张图的锁，后面的 Move 回包就排到几秒。
-        if (same_cell && !AoiV2VisibleSet()) {
-            std::vector<uint64_t> wids;
-            auto wit = st->watchers.find(e.player_id);
-            if (wit != st->watchers.end())
-                wids.assign(wit->second.begin(), wit->second.end());
-            const int64_t now_ms = NowMs();
-            for (uint64_t vid : wids) {
-                auto rit = st->entities.find(vid);
-                if (rit == st->entities.end() || !rit->second.connected)
-                    continue;
-                if (!AllowMoveAoi(st, rit->second, e, now_ms))
-                    continue;
-                EmitTo(st, &batch, item.first, rit->second, 2, e);
-                ServerStats::aoi_move_events.fetch_add(1, std::memory_order_relaxed);
-            }
-            continue;
-        }
-        sync_pose(e, NowMs());
-        if (same_cell || AoiV2VisibleSet())
-            continue;
-        std::vector<uint64_t> viewers = NeighborhoodIds(*st, e.aoi_x, e.aoi_z);
-        auto wit = st->watchers.find(e.player_id);
-        if (wit != st->watchers.end())
-            viewers.insert(viewers.end(), wit->second.begin(), wit->second.end());
-        RefreshViewers(st, viewers, e.player_id, 0, item.first, &batch);
-        }
-        const bool last = cursor >= order.size();
-        if (last) {
-            const int64_t now_ms = NowMs();
-            RetryPendingEnters(st, item.first, now_ms, &batch);
-            RetryPendingLeaves(st, item.first, now_ms, &batch);
-        }
-        const auto used = std::chrono::duration_cast<std::chrono::microseconds>(
-                              std::chrono::steady_clock::now() - slice_t0)
-                              .count();
-        AoiNotePresentSlice(used, processed);
-        int64_t prev = ServerStats::aoi_present_slice_us_max.load(std::memory_order_relaxed);
-        while (used > prev &&
-               !ServerStats::aoi_present_slice_us_max.compare_exchange_weak(
-                   prev, used, std::memory_order_relaxed)) {
-        }
-        if (!batch.events.empty()) {
-            batches->push_back(std::move(batch));
-            batch.map_instance_id = item.first;
-        }
-        if (last && AoiV2VisibleSet()) {
-        *scanned = true;
-        const int64_t now = NowMs();
-        for (const auto &book : st->notified) {
-            int64_t vis = 0;
-            for (const auto &note : book.second) {
-                if (note.second.pending == InstanceState::AoiPending::Leave) {
-                    ++(*pending_n);
-                    const int64_t age = now - note.second.since_ms;
-                    leave_ages->push_back(age > 0 ? age : 0);
+                const float speed = std::sqrt(e.vx * e.vx + e.vz * e.vz);
+                float nx = e.aoi_x;
+                float nz = e.aoi_z;
+                if (speed > 0.05f) {
+                    // 与客户端外推同一模型：pos += vel * dt，再钳到不超过权威点。
+                    nx = e.aoi_x + e.vx * dt_sec;
+                    nz = e.aoi_z + e.vz * dt_sec;
+                    const float mx = nx - e.aoi_x;
+                    const float mz = nz - e.aoi_z;
+                    if (mx * dx + mz * dz >= dist * dist) {
+                        nx = e.x;
+                        nz = e.z;
+                    }
                 } else {
-                    ++vis;
+                    const float step = std::min(dist, 10.f * dt_sec);
+                    nx = e.aoi_x + dx / dist * step;
+                    nz = e.aoi_z + dz / dist * step;
+                }
+                int ocx = 0, ocz = 0, ncx = 0, ncz = 0;
+                st->data->WorldToAoiCell(e.aoi_x, e.aoi_z, &ocx, &ocz);
+                st->data->WorldToAoiCell(nx, nz, &ncx, &ncz);
+                RemoveFromCell(st, e);
+                e.aoi_x = nx;
+                e.aoi_z = nz;
+                PlaceInCell(st, e);
+                const bool same_cell = ocx == ncx && ocz == ncz;
+                // 格子没变时成员关系不变。重扫整片视野会占住这张图的锁，后面的 Move 回包就排到几秒。
+                if (same_cell && !AoiV2VisibleSet()) {
+                    std::vector<uint64_t> wids;
+                    auto wit = st->watchers.find(e.player_id);
+                    if (wit != st->watchers.end())
+                        wids.assign(wit->second.begin(), wit->second.end());
+                    const int64_t now_ms = NowMs();
+                    for (uint64_t vid : wids) {
+                        auto rit = st->entities.find(vid);
+                        if (rit == st->entities.end() || !rit->second.connected)
+                            continue;
+                        if (!AllowMoveAoi(st, rit->second, e, now_ms))
+                            continue;
+                        EmitTo(st, &batch, item.first, rit->second, 2, e);
+                        ServerStats::aoi_move_events.fetch_add(1, std::memory_order_relaxed);
+                    }
+                    continue;
+                }
+                sync_pose(e, NowMs());
+                if (same_cell || AoiV2VisibleSet())
+                    continue;
+                std::vector<uint64_t> viewers = NeighborhoodIds(*st, e.aoi_x, e.aoi_z);
+                auto wit = st->watchers.find(e.player_id);
+                if (wit != st->watchers.end())
+                    viewers.insert(viewers.end(), wit->second.begin(), wit->second.end());
+                RefreshViewers(st, viewers, e.player_id, 0, item.first, &batch);
+            }
+            const bool last = cursor >= order.size();
+            if (last) {
+                const int64_t now_ms = NowMs();
+                RetryPendingEnters(st, item.first, now_ms, &batch);
+                RetryPendingLeaves(st, item.first, now_ms, &batch);
+            }
+            const auto used = std::chrono::duration_cast<std::chrono::microseconds>(
+                                  std::chrono::steady_clock::now() - slice_t0)
+                                  .count();
+            AoiNotePresentSlice(used, processed);
+            int64_t prev = ServerStats::aoi_present_slice_us_max.load(std::memory_order_relaxed);
+            while (used > prev && !ServerStats::aoi_present_slice_us_max.compare_exchange_weak(
+                                      prev, used, std::memory_order_relaxed)) {
+            }
+            if (!batch.events.empty()) {
+                batches->push_back(std::move(batch));
+                batch.map_instance_id = item.first;
+            }
+            if (last && AoiV2VisibleSet()) {
+                *scanned = true;
+                const int64_t now = NowMs();
+                for (const auto &book : st->notified) {
+                    int64_t vis = 0;
+                    for (const auto &note : book.second) {
+                        if (note.second.pending == InstanceState::AoiPending::Leave) {
+                            ++(*pending_n);
+                            const int64_t age = now - note.second.since_ms;
+                            leave_ages->push_back(age > 0 ? age : 0);
+                        } else {
+                            ++vis;
+                        }
+                    }
+                    visible_counts->push_back(vis);
                 }
             }
-            visible_counts->push_back(vis);
-        }
-        }
         }
         if (cursor < order.size()) {
             const int pause_us = AoiPresentSlicePauseUs();
@@ -261,7 +260,6 @@ void MapRuntime::AdvancePresentedMap(
         if (!batch.events.empty())
             batches->push_back(std::move(batch));
     }
-
 }
 
 void MapRuntime::PublishPresentScanStats(int64_t pending_n, std::vector<int64_t> leave_ages,
@@ -285,9 +283,7 @@ void MapRuntime::PublishPresentScanStats(int64_t pending_n, std::vector<int64_t>
                                        std::memory_order_relaxed);
     for (int64_t n : visible_counts)
         AoiNoteVisiblePerViewer(static_cast<int>(n));
-
 }
-
 
 void MapRuntime::SyncPresentedPose(InstanceState *st, MapEntity &subject, int64_t now_ms,
                                    uint64_t map_id, AoiPushBatch *batch) {
@@ -303,7 +299,8 @@ void MapRuntime::SyncPresentedPose(InstanceState *st, MapEntity &subject, int64_
     const int enter_r = ResolvedRadius(*st);
     const int leave_r = enter_r + std::max(0, AoiV2LeaveExtraCells());
     auto collect = [&](int radius, std::unordered_set<uint64_t> *out) {
-        for (uint64_t vid : NeighborhoodIdsRadius(*st, subject.PresentedX(), subject.PresentedZ(), radius)) {
+        for (uint64_t vid :
+             NeighborhoodIdsRadius(*st, subject.PresentedX(), subject.PresentedZ(), radius)) {
             if (vid == subject.player_id)
                 continue;
             auto rit = st->entities.find(vid);
@@ -345,8 +342,8 @@ void MapRuntime::SyncPresentedPose(InstanceState *st, MapEntity &subject, int64_
         EmitTo(st, batch, map_id, seer, 3, gone);
         ServerStats::aoi_sub_leave.fetch_add(1, std::memory_order_relaxed);
         CountAoiLeave(AoiLeaveReason::OutOfWindow,
-                      InCellRadius(*st, seer.PresentedX(), seer.PresentedZ(),
-                                   gone.PresentedX(), gone.PresentedZ(), enter_r));
+                      InCellRadius(*st, seer.PresentedX(), seer.PresentedZ(), gone.PresentedX(),
+                                   gone.PresentedZ(), enter_r));
         AoiNoteLeaveCells(static_cast<int>(AoiLeaveReason::OutOfWindow),
                           LeaveCells(st->data.get(), seer.PresentedX(), seer.PresentedZ(),
                                      gone.PresentedX(), gone.PresentedZ()));
@@ -384,8 +381,8 @@ void MapRuntime::SyncPresentedPose(InstanceState *st, MapEntity &subject, int64_
         erase_watcher(vid, subject.player_id);
     }
     if (left > 0)
-        LogMoveTrace("leave", subject, subject.PresentedX(), subject.PresentedZ(), 0.f, 0.f,
-                     left, false, false, false);
+        LogMoveTrace("leave", subject, subject.PresentedX(), subject.PresentedZ(), 0.f, 0.f, left,
+                     false, false, false);
     auto &live = st->watchers[subject.player_id];
     live.clear();
     for (uint64_t vid : keep)
@@ -423,9 +420,4 @@ void MapRuntime::SyncPresentedPose(InstanceState *st, MapEntity &subject, int64_
     }
     if (live.empty())
         st->watchers.erase(subject.player_id);
-    
 }
-
-
-
-

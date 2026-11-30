@@ -82,7 +82,9 @@
 using namespace game_tcp_gateway_internal;
 
 GameTcpGateway::GameTcpGateway(const std::string &ip, int port, const std::string &instance_id)
-    : ip_(ip), port_(port), instance_id_(instance_id) {
+    : ip_(ip)
+    , port_(port)
+    , instance_id_(instance_id) {
     if (instance_id_.empty() && GatewayIdentity::Instance().ready())
         instance_id_ = GatewayIdentity::Instance().id();
     if (instance_id_.empty())
@@ -151,12 +153,11 @@ void GameTcpGateway::Run() {
         const int floor = EgressMoveFloorPercent();
         const int retrans = EgressRetransReservePercent();
         const bool enforce = EgressEnforce() || AoiV2Layers();
-        LOG_INFO << "GameTcpGateway ready on " << ip_ << ":" << port_
-                 << " id=" << g_gateway_id << " (session bind + grace disconnect)"
+        LOG_INFO << "GameTcpGateway ready on " << ip_ << ":" << port_ << " id=" << g_gateway_id
+                 << " (session bind + grace disconnect)"
                  << " egress_shared_class_kbit=" << (shared > 0 ? shared : -1)
                  << " egress_headroom_percent=" << headroom
-                 << " egress_gateway_instances=" << instances
-                 << " egress_bytes_per_sec=" << per_gw
+                 << " egress_gateway_instances=" << instances << " egress_bytes_per_sec=" << per_gw
                  << " egress_move_floor_percent=" << floor
                  << " egress_retrans_reserve_percent=" << retrans
                  << " egress_enforce=" << (enforce ? 1 : 0)

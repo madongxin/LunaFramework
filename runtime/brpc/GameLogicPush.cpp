@@ -133,8 +133,9 @@ bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t
                                  .count();
         OpsMetrics::Instance().NotePushBatch(push_ms);
         if (!pushed || !rsp.ok()) {
-            const int reason = rsp.results_size() > 0 ? static_cast<int>(rsp.results(0).reason())
-                                                       : static_cast<int>(PushAdmitReason::SendFailed);
+            const int reason = rsp.results_size() > 0
+                                   ? static_cast<int>(rsp.results(0).reason())
+                                   : static_cast<int>(PushAdmitReason::SendFailed);
             for (size_t i = 0; i < bucket.size(); ++i)
                 NoteReject(reason == 0 ? static_cast<int>(PushAdmitReason::SendFailed) : reason);
             LOG_WARN << "PushBatch failed target_gw=" << gw << " messages=" << bucket.size()
@@ -196,7 +197,8 @@ bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t
                      << " seq_allocation_failed="
                      << by_reason[static_cast<size_t>(PushAdmitReason::SeqAllocationFailed)]
                      << " bad_frame=" << by_reason[static_cast<size_t>(PushAdmitReason::BadFrame)]
-                     << " send_failed=" << by_reason[static_cast<size_t>(PushAdmitReason::SendFailed)]
+                     << " send_failed="
+                     << by_reason[static_cast<size_t>(PushAdmitReason::SendFailed)]
                      << " closed=" << by_reason[static_cast<size_t>(PushAdmitReason::Closed)]
                      << " replay_pending="
                      << by_reason[static_cast<size_t>(PushAdmitReason::ReplayPending)];
@@ -208,10 +210,9 @@ bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t
 }
 
 bool PushToBoundGateway(const std::string &gateway_instance_id, uint64_t player_id,
-                       const std::string &session_id, const std::string &message_type,
-                       const std::string &payload_or_frame, bool reliable, bool coalescable,
-                       uint64_t server_seq, const std::string &fence_token,
-                       uint64_t generation) {
+                        const std::string &session_id, const std::string &message_type,
+                        const std::string &payload_or_frame, bool reliable, bool coalescable,
+                        uint64_t server_seq, const std::string &fence_token, uint64_t generation) {
     GatewayPushItem item;
     item.gateway_instance_id = gateway_instance_id;
     item.player_id = player_id;

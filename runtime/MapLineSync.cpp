@@ -35,9 +35,7 @@ constexpr int kDefaultMinIntervalMs = 8000;
 std::mutex g_mu;
 std::unordered_map<uint64_t, int64_t> g_last_ms;
 
-uint64_t Key(uint32_t realm, uint64_t tpl) {
-    return (static_cast<uint64_t>(realm) << 48) ^ tpl;
-}
+uint64_t Key(uint32_t realm, uint64_t tpl) { return (static_cast<uint64_t>(realm) << 48) ^ tpl; }
 
 int MinIntervalMs() {
     int from_env = 0;
@@ -52,9 +50,7 @@ void OnChanged(uint32_t realm_id, uint64_t map_template_id) {
 
 }  // namespace
 
-void Install() {
-    PlacementStore::Instance().SetLineStatusHook(&OnChanged);
-}
+void Install() { PlacementStore::Instance().SetLineStatusHook(&OnChanged); }
 
 void NotifyTemplate(uint32_t realm_id, uint64_t map_template_id) {
     if (map_template_id == 0)

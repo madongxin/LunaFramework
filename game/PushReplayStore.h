@@ -68,9 +68,7 @@ public:
         AckStatus status = AckStatus::Invalid;
         std::string error_code;
         uint64_t trimmed_to_seq = 0;
-        bool ok() const {
-            return status == AckStatus::Ok || status == AckStatus::Duplicate;
-        }
+        bool ok() const { return status == AckStatus::Ok || status == AckStatus::Duplicate; }
     };
     /**
      * 原子校验 current_seq / last_ack 后裁剪已确认条目。

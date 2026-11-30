@@ -152,7 +152,8 @@ public:
     /** 列出某模板下各 LINE 的占用/状态（选线 UI）。 */
     bool ListLines(uint32_t realm_id, uint64_t map_template_id, std::vector<MapLineInfo> *out);
     /** 列出某模板下活跃 DUNGEON 摘要。 */
-    bool ListDungeons(uint32_t realm_id, uint64_t map_template_id, std::vector<MapDungeonInfo> *out);
+    bool ListDungeons(uint32_t realm_id, uint64_t map_template_id,
+                      std::vector<MapDungeonInfo> *out);
     /** 占用/线数变化钩子（进图、切线、离图、空线关闭）。测试可不设。 */
     using LineStatusHook = void (*)(uint32_t realm_id, uint64_t map_template_id);
     void SetLineStatusHook(LineStatusHook hook);

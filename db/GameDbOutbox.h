@@ -27,10 +27,10 @@ public:
     static GameDbOutbox &Instance();
 
     /** 建 outbox 表 */
-bool EnsureTable();
+    bool EnsureTable();
     bool Available() const { return available_; }
 
-/** 与业务事务同连接插入事件 */
+    /** 与业务事务同连接插入事件 */
     bool InsertOnConnection(Connection *conn, const std::string &event_type,
                             const std::string &aggregate_type, const std::string &aggregate_id,
                             const std::string &idempotency_key, const std::string &payload,
@@ -46,7 +46,7 @@ bool EnsureTable();
     bool ClaimUnpublished(int limit, std::vector<GameDbOutboxRow> *out);
 
     /** 标记已发布 */
-bool MarkPublished(uint64_t id, int64_t published_at);
+    bool MarkPublished(uint64_t id, int64_t published_at);
     bool ReleaseClaim(uint64_t id);
 
     /** 测试：按幂等键计数 */

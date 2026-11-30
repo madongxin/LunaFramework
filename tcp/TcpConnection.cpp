@@ -66,14 +66,14 @@ bool TcpRetransmitting(int fd) {
 }
 
 TcpConnection::TcpConnection(EventLoop *loop, int connfd, uint64_t connid)
-    : connfd_(connfd),
-      connid_(connid),
-      state_(ConnectionState::Invalid),
-      loop_(loop),
-      max_read_buf_bytes_(static_cast<size_t>(kDefaultMaxReadBufBytes)),
-      max_send_buf_bytes_(static_cast<size_t>(kDefaultMaxSendBufBytes)),
-      force_closed_for_backpressure_(false),
-      in_close_(false) {
+    : connfd_(connfd)
+    , connid_(connid)
+    , state_(ConnectionState::Invalid)
+    , loop_(loop)
+    , max_read_buf_bytes_(static_cast<size_t>(kDefaultMaxReadBufBytes))
+    , max_send_buf_bytes_(static_cast<size_t>(kDefaultMaxSendBufBytes))
+    , force_closed_for_backpressure_(false)
+    , in_close_(false) {
     if (loop != nullptr) {
         channel_ = std::make_unique<Channel>(connfd, loop);
         channel_->set_read_callback(std::bind(&TcpConnection::HandleMessage, this));
@@ -371,22 +371,14 @@ void TcpConnection::set_max_read_buf_bytes(size_t n) { max_read_buf_bytes_ = n; 
 void TcpConnection::set_max_send_buf_bytes(size_t n) { max_send_buf_bytes_ = n; }
 size_t TcpConnection::max_read_buf_bytes() const { return max_read_buf_bytes_; }
 size_t TcpConnection::max_send_buf_bytes() const { return max_send_buf_bytes_; }
-bool TcpConnection::force_closed_for_backpressure() const {
-    return force_closed_for_backpressure_;
-}
+bool TcpConnection::force_closed_for_backpressure() const { return force_closed_for_backpressure_; }
 bool TcpConnection::IsWriting() const { return channel_ && channel_->IsWriting(); }
 
-void TcpConnection::Send(const std::string &msg) {
-    Send(msg.data(), static_cast<int>(msg.size()));
-}
+void TcpConnection::Send(const std::string &msg) { Send(msg.data(), static_cast<int>(msg.size())); }
 
-void TcpConnection::Send(const char *msg) {
-    Send(msg, static_cast<int>(strlen(msg)));
-}
+void TcpConnection::Send(const char *msg) { Send(msg, static_cast<int>(strlen(msg))); }
 
-void TcpConnection::Send(const char *msg, int len) {
-    (void)SendInternal(msg, len, false);
-}
+void TcpConnection::Send(const char *msg, int len) { (void)SendInternal(msg, len, false); }
 
 bool TcpConnection::TrySend(const std::string &msg) {
     return TrySend(msg.data(), static_cast<int>(msg.size()));
@@ -411,12 +403,14 @@ bool TcpConnection::TrySendUrgent(const char *msg, int len) {
     return SendInternal(msg, len, true, true);
 }
 
-TcpConnection::ControlSendResult TcpConnection::TrySendControl(const std::string &msg, bool over_cap) {
+TcpConnection::ControlSendResult TcpConnection::TrySendControl(const std::string &msg,
+                                                               bool over_cap) {
     return TrySendControl(msg.data(), static_cast<int>(msg.size()), over_cap, {});
 }
 
-TcpConnection::ControlSendResult TcpConnection::TrySendControl(const std::string &msg, bool over_cap,
-                                                               const std::vector<uint64_t> &strip_entities) {
+TcpConnection::ControlSendResult
+TcpConnection::TrySendControl(const std::string &msg, bool over_cap,
+                              const std::vector<uint64_t> &strip_entities) {
     return TrySendControl(msg.data(), static_cast<int>(msg.size()), over_cap, strip_entities);
 }
 
@@ -437,12 +431,14 @@ void TcpConnection::InstallSendBufV2Callback() {
     });
 }
 
-TcpConnection::ControlSendResult TcpConnection::TrySendControl(const char *msg, int len, bool over_cap) {
+TcpConnection::ControlSendResult TcpConnection::TrySendControl(const char *msg, int len,
+                                                               bool over_cap) {
     return TrySendControl(msg, len, over_cap, {});
 }
 
-TcpConnection::ControlSendResult TcpConnection::TrySendControl(const char *msg, int len, bool over_cap,
-                                                               const std::vector<uint64_t> &strip_entities) {
+TcpConnection::ControlSendResult
+TcpConnection::TrySendControl(const char *msg, int len, bool over_cap,
+                              const std::vector<uint64_t> &strip_entities) {
     outbound_cls_ = static_cast<int>(OutboundClass::Control);
     if (state_ != ConnectionState::Connected || in_close_ || !channel_ || !msg || len < 0)
         return Closed;
@@ -517,9 +513,7 @@ bool TcpConnection::move_parked_on_kernel_queue() const {
     return send_hold_move_ && UnsentBytes() > kLatestMoveKernelBudget;
 }
 
-bool TcpConnection::TrySendLatestMove(const std::string &msg) {
-    return TrySendLatestMove(msg, {});
-}
+bool TcpConnection::TrySendLatestMove(const std::string &msg) { return TrySendLatestMove(msg, {}); }
 
 void TcpConnection::SetReadEnabled(bool on) {
     if (!channel_ || state_ != ConnectionState::Connected || in_close_)
@@ -545,7 +539,8 @@ int64_t TcpConnection::EndReadPause(int64_t now_ms) {
     read_pause_since_ms_ = 0;
     SetReadEnabled(true);
     if (credit > 0)
-        ServerStats::gateway_read_pause_ms.fetch_add(static_cast<uint64_t>(credit), std::memory_order_relaxed);
+        ServerStats::gateway_read_pause_ms.fetch_add(static_cast<uint64_t>(credit),
+                                                     std::memory_order_relaxed);
     return credit;
 }
 
@@ -591,7 +586,8 @@ bool TcpConnection::FlushSendBufV2(bool include_move) {
     }
     bool ok = true;
     if (!control.empty())
-        ok = SendInternal(control.data(), static_cast<int>(control.size()), true, false, true, true, true);
+        ok = SendInternal(control.data(), static_cast<int>(control.size()), true, false, true, true,
+                          true);
     if (!ok)
         return false;
     if (piece.frame.empty()) {
@@ -629,7 +625,8 @@ bool TcpConnection::FlushSendBufV2(bool include_move) {
     else if (send_buf_->readablebytes() > 0 && move_commit_bytes_ > 0 &&
              move_commit_left_ >= move_commit_bytes_) {
         send_hold_move_ = true;
-        send_move_hold_off_ = std::min(move_commit_skip_, static_cast<size_t>(send_buf_->readablebytes()));
+        send_move_hold_off_ =
+            std::min(move_commit_skip_, static_cast<size_t>(send_buf_->readablebytes()));
         if (send_hold_since_ms_ == 0)
             send_hold_since_ms_ = HoldNowMs();
         ArmParkedMoveRetry();
@@ -736,7 +733,8 @@ void TcpConnection::NoteParkSample() {
     ParkProbe::Sample(connid_, connfd_, HoldNowMs());
 }
 
-bool TcpConnection::TrySendLatestMove(const std::string &msg, const std::vector<LatestMoveAck> &acks) {
+bool TcpConnection::TrySendLatestMove(const std::string &msg,
+                                      const std::vector<LatestMoveAck> &acks) {
     outbound_cls_ = static_cast<int>(OutboundClass::Move);
     if (state_ != ConnectionState::Connected || in_close_ || !send_buf_ || msg.empty())
         return false;
@@ -766,7 +764,8 @@ bool TcpConnection::TrySendLatestMove(const std::string &msg, const std::vector<
     if (UnsentBytes() > kLatestMoveKernelBudget) {
         send_buf_->Append(msg);
         ParkProbe::BeginFrame(connid_, HoldNowMs());
-        ParkProbe::AddApp(connid_, static_cast<int>(OutboundClass::Move), static_cast<int>(msg.size()));
+        ParkProbe::AddApp(connid_, static_cast<int>(OutboundClass::Move),
+                          static_cast<int>(msg.size()));
         send_move_hold_off_ = static_cast<size_t>(queued);
         send_hold_move_ = true;
         if (send_hold_since_ms_ == 0)
@@ -783,7 +782,8 @@ bool TcpConnection::TrySendLatestMove(const std::string &msg, const std::vector<
     send_hold_since_ms_ = 0;
     move_commit_skip_ = static_cast<size_t>(queued);
     move_commit_left_ = static_cast<int>(msg.size());
-    const bool ok = SendInternal(msg.data(), static_cast<int>(msg.size()), true, false, false, true);
+    const bool ok =
+        SendInternal(msg.data(), static_cast<int>(msg.size()), true, false, false, true);
     if (!ok) {
         FinishMoveCommit(false);
         return false;
@@ -797,7 +797,8 @@ bool TcpConnection::TrySendLatestMove(const std::string &msg, const std::vector<
         // write 一个字节都没收下。帧整段还在应用缓冲里，和主动停放是同一种状态。
         send_hold_move_ = true;
         ParkProbe::BeginFrame(connid_, HoldNowMs());
-        send_move_hold_off_ = std::min(move_commit_skip_, static_cast<size_t>(send_buf_->readablebytes()));
+        send_move_hold_off_ =
+            std::min(move_commit_skip_, static_cast<size_t>(send_buf_->readablebytes()));
         if (send_hold_since_ms_ == 0)
             send_hold_since_ms_ = HoldNowMs();
         ArmParkedMoveRetry();
@@ -995,8 +996,7 @@ void TcpConnection::WriteNonBlocking() {
         int writable = send_buf_->readablebytes();
         bool hold_limit = false;
         if (send_hold_move_ && UnsentBytes() > kLatestMoveKernelBudget) {
-            const size_t front =
-                std::min(send_move_hold_off_, static_cast<size_t>(writable));
+            const size_t front = std::min(send_move_hold_off_, static_cast<size_t>(writable));
             // 前面没有回包或半帧时，最新移动先留着，等内核队列掉下来再写。
             if (front == 0)
                 break;
@@ -1099,8 +1099,8 @@ void TcpConnection::WriteNonBlocking() {
         return;
     }
     // 只剩压住的最新移动帧时关掉写兴趣。水平触发下一直可写会空转。
-    if (send_hold_move_ && send_move_hold_off_ == 0 &&
-        UnsentBytes() > kLatestMoveKernelBudget && channel_->IsWriting())
+    if (send_hold_move_ && send_move_hold_off_ == 0 && UnsentBytes() > kLatestMoveKernelBudget &&
+        channel_->IsWriting())
         channel_->DisableWrite();
     if (send_hold_move_)
         ArmParkedMoveRetry();
@@ -1172,8 +1172,7 @@ void TcpConnection::ArmWriteIfNeeded() {
             channel_->DisableWrite();
         return;
     }
-    if (send_hold_move_ && send_move_hold_off_ == 0 &&
-        UnsentBytes() > kLatestMoveKernelBudget) {
+    if (send_hold_move_ && send_move_hold_off_ == 0 && UnsentBytes() > kLatestMoveKernelBudget) {
         if (channel_->IsWriting())
             channel_->DisableWrite();
         return;
@@ -1190,8 +1189,8 @@ void TcpConnection::SendFile(int filefd, int size) {
     ssize_t send_size = 0;
     ssize_t data_size = static_cast<ssize_t>(size);
     while (send_size < data_size) {
-        ssize_t bytes_write =
-            sendfile(connfd_, filefd, (off_t *)&send_size, static_cast<size_t>(data_size - send_size));
+        ssize_t bytes_write = sendfile(connfd_, filefd, (off_t *)&send_size,
+                                       static_cast<size_t>(data_size - send_size));
         if (bytes_write == -1) {
             if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
                 continue;

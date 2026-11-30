@@ -100,9 +100,8 @@ bool MailService::ApplyClaimMemory(uint64_t player_id, const GameDbMailClaimResu
         } else {
             aligned = true;
             for (const auto &g : db_rsp.grants) {
-                if (!GameLogic::Instance().ApplyItemReward(player_id,
-                                                           static_cast<uint32_t>(g.asset_id),
-                                                           g.count))
+                if (!GameLogic::Instance().ApplyItemReward(
+                        player_id, static_cast<uint32_t>(g.asset_id), g.count))
                     aligned = false;
             }
         }
@@ -153,55 +152,56 @@ bool MailService::BeginHandleMailClaimAsync(const game::MailClaimReq &req, game:
 
     const uint64_t player_id = req.player_id();
     const uint64_t mail_id = req.mail_id();
-    repo->ClaimMailAttachmentsAsync(
-        std::move(db_req), [player_id, mail_id, done = std::move(done)](GameDbMailClaimResult db_rsp) {
-            auto apply = std::make_shared<std::function<void()>>();
-            *apply = [player_id, mail_id, db_rsp = std::move(db_rsp), done = std::move(done)]() mutable {
-                const bool mem_ok = MailService::Instance().ApplyClaimMemory(player_id, db_rsp);
-                game::GameResponse out;
-                auto *body = out.mutable_mail_claim();
-                using namespace std::chrono;
-                body->set_server_time_utc(
-                    duration_cast<seconds>(system_clock::now().time_since_epoch()).count());
-                game::MailClaimResult result;
-                result.set_mail_id(mail_id);
-                const bool ok = db_rsp.ok && mem_ok;
-                if (db_rsp.ok && !mem_ok) {
-                    result.set_ok(false);
-                    result.set_error_code(mail::err::kStateSyncRequired);
-                    result.set_message("asset memory sync required");
-                } else {
-                    result.set_ok(db_rsp.ok);
-                    result.set_error_code(db_rsp.error_code);
-                    result.set_message(db_rsp.message);
-                }
-                result.set_attachment_state(db_rsp.attachment_state);
-                FillClaimReceipt(db_rsp, &result);
-                *body->mutable_result() = result;
-                body->set_ok(ok);
-                body->set_error_code(result.error_code());
-                body->set_message(result.message());
-                body->set_mailbox_version(MailService::Instance().MailboxVersion(player_id));
-                out.set_ok(ok);
-                out.set_message(result.message());
-                done(std::move(out));
-            };
-            if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(player_id,
-                                                                     [apply]() { (*apply)(); })) {
-                // STOPPED：不改玩家状态；brpc done 恰好一次
-                game::GameResponse out;
-                auto *body = out.mutable_mail_claim();
-                using namespace std::chrono;
-                body->set_server_time_utc(
-                    duration_cast<seconds>(system_clock::now().time_since_epoch()).count());
-                body->set_ok(false);
-                body->set_error_code(mail::err::kServerStopping);
-                body->set_message("server stopping");
-                out.set_ok(false);
-                out.set_message("server stopping");
-                done(std::move(out));
+    repo->ClaimMailAttachmentsAsync(std::move(db_req), [player_id, mail_id, done = std::move(done)](
+                                                           GameDbMailClaimResult db_rsp) {
+        auto apply = std::make_shared<std::function<void()>>();
+        *apply = [player_id, mail_id, db_rsp = std::move(db_rsp),
+                  done = std::move(done)]() mutable {
+            const bool mem_ok = MailService::Instance().ApplyClaimMemory(player_id, db_rsp);
+            game::GameResponse out;
+            auto *body = out.mutable_mail_claim();
+            using namespace std::chrono;
+            body->set_server_time_utc(
+                duration_cast<seconds>(system_clock::now().time_since_epoch()).count());
+            game::MailClaimResult result;
+            result.set_mail_id(mail_id);
+            const bool ok = db_rsp.ok && mem_ok;
+            if (db_rsp.ok && !mem_ok) {
+                result.set_ok(false);
+                result.set_error_code(mail::err::kStateSyncRequired);
+                result.set_message("asset memory sync required");
+            } else {
+                result.set_ok(db_rsp.ok);
+                result.set_error_code(db_rsp.error_code);
+                result.set_message(db_rsp.message);
             }
-        });
+            result.set_attachment_state(db_rsp.attachment_state);
+            FillClaimReceipt(db_rsp, &result);
+            *body->mutable_result() = result;
+            body->set_ok(ok);
+            body->set_error_code(result.error_code());
+            body->set_message(result.message());
+            body->set_mailbox_version(MailService::Instance().MailboxVersion(player_id));
+            out.set_ok(ok);
+            out.set_message(result.message());
+            done(std::move(out));
+        };
+        if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(player_id,
+                                                                 [apply]() { (*apply)(); })) {
+            // STOPPED：不改玩家状态；brpc done 恰好一次
+            game::GameResponse out;
+            auto *body = out.mutable_mail_claim();
+            using namespace std::chrono;
+            body->set_server_time_utc(
+                duration_cast<seconds>(system_clock::now().time_since_epoch()).count());
+            body->set_ok(false);
+            body->set_error_code(mail::err::kServerStopping);
+            body->set_message("server stopping");
+            out.set_ok(false);
+            out.set_message("server stopping");
+            done(std::move(out));
+        }
+    });
     return true;
 }
 
@@ -246,7 +246,8 @@ bool MailService::BeginHandleMailBatchClaimAsync(const game::MailBatchClaimReq &
     auto st = std::make_shared<BatchState>();
     st->player_id = req.player_id();
     st->trace_id = req.trace_id();
-    st->key_prefix = req.idempotency_key_prefix().empty() ? "batch_claim" : req.idempotency_key_prefix();
+    st->key_prefix =
+        req.idempotency_key_prefix().empty() ? "batch_claim" : req.idempotency_key_prefix();
     st->done = std::move(done);
 
     std::vector<std::pair<int64_t, uint64_t>> order;
@@ -316,9 +317,8 @@ bool MailService::BeginHandleMailBatchClaimAsync(const game::MailBatchClaimReq &
     auto start_next = std::make_shared<std::function<void()>>();
     *start_next = [st, start_next, finish, repo]() {
         if (st->index >= st->mail_ids.size()) {
-            if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(st->player_id, [st, finish]() {
-                    finish(st);
-                })) {
+            if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(
+                    st->player_id, [st, finish]() { finish(st); })) {
                 game::GameResponse out;
                 auto *b = out.mutable_mail_batch_claim();
                 using namespace std::chrono;
@@ -334,8 +334,8 @@ bool MailService::BeginHandleMailBatchClaimAsync(const game::MailBatchClaimReq &
             return;
         }
         const uint64_t mid = st->mail_ids[st->index];
-        std::string key = st->key_prefix + ":" + std::to_string(st->player_id) + ":" +
-                          std::to_string(mid);
+        std::string key =
+            st->key_prefix + ":" + std::to_string(st->player_id) + ":" + std::to_string(mid);
 
         GameDbMailClaimRequest db_req;
         db_req.player_id = st->player_id;
@@ -413,7 +413,8 @@ bool MailService::HandleMailClaim(const game::MailClaimReq &req, game::GameRespo
     return ok;
 }
 
-bool MailService::HandleMailBatchClaim(const game::MailBatchClaimReq &req, game::GameResponse *rsp) {
+bool MailService::HandleMailBatchClaim(const game::MailBatchClaimReq &req,
+                                       game::GameResponse *rsp) {
     auto *body = rsp->mutable_mail_batch_claim();
     body->set_server_time_utc(NowUtc());
     const auto &cfg = MailConfig::Instance().Values();
@@ -487,4 +488,3 @@ bool MailService::HandleMailBatchClaim(const game::MailBatchClaimReq &req, game:
     rsp->set_message("batch done");
     return true;
 }
-

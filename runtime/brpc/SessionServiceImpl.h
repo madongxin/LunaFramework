@@ -22,8 +22,7 @@ public:
                             ::google::protobuf::Closure *done) override;
     /** 单 RPC 重连（兼容路径）；正式拓扑优先 Prepare/Commit 两阶段。 */
     void ReconnectV2(::google::protobuf::RpcController *controller,
-                     const ::sess::ReconnectRequest *request,
-                     ::sess::ReconnectResponse *response,
+                     const ::sess::ReconnectRequest *request, ::sess::ReconnectResponse *response,
                      ::google::protobuf::Closure *done) override;
     /** 重连两阶段：准备（校验 fence/代次，预留新连接）。 */
     void PrepareReconnect(::google::protobuf::RpcController *controller,

@@ -67,11 +67,11 @@ private:
 extern Logger::LogLevel g_logLevel;
 inline Logger::LogLevel Logger::logLevel() { return g_logLevel; }
 
-#define LOG_DEBUG                          \
-    if (Logger::logLevel() <= Logger::DEBUG) \
+#define LOG_DEBUG                                                                                  \
+    if (Logger::logLevel() <= Logger::DEBUG)                                                       \
     Logger(__FILE__, __LINE__, Logger::DEBUG).stream()
-#define LOG_INFO                         \
-    if (Logger::logLevel() <= Logger::INFO) \
+#define LOG_INFO                                                                                   \
+    if (Logger::logLevel() <= Logger::INFO)                                                        \
     Logger(__FILE__, __LINE__, Logger::INFO).stream()
 #define LOG_WARN Logger(__FILE__, __LINE__, Logger::WARN).stream()
 #define LOG_ERROR Logger(__FILE__, __LINE__, Logger::ERROR).stream()

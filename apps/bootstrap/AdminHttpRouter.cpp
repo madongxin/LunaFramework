@@ -47,14 +47,13 @@ constexpr const char kMetricsTableName[] = "lunaserver_metrics";
 #include "PlacementStore.h"
 #include "SessionStore.h"
 
-
 // ---------------------------------------------------------------------------
 // 统一回调：顺序匹配路径，先匹配先生效
 // ---------------------------------------------------------------------------
 namespace {
 
 bool AdminHandleAuthRoutes(const HttpRequest &request, HttpResponse *response, bool head_only,
-                    const std::string &url) {
+                           const std::string &url) {
     // ----- 危险管理：登录发 gm_sid Cookie；asan 账号可触发崩溃 -----
 
     if (url == "/login" && request.method() == HttpRequest::Method::kPost) {
@@ -68,11 +67,13 @@ bool AdminHandleAuthRoutes(const HttpRequest &request, HttpResponse *response, b
         if (user == "demo" && pass == "demo") {
             const std::string sid = NewGmSessionId();
             response->AddHeader("Set-Cookie", "gm_sid=" + sid + "; Path=/");
-            SendHtml(response, "<html><body>login ok <a href=\"/gm\">GM</a></body></html>", head_only);
+            SendHtml(response, "<html><body>login ok <a href=\"/gm\">GM</a></body></html>",
+                     head_only);
         } else if (user == "asan" && pass == "asan") {
             // ASan 触发接口默认关闭；需显式 LUNASERVER_ENABLE_ASAN_CRASH=1
             if (!EnableAsanCrashFromEnv()) {
-                SendPlain(response, "asan crash disabled", HttpResponse::HttpStatusCode::k403Forbidden);
+                SendPlain(response, "asan crash disabled",
+                          HttpResponse::HttpStatusCode::k403Forbidden);
                 return true;
             }
             CrashUseAfterFree();
@@ -109,12 +110,11 @@ bool AdminHandleAuthRoutes(const HttpRequest &request, HttpResponse *response, b
         return true;
     }
 
-
     return false;
 }
 
-bool AdminHandleMetricsDiagRoutes(const HttpRequest &request, HttpResponse *response, bool head_only,
-                    const std::string &url) {
+bool AdminHandleMetricsDiagRoutes(const HttpRequest &request, HttpResponse *response,
+                                  bool head_only, const std::string &url) {
     // ----- 本进程指标与诊断 -----
 
     if (url == "/metrics") {
@@ -157,7 +157,7 @@ bool AdminHandleMetricsDiagRoutes(const HttpRequest &request, HttpResponse *resp
 }
 
 bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *response, bool head_only,
-                    const std::string &url) {
+                                 const std::string &url) {
     // ----- 监控页：Prometheus 代理 + DB/GM API -----
 
     if (url == "/api/prometheus/query") {
@@ -294,8 +294,9 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
         LOG_INFO << "GM mail deliver actor_sid=" << sid.substr(0, 8)
                  << " receiver=" << d.receiver_id << " mail_id=" << mail_id << " ok=" << ok
                  << " code=" << ec;
-        SendJson(response, out, ok ? HttpResponse::HttpStatusCode::k200K
-                                   : HttpResponse::HttpStatusCode::k400BadRequest);
+        SendJson(response, out,
+                 ok ? HttpResponse::HttpStatusCode::k200K
+                    : HttpResponse::HttpStatusCode::k400BadRequest);
         return true;
     }
     // /health/live|/api/liveness|/api/health：进程 EventLoop 心跳存活
@@ -303,8 +304,8 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
     return false;
 }
 
-bool AdminHandleHealthClusterRoutes(const HttpRequest &request, HttpResponse *response, bool head_only,
-                    const std::string &url) {
+bool AdminHandleHealthClusterRoutes(const HttpRequest &request, HttpResponse *response,
+                                    bool head_only, const std::string &url) {
     // ----- 存活/就绪/版本/集群/观察页 JSON -----
 
     if (url == "/health/live" || url == "/api/health" || url == "/api/liveness") {
@@ -421,12 +422,11 @@ bool AdminHandleHealthClusterRoutes(const HttpRequest &request, HttpResponse *re
         return true;
     }
 
-
     return false;
 }
 
 bool AdminHandleStaticRoutes(const HttpRequest &request, HttpResponse *response, bool head_only,
-                    const std::string &url) {
+                             const std::string &url) {
     // ----- 静态 HTML（monitor.html 等来自 static/）-----
 
     if (url == "/" || url == "/index.html") {

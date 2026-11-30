@@ -144,7 +144,8 @@ void FillClaimReceipt(const GameDbMailClaimResult &db, game::MailClaimResult *re
     }
 }
 
-bool FillDetailReceipt(uint64_t player_id, const mail::MailInstanceRow &row, game::MailDetail *detail) {
+bool FillDetailReceipt(uint64_t player_id, const mail::MailInstanceRow &row,
+                       game::MailDetail *detail) {
     auto *receipt = detail->mutable_receipt();
     if (row.attachment_state == "CLAIMED") {
         MailClaimReceiptData data;
@@ -201,8 +202,8 @@ void FillBatchDeleteReplay(const std::string &after, game::MailBatchDeleteRsp *b
     }
     const auto okpos = after.find(";ok=");
     if (okpos != std::string::npos) {
-        body->set_success_count(static_cast<uint32_t>(std::strtoul(
-            after.c_str() + okpos + 4, nullptr, 10)));
+        body->set_success_count(
+            static_cast<uint32_t>(std::strtoul(after.c_str() + okpos + 4, nullptr, 10)));
     }
 }
 

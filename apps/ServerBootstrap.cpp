@@ -79,8 +79,7 @@ void RequestDrainAndQuit(int) {
 bool ResolveAdminHttpBind(std::string *out_bind, std::string *err) {
     std::string http_bind = HttpBindFromEnv();
     if (FormalModeEnabled()) {
-        const ListenBindDecision d =
-            EvaluateListenBind(http_bind, true, AllowPublicBindFromEnv());
+        const ListenBindDecision d = EvaluateListenBind(http_bind, true, AllowPublicBindFromEnv());
         if (!d.ok) {
             if (err)
                 *err = d.error;
@@ -157,8 +156,8 @@ bool ParseLaunchArgs(int argc, char *argv[], LaunchOpts *opts) {
         return false;
     if (!IsBackendRole(role) && ParseRole(role) != Role::GlobalService && !valid_port(game_port))
         return false;
-    if (RoleIn(role, {Role::Gamelogic, Role::Session, Role::GameDb}) &&
-        logic_port_override != -1 && !valid_port(logic_port_override))
+    if (RoleIn(role, {Role::Gamelogic, Role::Session, Role::GameDb}) && logic_port_override != -1 &&
+        !valid_port(logic_port_override))
         return false;
 
     opts->role = role;
@@ -278,8 +277,7 @@ int RunServer(const LaunchOpts &launch) {
     admin_http.SetHttpCallback(HttpResponseCallback);  // /metrics /monitor /live …
     admin_http.SetThreadNums(http_io_threads);
     admin_http.Start();  // 子 IO 线程；accept 仍等下面 loop.Loop()
-    LOG_INFO << "HTTP admin bind=" << http_bind << ":" << port
-             << " io_threads=" << http_io_threads
+    LOG_INFO << "HTTP admin bind=" << http_bind << ":" << port << " io_threads=" << http_io_threads
              << " admin_apis=" << (AdminHttpEnabled() ? "on" : "off");
 
     // ready 放到 Loop 首轮：与 accept/定时器同时生效，避免「ready 但尚未 epoll」窗口
@@ -298,7 +296,8 @@ int RunServer(const LaunchOpts &launch) {
     return 0;
 }
 
-int RunRoleMain(int argc, char *argv[], const char *role, const char *log_basename, const char *usage) {
+int RunRoleMain(int argc, char *argv[], const char *role, const char *log_basename,
+                const char *usage) {
     LaunchOpts opts;
     opts.force_role = role;
     opts.log_basename = log_basename;

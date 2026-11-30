@@ -32,7 +32,7 @@ public:
      * @param instance_id      输出自增主键 id（player_item.id）
      */
     /** 插入一条道具行 */
-bool Insert(uint64_t player_id, uint64_t item_id, uint32_t count, int64_t expire_time_sec,
+    bool Insert(uint64_t player_id, uint64_t item_id, uint32_t count, int64_t expire_time_sec,
                 const std::string &extra_data, uint64_t *instance_id);
 
     /**

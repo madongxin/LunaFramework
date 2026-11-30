@@ -84,7 +84,8 @@ void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *contro
             view.gateway_instance_id = bind.gateway_instance_id;
             view.token = bind.token;
             view.generation = bind.generation;
-            view.has_sender = static_cast<bool>(m.reliable() ? bind.send_frame_urgent : bind.send_frame);
+            view.has_sender =
+                static_cast<bool>(m.reliable() ? bind.send_frame_urgent : bind.send_frame);
             if (!view.has_sender)
                 view.has_sender = static_cast<bool>(bind.send_frame);
         }
@@ -121,8 +122,7 @@ void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *contro
             const std::string &raw = payload_copy;
             const uint32_t be = (static_cast<uint8_t>(raw[0]) << 24) |
                                 (static_cast<uint8_t>(raw[1]) << 16) |
-                                (static_cast<uint8_t>(raw[2]) << 8) |
-                                static_cast<uint8_t>(raw[3]);
+                                (static_cast<uint8_t>(raw[2]) << 8) | static_cast<uint8_t>(raw[3]);
             std::string inner_body;
             if (be + 4 == raw.size())
                 inner_body = raw.substr(4);
@@ -217,9 +217,8 @@ void GatewayPushServiceImpl::KickConnection(::google::protobuf::RpcController *c
     response->set_ok(true);
     response->set_closed(closed);
     response->set_message(closed ? "closed" : "not_found");
-    LOG_INFO << "KickConnection player=" << request->player_id()
-             << " gen=" << request->generation() << " closed=" << closed
-             << " reason=" << reason;
+    LOG_INFO << "KickConnection player=" << request->player_id() << " gen=" << request->generation()
+             << " closed=" << closed << " reason=" << reason;
 }
 
 GatewayPushServer &GatewayPushServer::Instance() {
@@ -247,8 +246,7 @@ bool GatewayPushServer::Start(const std::string &listen_addr, int idle_timeout_s
     listen_addr_ = listen_addr;
     running_ = true;
     OpsMetrics::Instance().SetBrpcWorkerThreads(bthread_getconcurrency());
-    LOG_INFO << "GatewayPushServer listening on " << listen_addr_
-             << " gw=" << gateway_instance_id_;
+    LOG_INFO << "GatewayPushServer listening on " << listen_addr_ << " gw=" << gateway_instance_id_;
     return true;
 }
 

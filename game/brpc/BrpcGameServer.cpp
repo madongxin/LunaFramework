@@ -23,7 +23,6 @@ namespace {
 
 std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
 
-
 bool ParseConfig(const std::string &path, std::string *listen_addr, int *idle_timeout_sec,
                  bool *allow_public_bind) {
     std::ifstream in(path);
@@ -56,9 +55,7 @@ BrpcGameServer &BrpcGameServer::Instance() {
     return g;
 }
 
-BrpcGameServer::~BrpcGameServer() {
-    Stop();
-}
+BrpcGameServer::~BrpcGameServer() { Stop(); }
 
 bool BrpcGameServer::StartFromConfig() {
     std::string addr = "127.0.0.1:8181";
@@ -77,9 +74,8 @@ bool BrpcGameServer::StartFromConfig() {
 
 bool BrpcGameServer::Start(const std::string &listen_addr, int idle_timeout_sec,
                            bool allow_public_bind) {
-    const ListenBindDecision bind =
-        EvaluateListenBind(listen_addr, FormalModeEnabled(),
-                           allow_public_bind || AllowPublicBindFromEnv());
+    const ListenBindDecision bind = EvaluateListenBind(
+        listen_addr, FormalModeEnabled(), allow_public_bind || AllowPublicBindFromEnv());
     if (!bind.ok) {
         LOG_ERROR << "BrpcGameServer: " << bind.error;
         return false;

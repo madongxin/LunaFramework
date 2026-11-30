@@ -9,9 +9,7 @@
 
 #include <cstring>
 
-Connection::Connection() {
-    _conn = mysql_init(nullptr);
-}
+Connection::Connection() { _conn = mysql_init(nullptr); }
 
 Connection::~Connection() {
     if (_conn)
@@ -24,8 +22,8 @@ bool Connection::connect(const std::string &ip, unsigned short port, const std::
         return false;
     unsigned int connect_timeout_sec = 2;
     mysql_options(_conn, MYSQL_OPT_CONNECT_TIMEOUT, &connect_timeout_sec);
-    MYSQL *p = mysql_real_connect(_conn, ip.c_str(), user.c_str(), password.c_str(),
-                                  dbname.c_str(), port, nullptr, 0);
+    MYSQL *p = mysql_real_connect(_conn, ip.c_str(), user.c_str(), password.c_str(), dbname.c_str(),
+                                  port, nullptr, 0);
     if (!p)
         return false;
     mysql_query(_conn, "SET NAMES utf8mb4");
@@ -190,12 +188,10 @@ bool Connection::commit() { return update("COMMIT"); }
 
 bool Connection::rollback() { return update("ROLLBACK"); }
 
-void Connection::refreshAliveTime() {
-    _alivetime = std::chrono::steady_clock::now();
-}
+void Connection::refreshAliveTime() { _alivetime = std::chrono::steady_clock::now(); }
 
 int64_t Connection::getAlieTime() const {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-               std::chrono::steady_clock::now() - _alivetime)
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() -
+                                                                 _alivetime)
         .count();
 }

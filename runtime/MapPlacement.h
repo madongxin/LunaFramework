@@ -55,8 +55,7 @@ public:
     /**
      * 骨架迁移：换 owner、epoch+1、route_version+1；旧 epoch 写应被 Logic 拒绝。
      */
-    bool Migrate(uint64_t map_instance_id, const std::string &new_owner,
-                 MapPlacementRecord *out);
+    bool Migrate(uint64_t map_instance_id, const std::string &new_owner, MapPlacementRecord *out);
 
     /** 用权威 Placement 刷新本地缓存（非事实源）。 */
     void UpsertCache(const MapPlacementRecord &rec);

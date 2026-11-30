@@ -14,9 +14,7 @@
 namespace gameproto {
 
 /** Formal 恒 false；否则看 LUNASERVER_ALLOW_UNSAFE_DEBUG_COMMANDS。 */
-bool AllowUnsafeDebugCommands() {
-    return AllowUnsafeDebugCommandsEnv();
-}
+bool AllowUnsafeDebugCommands() { return AllowUnsafeDebugCommandsEnv(); }
 
 namespace {
 

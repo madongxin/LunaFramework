@@ -17,7 +17,8 @@ PushAdmitOut Fail(PushAdmitReason reason, uint64_t seq, bool replay) {
 
 }  // namespace
 
-PushAdmitOut AdmitPushItem(const PushMsgView &msg, const PushBindView &bind, const PushAdmitEnv &env) {
+PushAdmitOut AdmitPushItem(const PushMsgView &msg, const PushBindView &bind,
+                           const PushAdmitEnv &env) {
     if (!bind.found)
         return Fail(PushAdmitReason::NoSession, 0, false);
     if (!bind.has_sender)
@@ -68,7 +69,8 @@ PushAdmitOut AdmitPushItem(const PushMsgView &msg, const PushBindView &bind, con
         out.send_code = code;
         return out;
     }
-    PushAdmitOut out = Fail(code < 0 ? PushAdmitReason::Closed : PushAdmitReason::SendFailed, seq, false);
+    PushAdmitOut out =
+        Fail(code < 0 ? PushAdmitReason::Closed : PushAdmitReason::SendFailed, seq, false);
     out.send_code = code;
     return out;
 }

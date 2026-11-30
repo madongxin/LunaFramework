@@ -34,7 +34,8 @@
 
 namespace gameproto {
 
-bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky, const std::string &request_payload,
+bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
+                                     const std::string &request_payload,
                                      std::string *response_frame) {
     game::GameRequest req;
     if (!req.ParseFromString(request_payload) || !req.has_query_map_lines()) {
@@ -60,7 +61,7 @@ bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky, const std::str
     } else if (PlacementStore::Instance().Available()) {
         std::vector<MapLineInfo> rows;
         ok = PlacementStore::Instance().ListLines(MapLineView::EffectiveRealm(q.realm_id()),
-                                                 q.map_template_id(), &rows);
+                                                  q.map_template_id(), &rows);
         srsp.set_ok(ok);
         srsp.set_message(ok ? "ok" : "list failed");
         MapScenePolicy pol;
@@ -124,8 +125,8 @@ bool BeginOrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
                              .count(),
                          h->sticky.connection_id, h->sticky.player_id, 0, 0, 0);
             if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(
-                    h->shard_key, [h, ok, out = std::move(out),
-                                   route = std::move(route)]() mutable {
+                    h->shard_key,
+                    [h, ok, out = std::move(out), route = std::move(route)]() mutable {
                         h->done(ok, std::move(out), std::move(route));
                     })) {
                 (void)ok;
@@ -137,7 +138,8 @@ bool BeginOrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
     return true;
 }
 
-bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky, const std::string &request_payload,
+bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
+                                     const std::string &request_payload,
                                      std::string *response_frame) {
     game::GameRequest req;
     if (!req.ParseFromString(request_payload) || !req.has_create_dungeon()) {
@@ -227,10 +229,8 @@ bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky, const std::str
     rsp.set_ok(true);
     rsp.set_message("ok");
     LOG_INFO << "CREATE_DUNGEON_RSP ok=true player=" << sreq.player_id()
-             << " template=" << body->map_template_id()
-             << " instance=" << body->map_instance_id()
-             << " owner=" << body->gamelogic_instance_id()
-             << " epoch=" << body->owner_epoch()
+             << " template=" << body->map_template_id() << " instance=" << body->map_instance_id()
+             << " owner=" << body->gamelogic_instance_id() << " epoch=" << body->owner_epoch()
              << " route=" << body->route_version()
              << " members_n=" << body->member_player_ids_size();
     gameproto::PromotePublicError(&rsp, 0);
@@ -261,8 +261,8 @@ bool BeginOrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
             SessionHandle route = h->sticky;
             const bool ok = OrchestrateGatewayCreateDungeon(h->sticky, h->payload, &out);
             if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(
-                    h->shard_key, [h, ok, out = std::move(out),
-                                   route = std::move(route)]() mutable {
+                    h->shard_key,
+                    [h, ok, out = std::move(out), route = std::move(route)]() mutable {
                         h->done(ok, std::move(out), std::move(route));
                     })) {
                 (void)ok;
@@ -398,7 +398,8 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
     std::string buf = enter_frame;
     std::string payload;
     game::GameResponse gr;
-    if (DecodeOneFrame(&buf, &payload) == FrameDecodeResult::Complete && gr.ParseFromString(payload)) {
+    if (DecodeOneFrame(&buf, &payload) == FrameDecodeResult::Complete &&
+        gr.ParseFromString(payload)) {
         game::GameResponse out;
         out.set_seq(req.seq());
         out.set_ok(gr.ok());
@@ -478,8 +479,8 @@ bool BeginOrchestrateGatewaySwitchLine(const SessionHandle &sticky,
             SessionHandle route = h->sticky;
             const bool ok = OrchestrateGatewaySwitchLine(h->sticky, h->payload, &out, &route);
             if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(
-                    h->shard_key, [h, ok, out = std::move(out),
-                                   route = std::move(route)]() mutable {
+                    h->shard_key,
+                    [h, ok, out = std::move(out), route = std::move(route)]() mutable {
                         h->done(ok, std::move(out), std::move(route));
                     })) {
                 (void)ok;
@@ -587,8 +588,8 @@ bool BeginOrchestrateGatewayEnqueueMap(const SessionHandle &sticky,
             SessionHandle route = h->sticky;
             const bool ok = OrchestrateGatewayEnqueueMap(h->sticky, h->payload, &out);
             if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(
-                    h->shard_key, [h, ok, out = std::move(out),
-                                   route = std::move(route)]() mutable {
+                    h->shard_key,
+                    [h, ok, out = std::move(out), route = std::move(route)]() mutable {
                         h->done(ok, std::move(out), std::move(route));
                     })) {
                 (void)ok;
@@ -600,7 +601,8 @@ bool BeginOrchestrateGatewayEnqueueMap(const SessionHandle &sticky,
     return true;
 }
 
-bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky, const std::string &request_payload,
+bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
+                                      const std::string &request_payload,
                                       std::string *response_frame, SessionHandle *route_out) {
     if (route_out)
         *route_out = sticky;
@@ -690,10 +692,10 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky, const std::st
         sreq.set_realm_id(MapLineView::EffectiveRealm(q.realm_id()));
         sreq.set_map_template_id(to_tpl);
         sreq.set_player_id(sticky.player_id);
-        sreq.set_operation_id(q.operation_id().empty()
-                                  ? ("portal:" + std::to_string(sticky.player_id) + ":" +
-                                     q.portal_id())
-                                  : q.operation_id());
+        sreq.set_operation_id(
+            q.operation_id().empty()
+                ? ("portal:" + std::to_string(sticky.player_id) + ":" + q.portal_id())
+                : q.operation_id());
         sreq.add_member_player_ids(sticky.player_id);
         if (!sticky.gamelogic_instance_id.empty())
             sreq.set_preferred_owner(sticky.gamelogic_instance_id);
@@ -749,10 +751,10 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky, const std::st
     e->set_realm_id(MapLineView::EffectiveRealm(q.realm_id()));
     e->set_map_template_id(to_tpl);
     e->set_map_instance_id(dest_instance);
-    e->set_operation_id(q.operation_id().empty()
-                            ? ("portal-enter:" + std::to_string(sticky.player_id) + ":" +
-                               q.portal_id())
-                            : (q.operation_id() + ":enter"));
+    e->set_operation_id(
+        q.operation_id().empty()
+            ? ("portal-enter:" + std::to_string(sticky.player_id) + ":" + q.portal_id())
+            : (q.operation_id() + ":enter"));
     if (q.map_data_version() != 0)
         e->set_map_data_version(q.map_data_version());
     else if (dest)
@@ -846,11 +848,10 @@ bool BeginOrchestrateGatewayInteractPortal(const SessionHandle &sticky,
     if (!RpcOffloadPool::Instance().TryPost([h]() {
             std::string out;
             SessionHandle route = h->sticky;
-            const bool ok =
-                OrchestrateGatewayInteractPortal(h->sticky, h->payload, &out, &route);
+            const bool ok = OrchestrateGatewayInteractPortal(h->sticky, h->payload, &out, &route);
             if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(
-                    h->shard_key, [h, ok, out = std::move(out),
-                                   route = std::move(route)]() mutable {
+                    h->shard_key,
+                    [h, ok, out = std::move(out), route = std::move(route)]() mutable {
                         h->done(ok, std::move(out), std::move(route));
                     })) {
                 (void)ok;

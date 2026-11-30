@@ -188,20 +188,29 @@ struct ServerStats {
         redis_wait_count.fetch_add(1, std::memory_order_relaxed);
         redis_wait_sum_ms.fetch_add(ms, std::memory_order_relaxed);
         redis_wait_le_inf.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 500) redis_wait_le_500.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 100) redis_wait_le_100.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 20) redis_wait_le_20.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 5) redis_wait_le_5.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 1) redis_wait_le_1.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 500)
+            redis_wait_le_500.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 100)
+            redis_wait_le_100.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 20)
+            redis_wait_le_20.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 5)
+            redis_wait_le_5.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 1)
+            redis_wait_le_1.fetch_add(1, std::memory_order_relaxed);
     }
     static void ObserveSessionAcquireMs(uint64_t ms) {
         session_acquire_count.fetch_add(1, std::memory_order_relaxed);
         session_acquire_sum_ms.fetch_add(ms, std::memory_order_relaxed);
         session_acquire_le_inf.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 500) session_acquire_le_500.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 100) session_acquire_le_100.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 20) session_acquire_le_20.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 5) session_acquire_le_5.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 500)
+            session_acquire_le_500.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 100)
+            session_acquire_le_100.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 20)
+            session_acquire_le_20.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 5)
+            session_acquire_le_5.fetch_add(1, std::memory_order_relaxed);
     }
 
     static void ObserveAoiQueryUs(uint64_t us) {

@@ -35,8 +35,8 @@ public:
     void Store(uint64_t player_id, const PushReplayEntry &entry);
 
     /** @return false 且 *need_snapshot=true 表示缓存不足需全量同步 */
-    bool ReplayAfter(uint64_t player_id, uint64_t last_acked_seq,
-                     std::vector<PushReplayEntry> *out, bool *need_snapshot);
+    bool ReplayAfter(uint64_t player_id, uint64_t last_acked_seq, std::vector<PushReplayEntry> *out,
+                     bool *need_snapshot);
 
     void ClearPlayer(uint64_t player_id);
 

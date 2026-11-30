@@ -9,12 +9,12 @@
 #include <utility>
 
 Channel::Channel(int fd, EventLoop *loop)
-    : fd_(fd),
-      loop_(loop),
-      listen_events_(0),
-      ready_events_(0),
-      in_epoll_(false),
-      tied_(false) {}
+    : fd_(fd)
+    , loop_(loop)
+    , listen_events_(0)
+    , ready_events_(0)
+    , in_epoll_(false)
+    , tied_(false) {}
 
 Channel::~Channel() {}
 

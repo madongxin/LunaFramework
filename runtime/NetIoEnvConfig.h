@@ -103,4 +103,3 @@ inline bool EtcdV2EnabledFromEnv() {
     const char *en = EnvRaw("LUNASERVER_ENABLE_ETCD_V2");
     return en && std::strcmp(en, "1") == 0;
 }
-

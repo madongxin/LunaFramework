@@ -67,9 +67,7 @@ public:
     void IncHeartbeatLimited() { heartbeat_limited_.fetch_add(1, std::memory_order_relaxed); }
     void IncHeartbeatSoftDrop() { heartbeat_soft_drop_.fetch_add(1, std::memory_order_relaxed); }
     void IncReplyGenerated() { reply_generated_.fetch_add(1, std::memory_order_relaxed); }
-    void IncReplyQueueAccepted() {
-        reply_queue_accepted_.fetch_add(1, std::memory_order_relaxed);
-    }
+    void IncReplyQueueAccepted() { reply_queue_accepted_.fetch_add(1, std::memory_order_relaxed); }
     void IncReplySoftDrop() { reply_soft_drop_.fetch_add(1, std::memory_order_relaxed); }
     void IncIdleTimeout() { idle_timeout_.fetch_add(1, std::memory_order_relaxed); }
     /** 未绑定玩家的半连接超时（退潮/Hello 半途）；与 idle_timeout 分开，避免 churn 污染空闲指标。 */
@@ -77,12 +75,8 @@ public:
     void SetLineOccupancyTotal(int64_t n) {
         line_occupancy_total_.store(n, std::memory_order_relaxed);
     }
-    void SetGhostOccupancy(int64_t n) {
-        ghost_occupancy_.store(n, std::memory_order_relaxed);
-    }
-    void SetAoiPushBacklog(int64_t n) {
-        aoi_push_backlog_.store(n, std::memory_order_relaxed);
-    }
+    void SetGhostOccupancy(int64_t n) { ghost_occupancy_.store(n, std::memory_order_relaxed); }
+    void SetAoiPushBacklog(int64_t n) { aoi_push_backlog_.store(n, std::memory_order_relaxed); }
     /** 工作线程已经取走、PushBatch 还没返回的批次数。队列深度清零不代表它空闲。 */
     void SetAoiWorkerInflight(int64_t n) {
         aoi_worker_inflight_.store(n, std::memory_order_relaxed);
@@ -115,11 +109,16 @@ public:
         if (ms >= 200)
             pushbatch_slow_.fetch_add(1, std::memory_order_relaxed);
         pushbatch_le_inf_.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 1000) pushbatch_le_1000_.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 200) pushbatch_le_200_.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 50) pushbatch_le_50_.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 10) pushbatch_le_10_.fetch_add(1, std::memory_order_relaxed);
-        if (ms <= 5) pushbatch_le_5_.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 1000)
+            pushbatch_le_1000_.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 200)
+            pushbatch_le_200_.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 50)
+            pushbatch_le_50_.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 10)
+            pushbatch_le_10_.fetch_add(1, std::memory_order_relaxed);
+        if (ms <= 5)
+            pushbatch_le_5_.fetch_add(1, std::memory_order_relaxed);
     }
     void IncConnRateLimited() { conn_rate_limited_.fetch_add(1, std::memory_order_relaxed); }
     void IncErrorCode(const std::string &code);
@@ -134,8 +133,12 @@ public:
     int64_t gateway_tcp_connections() const {
         return gateway_tcp_connections_.load(std::memory_order_relaxed);
     }
-    void AddGatewayRxBytes(uint64_t n) { gateway_rx_bytes_.fetch_add(n, std::memory_order_relaxed); }
-    void AddGatewayTxBytes(uint64_t n) { gateway_tx_bytes_.fetch_add(n, std::memory_order_relaxed); }
+    void AddGatewayRxBytes(uint64_t n) {
+        gateway_rx_bytes_.fetch_add(n, std::memory_order_relaxed);
+    }
+    void AddGatewayTxBytes(uint64_t n) {
+        gateway_tx_bytes_.fetch_add(n, std::memory_order_relaxed);
+    }
     void AddGatewayRxFrames(uint64_t n = 1) {
         gateway_rx_frames_.fetch_add(n, std::memory_order_relaxed);
     }
@@ -158,12 +161,8 @@ public:
     void IncLogicDiscoverNotReady() {
         logic_discover_not_ready_.fetch_add(1, std::memory_order_relaxed);
     }
-    void IncLogicDiscoverFail() {
-        logic_discover_fail_.fetch_add(1, std::memory_order_relaxed);
-    }
-    void IncLogicDiscoverEmpty() {
-        logic_discover_empty_.fetch_add(1, std::memory_order_relaxed);
-    }
+    void IncLogicDiscoverFail() { logic_discover_fail_.fetch_add(1, std::memory_order_relaxed); }
+    void IncLogicDiscoverEmpty() { logic_discover_empty_.fetch_add(1, std::memory_order_relaxed); }
     void IncLogicDiscoverOk() { logic_discover_ok_.fetch_add(1, std::memory_order_relaxed); }
 
     void IncDisconnectAccepted() { disconnect_accepted_.fetch_add(1, std::memory_order_relaxed); }
@@ -189,7 +188,8 @@ public:
     static void SetReplyStagePrometheus(std::string (*fn)());
     static void SetMapEntityCount(int64_t (*fn)());
     static void SetControlOutboxPrometheus(std::string (*fn)());
-    static void SetAoiSilenceSampler(void (*fn)(std::vector<int64_t> *near, std::vector<int64_t> *far));
+    static void SetAoiSilenceSampler(void (*fn)(std::vector<int64_t> *near,
+                                                std::vector<int64_t> *far));
     static void SetConnSilenceSampler(void (*fn)(std::vector<int64_t> *per_conn));
     static void SetAoiMotionSampler(void (*fn)(int64_t *moving, int64_t *stationary,
                                                std::vector<int64_t> *interval_ms));

@@ -36,7 +36,7 @@ uint32_t HeartbeatMinIntervalMs();
 bool ClientVersionTooOld(const std::string &client_version);
 
 /** 处理 ClientHello；结果写入 *hello。不访问 Redis/MySQL。 */
-void HandleClientHello(const game::ClientHelloReq &req, uint64_t conn_id, game::ServerHelloRsp *hello,
-                       game::GameResponse *outer);
+void HandleClientHello(const game::ClientHelloReq &req, uint64_t conn_id,
+                       game::ServerHelloRsp *hello, game::GameResponse *outer);
 
 }  // namespace gameproto

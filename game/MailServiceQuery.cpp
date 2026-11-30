@@ -86,7 +86,8 @@ void MailService::FillMailDetail(const mail::MailInstanceRow &row,
     }
 }
 
-bool MailService::HandleMailboxSummary(const game::MailboxSummaryReq &req, game::GameResponse *rsp) {
+bool MailService::HandleMailboxSummary(const game::MailboxSummaryReq &req,
+                                       game::GameResponse *rsp) {
     auto *body = rsp->mutable_mailbox_summary();
     const int64_t now = NowUtc();
     body->set_server_time_utc(now);
@@ -260,8 +261,8 @@ bool MailService::HandleMailRead(const game::MailReadReq &req, game::GameRespons
     }
     if (prior == MailLookup::kHit) {
         std::string ec, msg;
-        const bool replay = ReplayOpOrConflict(existed, req.player_id(), req.mail_id(), "READ", &ec,
-                                                &msg);
+        const bool replay =
+            ReplayOpOrConflict(existed, req.player_id(), req.mail_id(), "READ", &ec, &msg);
         rsp->set_ok(replay);
         body->set_ok(replay);
         body->set_error_code(ec);
@@ -372,7 +373,6 @@ bool MailService::HandleMailRead(const game::MailReadReq &req, game::GameRespons
     rsp->set_message("ok");
     return true;
 }
-
 
 bool MailService::HandleMailFavorite(const game::MailFavoriteReq &req, game::GameResponse *rsp) {
     auto *body = rsp->mutable_mail_favorite();
@@ -557,9 +557,10 @@ bool MailService::HandleMailBatchDelete(const game::MailBatchDeleteReq &req,
         return false;
     }
     const std::string fingerprint = CanonicalMailIds(req.mail_ids());
-    const uint64_t anchor = fingerprint.empty()
-                                ? 0
-                                : static_cast<uint64_t>(std::strtoull(fingerprint.c_str(), nullptr, 10));
+    const uint64_t anchor =
+        fingerprint.empty()
+            ? 0
+            : static_cast<uint64_t>(std::strtoull(fingerprint.c_str(), nullptr, 10));
     if (!req.idempotency_key().empty()) {
         MailOpLogRow existed;
         const MailLookup prior =
@@ -655,7 +656,8 @@ bool MailService::HandleMailBatchDelete(const game::MailBatchDeleteReq &req,
         op.operation_type = "BATCH_DELETE";
         op.idempotency_key = req.idempotency_key();
         op.before_state = "{}";
-        op.after_state = "ids=" + fingerprint + ";ok=" + std::to_string(ok_n) + ";failed=" + failed_text;
+        op.after_state =
+            "ids=" + fingerprint + ";ok=" + std::to_string(ok_n) + ";failed=" + failed_text;
         op.result_code = mail::err::kOk;
         op.created_at = now;
         if (!MailStore::Instance().InsertOpLog(conn.get(), op)) {
@@ -687,4 +689,3 @@ bool MailService::HandleMailBatchDelete(const game::MailBatchDeleteReq &req,
     rsp->set_message("ok");
     return true;
 }
-

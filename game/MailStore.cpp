@@ -101,15 +101,9 @@ std::shared_ptr<Connection> MailStore::GetConnection() {
     return ConnectionPool::getconnectionPool()->getConnection();
 }
 
-bool MailStore::Begin(Connection *conn) {
-    return conn && conn->update("START TRANSACTION");
-}
-bool MailStore::Commit(Connection *conn) {
-    return conn && conn->update("COMMIT");
-}
-bool MailStore::Rollback(Connection *conn) {
-    return conn && conn->update("ROLLBACK");
-}
+bool MailStore::Begin(Connection *conn) { return conn && conn->update("START TRANSACTION"); }
+bool MailStore::Commit(Connection *conn) { return conn && conn->update("COMMIT"); }
+bool MailStore::Rollback(Connection *conn) { return conn && conn->update("ROLLBACK"); }
 
 bool MailStore::EnsureTables() {
     std::lock_guard<std::mutex> lk(g_mu);
@@ -123,77 +117,74 @@ bool MailStore::EnsureTables() {
     if (!conn)
         return false;
 
-    const char *sql_mail =
-        "CREATE TABLE IF NOT EXISTS mail_instance ("
-        "mail_id BIGINT AUTO_INCREMENT PRIMARY KEY,"
-        "owner_scope VARCHAR(16) NOT NULL DEFAULT 'ROLE',"
-        "receiver_id BIGINT NOT NULL,"
-        "sender_type VARCHAR(16) NOT NULL DEFAULT 'SYSTEM',"
-        "sender_id BIGINT NOT NULL DEFAULT 0,"
-        "source_system VARCHAR(64) NOT NULL,"
-        "business_key VARCHAR(128) NOT NULL,"
-        "template_id VARCHAR(64) NOT NULL DEFAULT '',"
-        "template_version INT NOT NULL DEFAULT 1,"
-        "category VARCHAR(16) NOT NULL DEFAULT 'SYSTEM',"
-        "priority INT NOT NULL DEFAULT 0,"
-        "sender_name_snapshot VARCHAR(64) NOT NULL DEFAULT '',"
-        "title_snapshot VARCHAR(256) NOT NULL DEFAULT '',"
-        "body_snapshot TEXT NOT NULL,"
-        "read_state VARCHAR(16) NOT NULL DEFAULT 'UNREAD',"
-        "read_at BIGINT NULL,"
-        "visible_state VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',"
-        "has_attachment TINYINT NOT NULL DEFAULT 0,"
-        "attachment_state VARCHAR(16) NOT NULL DEFAULT 'NONE',"
-        "is_favorite TINYINT NOT NULL DEFAULT 0,"
-        "sent_at BIGINT NOT NULL,"
-        "expire_at BIGINT NOT NULL,"
-        "deleted_at BIGINT NULL,"
-        "row_version BIGINT NOT NULL DEFAULT 1,"
-        "created_at BIGINT NOT NULL,"
-        "updated_at BIGINT NOT NULL,"
-        "UNIQUE KEY uk_mail_deliver (source_system, business_key, receiver_id),"
-        "KEY idx_mail_receiver_vis_sent (receiver_id, visible_state, sent_at),"
-        "KEY idx_mail_receiver_cat_read (receiver_id, category, read_state),"
-        "KEY idx_mail_expire (expire_at),"
-        "KEY idx_mail_attach_state (attachment_state),"
-        "KEY idx_mail_favorite (receiver_id, is_favorite)"
-        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+    const char *sql_mail = "CREATE TABLE IF NOT EXISTS mail_instance ("
+                           "mail_id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                           "owner_scope VARCHAR(16) NOT NULL DEFAULT 'ROLE',"
+                           "receiver_id BIGINT NOT NULL,"
+                           "sender_type VARCHAR(16) NOT NULL DEFAULT 'SYSTEM',"
+                           "sender_id BIGINT NOT NULL DEFAULT 0,"
+                           "source_system VARCHAR(64) NOT NULL,"
+                           "business_key VARCHAR(128) NOT NULL,"
+                           "template_id VARCHAR(64) NOT NULL DEFAULT '',"
+                           "template_version INT NOT NULL DEFAULT 1,"
+                           "category VARCHAR(16) NOT NULL DEFAULT 'SYSTEM',"
+                           "priority INT NOT NULL DEFAULT 0,"
+                           "sender_name_snapshot VARCHAR(64) NOT NULL DEFAULT '',"
+                           "title_snapshot VARCHAR(256) NOT NULL DEFAULT '',"
+                           "body_snapshot TEXT NOT NULL,"
+                           "read_state VARCHAR(16) NOT NULL DEFAULT 'UNREAD',"
+                           "read_at BIGINT NULL,"
+                           "visible_state VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',"
+                           "has_attachment TINYINT NOT NULL DEFAULT 0,"
+                           "attachment_state VARCHAR(16) NOT NULL DEFAULT 'NONE',"
+                           "is_favorite TINYINT NOT NULL DEFAULT 0,"
+                           "sent_at BIGINT NOT NULL,"
+                           "expire_at BIGINT NOT NULL,"
+                           "deleted_at BIGINT NULL,"
+                           "row_version BIGINT NOT NULL DEFAULT 1,"
+                           "created_at BIGINT NOT NULL,"
+                           "updated_at BIGINT NOT NULL,"
+                           "UNIQUE KEY uk_mail_deliver (source_system, business_key, receiver_id),"
+                           "KEY idx_mail_receiver_vis_sent (receiver_id, visible_state, sent_at),"
+                           "KEY idx_mail_receiver_cat_read (receiver_id, category, read_state),"
+                           "KEY idx_mail_expire (expire_at),"
+                           "KEY idx_mail_attach_state (attachment_state),"
+                           "KEY idx_mail_favorite (receiver_id, is_favorite)"
+                           ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 
-    const char *sql_attach =
-        "CREATE TABLE IF NOT EXISTS mail_attachment ("
-        "attachment_id BIGINT AUTO_INCREMENT PRIMARY KEY,"
-        "mail_id BIGINT NOT NULL,"
-        "slot_index INT NOT NULL,"
-        "asset_type VARCHAR(16) NOT NULL DEFAULT 'ITEM',"
-        "asset_id BIGINT NOT NULL,"
-        "count INT NOT NULL DEFAULT 1,"
-        "bind_type VARCHAR(16) NOT NULL DEFAULT 'NONE',"
-        "payload TEXT NOT NULL,"
-        "claim_state VARCHAR(16) NOT NULL DEFAULT 'UNCLAIMED',"
-        "asset_transaction_id VARCHAR(64) NOT NULL DEFAULT '',"
-        "claimed_at BIGINT NULL,"
-        "created_at BIGINT NOT NULL,"
-        "updated_at BIGINT NOT NULL,"
-        "UNIQUE KEY uk_mail_slot (mail_id, slot_index),"
-        "KEY idx_mail_attach_mail (mail_id)"
-        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+    const char *sql_attach = "CREATE TABLE IF NOT EXISTS mail_attachment ("
+                             "attachment_id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                             "mail_id BIGINT NOT NULL,"
+                             "slot_index INT NOT NULL,"
+                             "asset_type VARCHAR(16) NOT NULL DEFAULT 'ITEM',"
+                             "asset_id BIGINT NOT NULL,"
+                             "count INT NOT NULL DEFAULT 1,"
+                             "bind_type VARCHAR(16) NOT NULL DEFAULT 'NONE',"
+                             "payload TEXT NOT NULL,"
+                             "claim_state VARCHAR(16) NOT NULL DEFAULT 'UNCLAIMED',"
+                             "asset_transaction_id VARCHAR(64) NOT NULL DEFAULT '',"
+                             "claimed_at BIGINT NULL,"
+                             "created_at BIGINT NOT NULL,"
+                             "updated_at BIGINT NOT NULL,"
+                             "UNIQUE KEY uk_mail_slot (mail_id, slot_index),"
+                             "KEY idx_mail_attach_mail (mail_id)"
+                             ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 
-    const char *sql_log =
-        "CREATE TABLE IF NOT EXISTS mail_operation_log ("
-        "operation_id BIGINT AUTO_INCREMENT PRIMARY KEY,"
-        "mail_id BIGINT NOT NULL DEFAULT 0,"
-        "actor_id BIGINT NOT NULL,"
-        "operation_type VARCHAR(32) NOT NULL,"
-        "idempotency_key VARCHAR(128) NOT NULL,"
-        "before_state TEXT NOT NULL,"
-        "after_state TEXT NOT NULL,"
-        "result_code VARCHAR(64) NOT NULL,"
-        "trace_id VARCHAR(64) NOT NULL DEFAULT '',"
-        "created_at BIGINT NOT NULL,"
-        "UNIQUE KEY uk_mail_op_idem (idempotency_key),"
-        "KEY idx_mail_op_mail (mail_id),"
-        "KEY idx_mail_op_actor (actor_id, created_at)"
-        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+    const char *sql_log = "CREATE TABLE IF NOT EXISTS mail_operation_log ("
+                          "operation_id BIGINT AUTO_INCREMENT PRIMARY KEY,"
+                          "mail_id BIGINT NOT NULL DEFAULT 0,"
+                          "actor_id BIGINT NOT NULL,"
+                          "operation_type VARCHAR(32) NOT NULL,"
+                          "idempotency_key VARCHAR(128) NOT NULL,"
+                          "before_state TEXT NOT NULL,"
+                          "after_state TEXT NOT NULL,"
+                          "result_code VARCHAR(64) NOT NULL,"
+                          "trace_id VARCHAR(64) NOT NULL DEFAULT '',"
+                          "created_at BIGINT NOT NULL,"
+                          "UNIQUE KEY uk_mail_op_idem (idempotency_key),"
+                          "KEY idx_mail_op_mail (mail_id),"
+                          "KEY idx_mail_op_actor (actor_id, created_at)"
+                          ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 
     if (!conn->update(sql_mail) || !conn->update(sql_attach) || !conn->update(sql_log))
         return false;
@@ -489,8 +480,8 @@ bool MailStore::UpdateAttachmentsClaimState(Connection *conn, uint64_t mail_id,
 }
 
 MailLookup MailStore::FindByBusinessKey(const std::string &source_system,
-                                         const std::string &business_key, uint64_t receiver_id,
-                                         mail::MailInstanceRow *out) {
+                                        const std::string &business_key, uint64_t receiver_id,
+                                        mail::MailInstanceRow *out) {
     if (!out || !EnsureTables())
         return MailLookup::kError;
     auto conn = GetConnection();
@@ -514,8 +505,8 @@ MailLookup MailStore::FindByBusinessKey(const std::string &source_system,
 }
 
 std::string MailStore::FormatClaimAfterState(const std::string &claim_tx_id, int64_t row_version,
-                                                uint64_t asset_version,
-                                                const std::vector<MailReceiptGrant> &grants) const {
+                                             uint64_t asset_version,
+                                             const std::vector<MailReceiptGrant> &grants) const {
     Json::Value root;
     root["attachment"] = "CLAIMED";
     root["tx"] = claim_tx_id;
@@ -561,7 +552,8 @@ bool MailStore::ParseClaimAfterState(const std::string &after, MailClaimReceiptD
     if (root.isMember("tx") && root["tx"].isString())
         out->claim_tx_id = root["tx"].asString();
     uint64_t ver = 0;
-    const bool has_ver = root.isMember("asset_version") && read_u64(root["asset_version"], &ver) && ver > 0;
+    const bool has_ver =
+        root.isMember("asset_version") && read_u64(root["asset_version"], &ver) && ver > 0;
     if (has_ver)
         out->asset_version_at_claim = ver;
     bool grants_ok = root.isMember("grants") && root["grants"].isArray();
@@ -569,8 +561,8 @@ bool MailStore::ParseClaimAfterState(const std::string &after, MailClaimReceiptD
         for (const auto &g : root["grants"]) {
             uint64_t asset_id = 0;
             uint64_t count = 0;
-            if (!g.isObject() || !read_u64(g["asset_id"], &asset_id) || !read_u64(g["count"], &count) ||
-                count > 0xFFFFFFFFu) {
+            if (!g.isObject() || !read_u64(g["asset_id"], &asset_id) ||
+                !read_u64(g["count"], &count) || count > 0xFFFFFFFFu) {
                 grants_ok = false;
                 out->grants.clear();
                 break;
@@ -709,8 +701,8 @@ bool MailStore::Summarize(uint64_t receiver_id, int64_t now_utc, int64_t /*mailb
         const int64_t soon = now_utc + 72 * 3600;
         std::ostringstream sql;
         sql << "SELECT COUNT(*) FROM mail_instance WHERE receiver_id=" << receiver_id
-            << " AND visible_state='ACTIVE' AND expire_at>" << now_utc << " AND expire_at<="
-            << soon;
+            << " AND visible_state='ACTIVE' AND expire_at>" << now_utc
+            << " AND expire_at<=" << soon;
         MYSQL_RES *res = conn->query(sql.str());
         if (!res)
             return false;
@@ -795,8 +787,9 @@ bool MailStore::ListMails(uint64_t receiver_id, const MailListFilter &filter,
             << "(CASE WHEN attachment_state='UNCLAIMED' THEN 1 ELSE 0 END) < " << cu
             << ") OR (priority=" << cp
             << " AND (CASE WHEN attachment_state='UNCLAIMED' THEN 1 ELSE 0 END)=" << cu
-            << " AND (CASE WHEN read_state='UNREAD' THEN 1 ELSE 0 END) < " << cr << ") OR (priority="
-            << cp << " AND (CASE WHEN attachment_state='UNCLAIMED' THEN 1 ELSE 0 END)=" << cu
+            << " AND (CASE WHEN read_state='UNREAD' THEN 1 ELSE 0 END) < " << cr
+            << ") OR (priority=" << cp
+            << " AND (CASE WHEN attachment_state='UNCLAIMED' THEN 1 ELSE 0 END)=" << cu
             << " AND (CASE WHEN read_state='UNREAD' THEN 1 ELSE 0 END)=" << cr << " AND (sent_at < "
             << cs << " OR (sent_at=" << cs << " AND mail_id < " << cid << "))))";
     }
@@ -828,8 +821,9 @@ bool MailStore::ListMails(uint64_t receiver_id, const MailListFilter &filter,
     return true;
 }
 
-bool MailStore::SelectAutoCleanupCandidates(uint64_t receiver_id, int64_t now_utc, int protect_hours,
-                                            int limit, std::vector<uint64_t> *mail_ids) {
+bool MailStore::SelectAutoCleanupCandidates(uint64_t receiver_id, int64_t now_utc,
+                                            int protect_hours, int limit,
+                                            std::vector<uint64_t> *mail_ids) {
     if (!mail_ids || !EnsureTables())
         return false;
     mail_ids->clear();
@@ -842,8 +836,7 @@ bool MailStore::SelectAutoCleanupCandidates(uint64_t receiver_id, int64_t now_ut
     sql << "SELECT mail_id FROM mail_instance WHERE receiver_id=" << receiver_id
         << " AND visible_state='ACTIVE' AND is_favorite=0"
         << " AND attachment_state NOT IN ('UNCLAIMED','CLAIMING')"
-        << " AND sent_at<=" << protect_before
-        << " ORDER BY "
+        << " AND sent_at<=" << protect_before << " ORDER BY "
         << "CASE "
         << "WHEN read_state='READ' AND has_attachment=0 THEN 0 "
         << "WHEN attachment_state='CLAIMED' THEN 1 "

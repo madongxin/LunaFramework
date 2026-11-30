@@ -64,8 +64,8 @@ bool ServiceHealth::IsLive(int max_stale_sec) const {
 std::string ServiceHealth::VersionJson() const {
     std::ostringstream os;
     os << "{\"service\":\"" << service_ << "\",\"server_id\":\"" << server_id_
-       << "\",\"git_sha\":\"" << LUNASERVER_GIT_SHA << "\",\"build_time\":\"" << LUNASERVER_BUILD_TIME
-       << "\",\"protocol\":\"game.proto+brpc\"}";
+       << "\",\"git_sha\":\"" << LUNASERVER_GIT_SHA << "\",\"build_time\":\""
+       << LUNASERVER_BUILD_TIME << "\",\"protocol\":\"game.proto+brpc\"}";
     return os.str();
 }
 
@@ -80,8 +80,9 @@ std::string ServiceHealth::LivenessJson() const {
 std::string ServiceHealth::ReadinessJson(bool deps_ok, const std::string &deps_detail) const {
     const bool ok = ready() && deps_ok;
     std::ostringstream os;
-    os << "{\"ready\":" << (ok ? "true" : "false") << ",\"draining\":"
-       << (draining_.load() ? "true" : "false") << ",\"deps_ok\":" << (deps_ok ? "true" : "false")
-       << ",\"detail\":\"" << deps_detail << "\"}";
+    os << "{\"ready\":" << (ok ? "true" : "false")
+       << ",\"draining\":" << (draining_.load() ? "true" : "false")
+       << ",\"deps_ok\":" << (deps_ok ? "true" : "false") << ",\"detail\":\"" << deps_detail
+       << "\"}";
     return os.str();
 }

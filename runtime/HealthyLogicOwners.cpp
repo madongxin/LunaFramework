@@ -75,9 +75,9 @@ HealthyLogicRefreshResult RefreshHealthyLogicOwners(bool update_static_addrs) {
     const bool seen_active = cur && cur->state == HealthyLogicSnapshot::State::kActive;
 
     if (ids.empty()) {
-        const bool have_bootstrap =
-            cur && !cur->instance_ids.empty() && cur->state != HealthyLogicSnapshot::State::kActive &&
-            cur->state != HealthyLogicSnapshot::State::kEmpty;
+        const bool have_bootstrap = cur && !cur->instance_ids.empty() &&
+                                    cur->state != HealthyLogicSnapshot::State::kActive &&
+                                    cur->state != HealthyLogicSnapshot::State::kEmpty;
         if (!seen_active && have_bootstrap) {
             OpsMetrics::Instance().IncLogicDiscoverNotReady();
             r.status = HealthyLogicRefreshStatus::kNotReady;

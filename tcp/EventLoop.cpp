@@ -23,7 +23,10 @@ namespace {
 thread_local EventLoop *t_loopInThisThread = nullptr;
 }  // namespace
 
-EventLoop::EventLoop() : calling_functors_(false), quit_(false), tid_(CurrentThread::tid()) {
+EventLoop::EventLoop()
+    : calling_functors_(false)
+    , quit_(false)
+    , tid_(CurrentThread::tid()) {
     if (t_loopInThisThread) {
         LOG_FATAL << "Another EventLoop exists in this thread";
     } else {
@@ -59,8 +62,7 @@ void EventLoop::Loop() {
         DoToDoList();  // 含 TimerQueue 投递的任务、TcpServer 跨线程关闭等
 
         const auto t1 = clock::now();
-        EventLoopMetrics::RecordTick(
-            std::chrono::duration<double>(t1 - t0).count());
+        EventLoopMetrics::RecordTick(std::chrono::duration<double>(t1 - t0).count());
     }
 }
 
@@ -90,9 +92,8 @@ void EventLoop::RunAfter(double wait_time, std::function<void()> const &cb) {
 
 void EventLoop::RunEvery(double interval, std::function<void()> const &cb) {
     if (!IsInLoopThread()) {
-        QueueOneFunc([this, interval, cb]() {
-            timer_queue_->AddTimer(TimeStamp::Now(), cb, interval);
-        });
+        QueueOneFunc(
+            [this, interval, cb]() { timer_queue_->AddTimer(TimeStamp::Now(), cb, interval); });
         return;
     }
     timer_queue_->AddTimer(TimeStamp::Now(), cb, interval);
@@ -140,9 +141,8 @@ void EventLoop::DoToDoList() {
     const auto t1 = std::chrono::steady_clock::now();
     calling_functors_ = false;
     if (!functors.empty()) {
-        EventLoopMetrics::RecordBatch(
-            static_cast<int>(functors.size()),
-            std::chrono::duration<double>(t1 - t0).count());
+        EventLoopMetrics::RecordBatch(static_cast<int>(functors.size()),
+                                      std::chrono::duration<double>(t1 - t0).count());
         EventLoopMetrics::RecordTodoDepth(0);
     }
 }

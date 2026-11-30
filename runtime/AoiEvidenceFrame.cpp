@@ -11,8 +11,8 @@
 #include <chrono>
 #include <string>
 
-void AoiNoteFrameWrite(uint64_t conn_id, const std::string &frame, bool ok, AoiWriteFailReason reason,
-                       bool heartbeat) {
+void AoiNoteFrameWrite(uint64_t conn_id, const std::string &frame, bool ok,
+                       AoiWriteFailReason reason, bool heartbeat) {
     if (heartbeat) {
         if (ok)
             AoiNoteTxBytes(AoiWriteFrame::Heartbeat, frame.size(), conn_id);
@@ -89,8 +89,9 @@ void AoiNoteFrameWrite(uint64_t conn_id, const std::string &frame, bool ok, AoiW
         }
     }
     if (ok) {
-        const AoiWriteFrame kind = any_leave ? AoiWriteFrame::Leave
-                                             : (any_enter ? AoiWriteFrame::Enter : AoiWriteFrame::Move);
+        const AoiWriteFrame kind = any_leave
+                                       ? AoiWriteFrame::Leave
+                                       : (any_enter ? AoiWriteFrame::Enter : AoiWriteFrame::Move);
         if (any_leave || any_enter || any_move)
             AoiNoteTxBytes(kind, frame.size(), conn_id);
     }

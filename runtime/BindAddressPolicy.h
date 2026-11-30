@@ -69,7 +69,7 @@ inline bool Ipv4LoopbackOrPrivate(const std::string &host) {
  * localhost、::1、Ipv4LoopbackOrPrivate 在 Formal 下仍允许；其它地址拒绝并写 error。
  */
 inline ListenBindDecision EvaluateListenBind(const std::string &listen_addr, bool formal,
-                                            bool allow_public_bind) {
+                                             bool allow_public_bind) {
     ListenBindDecision out;
     const std::string host = ListenHostOf(listen_addr);
     if (host.empty()) {
@@ -82,8 +82,7 @@ inline ListenBindDecision EvaluateListenBind(const std::string &listen_addr, boo
     if (host == "localhost" || host == "::1" || Ipv4LoopbackOrPrivate(host))
         return out;
     out.ok = false;
-    out.error = "formal mode refuses listen on " + listen_addr +
-                " without allow_public_bind=true";
+    out.error = "formal mode refuses listen on " + listen_addr + " without allow_public_bind=true";
     return out;
 }
 

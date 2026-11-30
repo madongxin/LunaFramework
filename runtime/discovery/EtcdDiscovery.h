@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file EtcdDiscovery.h
  * @brief 可选 etcd v2 HTTP 服务发现

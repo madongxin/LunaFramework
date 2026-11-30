@@ -227,7 +227,8 @@ int SubmitControlOnLoop(const std::shared_ptr<TcpConnection> &conn, uint64_t seq
 }
 
 TcpReplySink::TcpReplySink(const std::shared_ptr<TcpConnection> &conn)
-    : conn_(conn), loop_(conn ? conn->loop() : nullptr) {}
+    : conn_(conn)
+    , loop_(conn ? conn->loop() : nullptr) {}
 
 void TcpReplySink::SendFrame(const std::string &response_frame) {
     uint64_t seq = 0;
@@ -257,8 +258,8 @@ void TcpReplySink::SendFrame(const std::string &response_frame) {
         auto c = weak.lock();
         if (!c || c->state() != TcpConnection::Connected) {
             ReplyStage::Inc(kind, ReplyStage::ConnectionClosedBeforeReply);
-            LOG_WARN << "TcpReplySink conn gone bytes=" << response_frame.size()
-                     << " kind=" << kind << " seq=" << seq;
+            LOG_WARN << "TcpReplySink conn gone bytes=" << response_frame.size() << " kind=" << kind
+                     << " seq=" << seq;
             return;
         }
         const int64_t wait_ms = SteadyMs() - enqueued_ms;
@@ -287,7 +288,8 @@ void TcpReplySink::SendFrame(const std::string &response_frame) {
         if (rc < 0) {
             const bool heart = std::strcmp(kind, "heartbeat") == 0;
             AoiNoteFrameWrite(c->id(), response_frame, false,
-                              rc < 0 ? AoiWriteFailReason::Closed : AoiWriteFailReason::QueueFull, heart);
+                              rc < 0 ? AoiWriteFailReason::Closed : AoiWriteFailReason::QueueFull,
+                              heart);
         } else if (std::strcmp(kind, "heartbeat") == 0) {
             AoiNoteTxBytes(AoiWriteFrame::Heartbeat, response_frame.size(), c->id());
         } else if (std::strcmp(kind, "move") == 0) {
@@ -319,6 +321,4 @@ void TcpReplySink::CloseConnection() {
     });
 }
 
-std::shared_ptr<TcpConnection> TcpReplySink::tcp_connection() const {
-    return conn_.lock();
-}
+std::shared_ptr<TcpConnection> TcpReplySink::tcp_connection() const { return conn_.lock(); }

@@ -1,7 +1,5 @@
 #pragma once
 
-
-
 /**
  * @file BrpcSslUtil.h
  * @brief 可选 mTLS：从 *.cnf 读 ssl_* 写入 brpc options

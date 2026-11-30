@@ -158,7 +158,8 @@ public:
     static int64_t FrameAgeMs(uint64_t conn_id, int64_t now_ms) {
         std::lock_guard<std::mutex> lk(Mu());
         auto it = Map().find(conn_id);
-        if (it == Map().end() || it->second.frame_start_ms <= 0 || now_ms < it->second.frame_start_ms)
+        if (it == Map().end() || it->second.frame_start_ms <= 0 ||
+            now_ms < it->second.frame_start_ms)
             return 0;
         return now_ms - it->second.frame_start_ms;
     }
@@ -166,7 +167,8 @@ public:
     static int64_t EpisodeAgeMs(uint64_t conn_id, int64_t now_ms) {
         std::lock_guard<std::mutex> lk(Mu());
         auto it = Map().find(conn_id);
-        if (it == Map().end() || it->second.episode_start_ms <= 0 || now_ms < it->second.episode_start_ms)
+        if (it == Map().end() || it->second.episode_start_ms <= 0 ||
+            now_ms < it->second.episode_start_ms)
             return 0;
         return now_ms - it->second.episode_start_ms;
     }
@@ -232,12 +234,14 @@ public:
               "# TYPE lunaserver_aoi_parked_kernel_conns gauge\n"
               "lunaserver_aoi_parked_kernel_conns "
            << parked << "\n";
-        EmitQuantiles(os, "lunaserver_latest_move_hold_ms",
-                      "Age of the current parked position frame. Cleared when that frame enters the kernel or is swapped. An unrelated drain does not clear it. Unit: milliseconds.",
-                      frame_age);
-        EmitQuantiles(os, "lunaserver_aoi_parked_episode_ms",
-                      "How long the connection has stayed parked with kernel unsent above 16KB. Cleared only when a position byte enters the kernel. Unit: milliseconds.",
-                      episode);
+        EmitQuantiles(
+            os, "lunaserver_latest_move_hold_ms",
+            "Age of the current parked position frame. Cleared when that frame enters the kernel or is swapped. An unrelated drain does not clear it. Unit: milliseconds.",
+            frame_age);
+        EmitQuantiles(
+            os, "lunaserver_aoi_parked_episode_ms",
+            "How long the connection has stayed parked with kernel unsent above 16KB. Cleared only when a position byte enters the kernel. Unit: milliseconds.",
+            episode);
         EmitQuantiles(os, "lunaserver_aoi_parked_tcp_unacked",
                       "tcpi_unacked on parked connections. Unit: segments.", unacked);
         EmitQuantiles(os, "lunaserver_aoi_parked_tcp_retrans",
@@ -248,12 +252,14 @@ public:
                       "tcpi_snd_cwnd on parked connections. Unit: segments.", cwnd);
         EmitQuantiles(os, "lunaserver_aoi_parked_tcp_rtt_us",
                       "tcpi_rtt on parked connections. Unit: microseconds.", rtt);
-        EmitQuantiles(os, "lunaserver_aoi_parked_tcp_rcv_space_bytes",
-                      "tcpi_rcv_space on parked connections. This is the local receive window estimate, not the peer advertised window. Unit: bytes.",
-                      rcv_space);
-        EmitQuantiles(os, "lunaserver_aoi_parked_tcp_notsent_bytes",
-                      "Bytes not yet handed to the NIC (SIOCOUTQNSD) on parked connections. Unit: bytes.",
-                      notsent);
+        EmitQuantiles(
+            os, "lunaserver_aoi_parked_tcp_rcv_space_bytes",
+            "tcpi_rcv_space on parked connections. This is the local receive window estimate, not the peer advertised window. Unit: bytes.",
+            rcv_space);
+        EmitQuantiles(
+            os, "lunaserver_aoi_parked_tcp_notsent_bytes",
+            "Bytes not yet handed to the NIC (SIOCOUTQNSD) on parked connections. Unit: bytes.",
+            notsent);
         auto emit_bytes = [&](const char *cls, int n) {
             if (n <= 0)
                 return;

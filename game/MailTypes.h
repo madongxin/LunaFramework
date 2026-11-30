@@ -53,9 +53,7 @@ enum class AttachmentState {
     kDestroyed
 };
 
-inline const char *ToString(OwnerScope s) {
-    return s == OwnerScope::kAccount ? "ACCOUNT" : "ROLE";
-}
+inline const char *ToString(OwnerScope s) { return s == OwnerScope::kAccount ? "ACCOUNT" : "ROLE"; }
 inline const char *ToString(Category c) {
     switch (c) {
     case Category::kActivity:
@@ -80,9 +78,7 @@ inline const char *ToString(VisibleState s) {
         return "ACTIVE";
     }
 }
-inline const char *ToString(ReadState s) {
-    return s == ReadState::kRead ? "READ" : "UNREAD";
-}
+inline const char *ToString(ReadState s) { return s == ReadState::kRead ? "READ" : "UNREAD"; }
 inline const char *ToString(AttachmentState s) {
     switch (s) {
     case AttachmentState::kUnclaimed:
@@ -178,8 +174,8 @@ inline bool OpIntentMatches(uint64_t stored_actor, uint64_t stored_mail,
 }
 
 inline std::string AttachmentFingerprint(const std::string &asset_type, uint64_t asset_id,
-                                        uint32_t count, const std::string &bind_type,
-                                        const std::string &payload) {
+                                         uint32_t count, const std::string &bind_type,
+                                         const std::string &payload) {
     const std::string type = asset_type.empty() ? "ITEM" : asset_type;
     const std::string bind = bind_type.empty() ? "NONE" : bind_type;
     return type + "|" + std::to_string(asset_id) + "|" + std::to_string(count) + "|" + bind + "|" +

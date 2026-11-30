@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file GatewayConfigPath.h
  * @brief Gateway 相关 *.cnf 路径解析辅助
@@ -69,7 +68,8 @@ inline std::string ReadValue(const char *key) {
 }
 
 /** logic_addrs / logic_instance_ids / globalservice_addrs / rpc_timeout_ms */
-inline bool Load(std::vector<std::string> *logic_addrs, std::vector<std::string> *logic_instance_ids,
+inline bool Load(std::vector<std::string> *logic_addrs,
+                 std::vector<std::string> *logic_instance_ids,
                  std::vector<std::string> *globalservice_addrs, int *timeout_ms) {
     logic_addrs->clear();
     if (logic_instance_ids)
@@ -103,8 +103,8 @@ inline bool Load(std::vector<std::string> *logic_addrs, std::vector<std::string>
     return !logic_addrs->empty();
 }
 
-inline bool Load(std::vector<std::string> *logic_addrs, std::vector<std::string> *logic_instance_ids,
-                 int *timeout_ms) {
+inline bool Load(std::vector<std::string> *logic_addrs,
+                 std::vector<std::string> *logic_instance_ids, int *timeout_ms) {
     return Load(logic_addrs, logic_instance_ids, nullptr, timeout_ms);
 }
 

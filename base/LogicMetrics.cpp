@@ -24,12 +24,8 @@ void RecordHandle(double seconds) {
     }
 }
 
-double LastHandleSeconds() {
-    return g_last.load(std::memory_order_relaxed);
-}
+double LastHandleSeconds() { return g_last.load(std::memory_order_relaxed); }
 
-double PeakHandleSeconds() {
-    return g_peak.load(std::memory_order_relaxed);
-}
+double PeakHandleSeconds() { return g_peak.load(std::memory_order_relaxed); }
 
 }  // namespace LogicMetrics

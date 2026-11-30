@@ -1,6 +1,5 @@
 #pragma once
 
-
 /**
  * @file GlobalServiceForwardServiceImpl.h
  * @brief GlobalService Forward：邮件与社交等全局请求处理

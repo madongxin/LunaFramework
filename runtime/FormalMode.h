@@ -80,9 +80,7 @@ inline bool FormalModeAllowsMysql(const std::string &role) {
  * 运行期隐式 DDL（CREATE TABLE）是否允许。
  * 默认关闭；仅本地显式 LUNASERVER_BOOTSTRAP_DDL=1。Formal 同样必须显式开启，不会因正式模式自动放行。
  */
-inline bool BootstrapDdlEnabled() {
-    return ExperimentalFeatureEnabled("LUNASERVER_BOOTSTRAP_DDL");
-}
+inline bool BootstrapDdlEnabled() { return ExperimentalFeatureEnabled("LUNASERVER_BOOTSTRAP_DDL"); }
 
 /**
  * 是否强制要求 ClientHello。

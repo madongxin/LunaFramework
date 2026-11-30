@@ -129,8 +129,8 @@ bool MailService::EnsureCapacityForDeliver(uint64_t receiver_id, std::string *er
     // 尝试自动清理到 overflow 以下，优先清到 capacity
     const int need = count - cfg.mailbox_capacity + 1;
     std::vector<uint64_t> victims;
-    if (!MailStore::Instance().SelectAutoCleanupCandidates(receiver_id, NowUtc(),
-                                                           cfg.protect_hours, need + 5, &victims)) {
+    if (!MailStore::Instance().SelectAutoCleanupCandidates(receiver_id, NowUtc(), cfg.protect_hours,
+                                                           need + 5, &victims)) {
         *error_code = mail::err::kInternal;
         *message = "cleanup query failed";
         return false;
@@ -246,8 +246,8 @@ bool MailService::Deliver(const mail::DeliverRequest &req, uint64_t *mail_id,
     row.has_attachment = !req.attachments.empty();
     row.attachment_state = req.attachments.empty() ? "NONE" : "UNCLAIMED";
     row.sent_at = req.send_at > 0 ? req.send_at : now;
-    row.expire_at =
-        req.expire_at > 0 ? req.expire_at : now + static_cast<int64_t>(cfg.default_expire_days) * 86400;
+    row.expire_at = req.expire_at > 0 ? req.expire_at
+                                      : now + static_cast<int64_t>(cfg.default_expire_days) * 86400;
     row.row_version = 1;
     row.created_at = now;
     row.updated_at = now;
@@ -344,7 +344,6 @@ bool MailService::Deliver(const mail::DeliverRequest &req, uint64_t *mail_id,
     BumpVersion(req.receiver_id);
     return true;
 }
-
 
 int MailService::ScanExpire(int limit) {
     if (!ready_ && !Init())

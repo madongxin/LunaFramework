@@ -23,7 +23,6 @@ namespace {
 
 std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
 
-
 bool ParseGameDbConfig(const std::string &path, std::string *listen_addr, int *idle,
                        std::string *nats_url) {
     std::ifstream in(path);

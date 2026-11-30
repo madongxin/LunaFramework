@@ -24,8 +24,7 @@ void SendHtml(HttpResponse *response, const std::string &body, bool head_only) {
     response->SetBody(head_only ? "" : body);
 }
 
-void SendPlain(HttpResponse *response, const std::string &body,
-               HttpResponse::HttpStatusCode code) {
+void SendPlain(HttpResponse *response, const std::string &body, HttpResponse::HttpStatusCode code) {
     response->SetStatusCode(code);
     if (code == HttpResponse::HttpStatusCode::k200K)
         response->SetStatusMessage("OK");
@@ -42,8 +41,7 @@ void SendPlain(HttpResponse *response, const std::string &body,
     response->SetBody(body);
 }
 
-void SendJson(HttpResponse *response, const Json::Value &v,
-              HttpResponse::HttpStatusCode code) {
+void SendJson(HttpResponse *response, const Json::Value &v, HttpResponse::HttpStatusCode code) {
     Json::StreamWriterBuilder b;
     b["indentation"] = "";
     const std::string body = Json::writeString(b, v);

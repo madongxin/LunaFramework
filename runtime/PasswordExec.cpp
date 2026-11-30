@@ -16,9 +16,7 @@ PasswordExec::PasswordExec() {
         workers_.emplace_back([this]() { Loop(); });
 }
 
-PasswordExec::~PasswordExec() {
-    Stop();
-}
+PasswordExec::~PasswordExec() { Stop(); }
 
 bool PasswordExec::Post(std::function<void()> fn) {
     if (!fn)
