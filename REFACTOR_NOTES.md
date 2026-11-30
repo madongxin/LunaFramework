@@ -461,3 +461,162 @@ GatewayIdentity / PeriodicTasks / ServerBootstrap / GracefulShutdown / StartRole
 - `build.sh` / `test_sanitizers.sh`：不再支持关 brpc/mysql 的 lowlevel 裁剪。
 - 依赖 GameLogic 的若干单测改为链接 `lunaserver_core`（含 `player_mail_send_test`，顺带消除基线链接失败）。
 - 编译：`gateway` / `phase1_correctness_test` / `aoi_present_slice_test` / `player_mail_send_test` 通过；`map_runtime_aoi_test` 仍 FAIL（与基线同）。
+
+---
+
+## 第二轮 方向 0–6
+
+功能仍冻结。第二轮一次只做一个方向。下面只完成方向 0。
+
+### 方向 0：基线（2026-11-30，不改代码）
+
+提交：`9a5dabaf4d9d6be9c24fb4689c36d38d47bc2ffb`（`9a5daba`）。
+
+#### 构建
+
+```bash
+LUNASERVER_JOBS=1 ./scripts/build.sh Debug
+```
+
+日志：`docs/refactor_logs/baseline/build_debug.log`。
+
+结果：**FAIL（exit 2）**。CMake configure/generate 成功（`schema_sha256=3176fb13…`，`git sha=9a5daba`）。链接 `test/gateway_disconnect_async_test` 失败：
+
+- `GatewayDisconnectAsync::RunDefault` 未解析 `SessionStore::Instance()` / `SessionStore::MarkDisconnected`
+- `gmake: *** [all] Error 2`
+
+未修该链接错误。第一轮基线里的 `player_mail_send_test` 链接失败已不在本次 `all` 日志中出现；本次停在另一个目标上。
+
+`all` 失败后，四个仍停在 2026-11-25 18:19 的用例二进制按当前源码补编（不是修链接错误）：
+
+```bash
+cmake --build build --target login_admission_test map_line_test placement_store_test gateway_logout_policy_test -j1
+```
+
+该命令 **exit 0**。日志：`docs/refactor_logs/baseline/build_named_targets.log`。
+
+`cmake --build build --target help` 全文：`docs/refactor_logs/baseline/cmake_targets_help.txt`（928 行 `...` 目标，含 `all`/`clean`）。`CMakeLists.txt` 1759 行，`add_executable(` 111 处。与任务说明里的约数一致。
+
+#### `./scripts/test_unit.sh`
+
+**FAIL（exit 1）**。日志：`docs/refactor_logs/baseline/test_unit.sh.log`。
+
+`set -e` 在 `map_runtime_aoi_test` 退出。此前：
+
+| 用例 | 结果 |
+|------|------|
+| reactor_unit_test | PASS |
+| message_route_test | PASS |
+| map_placement_test | PASS |
+| map_static_data_test | PASS |
+| map_runtime_aoi_test | **FAIL**（`FAIL: AOI position walks toward the destination`，`FAIL count=1`） |
+
+其后用例（含 `leave_pending_audit_test` 等）脚本没有执行。
+
+#### 单独用例
+
+每个用例的 stdout/stderr 与 exit code 在 `docs/refactor_logs/baseline/<name>.log` 与 `<name>.exit`。超时 240 秒，均未超时。
+
+| 用例 | exit | 结果 |
+|------|------|------|
+| aoi_present_slice_test | 0 | PASS |
+| aoi_leave_slot_test | 0 | PASS |
+| aoi_extrapolate_tick_test | 0 | PASS |
+| reconnect_transaction_test | 0 | PASS |
+| login_admission_test | 0 | PASS（补编后重跑） |
+| placement_store_test | 0 | PASS（补编后重跑） |
+| message_route_test | 0 | PASS |
+| map_line_test | 0 | PASS（补编后重跑） |
+| phase1_gateway_boundary_test | 0 | PASS |
+| gateway_logout_policy_test | 0 | PASS（补编后重跑） |
+| map_runtime_aoi_test | 1 | **FAIL** `AOI position walks toward the destination`，`FAIL count=1` |
+| leave_pending_audit_test | 1 | **FAIL** 30 行，含 `FAIL: ack counted`、`FAIL: enter-ack setup`，日志无单独汇总行 |
+| aoi200_subscription_test | 1 | **FAIL** `FAIL: AOI200-06 events converge to snapshot`，`FAIL count=1`；其余列出的子项为 PASS |
+| auth_session_boundary_test | 1 | **FAIL** `FAIL: Push old session_id rejected`，`1 failures` |
+| phase2_transfer_snapshot_test | 1 | **FAIL** `FAIL full snapshot`，`fails=1` |
+
+这五个失败是本轮基线，后面方向只对照输出，不修、不改预期。
+
+#### `/metrics` 样本
+
+| 文件 | 来源 |
+|------|------|
+| `docs/refactor_logs/baseline/metrics_gateway_8080.txt` | 当时存活的 formal `gateway` pid 4759，`127.0.0.1:8080/metrics`，HTTP 200，约 103550 字节 |
+| `docs/refactor_logs/baseline/metrics_gamelogic_8090.txt` | formal `gamelogic` pid 4686，`:8090/metrics`，约 90020 字节 |
+
+两个进程都是 **2026-11-25 18:58** 启动的。磁盘上 `build/test/gateway` 与 `gamelogic` 的 mtime 是当天 22:18，运行中的进程仍是启动时的映像。计数器是进程累计值，**不是**当前 HEAD 的冷启动样本。后面做逐字节对比时，要另起相同初始状态的进程，不要拿这两份和冷启动 diff。
+
+#### 行数与函数跨度（本次扫描）
+
+源文件：`*.c/*.cc/*.cpp/*.h/*.hpp`，排除 `.pb.*`、`.git`、`.deps`、`build`、`learnstl`、`deploy`。任务说明里的约数与实测：
+
+| 说明中的约数 | 实测 |
+|--------------|------|
+| GameLogic.cpp ≈ 3400 | **3429** |
+| SessionStore.cpp ≈ 2900 | **2933** |
+| PlacementStore.cpp ≈ 3200 | **3181** |
+| MailService.cpp ≈ 1800 | **1800** |
+| AoiEvidence.cpp ≈ 1560 | **1560** |
+| GatewayEnterMapOrchestrator.cpp ≈ 1470 | **1474** |
+| CMakeLists.txt ≈ 1759 | **1759** |
+
+行数最多的 15 个源文件：
+
+| 行数 | 文件 |
+|------|------|
+| 3429 | game/GameLogic.cpp |
+| 3235 | client/game_tcp_e2e_client.cpp |
+| 3181 | game/PlacementStore.cpp |
+| 2933 | game/SessionStore.cpp |
+| 1800 | game/MailService.cpp |
+| 1560 | runtime/AoiEvidence.cpp |
+| 1474 | runtime/brpc/GatewayEnterMapOrchestrator.cpp |
+| 1246 | db/FriendStore.cpp |
+| 1206 | tcp/TcpConnection.cpp |
+| 1165 | runtime/MapRuntime.cpp |
+| 1094 | game/GameTcpGatewayInternal.cpp |
+| 1056 | test/gamedb_mail_claim_test.cpp |
+| 963 | runtime/brpc/GameLogicServiceImpl.cpp |
+| 947 | game/FriendService.cpp |
+| 930 | runtime/brpc/SessionServiceImpl.cpp |
+
+最长的 20 个函数：花括号跨度（先去掉注释和字符串），名字取 `(` 前的标识符。嵌套的 `if`/`for` 和 lambda 不计入。这是定位用的扫描，不是编译器 AST。
+
+| 跨度 | 位置 | 名字 |
+|------|------|------|
+| 876 | test/gamedb_mail_claim_test.cpp:181 | main |
+| 550 | test/session_store_test.cpp:25 | main |
+| 427 | test/friend_store_test.cpp:56 | main |
+| 376 | test/player_serial_async_test.cpp:127 | main |
+| 374 | runtime/brpc/GatewayEnterMapOrchestrator.cpp:225 | OrchestrateGatewayEnterMap |
+| 368 | runtime/AoiEvidence.cpp:923 | AoiEvidenceWritePrometheus |
+| 356 | db/AsyncMysqlGameDbRepository.cpp:243 | AsyncMysqlGameDbRepository::DoClaimMail |
+| 338 | test/control_outbox_test.cpp:74 | main |
+| 326 | test/map_dungeon_test.cpp:62 | main |
+| 322 | client/game_tcp_e2e_client.cpp:1892 | CmdTwoPlayerAoi |
+| 313 | db/GameDbAssetStore.cpp:351 | GameDbAssetStore::ApplyMutation |
+| 301 | test/placement_store_test.cpp:64 | main |
+| 296 | test/map_line_test.cpp:80 | main |
+| 280 | runtime/OpsMetrics.cpp:585 | OpsMetrics::AppendPrometheusRuntimeMisc |
+| 275 | runtime/OpsMetrics.cpp:102 | OpsMetrics::AppendPrometheusSessionNet |
+| 267 | game/GameTcpGatewayInternal.cpp:363 | FlushMoveSlot |
+| 241 | test/push_full_snapshot_test.cpp:64 | main |
+| 240 | http/HttpContext.cpp:38 | HttpContext::ParaseRequest |
+| 236 | db/FriendStore.cpp:481 | FriendStore::Apply |
+| 234 | runtime/AoiMoveCoalesceLedger.h:135 | Pick |
+
+第一轮已拆过的 `GameLogic::HandleEnterMap` / `OnMessage` 等不再出现在这 20 名里。
+
+#### 方向 0 自查
+
+- [ ] 编译通过。未通过。`LUNASERVER_JOBS=1 ./scripts/build.sh Debug`，Debug，exit 2，停在 `gateway_disconnect_async_test` 链接。四个指定 target 的补编 exit 0。
+- [x] 基线测试结果已记录。本方向就是基线，没有上一轮对照。`test_unit.sh` 在 `map_runtime_aoi_test` 失败退出。上表 10 个指定用例 exit 0。五个已知失败的 FAIL 行已写入对应 log。
+- [x] 本方向没有改协议字段、指标名、环境变量名/默认值、锁顺序、日志关键字。无源码 diff。工作区里原有的 `.vscode/settings.json` 改动不属于本方向，不提交。
+- [x] 无代码搬迁，`git diff --color-moved` 不适用。
+- [x] 没有新增需要进 CMake 的源文件。
+- [x] 改动只有 `REFACTOR_NOTES.md` 与 `docs/refactor_logs/baseline/`。源文件行数未变。
+- [x] 待确认（本方向不处理）：`gateway_disconnect_async_test` 的 `SessionStore` 未解析符号。`/metrics` 样本来自 11 月 25 日仍在跑的 formal 进程，不能当作 HEAD 冷启动。
+
+#### 没做
+
+没有改代码。没有修任何失败用例。没有重启 formal 集群，没有压测。
