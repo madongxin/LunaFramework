@@ -1,3 +1,5 @@
+#include "ConfigLineTrim.h"
+#include <utility>
 /**
  * @file GameDbBrpcServer.cpp
  * @brief GameDbBrpcServer 实现
@@ -19,14 +21,8 @@
 
 namespace {
 
-std::string Trim(std::string s) {
-    while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' '))
-        s.pop_back();
-    std::size_t i = 0;
-    while (i < s.size() && s[i] == ' ')
-        ++i;
-    return s.substr(i);
-}
+std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
+
 
 bool ParseGameDbConfig(const std::string &path, std::string *listen_addr, int *idle,
                        std::string *nats_url) {

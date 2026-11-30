@@ -1,3 +1,5 @@
+#include "ConfigLineTrim.h"
+#include <utility>
 /**
  * @file BrpcGameServer.cpp
  * @brief 进程内 brpc Server：读 brpc.cnf、绑定策略校验、注册 Mail 服务
@@ -19,14 +21,8 @@
 
 namespace {
 
-std::string Trim(std::string s) {
-    while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' '))
-        s.pop_back();
-    std::size_t i = 0;
-    while (i < s.size() && s[i] == ' ')
-        ++i;
-    return s.substr(i);
-}
+std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
+
 
 bool ParseConfig(const std::string &path, std::string *listen_addr, int *idle_timeout_sec,
                  bool *allow_public_bind) {

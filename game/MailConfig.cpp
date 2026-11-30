@@ -1,3 +1,5 @@
+#include "ConfigLineTrim.h"
+#include <utility>
 /**
  * @file MailConfig.cpp
  * @brief mail.cnf 数值配置加载
@@ -14,14 +16,8 @@
 
 namespace {
 
-std::string Trim(std::string s) {
-    while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' '))
-        s.pop_back();
-    std::size_t i = 0;
-    while (i < s.size() && s[i] == ' ')
-        ++i;
-    return s.substr(i);
-}
+std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
+
 
 }  // namespace
 

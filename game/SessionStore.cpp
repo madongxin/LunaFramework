@@ -1,3 +1,5 @@
+#include "ConfigLineTrim.h"
+#include <utility>
 /**
  * @file SessionStore.cpp
  * @brief SessionStore 实现：Redis Hash + Lua 脚本保证踢号/重连/切线的原子性。
@@ -44,14 +46,8 @@ std::string GenHex(size_t n) {
     return s;
 }
 
-std::string Trim(std::string s) {
-    while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' '))
-        s.pop_back();
-    std::size_t i = 0;
-    while (i < s.size() && s[i] == ' ')
-        ++i;
-    return s.substr(i);
-}
+std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
+
 
 bool ParseConfig(const std::string &path, std::string *host, int *port, std::string *password,
                  int *ttl, int *long_ttl, int *grace, int *pool_size, std::string *key_prefix) {

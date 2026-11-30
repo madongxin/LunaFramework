@@ -7,21 +7,17 @@
  */
 #include "LunaServerPaths.h"
 
+#include "ConfigLineTrim.h"
+
 #include <cstdlib>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace GatewayConfigPath {
 
-inline std::string Trim(std::string s) {
-    while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' '))
-        s.pop_back();
-    std::size_t i = 0;
-    while (i < s.size() && s[i] == ' ')
-        ++i;
-    return s.substr(i);
-}
+inline std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
 
 inline void SplitCsv(const std::string &val, std::vector<std::string> *out) {
     out->clear();

@@ -12,19 +12,15 @@
 #include <brpc/channel.h>
 #include <brpc/server.h>
 
+#include "ConfigLineTrim.h"
+
 #include <fstream>
 #include <string>
+#include <utility>
 
 namespace BrpcSslUtil {
 
-inline std::string Trim(std::string s) {
-    while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' '))
-        s.pop_back();
-    std::size_t i = 0;
-    while (i < s.size() && s[i] == ' ')
-        ++i;
-    return s.substr(i);
-}
+inline std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
 
 struct SslFiles {
     bool enable = false;

@@ -1,3 +1,5 @@
+#include "ConfigLineTrim.h"
+#include <utility>
 /**
  * @file PlayerProfileDefaults.cpp
  * @brief 新建角色默认属性常量
@@ -21,14 +23,8 @@ std::mutex g_mu;
 PlayerProfileDefaults g_defaults;
 std::atomic<bool> g_loaded{false};
 
-std::string Trim(std::string s) {
-    while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' '))
-        s.pop_back();
-    std::size_t i = 0;
-    while (i < s.size() && s[i] == ' ')
-        ++i;
-    return s.substr(i);
-}
+std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
+
 
 std::string ConfigPath() {
     if (const char *e = ProfileDefaultsEnvRaw()) {

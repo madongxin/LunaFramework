@@ -1,3 +1,5 @@
+#include "ConfigLineTrim.h"
+#include <utility>
 /**
  * @file SessionBrpcServer.cpp
  * @brief SessionBrpcServer 实现：注册 SessionServiceImpl 并 Start
@@ -24,14 +26,8 @@
 
 namespace {
 
-std::string Trim(std::string s) {
-    while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' '))
-        s.pop_back();
-    std::size_t i = 0;
-    while (i < s.size() && s[i] == ' ')
-        ++i;
-    return s.substr(i);
-}
+std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
+
 
 std::vector<std::string> SplitCsv(const std::string &s) {
     std::vector<std::string> out;

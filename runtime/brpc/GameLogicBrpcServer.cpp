@@ -1,3 +1,5 @@
+#include "ConfigLineTrim.h"
+#include <utility>
 /**
  * @file GameLogicBrpcServer.cpp
  * @brief GameLogicBrpcServer 实现
@@ -31,14 +33,8 @@
 
 namespace {
 
-std::string Trim(std::string s) {
-    while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' '))
-        s.pop_back();
-    std::size_t i = 0;
-    while (i < s.size() && s[i] == ' ')
-        ++i;
-    return s.substr(i);
-}
+std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
+
 
 bool ParseLogicConfig(const std::string &path, std::string *listen_addr, int *idle_timeout_sec,
                       std::string *instance_id, std::string *map_data_dir, uint32_t *capacity,

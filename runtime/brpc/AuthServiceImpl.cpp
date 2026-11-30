@@ -1,3 +1,5 @@
+#include "ConfigLineTrim.h"
+#include <utility>
 /**
  * @file AuthServiceImpl.cpp
  * @brief AuthServiceImpl 实现：Login/VerifyToken 与限流、口令卸载
@@ -33,14 +35,8 @@
 
 namespace {
 
-std::string Trim(std::string s) {
-    while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' '))
-        s.pop_back();
-    std::size_t i = 0;
-    while (i < s.size() && s[i] == ' ')
-        ++i;
-    return s.substr(i);
-}
+std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
+
 
 std::string ReadCnfValue(const std::string &path, const char *key) {
     std::ifstream in(path);

@@ -22,6 +22,7 @@ namespace {
 
 constexpr int kClaimTtlSec = 120;
 
+// 行首还去掉 tab，和 ConfigLineTrim 不一样。
 std::string Trim(std::string s) {
     while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' '))
         s.pop_back();
