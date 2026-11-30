@@ -6,6 +6,7 @@
  */
 
 #include "SessionStore.h"
+#include "game.pb.h"
 
 #include "ServerStats.h"
 

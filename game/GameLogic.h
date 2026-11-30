@@ -12,10 +12,11 @@
 
 #include "game.pb.h"
 #include "IGameDbRepository.h"
-#include "MapRuntime.h"
 
 struct ForwardRouteMeta;
 struct MapPlacementRecord;
+struct MapEntity;
+struct AoiPushBatch;
 class MapStaticData;
 
 #include <cstdint>

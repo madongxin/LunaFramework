@@ -22,13 +22,24 @@
  * 配置：config/redis.cnf；权威并发靠 Redis Lua；cfg_mu_ 只保护进程内配置。
  */
 
-#include "game.pb.h"
-
 #include <cstdint>
 #include <functional>
 #include <mutex>
 #include <string>
 #include <vector>
+
+namespace game {
+class LoginReq;
+class LoginRsp;
+class ReconnectReq;
+class ReconnectRsp;
+class ValidateSessionReq;
+class ValidateSessionRsp;
+class CheckOnlineReq;
+class CheckOnlineRsp;
+class LogoutReq;
+class LogoutRsp;
+}
 
 /** 会话状态（Redis 字段 state） */
 enum class SessionState {

@@ -759,3 +759,67 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 - 全量 `all` 仍会停在既有的 `gateway_disconnect_async_test` 链接错误，未修。
 
 行数：相对方向 3 末尾 `3542684`，46 个文件，+151 / -322。提交：`e9dc2f1` 改名，`2bbdeab` 与 `c1b73e9` 合并 Trim，`1d7eab6` 时钟，`174462a` 死代码，`070231b` 注释。
+
+### 方向 5：模块边界与依赖（2026-11-30）
+
+只减头文件包含。不改类层次，不搬 `IGameDbRepository`。
+
+#### 头文件
+
+- `GameLogic.h` 不再包含 `MapRuntime.h`。`MapEntity`、`AoiPushBatch` 只在引用参数里出现，改为前置声明。`game.pb.h` 留着：`profiles_` 按值保存 `game::PlayerAttributes`。`IGameDbRepository.h` 留着：`ApplyItemRewardsWithVersion` 的参数是 `std::vector<GameDbGrantedItem>`，元素类型必须完整，结构体定义就在这个头里。
+- `SessionStore.h` 不再包含 `game.pb.h`。Login/Reconnect/Validate/CheckOnline/Logout 的请求和响应都是指针或引用，改为 `namespace game` 里的前置声明。`SessionStore.cpp` 自己包含 `game.pb.h`。
+
+#### `*Internal.h` 谁在包含
+
+全库搜索（不含 `.deps`）。只被同模块的实现文件包含：
+
+| 头文件 | 包含者 |
+|--------|--------|
+| `game/GameLogicInternal.h` | `game/GameLogic*.cpp` |
+| `game/MailServiceInternal.h` | `game/MailService*.cpp` |
+| `game/GameTcpGatewayInternal.h` | `game/GameTcpGateway*.cpp` |
+| `runtime/MapRuntimeInternal.h` | `runtime/MapRuntime*.cpp` |
+| `runtime/brpc/GatewayEnterMapInternal.h` | `runtime/brpc/GatewayEnterMap*.cpp` |
+
+没有其他模块的头文件或源文件包含它们。
+
+#### 依赖方向（引号 include，不含 `.deps` / `build`）
+
+扫描约 510 个 `.h/.cpp`。下面是跨目录的包含次数，GameLogic 拆开之后同一组头文件会在多个 cpp 里各计一次。
+
+主要方向：`game` → `runtime`，`game` → `db`，`apps` → `runtime`/`game`，`runtime` → `log`/`base`。
+
+双向：
+
+| 环 | 次数（A→B / B→A） | 这次怎么处理 |
+|----|-------------------|--------------|
+| `game` ↔ `runtime` | 309 / 74 | 保留。`runtime` 侧主要是 `game.pb.h`、`SessionStore.h`、`PlacementStore.h`、`ProtoFraming.h`、`GameService.h`、`GameLogic.h` |
+| `db` ↔ `game` | 4 / 70 | 保留。`db` → `game` 仍是 `MailStore.h`、`MailTypes.h`、`game.pb.h`（`BrpcGameDbRepository.h`）、`SessionStore.h`（`PlayerItemPersistQueue.cpp`） |
+| `db` ↔ `runtime` | 16 / 12 | 保留。`IGameDbRepository.h` 和 `gamedb.pb.h` 仍在 `runtime` |
+| `tcp` ↔ `runtime` | 5 / 4 | 保留。`TcpConnection.h` 按值持有 `SendBufV2`；`.cpp` 还包含 `AoiStrip.h`、`MoveSendConfig.h`、`NetIoEnvConfig.h`、`ParkProbe.h` |
+| `base` ↔ `runtime` | 4 / 42 | 保留。`base/PrometheusMetrics.cpp` 包含 `MapInstanceRegistry.h`、`MapLineView.h`、`OpsMetrics.h`、`ProcessEnvConfig.h` |
+| `base` ↔ `log`、`base` ↔ `tcp`、`tcp` ↔ `timer`、`http` ↔ `tcp` | 次数更少 | 保留，只记在这里 |
+
+没有因为这次删 include 形成新的环：`MapRuntime.h` 不包含 `GameLogic.h`，`game.pb.h` 不包含 `SessionStore.h`。没有新文件，CMake 未改。
+
+#### 没改及原因
+
+- 不调整类层次，所以 `runtime` → `game`、`tcp` → `runtime`、`db` → `game`、`IGameDbRepository` 放在 `runtime` 都没动。
+- `MailService.h` 仍包含 `game.pb.h`。`std::function<void(game::GameResponse)>` 按值传递响应，不完整类型是否够用拿不准。
+- 没把 `GameDbGrantedItem` 抽到更小的头。抽出去才能让 `GameLogic.h` 丢掉整个仓储接口，这次不拆类型。
+
+#### 待确认
+
+- `base/PrometheusMetrics.cpp` 依赖 `runtime`，和 `runtime` → `base` 成环。要把指标实现挪走才会断开，这次不动。
+- `TcpConnection` 里的 `SendBufV2` 成员若改成指针，才能去掉头文件里的 `runtime` 包含，但会改对象布局。
+- `db` 实现 `IGameDbRepository`，接口仍放在 `runtime`。要倒过来需要改类的所在目录。
+
+#### 检查
+
+- 编译：已有 Debug 构建目录，`cmake --build build --target lunaserver_core -j1` 通过，并编过基线 15 个测试目标。Release 这次没重配。
+- 基线：10 个用例 exit 0；五个已知失败的 exit 与去掉时间戳后的 FAIL/OK/PASS 行，和 `docs/refactor_logs/baseline/` 一致。
+- `git diff` 检索 `getenv`、`LUNASERVER_`、`lunaserver_.*_total`、`mutex`、`lock_guard`：无匹配行。
+- 不是纯搬迁。只改了包含和前置声明，函数体未动。
+- 全量 `all` 仍会停在既有的 `gateway_disconnect_async_test` 链接错误，未修。
+
+行数：`GameLogic.h`、`SessionStore.h`、`SessionStore.cpp`。`SessionStore.cpp` 增加一行 `game.pb.h`。
