@@ -98,7 +98,7 @@ Client ──TCP──► VIP:8081 (L4) ──► Gateway ×2
 | 文档 | 内容 |
 |------|------|
 | `AGENTS.md` | 拓扑约束与构建入口 |
-| `docs/LunaServer_Cursor_All_Phases.md` | 全阶段路线图 |
+| `docs/archive/LunaServer_Cursor_All_Phases.md` | 全阶段路线图 |
 | `docs/mmo-migration/` | 迁移状态、场景、数据归属 |
 | `docs/runbook/` | 部署与故障 |
 | `docs/release/` | 稳定版基线说明 |

@@ -1,6 +1,6 @@
 # P0 EGRESS_ENFORCE 验收（路由修复后，2026-11-14）
 
-客户端导出：`docs/export-20261114-231805/`（`run_id=client-20261114-231805`）。  
+客户端导出：`docs/data/export-20261114-231805/`（`run_id=client-20261114-231805`）。  
 对照：基线 `client-20261113-221629`、空转 enforce `client-20261113-231200`。  
 服务端：P0 路由修复（coalescable MOVE → `send_frame`）+ `EGRESS_ENFORCE=1` + `SHARED_CLASS_KBIT=2600`。
 

@@ -1,6 +1,6 @@
 # 稳定最小闭环 — 阶段一进度
 
-对照：`docs/LunaServer_Cursor_Server_Stable_Minimum_Closure_e8ab08f.md`
+对照：`docs/archive/LunaServer_Cursor_Server_Stable_Minimum_Closure_e8ab08f.md`
 基线：`e8ab08f`；**阶段一完成，停止等待确认后再进阶段二。**
 
 | 项 | 状态 |

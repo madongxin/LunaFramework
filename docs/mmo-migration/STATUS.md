@@ -4,7 +4,7 @@
 
 > 更新：2026-09-06
 > 正式基线：`docs/mmo-distributed-architecture.md`
-> 全阶段路线图：`docs/LunaServer_Cursor_All_Phases.md`
+> 全阶段路线图：`docs/archive/LunaServer_Cursor_All_Phases.md`
 > 场景施工：`docs/mmo-migration/scene-management-construction.md`（P0 + P1 LINE 已落地）
 > 工程名：**LunaServer**（原 CppWebServer）
 

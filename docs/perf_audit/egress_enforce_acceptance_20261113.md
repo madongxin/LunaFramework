@@ -48,7 +48,7 @@
 | A | 22:16:42 | 906 | `~/tc_A_baseline.txt`，`~/metrics_A_baseline/` |
 | B | 22:19:18 | 906 | `~/tc_B_baseline.txt`，`~/metrics_B_baseline/` |
 | C | 22:21:19 | 1 | `~/tc_C_baseline.txt`，`~/metrics_C_baseline/` |
-| 客户端 | run_id `client-20261113-221629` | — | `~/client_export_baseline1/`；亦见附件 / `docs/client-movement-20261113-224103/` 内同内容 metrics |
+| 客户端 | run_id `client-20261113-221629` | — | `~/client_export_baseline1/`；亦见附件 / `docs/data/client-movement-20261113-224103/` 内同内容 metrics |
 
 ### 3.2 Enforce 第一次（有服务端，客户端导出缺失）
 
@@ -67,7 +67,7 @@
 | A | 23:11:13 | 906 | `~/tc_A_enforce2.txt`，`~/metrics_A_enforce2/` |
 | B | 23:12:43 | 906 | `~/tc_B_enforce2.txt`，`~/metrics_B_enforce2/` |
 | C | 23:15:47 | 1 | `~/tc_C_enforce2.txt`，`~/metrics_C_enforce2/` |
-| 客户端 | run_id `client-20261113-231200` | — | `~/client_export_enforce2/`，`docs/client-movement-20261113-231200/` |
+| 客户端 | run_id `client-20261113-231200` | — | `~/client_export_enforce2/`，`docs/data/client-movement-20261113-231200/` |
 
 说明：`230053` 曾导出过一份，但 `move_sent=0`（空包），已作废，不参与对比。
 
@@ -170,7 +170,7 @@ Enforce-1 的 A→C 窗口更长（546s），绝对值更大属预期。Enforce-
 
 ### 5.1 附：观察端 stall（非完整移动统计）
 
-`docs/client-movement-20261113-224103/aoi-stall-20261113-223440.jsonl`（5283 事件帧，约 t=138–520s）：
+`docs/data/client-movement-20261113-224103/aoi-stall-20261113-223440.jsonl`（5283 事件帧，约 t=138–520s）：
 
 | 项 | 实测 |
 |----|------|
@@ -230,9 +230,9 @@ Enforce-1 的 A→C 窗口更长（546s），绝对值更大属预期。Enforce-
 | 基线 tc/metrics | `~/tc_{A,B,C}_baseline.txt`，`~/metrics_{A,B,C}_baseline/` |
 | Enforce-1 tc/metrics | `~/tc_{A,B,C}_enforce.txt`，`~/metrics_{A,B,C}_enforce/` |
 | Enforce-2 tc/metrics | `~/tc_{A,B,C}_enforce2.txt`，`~/metrics_{A,B,C}_enforce2/` |
-| 基线客户端 | `~/client_export_baseline1/`，`docs/client-movement-20261113-224103/`（metrics 实为 221629） |
-| Enforce 客户端 | `~/client_export_enforce2/`，`docs/client-movement-20261113-231200/` |
-| Stall 旁证 | `docs/client-movement-20261113-224103/aoi-stall-20261113-223440.jsonl` |
+| 基线客户端 | `~/client_export_baseline1/`，`docs/data/client-movement-20261113-224103/`（metrics 实为 221629） |
+| Enforce 客户端 | `~/client_export_enforce2/`，`docs/data/client-movement-20261113-231200/` |
+| Stall 旁证 | `docs/data/client-movement-20261113-224103/aoi-stall-20261113-223440.jsonl` |
 | 启动日志 | `run/formal/logs/gw0.log` / `gw1.log`（`egress_enforce=1` 行） |
 
 ---

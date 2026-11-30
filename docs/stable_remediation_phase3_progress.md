@@ -1,6 +1,6 @@
 # 稳定整改三阶段 — 阶段三进度
 
-对照：`docs/LunaServer_Cursor_Server_Stable_Remediation_3_Phases.md`
+对照：`docs/archive/LunaServer_Cursor_Server_Stable_Remediation_3_Phases.md`
 基线含阶段一/二工作区改动。**阶段三门禁未全部达标 → `STABLE BLOCKED`。**
 
 | 项 | 内容 | 状态 |

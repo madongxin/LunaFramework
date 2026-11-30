@@ -1,6 +1,6 @@
 # P1 外推联调验收（200 人，2026-11-14）
 
-客户端：`docs/export-20261114-235221/`（`run_id=client-20261114-235221`，bot_count=**200**）。  
+客户端：`docs/data/export-20261114-235221/`（`run_id=client-20261114-235221`，bot_count=**200**）。  
 服务端：`AOI_EXTRAPOLATE=1` + `EGRESS_ENFORCE=1` + C1；A/B 落盘 `/root/metrics_P1_{A,B}/`。
 
 ---

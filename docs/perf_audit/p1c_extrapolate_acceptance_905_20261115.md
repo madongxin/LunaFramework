@@ -1,6 +1,6 @@
 # P1c（emit 同步 last_present）905 验收（2026-11-15）
 
-客户端：`docs/export-20261115-100522/`  
+客户端：`docs/data/export-20261115-100522/`  
 服务端 A/B：`/root/metrics_P1c_905_{A,B}/`（窗口 149s；导出结束约 10:05:22，A 紧贴结束）
 
 ## 结论
