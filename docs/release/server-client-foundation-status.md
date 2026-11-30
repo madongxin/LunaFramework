@@ -1,7 +1,7 @@
 # Server/Client Foundation Status
 
 Date: 2026-09-16
-Audit prompt: `docs/LunaServer_Server_Cursor_Login_AOI_Move_Prompt.md`
+Audit prompt: `docs/archive/LunaServer_Server_Cursor_Login_AOI_Move_Prompt.md`
 Server current HEAD: `c8550639c75b97abce6ed137a6354a7e151a8a45`
 Unity sparse checkout: `/root/project/projects/luna` @ `f830c097347da7b973809c64486e2b6a25c8c261`
 
