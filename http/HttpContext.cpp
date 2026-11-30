@@ -28,14 +28,14 @@ void HttpContext::ResetContextStatus(){
     request_.reset(new HttpRequest());
 }
 
-bool HttpContext::ParaseRequest(const std::string& msg){
-    return ParaseRequest(msg.data(), static_cast<int>(msg.size()));
+bool HttpContext::ParseRequest(const std::string& msg){
+    return ParseRequest(msg.data(), static_cast<int>(msg.size()));
 }
-bool HttpContext::ParaseRequest(const char *begin){
-    return ParaseRequest(begin, static_cast<int>(strlen(begin)));
+bool HttpContext::ParseRequest(const char *begin){
+    return ParseRequest(begin, static_cast<int>(strlen(begin)));
 }
 
-bool HttpContext::ParaseRequest(const char *begin, int size){
+bool HttpContext::ParseRequest(const char *begin, int size){
 
     char *start = const_cast<char *>(begin);
     char *end = start;

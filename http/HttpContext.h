@@ -63,9 +63,9 @@ public:
     ~HttpContext();
 
     /** 喂入一段原始字节，推进状态机；返回是否仍合法 */
-    bool ParaseRequest(const char *begin, int size);
-    bool ParaseRequest(const std::string &msg);
-    bool ParaseRequest(const char *begin);
+    bool ParseRequest(const char *begin, int size);
+    bool ParseRequest(const std::string &msg);
+    bool ParseRequest(const char *begin);
 
     /** 当前是否已凑齐完整请求（可进入业务回调） */
     bool GetCompleteRequest();
