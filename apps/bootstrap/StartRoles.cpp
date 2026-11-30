@@ -149,7 +149,7 @@ int StartRoleSession(EventLoop * /*loop*/, const RoleStartOpts &opts) {
     if (logic_port_override > 0) {
         char buf[64];
         snprintf(buf, sizeof(buf), kWildcardListenFmt, logic_port_override);
-        if (!SessionBrpcServer::Instance().Start(buf, 30)) {
+        if (!SessionBrpcServer::Instance().Start(buf, kBrpcIdleTimeoutSec)) {
             LOG_ERROR << "SessionBrpcServer start failed";
             return 1;
         }
@@ -187,7 +187,7 @@ int StartRoleGamedb(EventLoop * /*loop*/, const RoleStartOpts &opts) {
     if (logic_port_override > 0) {
         char buf[64];
         snprintf(buf, sizeof(buf), kWildcardListenFmt, logic_port_override);
-        if (!GameDbBrpcServer::Instance().Start(buf, 30)) {
+        if (!GameDbBrpcServer::Instance().Start(buf, kBrpcIdleTimeoutSec)) {
             LOG_ERROR << "GameDbBrpcServer start failed";
             return 1;
         }
@@ -240,7 +240,7 @@ int StartRoleGamelogic(EventLoop * /*loop*/, const RoleStartOpts &opts) {
                  << " listen_override=" << logic_port_override
                  << " require_lease=" << MapInstanceRegistry::Instance().require_lease();
         GameLogicBrpcServer::Instance().LoadMapRuntimeFromConfig();
-        if (!GameLogicBrpcServer::Instance().Start(listen, 30)) {
+        if (!GameLogicBrpcServer::Instance().Start(listen, kBrpcIdleTimeoutSec)) {
             LOG_ERROR << "GameLogicBrpcServer start failed";
             return 1;
         }
