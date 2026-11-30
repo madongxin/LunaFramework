@@ -44,3 +44,11 @@
 
 - `docs/archive/`：Cursor 历史提示词和一次性稳定评估，原文没改。
 - 顶层进度稿仍留在 `docs/`，文件名以 `_progress.md` 结尾。里面的对照路径已指到 `docs/archive/`。
+
+看某一行是谁改的、又想跳过纯格式化那一次提交时，在仓库里执行：
+
+```
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
+这只影响本机 git 配置，仓库不会替你改。
