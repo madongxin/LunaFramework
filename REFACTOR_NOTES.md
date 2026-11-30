@@ -675,7 +675,17 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 
 构建：`cmake --build build --target lunaserver_core -j1` 通过。基线 15 个用例的 exit 与 FAIL 行与方向 0 一致。
 
+### 方向 1d：测试目标挪到 `test/CMakeLists.txt`
+
+根 `CMakeLists.txt` 增加 `lunaserver_add_test(name srcs libs)`，`add_subdirectory(test)`。原先的 `add_executable` 与紧随的 `target_link_libraries` 收进这个函数；`target_include_directories`、`target_compile_definitions`、`lunaserver_apply_target_options`、`-faligned-new` 仍写在调用后面。
+
+子目录里的相对路径会指到 `test/`，所以源文件在函数里改成 `${CMAKE_SOURCE_DIR}/...`，include 同样加上项目根。`lunaserver_apply_target_options` 里的 `game`、`runtime`、`rocksdb` 也改成 `${CMAKE_SOURCE_DIR}` 下的绝对路径，从 `test/` 调用时和原来从根目录调用时指到同一目录。
+
+`EXECUTABLE_OUTPUT_PATH` 仍是 `${CMAKE_BINARY_DIR}/test/`。抽查 `map_runtime_aoi_test` 的 `flags.make` 与拆分前一致。`phase2_transfer_snapshot_test` 重编后仍是基线失败 `FAIL full snapshot`。
+
+`cmake --build build --target help`：不含 `/`、也不以 `.o`/`.i`/`.s` 结尾的目标共 118 个，名称和顺序与拆分前一致。顶层 help 不再列出测试源文件的 `.o`/`.i`/`.s` 中间目标，那些规则跟着 `add_subdirectory` 进了 `build/test` 的 Makefile。
+
 ### 方向 1 还没做
 
 - SessionStore / PlacementStore 按上面方案再拆方法。
-- `CMakeLists.txt` 按目录 `add_subdirectory`，以及 `lunaserver_add_test`。目标列表还没动。
+- `AoiEvidenceWritePrometheus` 与匿名计数器拆开（见 1c 待确认）。
