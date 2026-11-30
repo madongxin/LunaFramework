@@ -42,5 +42,7 @@ bool HasAuthoritativeLogout(uint64_t conn_id);
 void SendPublicErr(const std::shared_ptr<ReplySink> &sink, uint64_t conn_id, uint64_t seq,
                    const char *code, const char *msg);
 void ScheduleIdleCheck(std::weak_ptr<TcpConnection> weak, uint64_t id);
+void OnGatewayTcpConnected(const std::shared_ptr<TcpConnection> &c);
+void OnGatewayTcpDisconnected(const std::shared_ptr<TcpConnection> &c);
 
 }  // namespace game_tcp_gateway_internal

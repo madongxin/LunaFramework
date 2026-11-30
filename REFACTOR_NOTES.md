@@ -688,4 +688,20 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 ### 方向 1 还没做
 
 - SessionStore / PlacementStore 按上面方案再拆方法。
-- `AoiEvidenceWritePrometheus` 与匿名计数器拆开（见 1c 待确认）。
+- `AoiEvidenceWritePrometheus` 与匿名计数器拆开（见 1c 待确认）。计数器仍留在原文件；方向 2 只把输出函数按顺序拆成三段。
+
+### 方向 2：抽出顺序不变的步骤（2026-11-30）
+
+| 原函数 | 新函数 | 说明 |
+|--------|--------|------|
+| `AoiEvidenceWritePrometheus` | `WritePrometheusAcceptCounters` → `WritePrometheusMoveAndLeave` → `WritePrometheusConnSamples` | 同一 cpp，按原输出顺序调用。锁和拷贝仍在第三段里，没有拆开 |
+| `GameTcpGateway::Run` 的连接/断线 lambda | `OnGatewayTcpConnected` / `OnGatewayTcpDisconnected` | 函数体原样搬到 `GameTcpGatewayInternal.cpp` |
+
+`egress_frame_metrics_test`、`reply_classify_test`、`stalled_conn_test` exit 0。`leave_pending_audit_test` 的 30 行 FAIL 与方向 0 基线一致。`gateway` 编过。
+
+#### 待确认（这次没拆）
+
+- `DoClaimMail`、`FriendStore::Apply`、`FriendStore::Accept`：回滚、提交和填结果写在一起，拆数据准备会碰到事务边界。
+- `HttpContext::ParaseRequest`：按字节的状态机，拆 case 会改状态落点。
+- `GameLogic::Handle`、`EnterMapApplySpawn`、`HandleMove`、`HandleGrantItem`、`ExecuteDispatch`、`MapCatalog::LoadDirectory`、三个 `AppendPrometheus*`：仍偏长。中间有锁、局部量和后续输出共用，这次不从中间切开。
+- 测试里的长 `main`，以及 `CmdTwoPlayerAoi` / `CmdS3Social` / `CmdS2WorldRecovery`：断言和输出串在一起，这次没提成步骤函数。

@@ -1091,4 +1091,137 @@ private:
 };
 
 
+void OnGatewayTcpConnected(const std::shared_ptr<TcpConnection> &c) {
+        OpsMetrics::Instance().IncTcpConnect();
+        if (ServiceHealth::Instance().draining()) {
+            OpsMetrics::Instance().IncDrainReject();
+            c->HandleClose();
+            return;
+        }
+        const std::string lim = GatewayConnGuard::Instance().CheckConnectRate(c->fd());
+        if (!lim.empty()) {
+            OpsMetrics::Instance().IncConnRateLimited();
+            LOG_WARN << "Gateway connect rate-limited conn#" << c->id();
+            c->HandleClose();
+            return;
+        }
+        GatewayConnGuard::Instance().OnConnected(c->id(), c->fd());
+        GatewayAuthFlow::Instance().OnConnected(c->id());
+        (void)ConsumeAuthoritativeLogout(c->id());
+        std::weak_ptr<TcpConnection> weak = c;
+        const uint64_t id = c->id();
+        c->loop()->QueueOneFunc([weak, id]() { ScheduleIdleCheck(weak, id); });
+}
+
+void OnGatewayTcpDisconnected(const std::shared_ptr<TcpConnection> &c) {
+        OpsMetrics::Instance().IncTcpDisconnect();
+        GatewayAuthFlow::Instance().OnDisconnected(c->id());
+        GatewayConnGuard::Instance().OnDisconnected(c->id());
+        ConnBind bind;
+        {
+            std::lock_guard<std::mutex> lk(g_bind_mu);
+            auto it = g_conn_bind.find(c->id());
+            if (it != g_conn_bind.end()) {
+                bind = it->second;
+                g_conn_bind.erase(it);
+            }
+        }
+        GatewayConnRegistry::Bind reg;
+        const bool taken_over =
+            GatewayConnRegistry::Instance().HasNewerBinding(c->id(), bind.player_id);
+        const bool has_reg =
+            !taken_over && GatewayConnRegistry::Instance().FindByConnection(c->id(), &reg);
+        // 必须在 g_bind_mu 之外 Forget：ForgetBind 会再锁同一把非递归 mutex。
+        // 未绑定连接（Register 超时后客户端断开）走旧 early-return 会把 acceptor EventLoop 卡死，
+        // listen backlog 堆满后所有新登录 no_response。
+        ForgetBind(c->id());
+
+        const bool logout_done = ConsumeAuthoritativeLogout(c->id());
+        if (logout_done) {
+            // 主动 Logout 已释放 Session；断线不得把 Session 写回 DISCONNECTED。
+            return;
+        }
+
+        if (taken_over) {
+            LOG_INFO << "Gateway disconnect stale conn#" << c->id() << " player_id="
+                     << bind.player_id << " generation=" << bind.generation
+                     << " (player moved to a newer conn; skip MarkDisconnected/Unbind)";
+            return;
+        }
+
+        if (bind.player_id != 0) {
+            if (SessionRpcClient::Instance().ready()) {
+                SessionRpcClient::Instance().MarkDisconnectedAsync(bind.player_id, bind.token,
+                                                                   bind.generation);
+                OpsMetrics::Instance().IncDisconnectAccepted();
+            } else
+                if (SessionStore::Instance().Available()) {
+                // 本地 Redis 兜底：后台队列，禁止在 Reactor 同步访问 Redis
+                if (GatewayDisconnectAsync::Instance().EnqueueMarkDisconnected(
+                        bind.player_id, bind.token, bind.generation)) {
+                    OpsMetrics::Instance().IncDisconnectAccepted();
+                } else {
+                    if (SessionRpcClient::Instance().ready()) {
+                        SessionRpcClient::Instance().MarkDisconnectedAsync(
+                            bind.player_id, bind.token, bind.generation);
+                        OpsMetrics::Instance().IncDisconnectRetried();
+                        OpsMetrics::Instance().IncDisconnectAccepted();
+                        LOG_WARN << "disconnect queue full, rpc fallback player=" << bind.player_id;
+                    } else
+                    {
+                        OpsMetrics::Instance().IncDisconnectDropped();
+                        OpsMetrics::Instance().IncDisconnectFailed();
+                        LOG_WARN << "disconnect redis enqueue failed player=" << bind.player_id;
+                    }
+                }
+            }
+            if (has_reg && !reg.gamelogic_instance_id.empty() &&
+                GatewayAuthClients::Instance().ready()) {
+                glrpc::UnbindPlayerRequest ureq;
+                ureq.set_player_id(bind.player_id);
+                ureq.set_session_id(bind.session_id);
+                ureq.set_fence_token(bind.token);
+                ureq.set_generation(bind.generation);
+                ureq.set_reason("tcp_disconnect");
+                GatewayAuthClients::Instance().UnbindPlayerAsync(reg.gamelogic_instance_id, ureq);
+            }
+            game::GameRequest flush_req;
+            flush_req.set_seq(0);
+            flush_req.set_session_token(bind.token);
+            auto *fb = flush_req.mutable_flush_bag();
+            fb->set_player_id(bind.player_id);
+            fb->set_reason("disconnect");
+            std::string payload;
+            if (flush_req.SerializeToString(&payload)) {
+                class DropSink : public ReplySink {
+                public:
+                    void SendFrame(const std::string &) override {}
+                };
+                SessionHandle h;
+                h.player_id = bind.player_id;
+                h.connection_id = c->id();
+                h.generation = bind.generation;
+                h.session_id = bind.session_id;
+                h.fence_token = bind.token;
+                if (has_reg) {
+                    h.gamelogic_instance_id = reg.gamelogic_instance_id;
+                    h.map_instance_id = reg.map_instance_id;
+                    h.owner_epoch = reg.map_owner_epoch;
+                    h.route_version = reg.route_version;
+                    if (h.session_id.empty())
+                        h.session_id = reg.session_id;
+                    if (h.fence_token.empty())
+                        h.fence_token = reg.token;
+                }
+                // 无 sticky 时跳过 flush，避免 BrpcTransport missing sticky 刷屏。
+                if (!h.gamelogic_instance_id.empty()) {
+                    GameRequestTransport::Get().PostPlayerRequest(
+                        h, std::move(payload), std::make_shared<DropSink>());
+                }
+            }
+        }
+        LOG_INFO << "Gateway disconnect conn#" << c->id() << " player_id=" << bind.player_id
+                 << " generation=" << bind.generation;
+}
+
 }  // namespace game_tcp_gateway_internal

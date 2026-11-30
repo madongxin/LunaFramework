@@ -920,7 +920,9 @@ void AoiObserveBusySocket(uint64_t conn_id, int fd, int app_bytes, int unsent_by
     PushBusyLocked(st);
 }
 
-void AoiEvidenceWritePrometheus(std::ostream &os) {
+namespace {
+
+void WritePrometheusAcceptCounters(std::ostream &os) {
     os << "# HELP lunaserver_write_fail_total Frames that did not enter the connection send buffer. Unit: events.\n"
           "# TYPE lunaserver_write_fail_total counter\n";
     for (int f = 0; f < static_cast<int>(AoiWriteFrame::Count); ++f) {
@@ -973,6 +975,9 @@ void AoiEvidenceWritePrometheus(std::ostream &os) {
         os << "lunaserver_egress_control_bytes_total{frame=\"" << AoiWriteFrameName(static_cast<AoiWriteFrame>(f))
            << "\"} " << n << "\n";
     }
+}
+
+void WritePrometheusMoveAndLeave(std::ostream &os) {
     os << "# HELP lunaserver_egress_budget_exhausted_total Times Pick returned empty because the per-connection move budget was exhausted. Unit: events.\n"
           "# TYPE lunaserver_egress_budget_exhausted_total counter\n"
        << "lunaserver_egress_budget_exhausted_total "
@@ -1092,7 +1097,9 @@ void AoiEvidenceWritePrometheus(std::ostream &os) {
            << "lunaserver_aoi_present_slice_entities_max " << g_present_entities_max.load(std::memory_order_relaxed)
            << "\n";
     }
+}
 
+void WritePrometheusConnSamples(std::ostream &os) {
     std::vector<int64_t> fails;
     std::vector<std::pair<uint64_t, uint64_t>> top;
     std::vector<int64_t> tx;
@@ -1287,6 +1294,14 @@ void AoiEvidenceWritePrometheus(std::ostream &os) {
                       "Increase of tcpi_total_retrans between samples. This is the substitute for tcpi_bytes_retrans on headers that lack that field. Unit: segments.",
                       total_retrans_delta);
     }
+}
+
+}  // namespace
+
+void AoiEvidenceWritePrometheus(std::ostream &os) {
+    WritePrometheusAcceptCounters(os);
+    WritePrometheusMoveAndLeave(os);
+    WritePrometheusConnSamples(os);
 }
 
 std::string AoiTraceJson(uint64_t viewer, uint64_t subject, int limit) {
