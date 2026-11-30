@@ -968,3 +968,105 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 - 方向 1–6 没有把当次 stdout 存成文件。`final/` 是收口时的一次，不是六个方向各自的日志。
 - 没有重启 formal 集群，没有再抓 `/metrics`，没有压测。
 - 没有把本地提交推到 `origin/main`。
+
+## apps/ 整理（2026-11-30）
+
+阶段 0 到 4 连续做完。检查用的是五个角色二进制，不是全量 `all`。
+
+### 阶段 0
+
+五个目标增量编译 exit 0。当时 formal 集群已用这批二进制在跑，启动日志前 100 行、`/health/ready`、`/metrics` 记在 `docs/refactor_logs/apps_baseline/`。`test_unit.sh` exit 1，停在 `map_runtime_aoi_test`。15 个指定用例里 10 个 exit 0，五个已知失败的退出码与第二轮基线一致。
+
+当时 `apps/` 行数：`ServerBootstrap.cpp` 303，`StartRoles.cpp` 539，`ClusterMonitor.cpp` 509，`AdminHttpRouter.cpp` 505，`PeriodicTasks.cpp` 173，`GmAdmin.cpp` 188，五个 `*_main.cpp` 各约 21–23。
+
+### 阶段 1
+
+`/mhw`、`/mhw.html`、`/fileserver`、`/fileserver.html`、`/download`、`/about` 都在 `AdminHttpRouter.cpp`。`static/index.html` 链到 `/fileserver`。`static/mhw.html` 引用 `cat.jpg`。`GmAdmin.cpp` 的文件列表链到 `/download`。`static/fileserver.html` 注释里有 `/download/a.txt`。CI、deploy、脚本没有这些路由。本阶段不删。
+
+`demo/demo` 与 `asan/asan` 只加了注释：仅调试环境使用，受 `LUNASERVER_ENABLE_ADMIN` / `LUNASERVER_ENABLE_ASAN_CRASH` 控制。`crash_uaf` 全库只有声明、定义和 `AdminHttpRouter.cpp` 一处调用，改名为 `CrashUseAfterFree`。
+
+`WEBSERVER_ENABLE_ROCKSDB` 与 RocksDB demo 没动。
+
+`PeriodicTasks.cpp` 的文件头改成按角色说明周期任务，删掉了“此处补文件级说明”。
+
+### 阶段 2
+
+角色 × 注册表 × 顺序（抽取前后一致）：
+
+| 角色 | 顺序 |
+|------|------|
+| session | Static（带 `baidu_std`）→ Redis（ready 才注册）→ etcd（enabled 才注册）。只有 Static 成功才打 registered 日志 |
+| gamedb | Static → Redis → etcd。不设 protocol |
+| gamelogic | Static → Redis → etcd。注册日志在三步之后，不看 Static 是否成功 |
+| gateway_push | etcd → Static → Redis。然后 `SetGatewayPushAddr` |
+| gateway | Static → Redis → etcd |
+| globalservice | Static → etcd。不注册 Redis |
+
+`ReadAddrsWithFallback` 只替换原来的“先 ReadValue，空再读 cnf”。session 的 gamedb 仍读 `config/session.cnf`，gamedb 的 session 仍读 `config/gamelogic.cnf`，globalservice 仍读 `config/globalservice.cnf`。
+
+发现 key：logic 与 session 仍是 `id=addr|id=addr`。gamedb 仍是地址用 `|` 拼起来，没有 `id=`。空发现不覆盖、Session 与静态配置求并集、三个 `static` 上次 key 都留在原来的回调里。
+
+`ClusterMonitor` 拆成清单探活、本地抓取、Prometheus 代理三个 cpp。`ClusterMonitor.h` 的三个公开函数没改。新文件进了 `SRC_BOOTSTRAP`。
+
+五个 `main` 只保留角色名和 usage 字符串，共用 `RunRoleMain`。usage 文案逐字不变。
+
+### 阶段 3
+
+`apps/bootstrap/Role.h`：`ParseRole` / `RoleName` / `HasGameTcp` / `HasBrpcServer` / `IsBackendRole` / `RunsSessionSweep` / `RoleIn`。未知角色的 `RoleName` 是“未知”。启动失败日志仍是 `unknown role=` 加上原来的字符串。`g_process_role` 仍是字符串。
+
+原条件 → 新条件（同一组合在多处复用）：
+
+| 原条件 | 新条件 |
+|--------|--------|
+| `gamelogic \|\| globalservice \|\| session \|\| gamedb` | `IsBackendRole` |
+| `all \|\| gateway` | `HasGameTcp` |
+| `gateway \|\| gamelogic \|\| globalservice \|\| session \|\| gamedb`（不含 all） | `HasBrpcServer` |
+| `session \|\| all` | `RunsSessionSweep` |
+| `session \|\| gateway \|\| all` | `RoleIn(Session, Gateway, All)` |
+| `gamelogic \|\| globalservice \|\| gamedb \|\| session \|\| all` | `RoleIn` 这五项 |
+| `gamelogic \|\| all` | `RoleIn(Gamelogic, All)` |
+| `gamedb \|\| all` | `RoleIn(GameDb, All)` |
+| `globalservice \|\| all \|\| gamelogic` | `RoleIn` 这三项 |
+| `role == "all"` | `ParseRole == All` |
+| `role != "globalservice"` / `!= "gamedb"` | `ParseRole` 不等于对应值 |
+| 六个已知角色的或 | `ParseRole != Unknown` |
+| 五个 `StartRole*` 分支 | `switch (ParseRole)` |
+
+`test/role_predicate_test.cpp` 对六个角色和未知字符串断言上述判断与旧字符串条件一致。已注册到 `test/CMakeLists.txt`，运行 PASS。
+
+### 阶段 4
+
+做了：SIGTERM 与 SIGINT 共用 `RequestDrainAndQuit`；`asynclog` 改名为 `g_async_log` 并放进匿名命名空间；GM 会话锁放进匿名命名空间；注册 TTL 30、`0.0.0.0:%d`、Gateway claim 的 30 秒、各 `RunEvery` 间隔、`lunaserver_metrics` 提成同值常量；错位的 gamedb/gamelogic/gateway 注释挪到对应函数前；删掉只为了 `(void)` 而拷出来的局部变量。统一签名里仍用到的 `loop` 参数保留 `(void)loop`。
+
+没做，写入待确认：
+
+- `ParseLaunchArgs` 只在“没有第二个端口参数”时把 game_port 设成 http+1。`RunServer` 只要 `game_port <= 0` 且不是 backend 就再设一次。两处不等价，没有合并。
+- `BootstrapInstallPeriodicTasks` 没有按角色拆成多个函数。MapLineSync 夹在 Session 块后面，拆开容易把 `RunEvery` 顺序打乱。
+- 没有把 `apps/` 的 `#include` 全部重排。改顺序可能碰到宏，这次不动。
+- `StartRoles.cpp` 里原来多出来的缩进没有单独做一次 `git diff -w` 为空的提交。
+
+### 检查
+
+五个目标与 `role_predicate_test` 编译通过。正式集群按 `start_formal.sh` 重启后，五个角色都 ready。启动前缀除 gateway 上 GameTcp ready 与 HTTP admin bind 的先后（后台线程和主线程抢日志）外，去掉时间戳、PID、行号后与阶段 0 一致。`/health/ready` 正文一致。`/metrics` 指标名一致。测试集与阶段 0 一致，含五个已知失败。日志和测试输出在 `docs/refactor_logs/apps_stage4/`。
+
+`git diff` 里出现 `RunEvery`、`RegisterInstance`、`signal`、`mutex`：间隔和注册实参没变，信号仍是先 draining 再 Quit，GM 锁只换了作用域。没有新增环境变量名。
+
+### apps/ 整理总结
+
+| 文件 | 整理前 | 整理后 |
+|------|--------|--------|
+| `ServerBootstrap.cpp` | 303 | 310 |
+| `StartRoles.cpp` | 539 | 554 |
+| `ClusterMonitor.cpp` | 509 | 88 |
+| `ClusterMonitorInventory.cpp` | 0 | 252 |
+| `ClusterMonitorScrape.cpp` | 0 | 186 |
+| `AdminHttpRouter.cpp` | 505 | 511 |
+| `PeriodicTasks.cpp` | 173 | 195 |
+| `GmAdmin.cpp` | 188 | 192 |
+| `StartDeps.cpp` | 162 | 160 |
+| `Role.h` | 0 | 85 |
+| 五个 `*_main.cpp` | 约 22 | 13–14 |
+
+待确认：信号处理里 `SetDraining` / `Quit` 是否异步信号安全；globalservice 不注册 Redis 是否有意（这次保持不注册）；`demo/demo` 与 `asan/asan` 是否保留；RocksDB demo 条件编译是否清理；静态页和文件下载是否删除；game_port 两处默认值是否以后收成一处；周期任务是否再按角色拆函数；include 顺序是否统一。
+
+没有做：没有压测，没有故障演练，没有跑集群级端到端。没有修 `gateway_disconnect_async_test`。没有编 Release。阶段 1–3 没有各自存一份重启日志，阶段 4 的对照覆盖的是这些改动合在一起之后的进程。只能写：编译通过，且启动日志、测试结果与基线一致。
