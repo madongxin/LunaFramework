@@ -1,0 +1,16 @@
+对比方法：启动日志取 HttpServer::OnNewConnection 之前的行，去掉时间戳、PID、源文件行号。
+/health/ready 比正文。/metrics 比指标名，不计数值。
+
+gateway：46 行一致。ready 一致。指标名一致。
+这次没有出现 GameTcpGateway ready 与 HTTP admin bind 换序。那两行分别由后台线程和主线程写出，换序时正文相同，不算问题。
+
+session：33 行一致。ready 一致。指标名一致。
+gamelogic：35 行一致。ready 一致。指标名一致。
+globalservice：33 行一致。ready 一致。指标名一致。
+
+gamedb：41 行里有 1 行数字不同。
+旧：BRPC 8589935105 .../butil/iobuf_profiler.cpp g_iobuf_profiler_sample_rate=100
+新：BRPC 8589936129 .../butil/iobuf_profiler.cpp g_iobuf_profiler_sample_rate=100
+这是 brpc 自己打的进程内地址，每次启动都会变。sample_rate=100 没变。ready 一致。指标名一致。
+
+基线日志后半段多出来的 OnNewConnection / Request URL，是当时抓 /metrics 写进同一份日志，不是启动序列。

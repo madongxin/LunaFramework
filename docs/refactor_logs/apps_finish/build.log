@@ -1,0 +1,41 @@
+== gateway ==
+Scanning dependencies of target lunaserver_core
+[  0%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/StartRoles.cpp.o
+In file included from /root/project/projects/LunaFramework/apps/bootstrap/StartRoles.cpp:38:
+/root/project/projects/LunaFramework/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[  0%] Building CXX object CMakeFiles/lunaserver_core.dir/apps/bootstrap/PeriodicTasks.cpp.o
+[  0%] Linking CXX static library liblunaserver_core.a
+[100%] Built target lunaserver_core
+[100%] Linking CXX executable test/gateway
+[100%] Built target gateway
+== session ==
+[100%] Built target lunaserver_core
+[100%] Linking CXX executable test/session
+[100%] Built target session
+== gamelogic ==
+[ 94%] Built target lunaserver_core
+[100%] Linking CXX executable test/gamelogic
+[100%] Built target gamelogic
+== globalservice ==
+[100%] Built target lunaserver_core
+[100%] Linking CXX executable test/globalservice
+[100%] Built target globalservice
+== gamedb ==
+[100%] Built target lunaserver_core
+[100%] Linking CXX executable test/gamedb
+[100%] Built target gamedb
+== role_predicate_test ==
+Built target role_predicate_test
+BUILD_AND_ROLE_DONE
+ok: unknown name
+ok: edges
+PASS role_predicate_test
+0
+
+---
+exit_code: 0
+elapsed_ms: 50423
+ended_at: 2026-11-30T07:12:39.116Z
+---

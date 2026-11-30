@@ -1,0 +1,30 @@
+FAIL: a leave was written
+FAIL: a pending recorded
+FAIL: a dropped offline counter
+FAIL: b enough failed leaves
+FAIL: b pending recorded
+FAIL: c leave failed
+FAIL: c pending one
+FAIL: c given up at cap
+FAIL: c pending cleared on give up
+FAIL: c pending stays clear
+FAIL: c no retry after give up
+FAIL: backoff first fail
+FAIL: unsent first fail
+FAIL: unsent above 16KB does not retry
+FAIL: unsent keeps the pending leave
+FAIL: window setup
+FAIL: window sent ENTER
+FAIL: window pending decreased by one
+FAIL: window counted back_in_window
+FAIL: version setup
+FAIL: version pending before supersede
+FAIL: version sent ENTER
+FAIL: version counted
+FAIL: ack setup
+FAIL: ack version
+FAIL: ack counted
+FAIL: enter-ack setup
+FAIL: enter-ack version
+FAIL: enter ack counted
+FAIL: consistent setup

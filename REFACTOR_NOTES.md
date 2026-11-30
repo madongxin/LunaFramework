@@ -1070,3 +1070,58 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 待确认：信号处理里 `SetDraining` / `Quit` 是否异步信号安全；globalservice 不注册 Redis 是否有意（这次保持不注册）；`demo/demo` 与 `asan/asan` 是否保留；RocksDB demo 条件编译是否清理；静态页和文件下载是否删除；game_port 两处默认值是否以后收成一处；周期任务是否再按角色拆函数；include 顺序是否统一。
 
 没有做：没有压测，没有故障演练，没有跑集群级端到端。没有修 `gateway_disconnect_async_test`。没有编 Release。阶段 1–3 没有各自存一份重启日志，阶段 4 的对照覆盖的是这些改动合在一起之后的进程。只能写：编译通过，且启动日志、测试结果与基线一致。
+
+## apps/ 收尾
+
+### 做了什么
+
+| 事 | commit | 结果 |
+|----|--------|------|
+| StartRoles 函数体左移一层缩进 | `c5d7155` | 只改空白。309 行缩进变了，行数仍是 554 |
+| 去掉三处 `(void)loop;` | `82c7992` | Session / GameDB / GameLogic 的函数体里没有用 `loop`。签名仍是 `EventLoop *` 加 `RoleStartOpts`，形参改成 `EventLoop * /*loop*/` |
+| `Start(listen, 30)` 命名 | `ce6ee9e` | 三处都是 brpc `idle_timeout_sec`，新增 `kBrpcIdleTimeoutSec = 30`，没有拿 `kRegistryTtlSec` 去替换 |
+| 周期任务顺序注释 | `424d8a4` | 只加注释，函数没拆 |
+| 补证据 | 本节同一次提交 | `role_predicate_test` 退出码 0。此前只在文字里写了 PASS，这次把输出存进 `docs/refactor_logs/apps_finish/` |
+
+`StartRoles.cpp` 收尾前 554 行，收尾后 552 行：删了 3 行 `(void)loop;`，加了 1 行 `kBrpcIdleTimeoutSec`。
+
+`git show -w --stat c5d7155`：
+
+```
+ apps/bootstrap/StartRoles.cpp | 0
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+```
+
+`git diff -w --numstat c5d7155^ c5d7155` 是 `0 0`。
+
+五个目标重新编译通过，日志在 `docs/refactor_logs/apps_finish/build.log`。集群重启后，session、gamelogic、globalservice、gamedb 的启动前缀与 `apps_baseline` 一致。gateway 这次没有换序。gamedb 有一行 brpc `iobuf_profiler` 前面的数字每次启动都变，`sample_rate=100` 没变，写在 `log_diff.txt`。`/health/ready` 一致，`/metrics` 指标名一致。测试集与基线一致，五个已知失败的退出码和 FAIL/OK/PASS 行一致。
+
+编译通过且启动日志、测试结果与基线一致。
+
+### 静态页和文件下载（只列清单，不删）
+
+先前只有一段摘要，这里按文件补全。搜索不含 `.deps`。scripts、`docs/`、`.github/`、`deploy/` 没有这些路由。CI 里的 `actions/download-artifact` 不是本服务的 `/download`。
+
+| 路由 | 引用 |
+|------|------|
+| `/mhw`、`/mhw.html` | `apps/bootstrap/AdminHttpRouter.cpp` 读取 `static/mhw.html`。`static/mhw.html` 引用 `cat.jpg` |
+| `/fileserver`、`/fileserver.html` | `AdminHttpRouter.cpp` 读取 `static/fileserver.html`，文件空则 `BuildFileHtml()`。`static/index.html` 有链接。缺省首页 HTML 里也有 `/fileserver` |
+| `/download` | `AdminHttpRouter.cpp` 调 `DownloadFile`。`GmAdmin.cpp` 的文件列表写成 `/download?file=`。`static/fileserver.html` 注释里有 `/download/a.txt` |
+| `/about` | 只在 `AdminHttpRouter.cpp`，返回一段固定 HTML |
+| files 列表 | `AdminHttpRouter.cpp` 的 `/api/files` 调 `BuildFilesJson()`。声明在 `GmAdmin.h` |
+
+### 仍开着的待确认
+
+- 信号处理函数里调用 `SetDraining` / `EventLoop::Quit` 是否异步信号安全。
+- globalservice 不注册 Redis 是否有意。这次仍不注册。
+- `demo/demo` 与 `asan/asan` 固定口令是否保留。
+- `WEBSERVER_ENABLE_ROCKSDB` 和 RocksDB demo 是否清理。
+- 上面这些静态页和文件下载路由是否可以删。
+- `BootstrapInstallPeriodicTasks` 不拆。`MapLineSync::Install()` 在 Session 块之后、Placement 自动恢复之前，拆开容易打乱 `RunEvery` 顺序。
+- `#include` 顺序没有统一。
+- `ParseLaunchArgs` 与 `RunServer` 两处 game_port 默认值不等价，没有合并。
+- `StartDeps.cpp` 在未启用 ROCKSDB 的 `#else` 里有 `(void)role;`，没有动。
+
+### 没有做，也没有验证
+
+没有压测，没有故障演练，没有集群级端到端。没有编 Release。没有修 `gateway_disconnect_async_test`。
