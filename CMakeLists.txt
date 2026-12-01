@@ -195,6 +195,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   endif()
   list(APPEND SRC_REDIS redis/RedisClient.cpp redis/RedisPool.cpp game/SessionStore.cpp
                 game/SessionStoreLifecycle.cpp
+                game/SessionStoreReconnect.cpp
                 game/PlacementStore.cpp game/PushReplayStore.cpp
                 runtime/MapLineView.cpp
                 runtime/SecureRandom.cpp runtime/HealthyLogicSnapshot.cpp)

@@ -38,7 +38,7 @@ endif()
 
 if(ENABLE_REDIS AND ENABLE_GAME_PROTOBUF)
   lunaserver_add_test(placement_seed_tool
-  "test/placement_seed_tool.cpp;game/PlacementStore.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/SecureRandom.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/PublicError.cpp;runtime/OpsMetrics.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/placement_seed_tool.cpp;game/PlacementStore.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/SessionStoreReconnect.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/SecureRandom.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/PublicError.cpp;runtime/OpsMetrics.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(placement_seed_tool PRIVATE
@@ -415,14 +415,14 @@ endif()
 # 阶段 3：Session 状态机（需 Redis）
 if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   lunaserver_add_test(session_store_test
-  "test/session_store_test.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/PlacementStore.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/SecureRandom.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/PublicError.cpp;runtime/OpsMetrics.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/session_store_test.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/SessionStoreReconnect.cpp;game/PlacementStore.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/SecureRandom.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/PublicError.cpp;runtime/OpsMetrics.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(session_store_test PRIVATE WEBSERVER_ENABLE_REDIS)
   target_include_directories(session_store_test PRIVATE ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/redis ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${CMAKE_SOURCE_DIR}/runtime ${HIREDIS_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS} ${OPENSSL_INCLUDE_DIR})
 
   lunaserver_add_test(player_transfer_test
-  "test/player_transfer_test.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/PlacementStore.cpp;game/GatewayConnRegistry.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/SecureRandom.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/PublicError.cpp;runtime/OpsMetrics.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/player_transfer_test.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/SessionStoreReconnect.cpp;game/PlacementStore.cpp;game/GatewayConnRegistry.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/SecureRandom.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/PublicError.cpp;runtime/OpsMetrics.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${HIREDIS_LIB};${Protobuf_LIBRARIES};${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(player_transfer_test PRIVATE WEBSERVER_ENABLE_REDIS)
@@ -485,7 +485,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   
 
   lunaserver_add_test(healthy_logic_refresh_test
-  "test/healthy_logic_refresh_test.cpp;runtime/HealthyLogicOwners.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/SecureRandom.cpp;runtime/OpsMetrics.cpp;runtime/discovery/RedisServiceRegistry.cpp;runtime/discovery/IServiceRegistry.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/PlacementStore.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/PublicError.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/healthy_logic_refresh_test.cpp;runtime/HealthyLogicOwners.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/SecureRandom.cpp;runtime/OpsMetrics.cpp;runtime/discovery/RedisServiceRegistry.cpp;runtime/discovery/IServiceRegistry.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/SessionStoreReconnect.cpp;game/PlacementStore.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/PublicError.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(healthy_logic_refresh_test PRIVATE WEBSERVER_ENABLE_REDIS
@@ -494,7 +494,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   
 
   lunaserver_add_test(session_grace_cas_test
-  "test/session_grace_cas_test.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/PlacementStore.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/SecureRandom.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/PublicError.cpp;runtime/OpsMetrics.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/session_grace_cas_test.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/SessionStoreReconnect.cpp;game/PlacementStore.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/SecureRandom.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/PublicError.cpp;runtime/OpsMetrics.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(session_grace_cas_test PRIVATE WEBSERVER_ENABLE_REDIS)
@@ -502,7 +502,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   
 
   lunaserver_add_test(reconnect_transaction_test
-  "test/reconnect_transaction_test.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/PlacementStore.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/SecureRandom.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/PublicError.cpp;runtime/OpsMetrics.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/reconnect_transaction_test.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/SessionStoreReconnect.cpp;game/PlacementStore.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/SecureRandom.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/PublicError.cpp;runtime/OpsMetrics.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(reconnect_transaction_test PRIVATE WEBSERVER_ENABLE_REDIS)
