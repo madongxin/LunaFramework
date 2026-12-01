@@ -19,7 +19,9 @@
 
 `IMailStore` 只列调用方用到的方法。`MailStore` 是 `final`。`Instance()` 仍是函数内静态对象。`Available`、`CountFavorites`、`LoadMailForUpdate` 没有调用方，没有放进接口。`MailService::Init` 通过 `IMailStore&` 做建表检查，对象仍是 `Instance()`。生产代码里 `MailStore::Instance(` 前后都是 115 处。
 
-全库 `::Instance(` 口径仍是 1387。`SessionStore` 及后面的对象还没开始。
+`ISessionStore` 只列调用方用到的方法。`SetAfterGraceLoadHookForTest` 和 `ForceExpireGraceFromStaleLocalForTest` 仍只在具体类上。`SessionStore` 是 `final`。`Instance()` 仍是函数内静态对象。`KickResult`、转移参数、在线推送目标和公网存在感这几个类型挪到了类外面，`SessionStore::` 里的名字是别名。`BootstrapInitRedis` 通过 `ISessionStore&` 做 `InitFromConfig`，对象仍是 `Instance()`。生产代码里 `SessionStore::Instance(` 前后都是 109 处。
+
+全库 `::Instance(` 口径仍是 1387。`PlacementStore` 及后面的对象还没开始。
 
 ## 初始化
 

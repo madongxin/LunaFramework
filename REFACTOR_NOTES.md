@@ -1615,8 +1615,12 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 `mail_store_receipt_test` 不连数据库。领取回执编出来再解回去，非法文本解不出来。退出码 0。`gateway` 又编过，退出码 0。
 
+接着只做了 `SessionStore`。`ISessionStore` 有调用方用到的方法。两个只给测试用的钩子没有放进接口。`SessionStore` 实现接口，并且是 `final`。`Instance()` 仍是函数里的静态对象。`KickResult`、转移入参、在线推送目标和公网存在感挪到了类外面，`SessionStore::` 下的名字是别名，字段没改。`BootstrapInitRedis` 通过 `ISessionStore&` 调用 `InitFromConfig`，对象仍是 `Instance()`。其余生产调用仍是 `SessionStore::Instance()`，前后都是 109 处。全库 `::Instance(` 仍是 1387。
+
+`session_store_test` 在现有 Redis 上跑过，退出码 0。开头多了一次「还没 Init 时 Available 为 false」。`gateway` 又编过，退出码 0。
+
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。`OpsMetrics`、`RedisPool`、`MailStore` 的其余调用点还没改成注入。`SessionStore` 还没开始。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。`OpsMetrics`、`RedisPool`、`MailStore`、`SessionStore` 的其余调用点还没改成注入。`PlacementStore` 还没开始。
 
-编译通过且 `gateway`、`ops_metrics_golden_test`、`redis_pool_acquire_test`、`mail_store_receipt_test` 退出码为 0。
+编译通过且 `gateway`、`ops_metrics_golden_test`、`redis_pool_acquire_test`、`mail_store_receipt_test`、`session_store_test` 退出码为 0。
