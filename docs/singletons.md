@@ -25,7 +25,9 @@
 
 `IMapRuntime` 只列调用方用到的方法。`ClearForTest`、`SetNowMsForTest` 仍只在具体类上。`MapRuntime` 是 `final`。`Instance()` 仍是函数内静态对象。`FullView` 挪到了类外面，`MapRuntime::FullView` 是别名。`GameLogic::AdvancePresentedMotion` 通过 `IMapRuntime&` 调用 `AdvancePresented`，对象仍是 `Instance()`。生产代码里 `MapRuntime::Instance(` 前后都是 47 处。
 
-全库 `::Instance(` 口径仍是 1387。`GameLogic` 还没开始。
+`IGameLogic` 只列调用方用到的 21 个方法。`GetItemCount`、`GetAssetVersion`、`IsAssetDirty`、`RollbackItemReward` 和两参数的 `BuildFullStateSnapshot` 没有放进接口。`ForTest` 钩子仍只在具体类上。`GameLogic` 是 `final`。`Instance()` 仍是函数内静态对象。`GameService::HandleFrame` 通过 `IGameLogic&` 调用 `Handle`，对象仍是 `Instance()`。生产代码里 `GameLogic::Instance(` 前后都是 29 处。
+
+全库 `::Instance(` 口径仍是 1387。阶段 F 还没开始。
 
 ## 初始化
 

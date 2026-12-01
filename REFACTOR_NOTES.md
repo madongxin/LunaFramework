@@ -1627,8 +1627,12 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 `aoi_present_slice_test` 退出码 0。开头多了一次默认 `max_visible()` 是 200。`map_runtime_aoi_test` 仍是已知失败，断言没改。`gateway` 又编过，退出码 0。
 
+接着只做了 `GameLogic`。`IGameLogic` 有调用方用到的 21 个方法。`GetItemCount`、`GetAssetVersion`、`IsAssetDirty`、`RollbackItemReward` 和两参数的 `BuildFullStateSnapshot` 没有放进接口。`ForTest` 钩子仍只在具体类上。`GameLogic` 实现接口，并且是 `final`。`Instance()` 仍是函数里的静态对象。`GameService::HandleFrame` 通过 `IGameLogic&` 调用 `Handle`，对象仍是 `Instance()`。其余生产调用仍是 `GameLogic::Instance()`，前后都是 29 处。全库 `::Instance(` 仍是 1387。
+
+`asset_dirty_consistency_test` 退出码 0。开头多了一次「还没加载时 `GetPlayerAttributes` 为 false」。`gateway` 又编过，退出码 0。
+
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。`GameLogic` 还没开始。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。阶段 F 还没开始。
 
-编译通过且 `gateway`、`aoi_present_slice_test` 退出码为 0。
+编译通过且 `gateway`、`asset_dirty_consistency_test` 退出码为 0。
