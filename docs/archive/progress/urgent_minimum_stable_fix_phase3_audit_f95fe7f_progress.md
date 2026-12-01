@@ -17,7 +17,7 @@
 
 ### P1-2 行尾空格
 
-- 清理 `docs/urgent_minimum_stable_fix_phase2_progress.md` 行尾空格（原 HEAD `git show --check` 失败原因）。
+- 清理 `docs/archive/progress/urgent_minimum_stable_fix_phase2_progress.md` 行尾空格（原 HEAD `git show --check` 失败原因）。
 
 ## 阶段门禁
 

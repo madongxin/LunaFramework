@@ -44,7 +44,9 @@
 ## 归档
 
 - `docs/archive/`：Cursor 历史提示词和一次性稳定评估，原文没改。
-- 顶层进度稿仍留在 `docs/`，文件名以 `_progress.md` 结尾。里面的对照路径已指到 `docs/archive/`。
+- `docs/archive/progress/`：顶层进度稿和 `three_phase_remediation_steps.md`。
+- `docs/archive/reports/`：没有被现行入口引用的一次性审计和压测报告。
+- `docs/server_movement_loadtest_report.md`、`docs/login_burst_capacity_report.md` 仍留在顶层，作为压测结论入口。
 
 看某一行是谁改的、又想跳过纯格式化那一次提交时，在仓库里执行：
 

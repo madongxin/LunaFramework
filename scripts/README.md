@@ -11,7 +11,7 @@
 | `start_cluster.sh` | 设好 formal 环境变量后 `exec start_formal.sh` | `docs/mmo-migration/PHASE3_STATUS.md` |
 | `stop_cluster.sh` | 对 `LUNASERVER_RUN_DIR`（默认 `run/formal`）里的 pid 先 TERM 再 KILL | `PHASE3_STATUS.md`、`stop_cluster_local.sh` |
 | `run_cluster_local.sh` | 调 `start_formal.sh`，再在 `run/cluster` 拉起第二套 session（默认 8402） | `PHASE2_STATUS.md`、`docs/mmo-migration/runbooks/ops-basics.md`、`kill_gateway_drill.sh` |
-| `stop_cluster_local.sh` | 先停 `run/cluster` 或 `run/formal` 的 pid；参数也可走 `docker compose -f compose.yml down` | `docs/distributed_remediation_progress.md` |
+| `stop_cluster_local.sh` | 先停 `run/cluster` 或 `run/formal` 的 pid；参数也可走 `docker compose -f compose.yml down` | `docs/archive/progress/distributed_remediation_progress.md` |
 | `run_local.sh` | `exec start_formal.sh` | 无 |
 | `stop_local.sh` | `exec stop_formal.sh` | `start_formal.sh` |
 | `run_e2e_cluster.sh` | 高端口 E2E 集群，目录默认 `run/e2e` | runbook、`test_final_e2e.sh`、`run_unity_integration_server.sh` |
@@ -93,7 +93,7 @@
 |------|------|----------|
 | `export_unity_protocol.sh` | 导出 Unity 协议和 descriptor | CI、`test_unit.sh`、协议文档 |
 | `export_release_bundle.sh` | 打发布包 | `stable_gate.sh` |
-| `docker_image_from_build.sh` | 用已编好的二进制做镜像 | `docs/distributed_remediation_progress.md` |
+| `docker_image_from_build.sh` | 用已编好的二进制做镜像 | `docs/archive/progress/distributed_remediation_progress.md` |
 | `sync_prometheus_sd.sh` | 同步 Prometheus 服务发现 | `deploy/prometheus/scrape-lunaserver.yml`、`start_formal.sh` |
 
 ## 数据库迁移

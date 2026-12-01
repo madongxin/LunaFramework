@@ -75,7 +75,7 @@ Auth / Session / GameLogic / GlobalService / GameDB
 3. 保留用户已有修改，不回滚、不覆盖、不格式化无关文件。
 4. 阅读当前阶段涉及的 proto、服务实现、配置、脚本和测试。
 5. 先用代码和测试确认问题仍存在，再修改。
-6. 在 `docs/distributed_remediation_progress.md` 记录 HEAD、阶段、任务、测试、阻塞和遗留风险。
+6. 在 `docs/archive/progress/distributed_remediation_progress.md` 记录 HEAD、阶段、任务、测试、阻塞和遗留风险。
 7. 直接实现当前阶段，不要检查完后停在报告阶段。
 
 ## 全局禁止项

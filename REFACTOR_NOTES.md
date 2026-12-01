@@ -1692,3 +1692,7 @@ Gateway 登录和进图的手写 C++ 用 `git mv` 收到 `game/gateway/`。`game
 ## protobuf 生成物（阶段 4）
 
 CMake 用 protoc 把 `proto/` 写到构建目录的 `generated/proto/`。Lua 嵌入头仍在 `generated/` 根上。源码树里的 `*.pb.cc` / `*.pb.h` 不再提交。`.proto` 的消息定义没有改。
+
+## 文档归档（阶段 5）
+
+顶层 `*_progress.md` 和 `three_phase_remediation_steps.md` 进了 `docs/archive/progress/`。没有现行入口引用的一次性审计进了 `docs/archive/reports/`。`urgent_minimum_stable_fix_phase3_progress.md` 在当前树里已经不存在。`docs/server_movement_loadtest_report.md` 和 `docs/login_burst_capacity_report.md` 仍留在顶层。没有改服务端代码，也没有改正式默认。
