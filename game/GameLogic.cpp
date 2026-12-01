@@ -75,8 +75,9 @@ GameLogic &GameLogic::Instance() {
 }
 
 void GameLogic::AdvancePresentedMotion() {
+    IMapRuntime &runtime = MapRuntime::Instance();
     std::vector<AoiPushBatch> batches;
-    MapRuntime::Instance().AdvancePresented(&batches);
+    runtime.AdvancePresented(&batches);
     for (const auto &batch : batches) {
         if (!batch.events.empty())
             EmitAoi(batch);

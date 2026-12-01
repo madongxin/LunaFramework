@@ -84,70 +84,6 @@ struct AoiPushBatch {
     std::vector<AoiRecipientEvent> events;
 };
 
-class MapRuntime {
-public:
-    static MapRuntime &Instance();
-
-    /** 默认 AOI 视距（格）；新实例创建时采用，已存在实例不改。 */
-    void SetViewRadiusCells(int n);
-    int view_radius_cells() const { return view_radius_; }
-    /** 新实例冻结的可见人数上限；已创建实例不随后续调用改变。范围 1..200。 */
-    void SetMaxVisible(int n);
-    int max_visible() const { return max_visible_; }
-
-    /** EnterMap / 重连之后把移动序号窗口清零，下一个合法 seq 从 1 起。 */
-    void ResetClientSeq(uint64_t player_id);
-    /**
-     * 玩家进入地图实例：登记实体、建格子索引、刷新周围兴趣并产出 ENTER 推送。
-     * view_radius_cells/max_visible <0 时用进程默认；失败时经 err 返回原因。
-     */
-    bool Enter(uint64_t map_instance_id, std::shared_ptr<const MapStaticData> data,
-               MapEntity entity, MapEntity *self_out, std::vector<MapEntity> *aoi_snapshot,
-               AoiPushBatch *pushes, std::string *err, int view_radius_cells = -1,
-               int max_visible = -1);
-    /** 关闭已回收实例（空线/空本 CLOSED）；有实体时拒绝。 */
-    bool Unload(uint64_t map_instance_id);
-    /**
-     * 权威移动校验与 AOI 刷新。
-     * 校验可行走/速度/seq；成功写 confirmed 并往 pushes 填 MOVE/ENTER/LEAVE。
-     * ignore_speed 仅测试或传送路径使用。
-     */
-    MapMoveReject Move(uint64_t map_instance_id, uint64_t player_id, float x, float y, float z,
-                       float yaw, uint64_t client_seq, int64_t now_ms, MapEntity *confirmed,
-                       AoiPushBatch *pushes, std::string *err_code, bool ignore_speed = false,
-                       int64_t client_time_ms = 0);
-    /** 主动离图：删实体、通知观察者 LEAVE。 */
-    bool Leave(uint64_t map_instance_id, uint64_t player_id, AoiPushBatch *pushes);
-    /** 玩家从所有本地图离开（切图/下线清理）。 */
-    void LeaveAll(uint64_t player_id, AoiPushBatch *pushes);
-    /**
-     * 标记断线：实体暂留宽限窗口，connected=false；周围可收到状态变化。
-     * 与 Leave 不同——宽限内 Reconnect 可恢复。
-     */
-    bool Disconnect(uint64_t player_id, AoiPushBatch *pushes);
-    /** 宽限到期后删掉断线实体，并再给周围还在线的人发一次 LEAVE。 */
-    size_t ExpireDisconnected(int64_t grace_ms, AoiPushBatch *pushes);
-    bool Reconnect(uint64_t player_id, const std::string &gateway_instance_id,
-                   const std::string &session_id, MapEntity *self_out,
-                   std::vector<MapEntity> *aoi_snapshot, AoiPushBatch *pushes);
-
-    /**
-     * 删掉不在 keep 里的实体并发 LEAVE。
-     * 宽限到期只清 Redis occ、不 Leave 时，内存里的 bot 会进下一次 EnterMap 快照。
-     */
-    size_t DropExcept(uint64_t map_instance_id, const std::unordered_set<uint64_t> &keep,
-                      AoiPushBatch *pushes);
-    bool HasPlayer(uint64_t map_instance_id, uint64_t player_id) const;
-    uint32_t ConnectedCount(uint64_t map_instance_id) const;
-    /** 本实例里除 except_player 以外的人的 XZ。人是一个一个进的，用来躲开已经落下去的点。 */
-    void CollectXz(uint64_t map_instance_id, uint64_t except_player,
-                   std::vector<std::pair<float, float>> *out) const;
-    uint64_t PlayerMap(uint64_t player_id) const;
-    bool SnapshotView(uint64_t player_id, MapEntity *self_out, std::vector<MapEntity> *aoi_snapshot,
-                      uint64_t *map_instance_id) const;
-    /** 管理接口用。复制每个观察者当前的可见实体，不改兴趣。 */
-    void CopyVisibleSets(std::vector<std::pair<uint64_t, std::vector<uint64_t>>> *out) const;
-
     /**
      * 全量快照用的兴趣集合，与 AOI 推送的 VisibleIds 同一套规则。
      * 不读 visible_targets 缓存（那份可能还没写上人），也不用分线人数。
@@ -164,20 +100,125 @@ public:
         size_t cache_n = 0;
         const char *step = "not_on_map";
     };
-    bool CollectFullView(uint64_t player_id, FullView *out) const;
-    std::vector<uint64_t> ListPlayers() const;
+
+/** 调用方实际用到的方法。默认对象仍由 Instance 返回。 */
+class IMapRuntime {
+public:
+    virtual ~IMapRuntime() = default;
+    virtual void SetViewRadiusCells(int n) = 0;
+    virtual int max_visible() const = 0;
+    virtual void ResetClientSeq(uint64_t player_id) = 0;
+    virtual bool Enter(uint64_t map_instance_id, std::shared_ptr<const MapStaticData> data,
+               MapEntity entity, MapEntity *self_out, std::vector<MapEntity> *aoi_snapshot,
+               AoiPushBatch *pushes, std::string *err, int view_radius_cells = -1,
+               int max_visible = -1) = 0;
+    virtual bool Unload(uint64_t map_instance_id) = 0;
+    virtual MapMoveReject Move(uint64_t map_instance_id, uint64_t player_id, float x, float y, float z,
+                       float yaw, uint64_t client_seq, int64_t now_ms, MapEntity *confirmed,
+                       AoiPushBatch *pushes, std::string *err_code, bool ignore_speed = false,
+                       int64_t client_time_ms = 0) = 0;
+    virtual bool Leave(uint64_t map_instance_id, uint64_t player_id, AoiPushBatch *pushes) = 0;
+    virtual void LeaveAll(uint64_t player_id, AoiPushBatch *pushes) = 0;
+    virtual bool Disconnect(uint64_t player_id, AoiPushBatch *pushes) = 0;
+    virtual size_t ExpireDisconnected(int64_t grace_ms, AoiPushBatch *pushes) = 0;
+    virtual bool Reconnect(uint64_t player_id, const std::string &gateway_instance_id,
+                   const std::string &session_id, MapEntity *self_out,
+                   std::vector<MapEntity> *aoi_snapshot, AoiPushBatch *pushes) = 0;
+    virtual size_t DropExcept(uint64_t map_instance_id, const std::unordered_set<uint64_t> &keep,
+                      AoiPushBatch *pushes) = 0;
+    virtual bool HasPlayer(uint64_t map_instance_id, uint64_t player_id) const = 0;
+    virtual uint64_t PlayerMap(uint64_t player_id) const = 0;
+    virtual bool SnapshotView(uint64_t player_id, MapEntity *self_out, std::vector<MapEntity> *aoi_snapshot,
+                      uint64_t *map_instance_id) const = 0;
+    virtual void CopyVisibleSets(std::vector<std::pair<uint64_t, std::vector<uint64_t>>> *out) const = 0;
+    virtual bool CollectFullView(uint64_t player_id, FullView *out) const = 0;
+    virtual std::vector<uint64_t> ListPlayers() const = 0;
+    virtual bool ViewerConnected(uint64_t player_id) const = 0;
+    virtual int TotalEntityCount() const = 0;
+    virtual void CopyMotionCounts(int64_t *moving, int64_t *stationary) const = 0;
+    virtual void AdvancePresented(std::vector<AoiPushBatch> *batches) = 0;
+    virtual void NoteAoiWrite(uint64_t viewer_id, uint64_t subject_id, int op, bool ok, uint64_t version) = 0;
+};
+
+class MapRuntime final : public IMapRuntime {
+public:
+    using FullView = ::FullView;
+    static MapRuntime &Instance();
+
+    /** 默认 AOI 视距（格）；新实例创建时采用，已存在实例不改。 */
+    void SetViewRadiusCells(int n) override;
+    int view_radius_cells() const { return view_radius_; }
+    /** 新实例冻结的可见人数上限；已创建实例不随后续调用改变。范围 1..200。 */
+    void SetMaxVisible(int n);
+    int max_visible() const override { return max_visible_; }
+
+    /** EnterMap / 重连之后把移动序号窗口清零，下一个合法 seq 从 1 起。 */
+    void ResetClientSeq(uint64_t player_id) override;
+    /**
+     * 玩家进入地图实例：登记实体、建格子索引、刷新周围兴趣并产出 ENTER 推送。
+     * view_radius_cells/max_visible <0 时用进程默认；失败时经 err 返回原因。
+     */
+    bool Enter(uint64_t map_instance_id, std::shared_ptr<const MapStaticData> data,
+               MapEntity entity, MapEntity *self_out, std::vector<MapEntity> *aoi_snapshot,
+               AoiPushBatch *pushes, std::string *err, int view_radius_cells = -1,
+               int max_visible = -1) override;
+    /** 关闭已回收实例（空线/空本 CLOSED）；有实体时拒绝。 */
+    bool Unload(uint64_t map_instance_id) override;
+    /**
+     * 权威移动校验与 AOI 刷新。
+     * 校验可行走/速度/seq；成功写 confirmed 并往 pushes 填 MOVE/ENTER/LEAVE。
+     * ignore_speed 仅测试或传送路径使用。
+     */
+    MapMoveReject Move(uint64_t map_instance_id, uint64_t player_id, float x, float y, float z,
+                       float yaw, uint64_t client_seq, int64_t now_ms, MapEntity *confirmed,
+                       AoiPushBatch *pushes, std::string *err_code, bool ignore_speed = false,
+                       int64_t client_time_ms = 0) override;
+    /** 主动离图：删实体、通知观察者 LEAVE。 */
+    bool Leave(uint64_t map_instance_id, uint64_t player_id, AoiPushBatch *pushes) override;
+    /** 玩家从所有本地图离开（切图/下线清理）。 */
+    void LeaveAll(uint64_t player_id, AoiPushBatch *pushes) override;
+    /**
+     * 标记断线：实体暂留宽限窗口，connected=false；周围可收到状态变化。
+     * 与 Leave 不同——宽限内 Reconnect 可恢复。
+     */
+    bool Disconnect(uint64_t player_id, AoiPushBatch *pushes) override;
+    /** 宽限到期后删掉断线实体，并再给周围还在线的人发一次 LEAVE。 */
+    size_t ExpireDisconnected(int64_t grace_ms, AoiPushBatch *pushes) override;
+    bool Reconnect(uint64_t player_id, const std::string &gateway_instance_id,
+                   const std::string &session_id, MapEntity *self_out,
+                   std::vector<MapEntity> *aoi_snapshot, AoiPushBatch *pushes) override;
+
+    /**
+     * 删掉不在 keep 里的实体并发 LEAVE。
+     * 宽限到期只清 Redis occ、不 Leave 时，内存里的 bot 会进下一次 EnterMap 快照。
+     */
+    size_t DropExcept(uint64_t map_instance_id, const std::unordered_set<uint64_t> &keep,
+                      AoiPushBatch *pushes) override;
+    bool HasPlayer(uint64_t map_instance_id, uint64_t player_id) const override;
+    uint32_t ConnectedCount(uint64_t map_instance_id) const;
+    /** 本实例里除 except_player 以外的人的 XZ。人是一个一个进的，用来躲开已经落下去的点。 */
+    void CollectXz(uint64_t map_instance_id, uint64_t except_player,
+                   std::vector<std::pair<float, float>> *out) const;
+    uint64_t PlayerMap(uint64_t player_id) const override;
+    bool SnapshotView(uint64_t player_id, MapEntity *self_out, std::vector<MapEntity> *aoi_snapshot,
+                      uint64_t *map_instance_id) const override;
+    /** 管理接口用。复制每个观察者当前的可见实体，不改兴趣。 */
+    void CopyVisibleSets(std::vector<std::pair<uint64_t, std::vector<uint64_t>>> *out) const override;
+
+    bool CollectFullView(uint64_t player_id, FullView *out) const override;
+    std::vector<uint64_t> ListPlayers() const override;
     /** 管理口拆 pending 用。断线后实体还在，connected 为 false。 */
-    bool ViewerConnected(uint64_t player_id) const;
-    int TotalEntityCount() const;
+    bool ViewerConnected(uint64_t player_id) const override;
+    int TotalEntityCount() const override;
     // 仅供测试使用
     void ClearForTest();
     /** 测试里推进服务器时钟。0 表示用真实单调钟。 */
     static void SetNowMsForTest(int64_t ms);
     int LeavePendingCountForTest(uint64_t viewer_id) const;
     /** 最近 5 秒内坐标变过的算移动，其余在线实体算静止。没有人时两个输出都是 0。 */
-    void CopyMotionCounts(int64_t *moving, int64_t *stationary) const;
+    void CopyMotionCounts(int64_t *moving, int64_t *stationary) const override;
     /** 把大步移动的呈现点朝权威坐标推进 0.2 秒，并补上因此产生的进出视野。 */
-    void AdvancePresented(std::vector<AoiPushBatch> *batches);
+    void AdvancePresented(std::vector<AoiPushBatch> *batches) override;
     /**
      * 网关接受 ENTER/LEAVE 之后回调。
      * ok 表示这一帧进了网关的应用发送缓冲，或当场 write 返回成功。
@@ -185,7 +226,7 @@ public:
      * 200ms 入队超时后回调仍可能写出。没确认的 ENTER 和 LEAVE 都会再发；客户端应忽略删除一个已经不存在的实体。
      * 更新的 ENTER 记下更大的版本后，更老的 LEAVE 在交给网关之前丢掉。
      */
-    void NoteAoiWrite(uint64_t viewer_id, uint64_t subject_id, int op, bool ok, uint64_t version);
+    void NoteAoiWrite(uint64_t viewer_id, uint64_t subject_id, int op, bool ok, uint64_t version) override;
 
 private:
     MapRuntime() = default;

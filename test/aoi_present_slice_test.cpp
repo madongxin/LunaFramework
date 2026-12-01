@@ -53,6 +53,11 @@ int main() {
     if (!data)
         return 1;
     auto &rt = MapRuntime::Instance();
+    IMapRuntime &iface = rt;
+    if (iface.max_visible() != 200) {
+        std::printf("FAIL default max_visible\n");
+        return 1;
+    }
     rt.ClearForTest();
     rt.SetViewRadiusCells(2);
     rt.SetMaxVisible(200);
