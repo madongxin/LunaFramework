@@ -1704,3 +1704,7 @@ CMake 用 protoc 把 `proto/` 写到构建目录的 `generated/proto/`。Lua 嵌
 ## AoiEvidence 拆文件
 
 `WritePrometheusAcceptCounters`、`WritePrometheusMoveAndLeave`、`WritePrometheusConnSamples` 和 `AoiEvidenceWritePrometheus` 的函数体挪到 `runtime/aoi/AoiEvidencePrometheus.cpp`。计数器和采样缓冲仍在 `AoiEvidence.cpp`，经 `AoiEvidenceDetail.h` 给两份实现共用。公开声明、锁和指标名没有改。`AoiEvidence.cpp` 从约 1610 行减到约 1140 行。
+
+## 文档路径（对照 8b7d9f5 之后）
+
+`8b7d9f5` 已删除 `db/GameDbStatus.h`、`runtime/IGameDbRepository.h`、`runtime/transport/ITransport.h`、别名脚本和 `files/a.txt` 到 `files/d.txt`。上文里「转接头还在」「`GatewayPush*` 留在 `runtime/brpc/`」「已提交的 `*.pb.*` 没动」「`HttpContext` 还在 `TcpConnection` 里」是当时的记录，对照后来的提交已经过时。开关名字和默认值没有因为这次路径收口而改写。
