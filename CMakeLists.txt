@@ -18,8 +18,21 @@ set(LUNASERVER_BASE_INCLUDES
     ${CMAKE_SOURCE_DIR}/runtime/aoi
     ${CMAKE_SOURCE_DIR}/runtime/map
     ${CMAKE_SOURCE_DIR}/runtime/health
+    ${CMAKE_SOURCE_DIR}/runtime/config
+    ${CMAKE_SOURCE_DIR}/runtime/transport
+    ${CMAKE_SOURCE_DIR}/runtime/outbox
+    ${CMAKE_SOURCE_DIR}/runtime/auth
+    ${CMAKE_SOURCE_DIR}/runtime/protocol
+    ${CMAKE_SOURCE_DIR}/runtime/metrics
     ${CMAKE_SOURCE_DIR}/runtime/discovery
     ${CMAKE_SOURCE_DIR}/game/gateway
+    ${CMAKE_SOURCE_DIR}/game/logic
+    ${CMAKE_SOURCE_DIR}/game/session
+    ${CMAKE_SOURCE_DIR}/game/social
+    ${CMAKE_SOURCE_DIR}/game/mail
+    ${CMAKE_SOURCE_DIR}/game/placement
+    ${CMAKE_SOURCE_DIR}/game/command
+    ${CMAKE_SOURCE_DIR}/game/framing
     ${CMAKE_SOURCE_DIR}/apps
     ${CMAKE_BINARY_DIR}/generated
 )
@@ -141,53 +154,53 @@ if(ENABLE_GAME_PROTOBUF)
   endif()
   list(APPEND SRC_GAME
     game/game.pb.cc
-    game/ProtoFraming.cpp
-    game/GameLogic.cpp
-    game/GameLogicInternal.cpp
-    game/GameLogicAuth.cpp
-    game/GameLogicAssets.cpp
-    game/GameLogicMap.cpp
-    game/GameLogicSocial.cpp
-    game/FriendService.cpp
-    game/GameService.cpp
+    game/framing/ProtoFraming.cpp
+    game/logic/GameLogic.cpp
+    game/logic/GameLogicInternal.cpp
+    game/logic/GameLogicAuth.cpp
+    game/logic/GameLogicAssets.cpp
+    game/logic/GameLogicMap.cpp
+    game/logic/GameLogicSocial.cpp
+    game/social/FriendService.cpp
+    game/logic/GameService.cpp
     ${GAME_TCP_GATEWAY_SRCS}
     runtime/aoi/AoiEgressBudget.cpp
     game/gateway/GatewayConnRegistry.cpp
     game/gateway/GatewayAuthPolicy.cpp
-    game/CommandPolicy.cpp
-    game/CommandSpec.cpp
-    runtime/PlayerSerialQueue.cpp
+    game/command/CommandPolicy.cpp
+    game/command/CommandSpec.cpp
+    runtime/outbox/PlayerSerialQueue.cpp
     game/gateway/GatewayDisconnectAsync.cpp
-    runtime/InProcessTransport.cpp
-    runtime/TcpReplySink.cpp
-    runtime/ReplyStage.cpp
-    runtime/ControlResponseOutbox.cpp
-    runtime/PublicError.cpp
-    runtime/ProtocolHandshake.cpp
+    runtime/transport/InProcessTransport.cpp
+    runtime/transport/TcpReplySink.cpp
+    runtime/transport/ReplyStage.cpp
+    runtime/outbox/ControlResponseOutbox.cpp
+    runtime/protocol/PublicError.cpp
+    runtime/protocol/ProtocolHandshake.cpp
     game/gateway/GatewayConnGuard.cpp
-    runtime/LoginAdmission.cpp
-    runtime/GameRequestPlayerId.cpp
-    runtime/GameRequestTransport.cpp
+    runtime/auth/LoginAdmission.cpp
+    runtime/transport/GameRequestPlayerId.cpp
+    runtime/transport/GameRequestTransport.cpp
     runtime/map/MapPlacement.cpp
     runtime/map/MapInstanceRegistry.cpp
     runtime/map/MapLeaseKeeper.cpp
     runtime/map/PlacementRecoveryScheduler.cpp
-    runtime/ForwardMetaContext.cpp
-    runtime/MessageRoute.cpp
+    runtime/transport/ForwardMetaContext.cpp
+    runtime/transport/MessageRoute.cpp
     runtime/map/MapStaticData.cpp
     runtime/map/MapCatalog.cpp
     ${MAP_RUNTIME_SRCS})
   if(ENABLE_MYSQL)
     list(APPEND SRC_GAME
-      game/MailTypes.cpp
-      game/MailConfig.cpp
-      game/MailStore.cpp
-      game/MailService.cpp
-      game/MailServiceInternal.cpp
-      game/MailServiceQuery.cpp
-      game/MailServiceClaim.cpp
-      game/MailServiceSend.cpp
-      game/MailExpireScanner.cpp)
+      game/mail/MailTypes.cpp
+      game/mail/MailConfig.cpp
+      game/mail/MailStore.cpp
+      game/mail/MailService.cpp
+      game/mail/MailServiceInternal.cpp
+      game/mail/MailServiceQuery.cpp
+      game/mail/MailServiceClaim.cpp
+      game/mail/MailServiceSend.cpp
+      game/mail/MailExpireScanner.cpp)
   endif()
   message(STATUS "Game protobuf: ${Protobuf_LIBRARIES}")
 endif()
@@ -199,16 +212,16 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   if(NOT HIREDIS_INCLUDE_DIR OR NOT HIREDIS_LIB)
     message(FATAL_ERROR "ENABLE_REDIS=ON but hiredis not found. Install hiredis-devel.")
   endif()
-  list(APPEND SRC_REDIS redis/RedisClient.cpp redis/RedisPool.cpp game/SessionStore.cpp
-                game/SessionStoreLifecycle.cpp
-                game/SessionStoreReconnect.cpp
-                game/SessionStoreKick.cpp
-                game/SessionStoreSweep.cpp
-                game/SessionStoreRoute.cpp
-                game/SessionStoreSocial.cpp
-                game/PlacementStore.cpp game/PushReplayStore.cpp
+  list(APPEND SRC_REDIS redis/RedisClient.cpp redis/RedisPool.cpp game/session/SessionStore.cpp
+                game/session/SessionStoreLifecycle.cpp
+                game/session/SessionStoreReconnect.cpp
+                game/session/SessionStoreKick.cpp
+                game/session/SessionStoreSweep.cpp
+                game/session/SessionStoreRoute.cpp
+                game/session/SessionStoreSocial.cpp
+                game/placement/PlacementStore.cpp game/PushReplayStore.cpp
                 runtime/map/MapLineView.cpp
-                runtime/SecureRandom.cpp runtime/health/HealthyLogicSnapshot.cpp)
+                runtime/auth/SecureRandom.cpp runtime/health/HealthyLogicSnapshot.cpp)
   message(STATUS "Redis: include=${HIREDIS_INCLUDE_DIR} lib=${HIREDIS_LIB}")
 endif()
 
@@ -302,15 +315,15 @@ if(ENABLE_BRPC)
     runtime/brpc/session.pb.cc
     runtime/brpc/auth.pb.cc
     runtime/brpc/AuthServiceImpl.cpp
-    runtime/PasswordExec.cpp
+    runtime/auth/PasswordExec.cpp
     runtime/brpc/AuthTokenStore.cpp
-    runtime/AuthLoginRateLimit.cpp
+    runtime/auth/AuthLoginRateLimit.cpp
     runtime/brpc/SessionServiceImpl.cpp
     runtime/brpc/SessionBrpcServer.cpp
     runtime/brpc/SessionRpcClient.cpp
     game/gateway/GatewayAuthClients.cpp
     game/gateway/GatewayLoginOrchestrator.cpp
-    runtime/BotLoginWave.cpp
+    runtime/outbox/BotLoginWave.cpp
     runtime/aoi/AoiEvidence.cpp
     runtime/aoi/AoiEvidenceFrame.cpp
     runtime/aoi/AoiEvidenceVisible.cpp
@@ -319,14 +332,14 @@ if(ENABLE_BRPC)
     game/gateway/GatewayEnterMapScene.cpp
     runtime/brpc/gamelogic_rpc.pb.cc
     runtime/brpc/gateway_push.pb.cc
-    runtime/brpc/GatewayPushServer.cpp
-    runtime/brpc/GatewayPushClient.cpp
+    game/gateway/GatewayPushServer.cpp
+    game/gateway/GatewayPushClient.cpp
     runtime/brpc/GameLogicPush.cpp
-    runtime/PushAdmit.cpp
-    runtime/ReliableOutbox.cpp
+    runtime/outbox/PushAdmit.cpp
+    runtime/outbox/ReliableOutbox.cpp
     runtime/aoi/AoiRecipientGate.cpp
     runtime/map/MapLineSync.cpp
-    runtime/PushReplayCache.cpp
+    runtime/outbox/PushReplayCache.cpp
     runtime/brpc/gamedb.pb.cc
     runtime/brpc/GameDbServiceImpl.cpp
     runtime/brpc/GameDbBrpcServer.cpp
@@ -354,9 +367,9 @@ set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
     apps/bootstrap/PeriodicTasks.cpp
     apps/bootstrap/GameTcpStart.cpp
     apps/bootstrap/GracefulShutdown.cpp
-    runtime/health/ServiceHealth.cpp runtime/PasswordHash.cpp
-    game/gateway/GatewayIdentity.cpp game/gateway/GatewayAuthFlow.cpp runtime/OpsMetrics.cpp
-    runtime/health/HealthDeps.cpp runtime/health/HealthProbe.cpp runtime/RpcOffloadPool.cpp)
+    runtime/health/ServiceHealth.cpp runtime/auth/PasswordHash.cpp
+    game/gateway/GatewayIdentity.cpp game/gateway/GatewayAuthFlow.cpp runtime/metrics/OpsMetrics.cpp
+    runtime/health/HealthDeps.cpp runtime/health/HealthProbe.cpp runtime/transport/RpcOffloadPool.cpp)
 set(LUNASERVER_COMMON_SRCS
   ${SRC_LIST1} ${SRC_LIST2} ${SRC_LIST3} ${SRC_LIST4} ${SRC_LIST5}
   ${SRC_DB} ${SRC_GAME} ${SRC_REDIS} ${SRC_ROCKSDB} ${SRC_BRPC} ${SRC_BOOTSTRAP})
@@ -464,8 +477,8 @@ if(ENABLE_BRPC)
     game/gateway/GatewayEnterMapOrchestrator.cpp
     game/gateway/GatewayEnterMapInternal.cpp
     game/gateway/GatewayEnterMapScene.cpp
-    runtime/brpc/GatewayPushServer.cpp
-    runtime/brpc/GatewayPushClient.cpp
+    game/gateway/GatewayPushServer.cpp
+    game/gateway/GatewayPushClient.cpp
     runtime/brpc/GameLogicPush.cpp
     runtime/map/MapLineSync.cpp
     runtime/brpc/GameDbBrpcServer.cpp runtime/brpc/GameDbServiceImpl.cpp

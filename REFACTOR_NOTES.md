@@ -1682,3 +1682,5 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 Gateway 登录和进图的手写 C++ 用 `git mv` 收到 `game/gateway/`。`game/lua/gateway/` 没动。`runtime/brpc/GatewayPushClient` 和 `GatewayPushServer` 留下，需先确认。
 
 `runtime/aoi/`、`runtime/map/`、`runtime/health/` 分开。`MapRuntimeAoiPending.cpp` 在 `runtime/map/`。检查脚本把这三个子目录当成独立模块。原来的反向边按新模块名改写，没有新增 include。`gateway` 在两次搬家之后都重新链接过。
+
+接着把阶段 2 留下的文件也归位。`GatewayPushClient` 和 `GatewayPushServer` 进 `game/gateway/`。`GameLogic*` 和 `GameService*` 进 `game/logic/`，`SessionStore*` 进 `game/session/`，`Friend*` 进 `game/social/`，`Mail*` 进 `game/mail/`，`PlacementStore*` 进 `game/placement/`，`Command*` 进 `game/command/`，`ProtoFraming*` 进 `game/framing/`。`runtime/` 根上的文件分别进 `config`、`transport`、`outbox`、`auth`、`protocol`、`metrics`。`game/lua/`、`PushReplayStore`、`TrustedPlayerId.h` 和已提交的 `*.pb.*` 没动。`IGameDbRepository.h` 转接头仍在 `runtime/` 根上。
