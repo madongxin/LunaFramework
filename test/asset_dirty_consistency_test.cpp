@@ -13,7 +13,13 @@
 int main() {
     Logger::setLogLevel(Logger::WARN);
     auto &gl = GameLogic::Instance();
+    IGameLogic &logic = gl;
     const uint64_t pid = 77001;
+    game::PlayerAttributes absent;
+    if (logic.GetPlayerAttributes(pid, &absent)) {
+        std::printf("FAIL profile before load\n");
+        return 1;
+    }
     std::map<uint32_t, uint32_t> bag{{1, 10}};
     std::map<uint32_t, int64_t> cds;
     if (!gl.ImportRuntimeState(pid, bag, cds, 5)) {

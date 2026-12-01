@@ -32,41 +32,77 @@ class MapStaticData;
  * 本进程玩法状态与命令分发中心（单例）。
  * 不拥有 TCP；不创建 Session；跨 Logic 迁移只导出/导入运行时态。
  */
-class GameLogic {
+
+/** 调用方实际用到的方法。默认对象仍由 Instance 返回。 */
+class IGameLogic {
+public:
+    virtual ~IGameLogic() = default;
+    virtual bool Handle(const game::GameRequest &req, game::GameResponse *rsp) = 0;
+    virtual void SetFriendCommandsEnabled(bool enabled) = 0;
+    virtual void CopyInventory(uint64_t player_id, std::unordered_map<uint32_t, uint32_t> *out) = 0;
+    virtual bool ApplyItemReward(uint64_t player_id, uint32_t item_id, uint32_t count) = 0;
+    virtual bool ApplyItemRewardsWithVersion(uint64_t player_id,
+                                             const std::vector<GameDbGrantedItem> &grants,
+                                             uint64_t committed_asset_version) = 0;
+    virtual bool EnsureAssetsSynced(uint64_t player_id) = 0;
+    virtual bool ReloadAuthoritativeAssets(uint64_t player_id) = 0;
+    virtual bool BindAuthenticatedPlayer(uint64_t player_id, std::string *err = nullptr,
+                                         game::PlayerAttributes *profile_out = nullptr) = 0;
+    virtual bool GetPlayerAttributes(uint64_t player_id, game::PlayerAttributes *out) = 0;
+    virtual bool FlushBag(uint64_t player_id, const std::string &reason) = 0;
+    virtual void EmitAoi(const AoiPushBatch &batch) = 0;
+    virtual void SweepDisconnected() = 0;
+    virtual void AdvancePresentedMotion() = 0;
+    virtual void StopAoiPublisher() = 0;
+    virtual void SetAoiHold(uint64_t player_id, bool hold) = 0;
+    virtual bool ExportRuntimeState(uint64_t player_id, std::map<uint32_t, uint32_t> *bag,
+                                    std::map<uint32_t, int64_t> *skill_cds,
+                                    uint64_t *asset_version) = 0;
+    virtual bool ImportRuntimeState(uint64_t player_id, const std::map<uint32_t, uint32_t> &bag,
+                                    const std::map<uint32_t, int64_t> &skill_cds,
+                                    uint64_t asset_version) = 0;
+    virtual bool BuildFullStateSnapshot(uint64_t player_id, uint64_t baseline_server_seq,
+                                        game::FullStateSnapshotRsp *out) = 0;
+    virtual void FlushLastSafe(uint64_t player_id, const char *reason) = 0;
+    virtual void FlushAllLastSafe(const char *reason) = 0;
+    virtual void InvalidateSessionTokenCache(uint64_t player_id) = 0;
+};
+
+class GameLogic final : public IGameLogic {
 public:
     static GameLogic &Instance();
     /**
      * 按 oneof body 分发到各 HandleXxx，填充 GameResponse（含 seq）。
      * 需 session_token 的命令在入口 RequireSessionToken；危险命令由 CommandPolicy 先拦。
      */
-    bool Handle(const game::GameRequest &req, game::GameResponse *rsp);
+    bool Handle(const game::GameRequest &req, game::GameResponse *rsp) override;
     /**
      * 正式集群的 GameLogic 不处理好友命令（好友在 GlobalService）。
      * 默认开启，供单进程和 GlobalService 复用同一分发。
      */
-    void SetFriendCommandsEnabled(bool enabled);
+    void SetFriendCommandsEnabled(bool enabled) override;
 
     /** 邮件领取等：查询内存背包聚合数量 */
     uint32_t GetItemCount(uint64_t player_id, uint32_t item_id);
     /** 提交 GameDB 前拷贝背包快照（供 worker 软上限校验） */
-    void CopyInventory(uint64_t player_id, std::unordered_map<uint32_t, uint32_t> *out);
+    void CopyInventory(uint64_t player_id, std::unordered_map<uint32_t, uint32_t> *out) override;
     /** 邮件领取事务提交后同步增加内存背包 */
-    bool ApplyItemReward(uint64_t player_id, uint32_t item_id, uint32_t count);
+    bool ApplyItemReward(uint64_t player_id, uint32_t item_id, uint32_t count) override;
     /**
      * 邮件领取成功：同锁内应用 grants 并设为 DB 提交后的 asset_version（禁止回退）。
      * 版本无法衔接时在锁外从 GameDB 重载完整背包。
      */
     bool ApplyItemRewardsWithVersion(uint64_t player_id,
                                      const std::vector<GameDbGrantedItem> &grants,
-                                     uint64_t committed_asset_version);
+                                     uint64_t committed_asset_version) override;
     /** 当前内存资产版本（与 GameDB asset_version 对齐；测试/调试可读）。 */
     uint64_t GetAssetVersion(uint64_t player_id);
     /** 内存与权威可能不一致（重载失败等）；为 true 时应先 EnsureAssetsSynced。 */
     bool IsAssetDirty(uint64_t player_id);
     /** dirty 时尝试权威重载；成功后允许资产写 */
-    bool EnsureAssetsSynced(uint64_t player_id);
+    bool EnsureAssetsSynced(uint64_t player_id) override;
     /** 从 GameDB 重载背包。失败时把角色标脏。 */
-    bool ReloadAuthoritativeAssets(uint64_t player_id);
+    bool ReloadAuthoritativeAssets(uint64_t player_id) override;
     // 仅供测试使用
     /** 单测：阻断从 GameDB 重载，模拟权威不可达。 */
     void SetAssetReloadBlockedForTest(bool v);
@@ -98,44 +134,45 @@ public:
      * 不接收密码或 access_token；失败 fail-closed，不得半加载放行。
      */
     bool BindAuthenticatedPlayer(uint64_t player_id, std::string *err = nullptr,
-                                 game::PlayerAttributes *profile_out = nullptr);
+                                 game::PlayerAttributes *profile_out = nullptr) override;
     /** 读内存画像；未加载返回 false。 */
-    bool GetPlayerAttributes(uint64_t player_id, game::PlayerAttributes *out);
+    bool GetPlayerAttributes(uint64_t player_id, game::PlayerAttributes *out) override;
     /** 将内存背包异步/同步刷到持久化队列；reason 仅用于日志。 */
-    bool FlushBag(uint64_t player_id, const std::string &reason);
+    bool FlushBag(uint64_t player_id, const std::string &reason) override;
     /** 锁外推送 AOI（brpc/Redis 不得在 MapRuntime 锁内） */
-    void EmitAoi(const AoiPushBatch &batch);
+    void EmitAoi(const AoiPushBatch &batch) override;
     /** 宽限到期后删掉断线实体，并再通知周围还在线的人。 */
-    void SweepDisconnected();
+    void SweepDisconnected() override;
     /** 推进客户端可见运动插值（定时器调用；与权威 Move 解耦）。 */
-    void AdvancePresentedMotion();
+    void AdvancePresentedMotion() override;
     /** 进程退出前排空并收回 AOI 发布线程。没启动过则什么都不做。 */
-    void StopAoiPublisher();
+    void StopAoiPublisher() override;
     /** 转移冻结期间暂存该玩家的 AOI，Commit/Import 后按原顺序重放。 */
-    void SetAoiHold(uint64_t player_id, bool hold);
+    void SetAoiHold(uint64_t player_id, bool hold) override;
 
     /**
      * 跨 Logic 迁移导出：运行时背包与技能 CD（不含凭证/Session）。
      * 配合 SessionStore Begin/CommitPlayerTransfer 与对端 ImportRuntimeState。
      */
     bool ExportRuntimeState(uint64_t player_id, std::map<uint32_t, uint32_t> *bag,
-                            std::map<uint32_t, int64_t> *skill_cds, uint64_t *asset_version);
+                            std::map<uint32_t, int64_t> *skill_cds, uint64_t *asset_version) override;
     /** 迁移导入：写入本进程内存态并抬升 asset_version；随后可重放 AOI hold。 */
     bool ImportRuntimeState(uint64_t player_id, const std::map<uint32_t, uint32_t> &bag,
-                            const std::map<uint32_t, int64_t> &skill_cds, uint64_t asset_version);
+                            const std::map<uint32_t, int64_t> &skill_cds,
+                            uint64_t asset_version) override;
     /** 全量快照（Push 缺口 / WorldSnapshot）：填充 FullStateSnapshotRsp。 */
     bool BuildFullStateSnapshot(uint64_t player_id, game::FullStateSnapshotRsp *out);
     /**
      * 同上，并带 baseline_server_seq（可靠 Push 水位），供重连 NEED_SNAPSHOT 对齐。
      */
     bool BuildFullStateSnapshot(uint64_t player_id, uint64_t baseline_server_seq,
-                                game::FullStateSnapshotRsp *out);
+                                game::FullStateSnapshotRsp *out) override;
     /** 将 LastSafe 落盘/刷出（下线、切图、停服）；reason 写日志。 */
-    void FlushLastSafe(uint64_t player_id, const char *reason);
+    void FlushLastSafe(uint64_t player_id, const char *reason) override;
     /** 进程退出或停服：刷出全部玩家 LastSafe。 */
-    void FlushAllLastSafe(const char *reason);
+    void FlushAllLastSafe(const char *reason) override;
     /** 顶号、登出、解绑时丢掉该玩家的进程内 token 缓存。 */
-    void InvalidateSessionTokenCache(uint64_t player_id);
+    void InvalidateSessionTokenCache(uint64_t player_id) override;
 
 private:
     GameLogic() = default;

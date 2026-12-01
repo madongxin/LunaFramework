@@ -49,7 +49,8 @@ bool HandleFrame(const std::string &request_payload, std::string *response_frame
     }
 
     game::GameResponse rsp;
-    GameLogic::Instance().Handle(req, &rsp);
+    IGameLogic &logic = GameLogic::Instance();
+    logic.Handle(req, &rsp);
     gameproto::PromotePublicError(&rsp, 0);
 
     std::string rsp_bytes;
