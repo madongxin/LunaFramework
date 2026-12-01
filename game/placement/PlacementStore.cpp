@@ -401,38 +401,6 @@ PlacementStore::ReconcileGhostOccupancy(const std::function<bool(uint64_t player
     static std::string cursor_hold = "0";
     std::string cursor = cursor_hold;
     const std::string match = key_prefix_ + "map:occ:*";
-    static const char kScanOcc[] = R"LUA(
-local cursor = ARGV[1]
-local match = ARGV[2]
-local cnt = tonumber(ARGV[3]) or 16
-local r = redis.call('SCAN', cursor, 'MATCH', match, 'COUNT', cnt)
-local nextc = r[1]
-local keys = r[2]
-local out = {tostring(nextc)}
-for _, k in ipairs(keys) do
-  out[#out + 1] = k
-end
-return out
-)LUA";
-    static const char kSremPark[] = R"LUA(
-local occ = KEYS[1]
-local pres = KEYS[2]
-local prefix = ARGV[1]
-local player = ARGV[2]
-local now = tonumber(ARGV[3]) or 0
-local removed = redis.call('SREM', occ, player)
-if removed == 0 then return {'0', 'MISS'} end
-local inst = string.match(occ, 'map:occ:(%d+)$') or '0'
-if redis.call('EXISTS', pres) == 1 then
-  redis.call('HSET', pres, 'state', 'parked', 'parkedAt', tostring(now))
-end
-local left = tonumber(redis.call('SCARD', occ)) or 0
-if left == 0 and inst ~= '0' then
-  redis.call('HSET', prefix .. 'map:inst:' .. inst, 'lastOccupiedAt', tostring(now))
-  redis.call('ZADD', prefix .. 'map:idle', now, inst)
-end
-return {'1', 'OK', inst}
-)LUA";
     int rounds = 0;
     do {
         IRedisPool &redis_pool_25 = RedisPool::Instance();
@@ -440,7 +408,7 @@ return {'1', 'OK', inst}
         if (!lease)
             break;
         std::vector<std::string> reply;
-        if (!lease->Eval(kScanOcc, {}, {cursor, match, "256"}, &reply) || reply.empty())
+        if (!lease->Eval(kLuaScanOcc, {}, {cursor, match, "256"}, &reply) || reply.empty())
             break;
         cursor = reply[0];
         lease = RedisPool::Lease();
@@ -454,8 +422,7 @@ return {'1', 'OK', inst}
             std::vector<std::string> members;
             const size_t want = cap - inspected;
             if (!lease2->Eval(
-                    "local m = redis.call('SRANDMEMBER', KEYS[1], tonumber(ARGV[1])) "
-                    "if type(m) ~= 'table' then if m then return {m} else return {} end end return m",
+                    kLuaSrandMember,
                     {occ_key}, {std::to_string(want)}, &members)) {
                 lease2 = RedisPool::Lease();
                 continue;
@@ -476,7 +443,7 @@ return {'1', 'OK', inst}
                 if (!lease3)
                     break;
                 std::vector<std::string> r2;
-                if (lease3->Eval(kSremPark, {occ_key, PresKey(pid)},
+                if (lease3->Eval(kLuaSremPark, {occ_key, PresKey(pid)},
                                  {key_prefix_, ms, std::to_string(NowUnixSec())}, &r2) &&
                     !r2.empty() && r2[0] == "1") {
                     ++n;
@@ -512,28 +479,14 @@ size_t PlacementStore::ReclaimStaleReservations(
     static std::string cursor_hold = "0";
     static std::vector<std::string> pending;
     const std::string match = key_prefix_ + "map:pres:*";
-    static const char kScanPres[] = R"LUA(
-local cursor = ARGV[1]
-local match = ARGV[2]
-local cnt = tonumber(ARGV[3]) or 32
-local r = redis.call('SCAN', cursor, 'MATCH', match, 'COUNT', cnt)
-local nextc = r[1]
-local keys = r[2]
-local out = {tostring(nextc)}
-for _, k in ipairs(keys) do
-  local pid = string.match(k, '(%d+)$')
-  if pid then out[#out + 1] = pid end
-end
-return out
-)LUA";
-    if (pending.empty()) {
+        if (pending.empty()) {
         IRedisPool &redis_pool_22 = RedisPool::Instance();
         auto lease = redis_pool_22.Acquire();
         if (!lease)
             return 0;
         std::vector<std::string> reply;
         // COUNT 是字典抽样，不是命中数。库里有几万个键时，小 COUNT 几乎扫不到目标。
-        if (!lease->Eval(kScanPres, {}, {cursor_hold, match, "256"}, &reply) || reply.empty())
+        if (!lease->Eval(kLuaScanPres, {}, {cursor_hold, match, "256"}, &reply) || reply.empty())
             return 0;
         cursor_hold = reply[0];
         pending.assign(reply.begin() + 1, reply.end());
@@ -779,7 +732,7 @@ uint32_t PlacementStore::Occupancy(uint64_t map_instance_id) {
     std::vector<std::string> keys{OccKey(map_instance_id)};
     std::vector<std::string> args;
     std::vector<std::string> reply;
-    if (!lease->Eval("return redis.call('SCARD', KEYS[1])", keys, args, &reply) || reply.empty())
+    if (!lease->Eval(kLuaScard, keys, args, &reply) || reply.empty())
         return 0;
     return static_cast<uint32_t>(ParseU64(reply[0]));
 }
@@ -788,29 +741,12 @@ int64_t PlacementStore::SumAllOccupancy(size_t max_keys) {
     if (!available_)
         return 0;
     const size_t lim = max_keys > 0 ? max_keys : 64;
-    static const char kLua[] = R"LUA(
-local cursor = '0'
-local match = ARGV[1]
-local lim = tonumber(ARGV[2]) or 64
-local total = 0
-local nkeys = 0
-repeat
-  local r = redis.call('SCAN', cursor, 'MATCH', match, 'COUNT', 16)
-  cursor = r[1]
-  for _, k in ipairs(r[2]) do
-    total = total + (tonumber(redis.call('SCARD', k)) or 0)
-    nkeys = nkeys + 1
-    if nkeys >= lim then return {tostring(total)} end
-  end
-until cursor == '0'
-return {tostring(total)}
-)LUA";
     IRedisPool &redis_pool_15 = RedisPool::Instance();
     auto lease = redis_pool_15.Acquire();
     if (!lease)
         return 0;
     std::vector<std::string> reply;
-    if (!lease->Eval(kLua, {}, {key_prefix_ + "map:occ:*", std::to_string(lim)}, &reply) ||
+    if (!lease->Eval(kLuaSumOccupancy, {}, {key_prefix_ + "map:occ:*", std::to_string(lim)}, &reply) ||
         reply.empty())
         return 0;
     return ParseI64(reply[0]);
@@ -1410,32 +1346,11 @@ bool PlacementStore::ScanRecoveryCandidates(std::string *cursor, size_t count,
     if (!lease)
         return false;
     const std::string match = key_prefix_ + "map:inst:*";
-    const char *scan_lua = R"LUA(
-local cursor = ARGV[1]
-local match = ARGV[2]
-local cnt = tonumber(ARGV[3]) or 32
-local now = tonumber(ARGV[4])
-local r = redis.call('SCAN', cursor, 'MATCH', match, 'COUNT', cnt)
-local nextc = r[1]
-local keys = r[2]
-local out = {nextc}
-for _, k in ipairs(keys) do
-  local state = redis.call('HGET', k, 'state') or ''
-  local lease_until = tonumber(redis.call('HGET', k, 'leaseUntil') or '0') or 0
-  local mid = redis.call('HGET', k, 'mapInstanceId') or string.match(k, '(%d+)$') or '0'
-  if state == 'READY' and lease_until > 0 and lease_until <= now then
-    out[#out + 1] = 'E:' .. mid
-  elseif state == 'RECOVERING' then
-    out[#out + 1] = 'R:' .. mid
-  end
-end
-return out
-)LUA";
     std::vector<std::string> keys;
     std::vector<std::string> args{*cursor, match, std::to_string(count > 0 ? count : 32),
                                   std::to_string(NowUnixSec())};
     std::vector<std::string> reply;
-    if (!lease->Eval(scan_lua, keys, args, &reply) || reply.empty())
+    if (!lease->Eval(kLuaScanRecovery, keys, args, &reply) || reply.empty())
         return false;
     *cursor = reply[0];
     for (size_t i = 1; i < reply.size(); ++i) {
@@ -1480,15 +1395,9 @@ void PlacementStore::AppendAudit(uint64_t map_instance_id, const std::string &ev
     oss << NowUnixSec() << '|' << map_instance_id << '|' << event << '|' << old_owner << "->"
         << new_owner << "|epoch=" << old_epoch << "->" << new_epoch << '|' << reason;
     const std::string key = key_prefix_ + "map:audit";
-    const char *lua = R"LUA(
-redis.call('LPUSH', KEYS[1], ARGV[1])
-redis.call('LTRIM', KEYS[1], 0, 999)
-redis.call('EXPIRE', KEYS[1], 604800)
-return {'1'}
-)LUA";
-    std::vector<std::string> keys{key};
+        std::vector<std::string> keys{key};
     std::vector<std::string> args{oss.str()};
     std::vector<std::string> reply;
-    lease->Eval(lua, keys, args, &reply);
+    lease->Eval(kLuaAuditPush, keys, args, &reply);
     LOG_INFO << "PlacementAudit " << oss.str();
 }

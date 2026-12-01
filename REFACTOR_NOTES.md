@@ -1696,3 +1696,7 @@ CMake 用 protoc 把 `proto/` 写到构建目录的 `generated/proto/`。Lua 嵌
 ## 文档归档（阶段 5）
 
 顶层 `*_progress.md` 和 `three_phase_remediation_steps.md` 进了 `docs/archive/progress/`。没有现行入口引用的一次性审计进了 `docs/archive/reports/`。`urgent_minimum_stable_fix_phase3_progress.md` 在当前树里已经不存在。`docs/server_movement_loadtest_report.md` 和 `docs/login_burst_capacity_report.md` 仍留在顶层。没有改服务端代码，也没有改正式默认。
+
+## Placement Lua
+
+上面写过 `PlacementStore.cpp` 和 `PlacementRecoveryScheduler.cpp` 里还有脚本没迁。那是当时的记录。现在这两处的 Redis Lua 都在 `game/lua/placement/`，构建时按原字节嵌入。脚本字节、KEYS/ARGV 和返回值处理没有改。

@@ -4,6 +4,7 @@
  */
 
 #include "PlacementRecoveryScheduler.h"
+#include "PlacementStoreLuaEmbed.h"
 
 #include "Logging.h"
 #include "OpsMetrics.h"
@@ -15,25 +16,6 @@
 #include <vector>
 #include "ProcessEnvConfig.h"
 
-namespace {
-
-// KEYS[1]=lease_key ARGV[1]=instance_id ARGV[2]=ttl_sec
-// 持有者续租，或 NX 抢占；返回 1=leader 0=follower
-constexpr const char *kLeaderScript = R"LUA(
-local cur = redis.call('GET', KEYS[1])
-if cur == ARGV[1] then
-  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))
-  return 1
-end
-if cur == false then
-  local ok = redis.call('SET', KEYS[1], ARGV[1], 'EX', tonumber(ARGV[2]), 'NX')
-  if ok then return 1 end
-  return 0
-end
-return 0
-)LUA";
-
-}  // namespace
 
 PlacementRecoveryScheduler &PlacementRecoveryScheduler::Instance() {
     static PlacementRecoveryScheduler g;
@@ -81,7 +63,7 @@ bool PlacementRecoveryScheduler::TryAcquireOrRenewLeader() {
     }
     const std::string key = key_prefix_ + "placement:recovery:leader";
     std::vector<std::string> out;
-    if (!lease->Eval(kLeaderScript, {key}, {instance_id_, std::to_string(leader_lease_sec_)},
+    if (!lease->Eval(kLuaRecoveryLeader, {key}, {instance_id_, std::to_string(leader_lease_sec_)},
                      &out)) {
         is_leader_ = false;
         return false;

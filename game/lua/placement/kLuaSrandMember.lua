@@ -1,0 +1,1 @@
+local m = redis.call('SRANDMEMBER', KEYS[1], tonumber(ARGV[1])) if type(m) ~= 'table' then if m then return {m} else return {} end end return m
