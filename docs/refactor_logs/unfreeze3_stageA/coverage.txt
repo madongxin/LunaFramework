@@ -1,0 +1,34 @@
+本次数来自 gcov -b，没有把多份 gcda 合并成一个百分比。
+SessionStore 和 AsyncMysqlGameDbRepository 没有 gcda：对应测试没链上。
+
+FriendStore.cpp
+  行 55.79% of 993
+  分支 62.64% of 2602
+  来源 friend_store_test
+
+PlacementStore.cpp
+  行 24.03% of 1082
+  分支 23.59% of 2730
+  来源 placement_store_test
+
+MapRuntime.cpp
+  map_runtime_aoi_test: 行 47.78% of 923，分支 50.82% of 1334
+  aoi_present_slice_test: 行 24.92% of 923，分支 20.84% of 1334
+MapRuntimeMove.cpp
+  map_runtime_aoi_test: 行 88.18% of 347，分支 89.05% of 420
+  aoi_present_slice_test: 行 69.16% of 347，分支 64.76% of 420
+MapRuntimePresent.cpp
+  map_runtime_aoi_test: 行 77.42% of 310，分支 79.26% of 434
+  aoi_present_slice_test: 行 64.19% of 310，分支 64.98% of 434
+MapRuntimeAoiPending.cpp
+  map_runtime_aoi_test: 行 55.20% of 346，分支 61.71% of 632
+  aoi_present_slice_test: 行 11.56% of 346，分支 8.86% of 632
+MapRuntimeEnterLeave.cpp
+  map_runtime_aoi_test: 行 29.35% of 385，分支 28.14% of 590
+  aoi_present_slice_test: 行 14.81% of 385，分支 16.27% of 590
+MapRuntimeInternal.cpp
+  map_runtime_aoi_test: 行 37.80% of 82，分支 31.25% of 128
+  aoi_present_slice_test: 行 14.63% of 82，分支 14.06% of 128
+
+session_store_test、reconnect_transaction_test：链接失败，缺 gameproto::ErrorCodeRetryable。
+gamedb_mail_claim_test：这份插桩配置找到的 brpc 头里没有 bthread/countdown_event.h，没有编出来。

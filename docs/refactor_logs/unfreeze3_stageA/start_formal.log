@@ -1,0 +1,50 @@
+redis_clear_runtime prefix=lunaserver:dev: deleted≈0 online_scard=0
+skip 0001_player_profile_up.sql (already applied)
+skip 0002_last_safe_position_up.sql (already applied)
+skip 0003_friend_tables_up.sql (already applied)
+skip 0004_friend_idem_subject_up.sql (already applied)
+verify player_profile ok
+verify player_last_safe_position ok
+verify friend tables ok
+migrate_db.sh PASS
+== LunaServer formal start (2×gw + 2×logic + 2×gamedb + globalservice + session×2) ==
+  started session/sess-0 pid=18835 log=/root/project/projects/LunaFramework/run/formal/logs/session.log
+  started session/sess-1 pid=18838 log=/root/project/projects/LunaFramework/run/formal/logs/session1.log
+  started gamedb/gamedb-0 pid=18841 log=/root/project/projects/LunaFramework/run/formal/logs/gamedb0.log
+  started gamedb/gamedb-1 pid=18844 log=/root/project/projects/LunaFramework/run/formal/logs/gamedb1.log
+  ready session
+  ready session1
+  ready gamedb0
+  ready gamedb1
+  started globalservice/globalservice-1 pid=18937 log=/root/project/projects/LunaFramework/run/formal/logs/globalservice.log
+  started gamelogic/gl-0 pid=18940 log=/root/project/projects/LunaFramework/run/formal/logs/logic0.log
+  started gamelogic/gl-1 pid=18943 log=/root/project/projects/LunaFramework/run/formal/logs/logic1.log
+  ready globalservice
+  ready gamelogic0
+  ready gamelogic1
+  started gateway/gw-0 pid=19015 log=/root/project/projects/LunaFramework/run/formal/logs/gw0.log
+  started gateway/gw-1 pid=19018 log=/root/project/projects/LunaFramework/run/formal/logs/gw1.log
+  ready gateway0
+  ready gateway1
+  ready gw0_push
+  ready gw1_push
+  parked socket watcher pid=19095 dir=/root/project/projects/LunaFramework/run/formal/parked-ss
+wrote /etc/prometheus/file_sd/lunaserver.json (9 targets)
+
+==============================================
+  客户端请连接 Gateway（二选一）
+  Host  : 10.0.0.2
+  Port0 : 8081   ← 推荐默认
+  Port1 : 8083
+  安全组只需 TCP 8081,8083
+  登录: Gateway→Auth→Session→BindPlayer
+  观察页: http://10.0.0.2:8094/monitor  （公网免令牌；本机也可用 127.0.0.1）
+  采集  : /etc/prometheus/file_sd/lunaserver.json  ← scripts/sync_prometheus_sd.sh
+==============================================
+
+拓扑: 2×gateway + 2×gamelogic + 2×gamedb + globalservice + session×2(+Auth)
+连接信息: /root/project/projects/LunaFramework/run/formal/CLIENT.txt
+日志目录: /root/project/projects/LunaFramework/run/formal/logs/
+停止命令: ./scripts/stop_formal.sh  或  ./scripts/stop_local.sh
+
+全部角色已后台启动。

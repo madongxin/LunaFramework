@@ -1,0 +1,240 @@
+Test project /root/project/projects/LunaFramework/build-unfreeze3
+      Start 13: metrics_name_snapshot_test
+ 1/30 Test #13: metrics_name_snapshot_test .........***Failed    0.01 sec
+FAIL metrics endpoint unreachable
+
+      Start 48: session_store_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/session_store_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_store_test
+Unable to find executable: /root/project/projects/LunaFramework/build-unfreeze3/test/session_store_test
+ 2/30 Test #48: session_store_test .................***Not Run   0.00 sec
+      Start 49: player_transfer_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/player_transfer_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/player_transfer_test
+Unable to find executable: /root/project/projects/LunaFramework/build-unfreeze3/test/player_transfer_test
+ 3/30 Test #49: player_transfer_test ...............***Not Run   0.00 sec
+      Start 50: placement_store_test
+ 4/30 Test #50: placement_store_test ...............   Passed    6.04 sec
+      Start 51: map_line_test
+ 5/30 Test #51: map_line_test ......................   Passed    0.03 sec
+      Start 52: map_dungeon_test
+ 6/30 Test #52: map_dungeon_test ...................   Passed    0.05 sec
+      Start 53: map_p3_test
+ 7/30 Test #53: map_p3_test ........................   Passed    0.01 sec
+      Start 54: map_occupancy_test
+ 8/30 Test #54: map_occupancy_test .................   Passed    0.04 sec
+      Start 55: placement_recovery_test
+ 9/30 Test #55: placement_recovery_test ............   Passed    3.06 sec
+      Start 56: phase3_discovery_test
+10/30 Test #56: phase3_discovery_test ..............   Passed    0.01 sec
+      Start 57: healthy_logic_refresh_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/healthy_logic_refresh_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/healthy_logic_refresh_test
+Unable to find executable: /root/project/projects/LunaFramework/build-unfreeze3/test/healthy_logic_refresh_test
+11/30 Test #57: healthy_logic_refresh_test .........***Not Run   0.00 sec
+      Start 58: session_grace_cas_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/session_grace_cas_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_grace_cas_test
+Unable to find executable: /root/project/projects/LunaFramework/build-unfreeze3/test/session_grace_cas_test
+12/30 Test #58: session_grace_cas_test .............***Not Run   0.00 sec
+      Start 59: reconnect_transaction_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/reconnect_transaction_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/reconnect_transaction_test
+Unable to find executable: /root/project/projects/LunaFramework/build-unfreeze3/test/reconnect_transaction_test
+13/30 Test #59: reconnect_transaction_test .........***Not Run   0.00 sec
+      Start 60: redis_pool_shutdown_test
+14/30 Test #60: redis_pool_shutdown_test ...........   Passed    0.05 sec
+      Start 62: push_replay_store_test
+15/30 Test #62: push_replay_store_test .............   Passed    0.01 sec
+      Start 63: push_ack_redis_test
+16/30 Test #63: push_ack_redis_test ................   Passed    0.01 sec
+      Start 64: push_full_snapshot_test
+17/30 Test #64: push_full_snapshot_test ............   Passed    0.02 sec
+      Start 80: auth_token_store_test
+18/30 Test #80: auth_token_store_test ..............   Passed    0.01 sec
+      Start 81: refresh_token_race_test
+19/30 Test #81: refresh_token_race_test ............   Passed    0.01 sec
+      Start 84: phase3_gamedb_asset_test
+20/30 Test #84: phase3_gamedb_asset_test ...........   Passed    0.33 sec
+      Start 85: gamedb_snapshot_idempotency_test
+21/30 Test #85: gamedb_snapshot_idempotency_test ...   Passed    0.05 sec
+      Start 86: gamedb_mutation_idempotency_test
+22/30 Test #86: gamedb_mutation_idempotency_test ...   Passed    0.04 sec
+      Start 87: gamedb_mutation_atomicity_test
+23/30 Test #87: gamedb_mutation_atomicity_test .....   Passed    0.07 sec
+      Start 88: gamedb_unknown_result_test
+24/30 Test #88: gamedb_unknown_result_test .........   Passed    0.05 sec
+      Start 89: mail_claim_integration_test
+25/30 Test #89: mail_claim_integration_test ........***Failed    0.14 sec
+FAIL /root/project/projects/LunaFramework/test/mail_claim_integration_test.cpp:142: db_after == 1
+FAIL /root/project/projects/LunaFramework/test/mail_claim_integration_test.cpp:144: bag_after == bag_before + 3
+FAIL /root/project/projects/LunaFramework/test/mail_claim_integration_test.cpp:184: CountMailAssetRows(mail2) == 1
+3 assertion(s) failed
+
+      Start 90: gamedb_mail_claim_test
+26/30 Test #90: gamedb_mail_claim_test .............   Passed    0.64 sec
+      Start 91: player_profile_store_test
+27/30 Test #91: player_profile_store_test ..........   Passed    0.04 sec
+      Start 92: friend_store_test
+28/30 Test #92: friend_store_test ..................   Passed    0.30 sec
+      Start 93: last_safe_position_store_test
+29/30 Test #93: last_safe_position_store_test ......   Passed    0.02 sec
+      Start 94: player_mail_send_test
+30/30 Test #94: player_mail_send_test ..............   Passed    0.21 sec
+
+77% tests passed, 7 tests failed out of 30
+
+Label Time Summary:
+integration    =  11.25 sec
+
+Total Test time (real) =  11.26 sec
+
+The following tests FAILED:
+	 13 - metrics_name_snapshot_test (Failed)
+	 48 - session_store_test (Not Run)
+	 49 - player_transfer_test (Not Run)
+	 57 - healthy_logic_refresh_test (Not Run)
+	 58 - session_grace_cas_test (Not Run)
+	 59 - reconnect_transaction_test (Not Run)
+	 89 - mail_claim_integration_test (Failed)
+Errors while running CTest

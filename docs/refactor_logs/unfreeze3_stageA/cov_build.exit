@@ -1,0 +1,9 @@
+session_store_test:2
+placement_store_test:0
+friend_store_test:0
+gamedb_mail_claim_test:2
+reconnect_transaction_test:2
+map_runtime_aoi_test:0
+aoi_present_slice_test:0
+aoi_leave_slot_test:0
+aoi_extrapolate_tick_test:0

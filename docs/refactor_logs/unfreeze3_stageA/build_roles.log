@@ -1,0 +1,20 @@
+[100%] Built target lunaserver_core
+Scanning dependencies of target session
+[100%] Building CXX object CMakeFiles/session.dir/apps/session_main.cpp.o
+[100%] Linking CXX executable test/session
+[100%] Built target session
+[100%] Built target lunaserver_core
+Scanning dependencies of target gamelogic
+[100%] Building CXX object CMakeFiles/gamelogic.dir/apps/gamelogic_main.cpp.o
+[100%] Linking CXX executable test/gamelogic
+[100%] Built target gamelogic
+[100%] Built target lunaserver_core
+Scanning dependencies of target globalservice
+[100%] Building CXX object CMakeFiles/globalservice.dir/apps/globalservice_main.cpp.o
+[100%] Linking CXX executable test/globalservice
+[100%] Built target globalservice
+[100%] Built target lunaserver_core
+Scanning dependencies of target gamedb
+[100%] Building CXX object CMakeFiles/gamedb.dir/apps/gamedb_main.cpp.o
+[100%] Linking CXX executable test/gamedb
+[100%] Built target gamedb

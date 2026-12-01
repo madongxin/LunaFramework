@@ -1,0 +1,463 @@
+Test project /root/project/projects/LunaFramework/build-unfreeze3
+  Test   #1: mail_unit_test
+  Test   #2: file_hash_test
+  Test   #3: utf8_text_test
+  Test   #4: player_serial_queue_test
+  Test   #5: player_serial_shutdown_test
+  Test   #6: secure_random_test
+  Test   #7: map_placement_test
+  Test   #8: map_static_data_test
+  Test   #9: map_runtime_aoi_test
+  Test  #10: aoi_present_slice_test
+  Test  #11: aoi_present_batch_reuse_test
+  Test  #12: event_loop_signal_quit_test
+  Test  #13: metrics_name_snapshot_test
+  Test  #14: status_mapping_test
+  Test  #15: aoi_fanout_v2_test
+  Test  #16: aoi_client_model_test
+  Test  #17: bot_login_wave_test
+  Test  #18: aoi_leave_slot_test
+  Test  #19: aoi_subscription_invariant_test
+  Test  #20: login_admission_test
+  Test  #21: aoi200_subscription_test
+  Test  #22: message_route_test
+  Test  #23: auth_session_boundary_test
+  Test  #24: asset_dirty_consistency_test
+  Test  #25: phase1_gateway_boundary_test
+  Test  #26: phase1_correctness_test
+  Test  #27: trusted_player_id_test
+  Test  #28: placement_authority_test
+  Test  #29: placement_formal_fence_test
+  Test  #30: command_policy_test
+  Test  #31: command_route_table_test
+  Test  #32: client_protocol_test
+  Test  #33: protocol_compat_test
+  Test  #34: protocol_handshake_test
+  Test  #35: gateway_overload_test
+  Test  #36: phase2_transfer_snapshot_test
+  Test  #37: world_snapshot_test
+  Test  #38: phase1_channel_hold_test
+  Test  #39: channel_snapshot_race_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/gateway_disconnect_async_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/gateway_disconnect_async_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/gateway_disconnect_async_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/gateway_disconnect_async_test
+  Test  #40: gateway_disconnect_async_test
+  Test  #41: player_serial_async_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/gateway_conn_race_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/gateway_conn_race_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/gateway_conn_race_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/gateway_conn_race_test
+  Test  #42: gateway_conn_race_test
+  Test  #43: push_admit_test
+  Test  #44: reliable_outbox_test
+  Test  #45: control_outbox_test
+  Test  #46: gateway_logout_policy_test
+  Test  #47: discovery_ha_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/session_store_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_store_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_store_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_store_test
+  Test  #48: session_store_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/player_transfer_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/player_transfer_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/player_transfer_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/player_transfer_test
+  Test  #49: player_transfer_test
+  Test  #50: placement_store_test
+  Test  #51: map_line_test
+  Test  #52: map_dungeon_test
+  Test  #53: map_p3_test
+  Test  #54: map_occupancy_test
+  Test  #55: placement_recovery_test
+  Test  #56: phase3_discovery_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/healthy_logic_refresh_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/healthy_logic_refresh_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/healthy_logic_refresh_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/healthy_logic_refresh_test
+  Test  #57: healthy_logic_refresh_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/session_grace_cas_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_grace_cas_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_grace_cas_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/session_grace_cas_test
+  Test  #58: session_grace_cas_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/reconnect_transaction_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/reconnect_transaction_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/reconnect_transaction_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/reconnect_transaction_test
+  Test  #59: reconnect_transaction_test
+  Test  #60: redis_pool_shutdown_test
+  Test  #61: redis_pool_acquire_test
+  Test  #62: push_replay_store_test
+  Test  #63: push_ack_redis_test
+  Test  #64: push_full_snapshot_test
+  Test  #65: push_replay_cache_test
+  Test  #66: password_hash_test
+  Test  #67: listen_bind_policy_test
+  Test  #68: role_predicate_test
+  Test  #69: safe_path_test
+  Test  #70: http_admin_access_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/aoi_move_rotate_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/aoi_move_rotate_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/aoi_move_rotate_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/aoi_move_rotate_test
+  Test  #71: aoi_move_rotate_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/aoi_park_rotation_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/aoi_park_rotation_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/aoi_park_rotation_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/aoi_park_rotation_test
+  Test  #72: aoi_park_rotation_test
+  Test  #73: aoi_send_policy_test
+  Test  #74: sendbuf_v2_test
+  Test  #75: recv_policy_test
+  Test  #76: aoi_move_frame_size_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/service_health_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/service_health_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/service_health_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/service_health_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/service_health_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/service_health_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/service_health_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/service_health_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/service_health_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/service_health_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/service_health_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/service_health_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/service_health_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/service_health_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/service_health_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/service_health_test
+  Test  #77: service_health_test
+  Test  #78: formal_mysql_boundary_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/detach_join_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/detach_join_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/detach_join_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/detach_join_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/detach_join_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/detach_join_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/detach_join_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/detach_join_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/detach_join_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/detach_join_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/detach_join_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/detach_join_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/detach_join_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/detach_join_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/detach_join_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/detach_join_test
+  Test  #79: detach_join_test
+  Test  #80: auth_token_store_test
+  Test  #81: refresh_token_race_test
+  Test  #82: reactor_unit_test
+Could not find executable /root/project/projects/LunaFramework/build-unfreeze3/test/reactor_integration_test
+Looked in the following places:
+/root/project/projects/LunaFramework/build-unfreeze3/test/reactor_integration_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/reactor_integration_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/reactor_integration_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Release/reactor_integration_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/reactor_integration_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Debug/reactor_integration_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/reactor_integration_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/reactor_integration_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/reactor_integration_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/reactor_integration_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/reactor_integration_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/reactor_integration_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/reactor_integration_test
+/root/project/projects/LunaFramework/build-unfreeze3/test/Development/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Release/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Debug/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/MinSizeRel/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/RelWithDebInfo/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Deployment/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/reactor_integration_test
+root/project/projects/LunaFramework/build-unfreeze3/test/Development/reactor_integration_test
+  Test  #83: reactor_integration_test
+  Test  #84: phase3_gamedb_asset_test
+  Test  #85: gamedb_snapshot_idempotency_test
+  Test  #86: gamedb_mutation_idempotency_test
+  Test  #87: gamedb_mutation_atomicity_test
+  Test  #88: gamedb_unknown_result_test
+  Test  #89: mail_claim_integration_test
+  Test  #90: gamedb_mail_claim_test
+  Test  #91: player_profile_store_test
+  Test  #92: friend_store_test
+  Test  #93: last_safe_position_store_test
+  Test  #94: player_mail_send_test
+  Test  #95: egress_frame_metrics_test
+  Test  #96: egress_enforce_test
+  Test  #97: reply_classify_test
+  Test  #98: aoi_extrapolate_tick_test
+  Test  #99: stalled_conn_test
+  Test #100: leave_pending_audit_test
+
+Total Tests: 100

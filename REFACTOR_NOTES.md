@@ -1461,3 +1461,47 @@ SessionStore、PlacementStore、DoClaimMail、FriendStore 的表征测试没有�
 没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有跑 gcov。没有修五个已知失败。干净的 `build-verify/` 没有为这轮再做一份。五个角色都在现有 `build/` 里增量编过，退出码 0，并已重启。`aoi_present_batch_reuse_test`、`status_mapping_test`、`event_loop_signal_quit_test` 退出码 0。有那条 smoke 请求之后，`metrics_name_snapshot_test` 退出码也是 0。
 
 编译通过且上述三个新测试退出码为 0。五个已知失败没有重跑，预期仍是失败。
+
+### 第三批
+
+阶段 A 只建基线，没有改生产代码。正式集群已停。Redis 仍是 `127.0.0.1:6379`、前缀 `lunaserver:dev`，MySQL 仍是 `127.0.0.1:3306`、库 `metrics`。这两处数据按约定可以给测试改写。没有改 cnf，没有 `FLUSHALL`。
+
+磁盘：清理前 `/` 已用 30G、剩 7.7G，`build/` 5.6G。停集群后删了 `build-asan/` 和 `build-tsan/`（各约 21M）。新目录 `build-unfreeze3/` 编完约 4.6G，当时剩余约 3.2G。确认五个角色二进制已经在新目录里之后，删了旧的 `build/`。现在 `build/test` 是指向 `build-unfreeze3/test` 的符号链接，不是一份 CMake 构建树。插桩目录 `build-cov/` 收完数字后已删。结束后剩余约 8.8G。
+
+五个角色在 `build-unfreeze3` 的编译退出码都是 0。`gmake -k -j1` 的整体退出码是 2。没有编出可执行文件的目标：
+
+| 目标 | 原因 |
+|------|------|
+| `gateway_disconnect_async_test` | 链接失败，缺 `SessionStore::Instance` / `MarkDisconnected`。和上一份干净构建相同 |
+| `gateway_conn_race_test` | 链接失败，缺 `RedisPool`。和上一份相同 |
+| `aoi_move_rotate_test`、`aoi_park_rotation_test` | 链接失败，缺 `AoiNoteMoveSilenceMs`。和上一份相同 |
+| `player_transfer_test` | 编译失败，`game::LoginReq` 等类型不完整。和上一份相同 |
+| `service_health_test` | 编译失败，找不到 `AuthServiceImpl.h`。和上一份相同 |
+| `detach_join_test` | 编译失败，找不到 `SessionStore.h`。和上一份相同 |
+| `reactor_integration_test` | 编译失败，找不到 `game.pb.h` 和 `ProtoFraming.h`。和上一份相同 |
+| `session_store_test`、`reconnect_transaction_test`、`session_grace_cas_test`、`healthy_logic_refresh_test`、`placement_seed_tool` | 链接失败，`SessionStore.cpp:2381` 引用 `gameproto::ErrorCodeRetryable`，这些目标没链 `PublicError.cpp`。这是 `da636a3` 加上 `AcquireSessionStatus` 之后新出现的，上一份干净构建里它们能链上 |
+
+`ctest -N` 100。标签 `unit` 70、`aoi` 13、`integration` 30、`known_failure` 5。比上一批多出来的是后来加的测试，不是这阶段新写的。
+
+`ctest -L integration` 退出码 8。30 个里 23 个通过，7 个没过：
+
+| 分类 | 用例 |
+|------|------|
+| 通过 | 其余 23 个 |
+| 断言失败 | `mail_claim_integration_test`。仍是 `db_after == 1`、`bag_after == bag_before + 3`、`CountMailAssetRows(mail2) == 1` |
+| 环境不满足 | `metrics_name_snapshot_test`。当时没有进程听 8080 |
+| 链接失败，ctest 记为 Not Run | `session_store_test`、`reconnect_transaction_test`、`session_grace_cas_test`、`healthy_logic_refresh_test` |
+| 编译失败，ctest 记为 Not Run | `player_transfer_test` |
+| 崩溃 | 无 |
+
+覆盖率用 `LUNASERVER_COVERAGE=ON` 只编了约定的 9 个目标。数字在 `docs/refactor_logs/unfreeze3_stageA/coverage.txt`。能跑的结果里，`FriendStore.cpp` 行 55.79%（993 行）、分支 62.64%（2602）。`PlacementStore.cpp` 行 24.03%（1082 行）、分支 23.59%（2730）。`MapRuntime.cpp` 在 `map_runtime_aoi_test` 下行为 47.78%（923 行）、分支 50.82%（1334）；同一文件在 `aoi_present_slice_test` 下行为 24.92%、分支 20.84%。没有把两份 gcda 合成一个百分比。`SessionStore*` 没有 gcda，因为测试没链上。`AsyncMysqlGameDbRepository*` 也没有：插桩配置找到的 brpc 头里没有 `bthread/countdown_event.h`，`gamedb_mail_claim_test` 没编出来。全量构建里的 `gamedb_mail_claim_test` 是通过的，那次用的是 `scripts/build.sh` 带上的依赖前缀。
+
+指标名：冷启动 249 个。同一条 `game_tcp_smoke_client 127.0.0.1 8081 register verify-metrics-1`（退出码 12）之后 261 个，和 `test/data/gateway_metric_names.txt` 一致。多出来的 12 个是 `lunaserver_conn_tx_bytes`、`lunaserver_error_code_total`、`lunaserver_tx_bytes_by_frame`，以及 `lunaserver_gateway_onmessage_total`、`lunaserver_gateway_onmessage_us_total`、`lunaserver_gateway_onmessage_us_p50`、`lunaserver_gateway_onmessage_us_p95`、`lunaserver_gateway_onmessage_us_p99`、`lunaserver_gateway_batch_frames_total`、`lunaserver_gateway_batch_frames_p50`、`lunaserver_gateway_batch_frames_p95`、`lunaserver_gateway_batch_frames_p99`。触发条件是这条会发出 hello 的 TCP 请求，不是进程刚起来。
+
+五个角色没有各做一次「只起一个」的启动日志对照。这次是 `start_formal.sh` 把整套拉起来抓指标，然后又停掉。正式集群现在是停的。
+
+本阶段没有改生产代码，所以没有新的 getenv、锁或信号差异。`AcquireSessionStatus` 造成的链接失败留到后面单独修测试的链接行，不混进别的改动。
+
+阶段 B 还没开始。
+
+编译通过且五个角色目标退出码为 0。integration 结果与上面的表一致，不是全绿。

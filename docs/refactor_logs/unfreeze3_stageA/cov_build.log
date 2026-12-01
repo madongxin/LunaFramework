@@ -1,0 +1,227 @@
+Scanning dependencies of target session_store_test
+[  0%] Building CXX object test/CMakeFiles/session_store_test.dir/session_store_test.cpp.o
+[  0%] Building CXX object test/CMakeFiles/session_store_test.dir/__/game/SessionStore.cpp.o
+[  0%] Building CXX object test/CMakeFiles/session_store_test.dir/__/game/PlacementStore.cpp.o
+[  0%] Building CXX object test/CMakeFiles/session_store_test.dir/__/game/game.pb.cc.o
+[100%] Building CXX object test/CMakeFiles/session_store_test.dir/__/redis/RedisClient.cpp.o
+[100%] Building CXX object test/CMakeFiles/session_store_test.dir/__/redis/RedisPool.cpp.o
+[100%] Building CXX object test/CMakeFiles/session_store_test.dir/__/runtime/SecureRandom.cpp.o
+[100%] Building CXX object test/CMakeFiles/session_store_test.dir/__/runtime/HealthyLogicSnapshot.cpp.o
+[100%] Building CXX object test/CMakeFiles/session_store_test.dir/__/base/CurrentThread.cpp.o
+[100%] Building CXX object test/CMakeFiles/session_store_test.dir/__/log/Logging.cpp.o
+[100%] Building CXX object test/CMakeFiles/session_store_test.dir/__/log/LogStream.cpp.o
+[100%] Building CXX object test/CMakeFiles/session_store_test.dir/__/log/LogFile.cpp.o
+[100%] Building CXX object test/CMakeFiles/session_store_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable session_store_test
+/opt/rh/devtoolset-11/root/usr/libexec/gcc/x86_64-redhat-linux/11/ld: CMakeFiles/session_store_test.dir/__/game/SessionStore.cpp.o: in function `SessionStore::AcquireSessionStatus(AcquireSessionInput const&, AcquireSessionResult*)':
+/root/project/projects/LunaFramework/game/SessionStore.cpp:2381: undefined reference to `gameproto::ErrorCodeRetryable(std::string const&)'
+collect2: error: ld returned 1 exit status
+gmake[3]: *** [test/session_store_test] Error 1
+gmake[2]: *** [test/CMakeFiles/session_store_test.dir/all] Error 2
+gmake[1]: *** [test/CMakeFiles/session_store_test.dir/rule] Error 2
+gmake: *** [session_store_test] Error 2
+Scanning dependencies of target placement_store_test
+[  0%] Building CXX object test/CMakeFiles/placement_store_test.dir/placement_store_test.cpp.o
+[  0%] Building CXX object test/CMakeFiles/placement_store_test.dir/__/game/PlacementStore.cpp.o
+[  0%] Building CXX object test/CMakeFiles/placement_store_test.dir/__/redis/RedisClient.cpp.o
+[  0%] Building CXX object test/CMakeFiles/placement_store_test.dir/__/redis/RedisPool.cpp.o
+[  0%] Building CXX object test/CMakeFiles/placement_store_test.dir/__/runtime/HealthyLogicSnapshot.cpp.o
+[  0%] Building CXX object test/CMakeFiles/placement_store_test.dir/__/base/CurrentThread.cpp.o
+[  0%] Building CXX object test/CMakeFiles/placement_store_test.dir/__/log/Logging.cpp.o
+[  0%] Building CXX object test/CMakeFiles/placement_store_test.dir/__/log/LogStream.cpp.o
+[100%] Building CXX object test/CMakeFiles/placement_store_test.dir/__/log/LogFile.cpp.o
+[100%] Building CXX object test/CMakeFiles/placement_store_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable placement_store_test
+[100%] Built target placement_store_test
+Scanning dependencies of target friend_store_test
+[  0%] Building CXX object test/CMakeFiles/friend_store_test.dir/friend_store_test.cpp.o
+[  0%] Building CXX object test/CMakeFiles/friend_store_test.dir/__/db/FriendStore.cpp.o
+[  0%] Building CXX object test/CMakeFiles/friend_store_test.dir/__/db/Connection.cpp.o
+[  0%] Building CXX object test/CMakeFiles/friend_store_test.dir/__/db/ConnectionPool.cpp.o
+[  0%] Building CXX object test/CMakeFiles/friend_store_test.dir/__/db/PlayerProfileStore.cpp.o
+[  0%] Building CXX object test/CMakeFiles/friend_store_test.dir/__/db/PlayerProfileDefaults.cpp.o
+[  0%] Building CXX object test/CMakeFiles/friend_store_test.dir/__/runtime/brpc/gamedb.pb.cc.o
+[  0%] Building CXX object test/CMakeFiles/friend_store_test.dir/__/base/CurrentThread.cpp.o
+[100%] Building CXX object test/CMakeFiles/friend_store_test.dir/__/log/Logging.cpp.o
+[100%] Building CXX object test/CMakeFiles/friend_store_test.dir/__/log/LogStream.cpp.o
+[100%] Building CXX object test/CMakeFiles/friend_store_test.dir/__/log/LogFile.cpp.o
+[100%] Building CXX object test/CMakeFiles/friend_store_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable friend_store_test
+[100%] Built target friend_store_test
+Scanning dependencies of target lunaserver_core
+[  0%] Building CXX object CMakeFiles/lunaserver_core.dir/base/CurrentThread.cpp.o
+[  0%] Building CXX object CMakeFiles/lunaserver_core.dir/base/EventLoopMetrics.cpp.o
+[  0%] Building CXX object CMakeFiles/lunaserver_core.dir/base/FileHash.cpp.o
+[  0%] Building CXX object CMakeFiles/lunaserver_core.dir/base/LogicMetrics.cpp.o
+[  0%] Building CXX object CMakeFiles/lunaserver_core.dir/base/PacketTiming.cpp.o
+[  0%] Building CXX object CMakeFiles/lunaserver_core.dir/base/ProcSelfStats.cpp.o
+[  0%] Building CXX object CMakeFiles/lunaserver_core.dir/base/ProcessMetricsSnapshot.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/base/PrometheusClient.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/base/PrometheusMetrics.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/base/ResourceWatchdog.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/Acceptor.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/Buffer.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/Channel.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/Epoller.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/EventLoop.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/EventLoopThread.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/EventLoopThreadPool.cpp.o
+[  6%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/TcpConnection.cpp.o
+[ 13%] Building CXX object CMakeFiles/lunaserver_core.dir/tcp/TcpServer.cpp.o
+[ 13%] Building CXX object CMakeFiles/lunaserver_core.dir/http/HttpContext.cpp.o
+[ 13%] Building CXX object CMakeFiles/lunaserver_core.dir/http/HttpRequest.cpp.o
+[ 13%] Building CXX object CMakeFiles/lunaserver_core.dir/http/HttpResponse.cpp.o
+[ 13%] Building CXX object CMakeFiles/lunaserver_core.dir/http/HttpServer.cpp.o
+[ 13%] Building CXX object CMakeFiles/lunaserver_core.dir/timer/Timer.cpp.o
+[ 13%] Building CXX object CMakeFiles/lunaserver_core.dir/timer/TimerQueue.cpp.o
+[ 13%] Building CXX object CMakeFiles/lunaserver_core.dir/log/AsyncLogging.cpp.o
+[ 13%] Building CXX object CMakeFiles/lunaserver_core.dir/log/LogFile.cpp.o
+[ 13%] Building CXX object CMakeFiles/lunaserver_core.dir/log/LogStream.cpp.o
+[ 13%] Building CXX object CMakeFiles/lunaserver_core.dir/log/Logging.cpp.o
+[ 20%] Building CXX object CMakeFiles/lunaserver_core.dir/db/Connection.cpp.o
+[ 20%] Building CXX object CMakeFiles/lunaserver_core.dir/db/ConnectionPool.cpp.o
+[ 20%] Building CXX object CMakeFiles/lunaserver_core.dir/db/MetricsDbWriter.cpp.o
+[ 20%] Building CXX object CMakeFiles/lunaserver_core.dir/db/PlayerItemStore.cpp.o
+[ 20%] Building CXX object CMakeFiles/lunaserver_core.dir/db/PlayerItemPersistQueue.cpp.o
+[ 20%] Building CXX object CMakeFiles/lunaserver_core.dir/db/GameDbRepository.cpp.o
+[ 20%] Building CXX object CMakeFiles/lunaserver_core.dir/db/GameDbOutbox.cpp.o
+[ 20%] Building CXX object CMakeFiles/lunaserver_core.dir/db/AsyncMysqlGameDbRepository.cpp.o
+[ 20%] Building CXX object CMakeFiles/lunaserver_core.dir/db/PlayerAccountStore.cpp.o
+[ 20%] Building CXX object CMakeFiles/lunaserver_core.dir/db/PlayerProfileStore.cpp.o
+[ 20%] Building CXX object CMakeFiles/lunaserver_core.dir/db/PlayerProfileDefaults.cpp.o
+[ 26%] Building CXX object CMakeFiles/lunaserver_core.dir/db/LastSafePositionStore.cpp.o
+[ 26%] Building CXX object CMakeFiles/lunaserver_core.dir/db/FriendStore.cpp.o
+[ 26%] Building CXX object CMakeFiles/lunaserver_core.dir/db/GameDbAssetStore.cpp.o
+[ 26%] Building CXX object CMakeFiles/lunaserver_core.dir/runtime/discovery/NatsThinClient.cpp.o
+[ 26%] Building CXX object CMakeFiles/lunaserver_core.dir/game/game.pb.cc.o
+[ 26%] Building CXX object CMakeFiles/lunaserver_core.dir/game/ProtoFraming.cpp.o
+[ 26%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameLogic.cpp.o
+In file included from /root/project/projects/LunaFramework/game/GameLogic.cpp:41:
+/root/project/projects/LunaFramework/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 26%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameLogicInternal.cpp.o
+In file included from /root/project/projects/LunaFramework/game/GameLogicInternal.cpp:47:
+/root/project/projects/LunaFramework/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 26%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameLogicAuth.cpp.o
+In file included from /root/project/projects/LunaFramework/game/GameLogicAuth.cpp:46:
+/root/project/projects/LunaFramework/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 26%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameLogicAssets.cpp.o
+In file included from /root/project/projects/LunaFramework/game/GameLogicAssets.cpp:46:
+/root/project/projects/LunaFramework/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 26%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameLogicMap.cpp.o
+In file included from /root/project/projects/LunaFramework/game/GameLogicMap.cpp:46:
+/root/project/projects/LunaFramework/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 26%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameLogicSocial.cpp.o
+In file included from /root/project/projects/LunaFramework/game/GameLogicSocial.cpp:46:
+/root/project/projects/LunaFramework/game/MailService.h:34:55: warning: "/*" within comment [-Wcomment]
+   34 |      * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+      |                                                        
+[ 33%] Building CXX object CMakeFiles/lunaserver_core.dir/game/FriendService.cpp.o
+[ 33%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameService.cpp.o
+[ 33%] Building CXX object CMakeFiles/lunaserver_core.dir/game/GameTcpGateway.cpp.o
+/root/project/projects/LunaFramework/game/GameTcpGateway.cpp:60:10: fatal error: bthread/countdown_event.h: No such file or directory
+   60 | #include <bthread/countdown_event.h>
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+compilation terminated.
+gmake[3]: *** [CMakeFiles/lunaserver_core.dir/game/GameTcpGateway.cpp.o] Error 1
+gmake[2]: *** [CMakeFiles/lunaserver_core.dir/all] Error 2
+gmake[1]: *** [test/CMakeFiles/gamedb_mail_claim_test.dir/rule] Error 2
+gmake: *** [gamedb_mail_claim_test] Error 2
+Scanning dependencies of target reconnect_transaction_test
+[  0%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/reconnect_transaction_test.cpp.o
+[  0%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/__/game/SessionStore.cpp.o
+[  0%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/__/game/PlacementStore.cpp.o
+[  0%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/__/game/game.pb.cc.o
+[  0%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/__/redis/RedisClient.cpp.o
+[  0%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/__/redis/RedisPool.cpp.o
+[  0%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/__/runtime/SecureRandom.cpp.o
+[  0%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/__/runtime/HealthyLogicSnapshot.cpp.o
+[100%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/__/base/CurrentThread.cpp.o
+[100%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/__/log/Logging.cpp.o
+[100%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/__/log/LogStream.cpp.o
+[100%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/__/log/LogFile.cpp.o
+[100%] Building CXX object test/CMakeFiles/reconnect_transaction_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable reconnect_transaction_test
+/opt/rh/devtoolset-11/root/usr/libexec/gcc/x86_64-redhat-linux/11/ld: CMakeFiles/reconnect_transaction_test.dir/__/game/SessionStore.cpp.o: in function `SessionStore::AcquireSessionStatus(AcquireSessionInput const&, AcquireSessionResult*)':
+/root/project/projects/LunaFramework/game/SessionStore.cpp:2381: undefined reference to `gameproto::ErrorCodeRetryable(std::string const&)'
+collect2: error: ld returned 1 exit status
+gmake[3]: *** [test/reconnect_transaction_test] Error 1
+gmake[2]: *** [test/CMakeFiles/reconnect_transaction_test.dir/all] Error 2
+gmake[1]: *** [test/CMakeFiles/reconnect_transaction_test.dir/rule] Error 2
+gmake: *** [reconnect_transaction_test] Error 2
+Scanning dependencies of target map_runtime_aoi_test
+[  0%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/map_runtime_aoi_test.cpp.o
+[  0%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/runtime/MapRuntime.cpp.o
+[  0%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/runtime/MapRuntimeInternal.cpp.o
+[  0%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/runtime/MapRuntimePresent.cpp.o
+[  0%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/runtime/MapRuntimeMove.cpp.o
+[  0%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/runtime/MapRuntimeEnterLeave.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/runtime/MapRuntimeAoiPending.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/runtime/OpsMetrics.cpp.o
+/root/project/projects/LunaFramework/runtime/OpsMetrics.cpp: In member function ‘void OpsMetrics::AppendPrometheusAoiPush(std::ostringstream&) const’:
+/root/project/projects/LunaFramework/runtime/OpsMetrics.cpp:397:10: warning: variable ‘gauge’ set but not used [-Wunused-but-set-variable]
+  397 |     auto gauge = [&](const char *name, const char *help, int64_t v) {
+      |          ^~~~~
+[ 50%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/runtime/MapStaticData.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/runtime/MapCatalog.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/base/FileHash.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/base/CurrentThread.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/log/Logging.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/log/LogStream.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/log/LogFile.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/log/AsyncLogging.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/map_runtime_aoi_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable map_runtime_aoi_test
+[100%] Built target map_runtime_aoi_test
+Scanning dependencies of target aoi_present_slice_test
+[  0%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/aoi_present_slice_test.cpp.o
+[  0%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/runtime/MapRuntime.cpp.o
+[  0%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/runtime/MapRuntimeInternal.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/runtime/MapRuntimePresent.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/runtime/MapRuntimeMove.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/runtime/MapRuntimeEnterLeave.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/runtime/MapRuntimeAoiPending.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/runtime/OpsMetrics.cpp.o
+/root/project/projects/LunaFramework/runtime/OpsMetrics.cpp: In member function ‘void OpsMetrics::AppendPrometheusAoiPush(std::ostringstream&) const’:
+/root/project/projects/LunaFramework/runtime/OpsMetrics.cpp:397:10: warning: variable ‘gauge’ set but not used [-Wunused-but-set-variable]
+  397 |     auto gauge = [&](const char *name, const char *help, int64_t v) {
+      |          ^~~~~
+[ 50%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/runtime/MapStaticData.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/runtime/MapCatalog.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/base/FileHash.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/base/CurrentThread.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/log/Logging.cpp.o
+[ 50%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/log/LogStream.cpp.o
+[100%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/log/LogFile.cpp.o
+[100%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Building CXX object test/CMakeFiles/aoi_present_slice_test.dir/__/runtime/AoiEvidence.cpp.o
+[100%] Linking CXX executable aoi_present_slice_test
+[100%] Built target aoi_present_slice_test
+Scanning dependencies of target aoi_leave_slot_test
+[  0%] Building CXX object test/CMakeFiles/aoi_leave_slot_test.dir/aoi_leave_slot_test.cpp.o
+[  0%] Building CXX object test/CMakeFiles/aoi_leave_slot_test.dir/__/game/ProtoFraming.cpp.o
+[  0%] Building CXX object test/CMakeFiles/aoi_leave_slot_test.dir/__/game/game.pb.cc.o
+[  0%] Building CXX object test/CMakeFiles/aoi_leave_slot_test.dir/__/base/CurrentThread.cpp.o
+[100%] Building CXX object test/CMakeFiles/aoi_leave_slot_test.dir/__/log/Logging.cpp.o
+[100%] Building CXX object test/CMakeFiles/aoi_leave_slot_test.dir/__/log/LogStream.cpp.o
+[100%] Building CXX object test/CMakeFiles/aoi_leave_slot_test.dir/__/log/LogFile.cpp.o
+[100%] Building CXX object test/CMakeFiles/aoi_leave_slot_test.dir/__/log/AsyncLogging.cpp.o
+[100%] Linking CXX executable aoi_leave_slot_test
+[100%] Built target aoi_leave_slot_test
+Scanning dependencies of target aoi_extrapolate_tick_test
+Building CXX object test/CMakeFiles/aoi_extrapolate_tick_test.dir/aoi_extrapolate_tick_test.cpp.o
+/root/project/projects/LunaFramework/test/aoi_extrapolate_tick_test.cpp: In function ‘void {anonymous}::TestC1cSteadyWithMidIntervalEmits()’:
+/root/project/projects/LunaFramework/test/aoi_extrapolate_tick_test.cpp:186:10: warning: variable ‘has’ set but not used [-Wunused-but-set-variable]
+  186 |     bool has = false;
+      |          ^~~
+Linking CXX executable aoi_extrapolate_tick_test
+Built target aoi_extrapolate_tick_test
