@@ -62,6 +62,11 @@ bool InitRedisPoolFromCnf() {
 }  // namespace
 
 int main() {
+    IPlacementStore &placement = PlacementStore::Instance();
+    if (placement.Available())
+        return Fail("available before init");
+    if (placement.default_lease_sec() != 30)
+        return Fail("default lease");
     if (!InitRedisPoolFromCnf()) {
         std::printf("FAIL placement_store_test (Redis unavailable)\n");
         return 1;
@@ -70,7 +75,7 @@ int main() {
     const std::string prefix =
         "lunaserver:test:placement_store:" + std::to_string(static_cast<unsigned long long>(::getpid())) +
         ":";
-    if (!PlacementStore::Instance().InitFromSessionPrefix(prefix))
+    if (!placement.InitFromSessionPrefix(prefix))
         return Fail("PlacementStore init");
 
     PlacementStore::Instance().SetLogicOwners({"gl-0", "gl-1"});

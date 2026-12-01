@@ -131,7 +131,8 @@ bool BootstrapInitRedis(const std::string &role) {
     }
     if (RoleIn(role,
                {Role::All, Role::Session, Role::Gamelogic, Role::GlobalService, Role::Gateway})) {
-        PlacementStore::Instance().InitFromSessionPrefix(SessionStore::Instance().key_prefix());
+        IPlacementStore &placement = PlacementStore::Instance();
+        placement.InitFromSessionPrefix(SessionStore::Instance().key_prefix());
     }
     if (ParseRole(role) != Role::Unknown) {
         PushReplayStore::Instance().InitFromSessionPrefix(SessionStore::Instance().key_prefix());
