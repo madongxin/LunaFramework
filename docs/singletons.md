@@ -23,7 +23,9 @@
 
 `IPlacementStore` 只列调用方用到的方法。`ReserveLine`、`ReserveDungeonEnter`、`public_map_capacity` 没有调用方，没有放进接口。`StateToString` 仍是静态函数。`PlacementStore` 是 `final`。`Instance()` 仍是函数内静态对象。`BootstrapInitRedis` 通过 `IPlacementStore&` 做 `InitFromSessionPrefix`，对象仍是 `Instance()`。生产代码里 `PlacementStore::Instance(` 前后都是 100 处。
 
-全库 `::Instance(` 口径仍是 1387。`MapRuntime` 及后面的对象还没开始。
+`IMapRuntime` 只列调用方用到的方法。`ClearForTest`、`SetNowMsForTest` 仍只在具体类上。`MapRuntime` 是 `final`。`Instance()` 仍是函数内静态对象。`FullView` 挪到了类外面，`MapRuntime::FullView` 是别名。`GameLogic::AdvancePresentedMotion` 通过 `IMapRuntime&` 调用 `AdvancePresented`，对象仍是 `Instance()`。生产代码里 `MapRuntime::Instance(` 前后都是 47 处。
+
+全库 `::Instance(` 口径仍是 1387。`GameLogic` 还没开始。
 
 ## 初始化
 

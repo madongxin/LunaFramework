@@ -1623,8 +1623,12 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 `placement_store_test` 在现有 Redis 上跑过，退出码 0。开头多了一次「还没 Init 时 Available 为 false，默认租约 30 秒」。`gateway` 又编过，退出码 0。
 
+接着只做了 `MapRuntime`。`IMapRuntime` 有调用方用到的 23 个方法。`ClearForTest`、`SetNowMsForTest` 仍只在具体类上。`MapRuntime` 实现接口，并且是 `final`。`Instance()` 仍是函数里的静态对象。`FullView` 挪到了类外面，`MapRuntime::FullView` 是别名，字段没改。`GameLogic::AdvancePresentedMotion` 通过 `IMapRuntime&` 调用 `AdvancePresented`，对象仍是 `Instance()`。其余生产调用仍是 `MapRuntime::Instance()`，前后都是 47 处。全库 `::Instance(` 仍是 1387。
+
+`aoi_present_slice_test` 退出码 0。开头多了一次默认 `max_visible()` 是 200。`map_runtime_aoi_test` 仍是已知失败，断言没改。`gateway` 又编过，退出码 0。
+
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。`MapRuntime` 还没开始。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。`GameLogic` 还没开始。
 
-编译通过且 `gateway`、`placement_store_test` 退出码为 0。
+编译通过且 `gateway`、`aoi_present_slice_test` 退出码为 0。
