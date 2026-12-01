@@ -168,7 +168,8 @@ std::string BuildPrometheusMetricsText() {
         os << "\n";
     }
 
-    os << OpsMetrics::Instance().PrometheusText();
+    IOpsMetrics &ops = OpsMetrics::Instance();
+    os << ops.PrometheusText();
     os << PacketTimingPrometheus();
     {
         std::string owner_only;
