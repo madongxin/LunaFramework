@@ -1643,12 +1643,16 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 接着把 `SessionStoreLua.h` 里的 18 段脚本迁到 `game/lua/session/kLua*.lua`。构建时 `scripts/embed_session_lua.py` 生成 `SessionStoreLuaEmbed.h`，嵌入字节和 `.lua` 文件相同。`session_lua_embed_test` 在仓库根目录对照这 18 个文件，退出码 0。`luac` 5.1.4 的 `-p` 对这 18 个文件都通过。
 
-`PlacementStoreLua.h`、`PushReplayStore`、`GatewayIdentity`、`AuthTokenStore`，以及 `SessionStore.cpp` 和 `SessionStoreSweep.cpp` 里仍写在函数体内的脚本没有迁。`MapRuntime` 的三个组件还没抽。
+`PlacementStoreLua.h`、`PushReplayStore`、`GatewayIdentity`、`AuthTokenStore`，以及 `SessionStore.cpp` 和 `SessionStoreSweep.cpp` 里仍写在函数体内的脚本没有迁。
 
-`session_store_test` 在现有 Redis 上跑过，退出码 0。`gateway` 又编过，退出码 0。全库 `::Instance(` 仍是 1387。
+接着只抽 `MapRuntime` 的呈现推进。入口仍是 `MapRuntime::AdvancePresented`，原来就在 `MapRuntimePresent.cpp`。这一步把 `SyncVisibleSubject` 和 `SyncSubjectUnified` 也挪进这个文件，函数体和原来逐段相同。这两个函数自己不加锁。`AdvancePresented` 里的登记表锁和实例锁没改。`map_runtime_aoi_test` 仍是已知失败，断言没改。
+
+LEAVE 补发和出口预算还没抽。
+
+`aoi_present_slice_test` 退出码 0。`gateway` 又编过，退出码 0。全库 `::Instance(` 仍是 1387。
 
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。`PlacementStore` 和其他仍嵌在函数里的 Lua 没有做语法检查。`MapRuntime` 组件还没开始。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。`PlacementStore` 和其他仍嵌在函数里的 Lua 没有做语法检查。LEAVE 补发和出口预算还没开始。
 
-编译通过且 `gateway`、`session_lua_embed_test`、`session_store_test` 退出码为 0。
+编译通过且 `gateway`、`aoi_present_slice_test` 退出码为 0。
