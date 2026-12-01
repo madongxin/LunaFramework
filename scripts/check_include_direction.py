@@ -8,22 +8,30 @@ import sys
 
 ROOTS = [
     "apps",
+    "aoi",
     "base",
     "db",
     "game",
+    "health",
     "http",
     "interfaces",
     "log",
+    "map",
     "redis",
     "runtime",
     "tcp",
     "timer",
 ]
+# 这些名字在 runtime/ 下面，按子目录识别，不再并进 runtime。
+RUNTIME_PARTS = {"aoi", "map", "health"}
 # 左边可以 include 右边。同一模块内的引用不记。
 ALLOW = {
     "apps": set(ROOTS),
     "game": {
         "runtime",
+        "aoi",
+        "map",
+        "health",
         "interfaces",
         "db",
         "redis",
@@ -35,6 +43,9 @@ ALLOW = {
         "game",
     },
     "runtime": {
+        "aoi",
+        "map",
+        "health",
         "interfaces",
         "db",
         "redis",
@@ -44,6 +55,48 @@ ALLOW = {
         "log",
         "timer",
         "runtime",
+    },
+    "aoi": {
+        "map",
+        "health",
+        "runtime",
+        "interfaces",
+        "db",
+        "redis",
+        "tcp",
+        "http",
+        "base",
+        "log",
+        "timer",
+        "aoi",
+    },
+    "map": {
+        "aoi",
+        "health",
+        "runtime",
+        "interfaces",
+        "db",
+        "redis",
+        "tcp",
+        "http",
+        "base",
+        "log",
+        "timer",
+        "map",
+    },
+    "health": {
+        "aoi",
+        "map",
+        "runtime",
+        "interfaces",
+        "db",
+        "redis",
+        "tcp",
+        "http",
+        "base",
+        "log",
+        "timer",
+        "health",
     },
     "db": {"interfaces", "redis", "base", "log", "timer", "db"},
     "tcp": {"base", "log", "timer", "tcp"},
@@ -80,8 +133,16 @@ GRANDFATHER = {
     ("http", "runtime", "HttpAdminAccess.h"),
     ("http", "runtime", "ProcessEnvConfig.h"),
     ("log", "timer", "TimeStamp.h"),
-    ("runtime", "game", "GatewayAuthClients.h"),
     ("runtime", "game", "GatewayConfigPath.h"),
+    ("aoi", "game", "ProtoFraming.h"),
+    ("aoi", "game", "game.pb.h"),
+    ("map", "game", "PlacementStore.h"),
+    ("map", "game", "SessionStore.h"),
+    ("map", "game", "game.pb.h"),
+    ("health", "game", "PlacementStore.h"),
+    ("health", "game", "SessionStore.h"),
+    ("health", "game", "GatewayAuthClients.h"),
+    ("tcp", "aoi", "AoiStrip.h"),
     ("runtime", "game", "CommandSpec.h"),
     ("runtime", "game", "GameLogic.h"),
     ("runtime", "game", "GameService.h"),
@@ -95,7 +156,6 @@ GRANDFATHER = {
     ("runtime", "game", "SessionStore.h"),
     ("runtime", "game", "game.pb.h"),
     ("tcp", "http", "HttpContext.h"),
-    ("tcp", "runtime", "AoiStrip.h"),
     ("tcp", "runtime", "MoveSendConfig.h"),
     ("tcp", "runtime", "NetIoEnvConfig.h"),
     ("tcp", "runtime", "ParkProbe.h"),
@@ -108,15 +168,19 @@ INC = re.compile(r'^\s*#include\s+"([^"]+)"')
 
 def module_of_rel(rel):
     parts = rel.split("/")
+    if len(parts) >= 3 and parts[0] == "runtime" and parts[1] in RUNTIME_PARTS:
+        return parts[1]
     if parts and parts[0] in ALLOW:
         return parts[0]
     return None
 
 
 def build_index(root):
-    # basename -> 所在模块。跳过作为源文件扫描的 *.pb.*，但头文件仍进入索引，供被 include 时归类。
+    # basename -> 所在模块。头文件进入索引，供被 include 时归类。
+    # aoi/map/health 在 runtime/ 子目录里，不作为顶层目录去 walk。
     index = {}
-    for mod in ROOTS:
+    scan_roots = [m for m in ROOTS if m not in RUNTIME_PARTS]
+    for mod in scan_roots:
         base = os.path.join(root, mod)
         if not os.path.isdir(base):
             continue
@@ -124,7 +188,10 @@ def build_index(root):
             for name in files:
                 if not name.endswith((".h", ".hpp")):
                     continue
-                index.setdefault(name, set()).add(mod)
+                rel = os.path.relpath(os.path.join(dirpath, name), root)
+                owner = module_of_rel(rel)
+                if owner:
+                    index.setdefault(name, set()).add(owner)
     return index
 
 
@@ -158,7 +225,8 @@ def main():
     grandfather_hits = {}
     violations = []
     unresolved = {}
-    for mod in ROOTS:
+    scan_roots = [m for m in ROOTS if m not in RUNTIME_PARTS]
+    for mod in scan_roots:
         base_dir = os.path.join(root, mod)
         if not os.path.isdir(base_dir):
             continue

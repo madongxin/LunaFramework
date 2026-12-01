@@ -15,6 +15,9 @@ set(LUNASERVER_BASE_INCLUDES
     ${CMAKE_SOURCE_DIR}/redis
     ${CMAKE_SOURCE_DIR}/rocksdb
     ${CMAKE_SOURCE_DIR}/runtime
+    ${CMAKE_SOURCE_DIR}/runtime/aoi
+    ${CMAKE_SOURCE_DIR}/runtime/map
+    ${CMAKE_SOURCE_DIR}/runtime/health
     ${CMAKE_SOURCE_DIR}/runtime/discovery
     ${CMAKE_SOURCE_DIR}/game/gateway
     ${CMAKE_SOURCE_DIR}/apps
@@ -123,12 +126,12 @@ set(GAME_TCP_GATEWAY_SRCS
   game/gateway/GameTcpGatewayOnMessage.cpp)
 
 set(MAP_RUNTIME_SRCS
-  runtime/MapRuntime.cpp
-  runtime/MapRuntimeInternal.cpp
-  runtime/MapRuntimePresent.cpp
-  runtime/MapRuntimeMove.cpp
-  runtime/MapRuntimeEnterLeave.cpp
-  runtime/MapRuntimeAoiPending.cpp)
+  runtime/map/MapRuntime.cpp
+  runtime/map/MapRuntimeInternal.cpp
+  runtime/map/MapRuntimePresent.cpp
+  runtime/map/MapRuntimeMove.cpp
+  runtime/map/MapRuntimeEnterLeave.cpp
+  runtime/map/MapRuntimeAoiPending.cpp)
 
 set(SRC_GAME "")
 if(ENABLE_GAME_PROTOBUF)
@@ -148,7 +151,7 @@ if(ENABLE_GAME_PROTOBUF)
     game/FriendService.cpp
     game/GameService.cpp
     ${GAME_TCP_GATEWAY_SRCS}
-    runtime/AoiEgressBudget.cpp
+    runtime/aoi/AoiEgressBudget.cpp
     game/gateway/GatewayConnRegistry.cpp
     game/gateway/GatewayAuthPolicy.cpp
     game/CommandPolicy.cpp
@@ -165,14 +168,14 @@ if(ENABLE_GAME_PROTOBUF)
     runtime/LoginAdmission.cpp
     runtime/GameRequestPlayerId.cpp
     runtime/GameRequestTransport.cpp
-    runtime/MapPlacement.cpp
-    runtime/MapInstanceRegistry.cpp
-    runtime/MapLeaseKeeper.cpp
-    runtime/PlacementRecoveryScheduler.cpp
+    runtime/map/MapPlacement.cpp
+    runtime/map/MapInstanceRegistry.cpp
+    runtime/map/MapLeaseKeeper.cpp
+    runtime/map/PlacementRecoveryScheduler.cpp
     runtime/ForwardMetaContext.cpp
     runtime/MessageRoute.cpp
-    runtime/MapStaticData.cpp
-    runtime/MapCatalog.cpp
+    runtime/map/MapStaticData.cpp
+    runtime/map/MapCatalog.cpp
     ${MAP_RUNTIME_SRCS})
   if(ENABLE_MYSQL)
     list(APPEND SRC_GAME
@@ -204,8 +207,8 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
                 game/SessionStoreRoute.cpp
                 game/SessionStoreSocial.cpp
                 game/PlacementStore.cpp game/PushReplayStore.cpp
-                runtime/MapLineView.cpp
-                runtime/SecureRandom.cpp runtime/HealthyLogicSnapshot.cpp)
+                runtime/map/MapLineView.cpp
+                runtime/SecureRandom.cpp runtime/health/HealthyLogicSnapshot.cpp)
   message(STATUS "Redis: include=${HIREDIS_INCLUDE_DIR} lib=${HIREDIS_LIB}")
 endif()
 
@@ -308,9 +311,9 @@ if(ENABLE_BRPC)
     game/gateway/GatewayAuthClients.cpp
     game/gateway/GatewayLoginOrchestrator.cpp
     runtime/BotLoginWave.cpp
-    runtime/AoiEvidence.cpp
-    runtime/AoiEvidenceFrame.cpp
-    runtime/AoiEvidenceVisible.cpp
+    runtime/aoi/AoiEvidence.cpp
+    runtime/aoi/AoiEvidenceFrame.cpp
+    runtime/aoi/AoiEvidenceVisible.cpp
     game/gateway/GatewayEnterMapOrchestrator.cpp
     game/gateway/GatewayEnterMapInternal.cpp
     game/gateway/GatewayEnterMapScene.cpp
@@ -321,8 +324,8 @@ if(ENABLE_BRPC)
     runtime/brpc/GameLogicPush.cpp
     runtime/PushAdmit.cpp
     runtime/ReliableOutbox.cpp
-    runtime/AoiRecipientGate.cpp
-    runtime/MapLineSync.cpp
+    runtime/aoi/AoiRecipientGate.cpp
+    runtime/map/MapLineSync.cpp
     runtime/PushReplayCache.cpp
     runtime/brpc/gamedb.pb.cc
     runtime/brpc/GameDbServiceImpl.cpp
@@ -331,7 +334,7 @@ if(ENABLE_BRPC)
     runtime/discovery/EtcdDiscovery.cpp
     runtime/discovery/IServiceRegistry.cpp
     runtime/discovery/RedisServiceRegistry.cpp
-    runtime/HealthyLogicOwners.cpp)
+    runtime/health/HealthyLogicOwners.cpp)
   # pthread 必须在静态 libbrpc.a 之后（bfd ld 不会回看已处理的 -lpthread）
   set(BRPC_LINK_LIBS ${BRPC_LIB} ${GFLAGS_LIB} ${LEVELDB_LIB} ${OPENSSL_SSL_LIB} ${ZLIB_LIB} dl ${CMAKE_THREAD_LIBS_INIT})
   message(STATUS "brpc: include=${BRPC_INCLUDE_DIR} lib=${BRPC_LIB}")
@@ -351,9 +354,9 @@ set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
     apps/bootstrap/PeriodicTasks.cpp
     apps/bootstrap/GameTcpStart.cpp
     apps/bootstrap/GracefulShutdown.cpp
-    runtime/ServiceHealth.cpp runtime/PasswordHash.cpp
+    runtime/health/ServiceHealth.cpp runtime/PasswordHash.cpp
     game/gateway/GatewayIdentity.cpp game/gateway/GatewayAuthFlow.cpp runtime/OpsMetrics.cpp
-    runtime/HealthDeps.cpp runtime/HealthProbe.cpp runtime/RpcOffloadPool.cpp)
+    runtime/health/HealthDeps.cpp runtime/health/HealthProbe.cpp runtime/RpcOffloadPool.cpp)
 set(LUNASERVER_COMMON_SRCS
   ${SRC_LIST1} ${SRC_LIST2} ${SRC_LIST3} ${SRC_LIST4} ${SRC_LIST5}
   ${SRC_DB} ${SRC_GAME} ${SRC_REDIS} ${SRC_ROCKSDB} ${SRC_BRPC} ${SRC_BOOTSTRAP})
@@ -464,7 +467,7 @@ if(ENABLE_BRPC)
     runtime/brpc/GatewayPushServer.cpp
     runtime/brpc/GatewayPushClient.cpp
     runtime/brpc/GameLogicPush.cpp
-    runtime/MapLineSync.cpp
+    runtime/map/MapLineSync.cpp
     runtime/brpc/GameDbBrpcServer.cpp runtime/brpc/GameDbServiceImpl.cpp
     db/BrpcGameDbRepository.cpp
     apps/ServerBootstrap.cpp

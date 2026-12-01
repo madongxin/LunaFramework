@@ -1676,3 +1676,9 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 `base/PrometheusMetrics.cpp` 不再包含 `MapInstanceRegistry.h` 和 `MapLineView.h`。分线指标仍由 `/metrics` 拼进同一位置，过滤规则在 `MapLineView::PrometheusTextForThisProcess()`。指标名没有改。
 
 `tcp/TcpConnection.cpp` 对 `AoiStrip.h` 的包含还在，需先确认，发送路径没改。`HttpContext` 也还在 `TcpConnection` 里。
+
+## 目录（阶段 2）
+
+Gateway 登录和进图的手写 C++ 用 `git mv` 收到 `game/gateway/`。`game/lua/gateway/` 没动。`runtime/brpc/GatewayPushClient` 和 `GatewayPushServer` 留下，需先确认。
+
+`runtime/aoi/`、`runtime/map/`、`runtime/health/` 分开。`MapRuntimeAoiPending.cpp` 在 `runtime/map/`。检查脚本把这三个子目录当成独立模块。原来的反向边按新模块名改写，没有新增 include。`gateway` 在两次搬家之后都重新链接过。
