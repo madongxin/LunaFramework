@@ -65,6 +65,18 @@ void Collect(const std::vector<AoiPushBatch> &batches, AoiPushBatch *out) {
     }
 }
 
+// 400 单位/秒走 64 米要 160ms。同一毫秒里呈现只迈 1ms，发不出 LEAVE。
+constexpr int64_t kGlideMs = 250;
+
+int64_t ShowGlide(MapRuntime &rt, int64_t from_ms, std::vector<AoiPushBatch> *more) {
+    const int64_t at = from_ms + kGlideMs;
+    MapRuntime::SetNowMsForTest(at);
+    AoiSetEvidenceNowMsForTest(at);
+    more->clear();
+    rt.AdvancePresented(more);
+    return at;
+}
+
 int FailLeaves(MapRuntime *rt, const AoiPushBatch &batch, uint64_t viewer_lo, uint64_t viewer_hi) {
     int n = 0;
     for (const auto &ev : batch.events) {
@@ -113,7 +125,7 @@ void TestDisconnectClearsPending(const std::shared_ptr<const MapStaticData> &dat
     Expect(rt.Move(1, 2, 70.f, 0.f, 5.f, 0.f, 1, 5000, &conf, &pushes, &err, true) == MapMoveReject::Ok,
            "a move out");
     std::vector<AoiPushBatch> more;
-    rt.AdvancePresented(&more);
+    ShowGlide(rt, 5000, &more);
     AoiPushBatch all;
     Collect(more, &all);
     const int noted = FailLeaves(&rt, all, 1, 1);
@@ -163,7 +175,7 @@ void TestManyViewersDrop(const std::shared_ptr<const MapStaticData> &data) {
         }
     }
     std::vector<AoiPushBatch> more;
-    rt.AdvancePresented(&more);
+    ShowGlide(rt, 8000, &more);
     AoiPushBatch all;
     Collect(more, &all);
     noted += FailLeaves(&rt, all, 1, 100);
@@ -206,14 +218,14 @@ void TestGiveUpUsesFirstFail(const std::shared_ptr<const MapStaticData> &data) {
     Expect(rt.Move(1, 2, 70.f, 0.f, 5.f, 0.f, 1, t0, &conf, &pushes, &err, true) == MapMoveReject::Ok,
            "c move out");
     std::vector<AoiPushBatch> more;
-    rt.AdvancePresented(&more);
+    const int64_t shown = ShowGlide(rt, t0, &more);
     AoiPushBatch all;
     Collect(more, &all);
     Expect(FailLeaves(&rt, all, 1, 1) >= 1, "c leave failed");
     Expect(AoiLeavePendingCount() == 1, "c pending one");
     const int64_t cap = 600000;
-    MapRuntime::SetNowMsForTest(t0 + cap - 1);
-    AoiSetEvidenceNowMsForTest(t0 + cap - 1);
+    MapRuntime::SetNowMsForTest(shown + cap - 1);
+    AoiSetEvidenceNowMsForTest(shown + cap - 1);
     more.clear();
     rt.AdvancePresented(&more);
     all = {};
@@ -221,15 +233,15 @@ void TestGiveUpUsesFirstFail(const std::shared_ptr<const MapStaticData> &data) {
     FailLeaves(&rt, all, 1, 1);
     Expect(AoiLeaveGivenUpCount() == 0, "c not before cap");
     Expect(AoiLeavePendingCount() == 1, "c still pending before cap");
-    MapRuntime::SetNowMsForTest(t0 + cap);
-    AoiSetEvidenceNowMsForTest(t0 + cap);
+    MapRuntime::SetNowMsForTest(shown + cap);
+    AoiSetEvidenceNowMsForTest(shown + cap);
     more.clear();
     rt.AdvancePresented(&more);
     Expect(AoiLeaveGivenUpCount() >= 1, "c given up at cap");
     const uint64_t gave = AoiLeaveGivenUpCount();
     Expect(AoiLeavePendingCount() == 0, "c pending cleared on give up");
-    MapRuntime::SetNowMsForTest(t0 + cap + 120000);
-    AoiSetEvidenceNowMsForTest(t0 + cap + 120000);
+    MapRuntime::SetNowMsForTest(shown + cap + 120000);
+    AoiSetEvidenceNowMsForTest(shown + cap + 120000);
     more.clear();
     rt.AdvancePresented(&more);
     all = {};
@@ -258,11 +270,11 @@ void TestRetryBackoff(const std::shared_ptr<const MapStaticData> &data) {
     Expect(rt.Move(1, 2, 70.f, 0.f, 5.f, 0.f, 1, t0, &conf, &pushes, &err, true) == MapMoveReject::Ok,
            "backoff move");
     std::vector<AoiPushBatch> more;
-    rt.AdvancePresented(&more);
+    const int64_t shown = ShowGlide(rt, t0, &more);
     AoiPushBatch all;
     Collect(more, &all);
     Expect(FailLeaves(&rt, all, 1, 1) >= 1, "backoff first fail");
-    int64_t now = t0;
+    int64_t now = shown;
     for (int i = 0; i < 6; ++i) {
         now += 30000;
         MapRuntime::SetNowMsForTest(now);
@@ -305,13 +317,13 @@ void TestUnsentSkipsRetry(const std::shared_ptr<const MapStaticData> &data) {
     Expect(rt.Move(1, 2, 70.f, 0.f, 5.f, 0.f, 1, t0, &conf, &pushes, &err, true) == MapMoveReject::Ok,
            "unsent move");
     std::vector<AoiPushBatch> more;
-    rt.AdvancePresented(&more);
+    const int64_t shown = ShowGlide(rt, t0, &more);
     AoiPushBatch all;
     Collect(more, &all);
     Expect(FailLeaves(&rt, all, 1, 1) >= 1, "unsent first fail");
     AoiSetViewerUnsentFnForTest(UnsentHigh);
-    MapRuntime::SetNowMsForTest(t0 + 60000);
-    AoiSetEvidenceNowMsForTest(t0 + 60000);
+    MapRuntime::SetNowMsForTest(shown + 60000);
+    AoiSetEvidenceNowMsForTest(shown + 60000);
     more.clear();
     rt.AdvancePresented(&more);
     all = {};
@@ -341,7 +353,7 @@ bool FailOneLeave(MapRuntime *rt, const std::shared_ptr<const MapStaticData> &da
     if (rt->Move(1, 2, 70.f, 0.f, 5.f, 0.f, 1, now, &conf, &pushes, &err, true) != MapMoveReject::Ok)
         return false;
     std::vector<AoiPushBatch> more;
-    rt->AdvancePresented(&more);
+    ShowGlide(*rt, now, &more);
     AoiPushBatch all;
     Collect(more, &all);
     uint64_t ver = 0;
