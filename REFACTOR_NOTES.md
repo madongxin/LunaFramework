@@ -1684,3 +1684,7 @@ Gateway 登录和进图的手写 C++ 用 `git mv` 收到 `game/gateway/`。`game
 `runtime/aoi/`、`runtime/map/`、`runtime/health/` 分开。`MapRuntimeAoiPending.cpp` 在 `runtime/map/`。检查脚本把这三个子目录当成独立模块。原来的反向边按新模块名改写，没有新增 include。`gateway` 在两次搬家之后都重新链接过。
 
 接着把阶段 2 留下的文件也归位。`GatewayPushClient` 和 `GatewayPushServer` 进 `game/gateway/`。`GameLogic*` 和 `GameService*` 进 `game/logic/`，`SessionStore*` 进 `game/session/`，`Friend*` 进 `game/social/`，`Mail*` 进 `game/mail/`，`PlacementStore*` 进 `game/placement/`，`Command*` 进 `game/command/`，`ProtoFraming*` 进 `game/framing/`。`runtime/` 根上的文件分别进 `config`、`transport`、`outbox`、`auth`、`protocol`、`metrics`。`game/lua/`、`PushReplayStore`、`TrustedPlayerId.h` 和已提交的 `*.pb.*` 没动。`IGameDbRepository.h` 转接头仍在 `runtime/` 根上。
+
+## interfaces（阶段 3）
+
+`interfaces/` 加进头文件搜索路径，排在 `runtime/` 前面。`IGameDbRepository` 的权威声明仍在 `interfaces/`，转接头还在。`ITransport` 的契约进 `interfaces/`，`SessionHandle` 和 `ReplySink` 没跟着搬。`IServiceRegistry` 的抽象类进 `interfaces/`，`StaticServiceRegistry` 仍在 `runtime/discovery/`。`IOpsMetrics`、`IRedisPool`、`IMailStore`、`ISessionStore`、`IPlacementStore`、`IMapRuntime`、`IGameLogic` 仍写在各自的实现头里。`Instance()` 没改。

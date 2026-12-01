@@ -5,6 +5,8 @@
 #include "BrpcTransport.h"
 
 #include "BrpcChannelManager.h"
+#include "ReplySink.h"
+#include "SessionHandle.h"
 #include "FormalMode.h"
 #include "GameRequestTransport.h"
 #include "GatewayConnRegistry.h"

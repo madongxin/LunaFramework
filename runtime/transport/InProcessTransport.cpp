@@ -8,6 +8,8 @@
 #include "InProcessTransport.h"
 
 #include "GameService.h"
+#include "ReplySink.h"
+#include "SessionHandle.h"
 #include "Logging.h"
 #include "PlayerSerialQueue.h"
 

@@ -76,7 +76,6 @@ GRANDFATHER = {
     ("db", "metrics", "OpsMetrics.h"),
     ("db", "protocol", "PublicError.h"),
     ("db", "runtime", "BrpcSslUtil.h"),
-    ("db", "runtime", "IGameDbRepository.h"),
     ("db", "runtime", "NatsThinClient.h"),
     ("db", "runtime", "gamedb.pb.h"),
     ("db", "tcp", "EventLoop.h"),
@@ -162,7 +161,17 @@ def dest_module(include, index):
     first = include.split("/")[0]
     if "/" in include and first in ALLOW and not include.startswith(".."):
         return first
-    # include 路径目前含 runtime/，不含 interfaces/。同名头文件命中转接头。
+    # 编译搜索顺序：runtime/discovery、interfaces、runtime 及其子目录。
+    # 相对路径写明 interfaces/ 的，记到契约目录。
+    norm = include.replace("\\", "/")
+    if "/interfaces/" in norm or norm.startswith("interfaces/"):
+        return "interfaces"
+    # IServiceRegistry.h 先命中 discovery，因为 StaticServiceRegistry 还写在那里。
+    if base == "IServiceRegistry.h" and "runtime" in mods:
+        return "runtime"
+    # 其余同名头文件先命中 interfaces/。
+    if "interfaces" in mods:
+        return "interfaces"
     if "runtime" in mods and "interfaces" in mods:
         mods.discard("interfaces")
     if len(mods) == 1:

@@ -6,6 +6,8 @@ project(LunaServer)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE BOOL "Export compile_commands.json for IDE" FORCE)
 
 set(LUNASERVER_BASE_INCLUDES
+    ${CMAKE_SOURCE_DIR}/runtime/discovery
+    ${CMAKE_SOURCE_DIR}/interfaces
     ${CMAKE_SOURCE_DIR}/base
     ${CMAKE_SOURCE_DIR}/tcp
     ${CMAKE_SOURCE_DIR}/log
@@ -24,7 +26,6 @@ set(LUNASERVER_BASE_INCLUDES
     ${CMAKE_SOURCE_DIR}/runtime/auth
     ${CMAKE_SOURCE_DIR}/runtime/protocol
     ${CMAKE_SOURCE_DIR}/runtime/metrics
-    ${CMAKE_SOURCE_DIR}/runtime/discovery
     ${CMAKE_SOURCE_DIR}/game/gateway
     ${CMAKE_SOURCE_DIR}/game/logic
     ${CMAKE_SOURCE_DIR}/game/session
@@ -550,6 +551,8 @@ get_property(_lunaserver_targets DIRECTORY "${_dir}" PROPERTY BUILDSYSTEM_TARGET
 foreach(_t ${_lunaserver_targets})
   get_target_property(_typ ${_t} TYPE)
   if(_typ STREQUAL "EXECUTABLE" OR _typ STREQUAL "STATIC_LIBRARY")
+    target_include_directories(${_t} BEFORE PRIVATE ${CMAKE_SOURCE_DIR}/runtime/discovery
+                                                     ${CMAKE_SOURCE_DIR}/interfaces)
     target_include_directories(${_t} PRIVATE ${LUNASERVER_BASE_INCLUDES})
     get_target_property(_srcs ${_t} SOURCES)
     if(_srcs MATCHES "SessionStore" OR _t STREQUAL "session_lua_embed_test")

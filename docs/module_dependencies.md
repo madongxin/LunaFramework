@@ -2,7 +2,7 @@
 
 口径：在 `apps/` `base/` `db/` `game/` `http/` `interfaces/` `log/` `redis/` `runtime/` `tcp/` `timer/` 里，按被包含文件的 basename 把 `#include "..."` 归到这些目录。`runtime/` 的 `aoi`、`map`、`health`、`config`、`transport`、`outbox`、`auth`、`protocol`、`metrics` 单独成模块。跳过作为源文件的 `*.pb.cc` / `*.pb.h`。作为目标的 `*.pb.h` 计入。同一模块内的引用不算。源码树里找不到的头文件（构建目录里的 Lua 嵌入头、第三方、`rocksdb/`）不计入，也不导致失败。
 
-`IGameDbRepository.h` 同时在 `interfaces/` 和 `runtime/`。`LUNASERVER_BASE_INCLUDES` 含 `runtime/`、不含 `interfaces/`，所以这个 basename 记到 `runtime` 转接头。转接头去掉、include 路径改到 `interfaces/` 之后，再改成记到 `interfaces`。
+`interfaces/` 在头文件搜索路径里，并且排在 `runtime/` 前面。`IGameDbRepository.h` 和 `ITransport.h` 记到 `interfaces/`。`runtime/IGameDbRepository.h` 和 `runtime/transport/ITransport.h` 仍是转接头。`IServiceRegistry.h` 先命中 `runtime/discovery/`，因为 `StaticServiceRegistry` 还写在那里；抽象类的正文在 `interfaces/IServiceRegistry.h`。
 
 `runtime/` 下按子目录识别的模块还有 `config`、`transport`、`outbox`、`auth`、`protocol`、`metrics`。`runtime/brpc/` 和 `runtime/discovery/` 仍算 `runtime`。`runtime/` 根上只留 `IGameDbRepository.h` 转接头。
 
