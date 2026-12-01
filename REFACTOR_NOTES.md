@@ -1641,12 +1641,14 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 接着只搬了清扫。`ExpireDueDisconnected`、`ExpireDueTransfers`、`ReclaimOrphanMapReservations`、`ReconcileGhostMapOccupancy`、`ExpireOnlineMissingGatewayClaim` 的方法体在 `SessionStoreSweep.cpp`，声明仍在 `SessionStore`。这五段函数体和原来逐段相同，函数里的 `static cursor` 还在原处。
 
-Lua 独立文件还没搬。`MapRuntime` 的三个组件还没抽。
+接着把 `SessionStoreLua.h` 里的 18 段脚本迁到 `game/lua/session/kLua*.lua`。构建时 `scripts/embed_session_lua.py` 生成 `SessionStoreLuaEmbed.h`，嵌入字节和 `.lua` 文件相同。`session_lua_embed_test` 在仓库根目录对照这 18 个文件，退出码 0。`luac` 5.1.4 的 `-p` 对这 18 个文件都通过。
 
-`session_store_test` 和 `session_grace_cas_test` 在现有 Redis 上跑过，退出码都是 0。`gateway` 又编过，退出码 0。全库 `::Instance(` 仍是 1387。
+`PlacementStoreLua.h`、`PushReplayStore`、`GatewayIdentity`、`AuthTokenStore`，以及 `SessionStore.cpp` 和 `SessionStoreSweep.cpp` 里仍写在函数体内的脚本没有迁。`MapRuntime` 的三个组件还没抽。
+
+`session_store_test` 在现有 Redis 上跑过，退出码 0。`gateway` 又编过，退出码 0。全库 `::Instance(` 仍是 1387。
 
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。本机没有做 Lua 5.1 语法检查。Lua 文件和 `MapRuntime` 组件还没开始。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。`PlacementStore` 和其他仍嵌在函数里的 Lua 没有做语法检查。`MapRuntime` 组件还没开始。
 
-编译通过且 `gateway`、`session_store_test`、`session_grace_cas_test` 退出码为 0。
+编译通过且 `gateway`、`session_lua_embed_test`、`session_store_test` 退出码为 0。
