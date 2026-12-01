@@ -3,6 +3,12 @@ lunaserver_add_test(mail_unit_test
   "test/mail_unit_test.cpp;game/MailTypes.cpp"
   "")
 
+lunaserver_add_test(mail_store_receipt_test
+  "test/mail_store_receipt_test.cpp;game/MailStore.cpp;db/Connection.cpp;db/ConnectionPool.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "${CMAKE_THREAD_LIBS_INIT};${JSONCPP_LIBRARIES};${MYSQL_CLIENT_LIB}")
+
+target_include_directories(mail_store_receipt_test PRIVATE ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/db ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${MYSQL_INCLUDE_DIR})
+
 target_include_directories(mail_unit_test PRIVATE ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/base)
 
 # brpc 邮件客户端（Login + MailList 等）

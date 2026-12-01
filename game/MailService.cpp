@@ -49,7 +49,8 @@ int64_t MailService::NowUtc() const {
 
 bool MailService::Init() {
     MailConfig::Instance().LoadFromConfig();
-    if (!MailStore::Instance().EnsureTables()) {
+    IMailStore &store = MailStore::Instance();
+    if (!store.EnsureTables()) {
         LOG_WARN << "MailService: EnsureTables failed";
         ready_ = false;
         return false;
