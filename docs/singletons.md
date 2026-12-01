@@ -9,11 +9,13 @@
 
 提示里的「约 62 个定义、约 1373 次调用」和这次不是同一把尺子。1373 接近这次的调用数。
 
-## 没有拆
+## OpsMetrics
 
-`OpsMetrics` 没有从 `Instance()` 上摘下来。阶段 0 没有覆盖它各个方法的表征测试，按「没有测试保护就不做结构性改动」停在文档。
+`IOpsMetrics` 只列调用方用到的方法。`OpsMetrics` 实现它，并且是 `final`。`Instance()` 仍是函数内的静态对象，第一次调用时构造，顺序没改。
 
-`RedisPool` 被正式启动和一批 integration 用例使用，不作为第二个拆除对象。
+生产代码里 `OpsMetrics::Instance(` 这次前后都是 124 处。`BuildPrometheusMetricsText` 改成先拿到 `IOpsMetrics&`，对象仍是 `Instance()`。其余调用点还没替换。没有 `ForTest` 可删。
+
+全库 `::Instance(` 口径仍是 1387。`RedisPool` 及后面的对象还没开始。
 
 ## 初始化
 

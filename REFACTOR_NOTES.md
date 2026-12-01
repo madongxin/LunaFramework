@@ -1595,8 +1595,20 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 关键字：没有新的环境变量名，没有新的 `mutex` / `lock_guard` / `RunEvery` / `signal`。`getenv("LUNASERVER_LOCK_WAIT_METRICS")` 还是原来那一次读取。
 
+编译通过且五个角色目标退出码为 0。`lock_wait_probe_test` 退出码为 0。默认不注册 `lunaserver_lock_wait_ms`。
+
+### 第三批阶段 E
+
+这一步只做 `OpsMetrics`。`RedisPool`、`MailStore`、`SessionStore`、`PlacementStore`、`MapRuntime`、`GameLogic` 还没动。
+
+`ops_metrics_golden_test` 比较排序后的 `# HELP`、`# TYPE` 和指标名，不比较数值。文件是 `test/data/ops_metrics_prometheus_keys.txt`，517 行。`IncTcpConnect` 之后 `lunaserver_tcp_connect_total` 加 1，名字集合不变。退出码 0。接口加上之后再跑，名字集合仍和这份文件一致。
+
+`IOpsMetrics` 放在 `OpsMetrics.h`。`OpsMetrics` 是 `final`，实现这些方法。`Instance()` 仍是函数里的静态对象，第一次用到才构造，没有提前创建，也没有改析构顺序。`BuildPrometheusMetricsText` 通过 `IOpsMetrics&` 取文本，引用的还是 `Instance()`。其余 124 处生产调用（改之前也是 124）仍直接写 `OpsMetrics::Instance()`。全库 `::Instance(` 口径仍是 1387。没有 `ForTest` 可删。
+
+`gateway` 在 `build-unfreeze3` 里增量编过，退出码 0。没有重跑覆盖率。正式集群仍是停的。
+
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。阶段 E 还没开始。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。`OpsMetrics` 的其余调用点还没改成注入。下一个对象还没开始。
 
-编译通过且五个角色目标退出码为 0。`lock_wait_probe_test` 退出码为 0。默认不注册 `lunaserver_lock_wait_ms`。
+编译通过且 `gateway` 与 `ops_metrics_golden_test` 退出码为 0。
