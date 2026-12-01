@@ -95,37 +95,8 @@ int64_t PercentileOf(std::vector<int64_t> values, double q) {
     return values[i];
 }
 
-int64_t LeaveRetryGapMs(int tries_sent) {
-    if (tries_sent <= 1)
-        return 1000;
-    if (tries_sent == 2)
-        return 2000;
-    if (tries_sent == 3)
-        return 4000;
-    return 5000;
-}
+// 补发间隔在 MapRuntimeAoiPending.cpp。只做算术，不加锁。
 
-int64_t ViewerLeaveBackoffMs(int streak) {
-    int64_t gap = 1000;
-    const int n = streak < 1 ? 1 : streak;
-    for (int i = 1; i < n; ++i) {
-        if (gap >= 30000)
-            return 30000;
-        gap *= 2;
-    }
-    if (gap > 30000)
-        gap = 30000;
-    return gap;
-}
 
-int64_t EnterRetryGapMs(int tries_sent) {
-    if (tries_sent <= 1)
-        return 200;
-    if (tries_sent == 2)
-        return 1000;
-    if (tries_sent == 3)
-        return 2000;
-    return 5000;
-}
 
 }  // namespace map_runtime_internal
