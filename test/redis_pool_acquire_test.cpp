@@ -182,6 +182,18 @@ int main() {
         return rc;
     if (int rc = TestOldGenerationDoesNotReturn())
         return rc;
+    if (!Install(1, 0)) {
+        std::printf("FAIL interface install\n");
+        return 1;
+    }
+    IRedisPool &pool = RedisPool::Instance();
+    auto via_iface = pool.Acquire(500);
+    if (!via_iface || !pool.ready()) {
+        std::printf("FAIL interface acquire\n");
+        return 1;
+    }
+    via_iface = RedisPool::Lease();
+    pool.Shutdown();
     std::printf("redis_pool_acquire_test PASS\n");
     return 0;
 }

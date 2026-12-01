@@ -65,7 +65,8 @@ void HealthProbeStore::Refresh(const std::string &role) {
     const bool need_redis =
         (role == "session" || role == "gateway" || role == "gamelogic" || role == "all");
     if (need_redis) {
-        auto lease = RedisPool::Instance().Acquire(500);
+        IRedisPool &pool = RedisPool::Instance();
+        auto lease = pool.Acquire(500);
         if (!lease || !lease->Ping()) {
             next->ok = false;
             next->detail = "redis ping failed";

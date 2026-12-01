@@ -140,14 +140,14 @@ void RedisPool::ReturnToState(const std::shared_ptr<PoolState> &st, RedisClient 
     st->cv.notify_one();
 }
 
-RedisPool::Lease::Lease(std::shared_ptr<PoolState> st, RedisClient *c, uint64_t generation)
+RedisLease::RedisLease(std::shared_ptr<RedisPoolState> st, RedisClient *c, uint64_t generation)
     : state_(std::move(st))
     , client_(c)
     , generation_(generation) {}
 
-RedisPool::Lease::~Lease() { Release(); }
+RedisLease::~RedisLease() { Release(); }
 
-void RedisPool::Lease::Release() {
+void RedisLease::Release() {
     if (client_)
         RedisPool::ReturnToState(state_, client_, generation_);
     client_ = nullptr;
@@ -155,7 +155,7 @@ void RedisPool::Lease::Release() {
     generation_ = 0;
 }
 
-RedisPool::Lease::Lease(Lease &&o) noexcept
+RedisLease::RedisLease(RedisLease &&o) noexcept
     : state_(std::move(o.state_))
     , client_(o.client_)
     , generation_(o.generation_) {
@@ -163,7 +163,7 @@ RedisPool::Lease::Lease(Lease &&o) noexcept
     o.generation_ = 0;
 }
 
-RedisPool::Lease &RedisPool::Lease::operator=(Lease &&o) noexcept {
+RedisLease &RedisLease::operator=(RedisLease &&o) noexcept {
     if (this != &o) {
         Release();
         state_ = std::move(o.state_);

@@ -18,62 +18,81 @@
 #include <string>
 #include <vector>
 
-class RedisPool {
+struct RedisPoolState {
+    std::mutex mu;
+    std::condition_variable cv;
+    std::vector<std::unique_ptr<RedisClient>> owned;
+    std::vector<RedisClient *> free;
+    std::string host;
+    std::string password;
+    int port = 6379;
+    bool ready = false;
+    bool closing = false;
+    uint64_t generation = 0;
+    int active = 0;
+};
+
+/** RAII 租约：析构时若 generation 匹配则还池。 */
+class RedisLease {
 public:
-    struct PoolState {
-        std::mutex mu;
-        std::condition_variable cv;
-        std::vector<std::unique_ptr<RedisClient>> owned;
-        std::vector<RedisClient *> free;
-        std::string host;
-        std::string password;
-        int port = 6379;
-        bool ready = false;
-        bool closing = false;
-        uint64_t generation = 0;
-        int active = 0;
-    };
+    RedisLease() = default;
+    RedisLease(std::shared_ptr<RedisPoolState> st, RedisClient *c, uint64_t generation);
+    ~RedisLease();
+    RedisLease(const RedisLease &) = delete;
+    RedisLease &operator=(const RedisLease &) = delete;
+    RedisLease(RedisLease &&o) noexcept;
+    RedisLease &operator=(RedisLease &&o) noexcept;
+
+    RedisClient *get() const { return client_; }
+    RedisClient *operator->() const { return client_; }
+    explicit operator bool() const { return client_ != nullptr; }
+
+private:
+    void Release();
+    std::shared_ptr<RedisPoolState> state_;
+    RedisClient *client_ = nullptr;
+    uint64_t generation_ = 0;
+};
+
+/** 调用方实际用到的方法。默认对象仍由 Instance 返回。 */
+class IRedisPool {
+public:
+    virtual ~IRedisPool() = default;
+    virtual bool Init(const std::string &host, int port, const std::string &password,
+                      int pool_size = 8) = 0;
+    virtual void Shutdown() = 0;
+    virtual void Shutdown(std::chrono::milliseconds deadline) = 0;
+    virtual bool ready() const = 0;
+    virtual int active_leases() const = 0;
+    virtual uint64_t generation() const = 0;
+    virtual RedisLease Acquire(int timeout_ms = 3000) = 0;
+};
+
+class RedisPool final : public IRedisPool {
+public:
+    using PoolState = RedisPoolState;
+    using Lease = RedisLease;
 
     /** 进程单例 */
     static RedisPool &Instance();
 
-    bool Init(const std::string &host, int port, const std::string &password, int pool_size = 8);
+    bool Init(const std::string &host, int port, const std::string &password,
+              int pool_size = 8) override;
     // 仅供测试使用
     /** 测试注入已构造的客户端，不在 Init 里连真实 Redis。调用前应 Shutdown。 */
     bool InitWithClientsForTest(std::vector<std::unique_ptr<RedisClient>> clients);
     /** 立即进入 CLOSING，等待租约归还并 Disconnect */
-    void Shutdown();
-    void Shutdown(std::chrono::milliseconds deadline);
-    bool ready() const;
-    int active_leases() const;
-    uint64_t generation() const;
-
-    /** RAII 租约：析构时若 generation 匹配则还池 */
-    class Lease {
-    public:
-        Lease() = default;
-        Lease(std::shared_ptr<PoolState> st, RedisClient *c, uint64_t generation);
-        ~Lease();
-        Lease(const Lease &) = delete;
-        Lease &operator=(const Lease &) = delete;
-        Lease(Lease &&o) noexcept;
-        Lease &operator=(Lease &&o) noexcept;
-
-        RedisClient *get() const { return client_; }
-        RedisClient *operator->() const { return client_; }
-        explicit operator bool() const { return client_ != nullptr; }
-
-    private:
-        void Release();
-        std::shared_ptr<PoolState> state_;
-        RedisClient *client_ = nullptr;
-        uint64_t generation_ = 0;
-    };
+    void Shutdown() override;
+    void Shutdown(std::chrono::milliseconds deadline) override;
+    bool ready() const override;
+    int active_leases() const override;
+    uint64_t generation() const override;
 
     /** 借出一条连接；超时返回空 Lease */
-    Lease Acquire(int timeout_ms = 3000);
+    Lease Acquire(int timeout_ms = 3000) override;
 
 private:
+    friend class RedisLease;
     RedisPool() = default;
     static void ReturnToState(const std::shared_ptr<PoolState> &st, RedisClient *c, uint64_t gen);
 
