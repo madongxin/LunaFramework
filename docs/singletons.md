@@ -15,7 +15,9 @@
 
 生产代码里 `OpsMetrics::Instance(` 这次前后都是 124 处。`BuildPrometheusMetricsText` 改成先拿到 `IOpsMetrics&`，对象仍是 `Instance()`。其余调用点还没替换。没有 `ForTest` 可删。
 
-全库 `::Instance(` 口径仍是 1387。`RedisPool` 及后面的对象还没开始。
+`IRedisPool` 同样只列调用方用到的方法。`RedisPool` 是 `final`。`Instance()` 仍是函数内静态对象。`RedisPool::Lease` 现在是 `RedisLease` 的别名，租约的归还规则没改。`InitWithClientsForTest` 仍留在具体类上，现有假客户端测试还用它。`HealthProbe` 通过 `IRedisPool&` 借连接，对象仍是 `Instance()`。生产代码里 `RedisPool::Instance(` 前后都是 110 处。
+
+全库 `::Instance(` 口径仍是 1387。`MailStore` 及后面的对象还没开始。
 
 ## 初始化
 

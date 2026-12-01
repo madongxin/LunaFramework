@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-/** 调用方实际用到的方法。默认实例仍是 OpsMetrics::Instance()。 */
+/** 调用方实际用到的方法。默认对象仍由 Instance 返回。 */
 class IOpsMetrics {
 public:
     virtual ~IOpsMetrics() = default;

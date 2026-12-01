@@ -1607,8 +1607,12 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 `gateway` 在 `build-unfreeze3` 里增量编过，退出码 0。没有重跑覆盖率。正式集群仍是停的。
 
+接着只做了 `RedisPool`。`IRedisPool` 有 `Init`、`Shutdown`、`ready`、`active_leases`、`generation`、`Acquire`。`RedisPool` 实现它们，并且是 `final`。`Instance()` 仍是函数里的静态对象，第一次用到才构造。`RedisPool::Lease` 是 `RedisLease` 的别名，generation 不匹配就不还进新池，这条规则没改。`InitWithClientsForTest` 仍只在具体类上。`HealthProbe` 通过 `IRedisPool&` 借连接，对象仍是 `Instance()`。其余生产调用仍是 `RedisPool::Instance()`，前后都是 110 处。全库 `::Instance(` 仍是 1387。
+
+`redis_pool_acquire_test` 用假客户端，退出码 0。末尾多了一次从接口借连接。`gateway` 又编过，退出码 0。
+
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。`OpsMetrics` 的其余调用点还没改成注入。下一个对象还没开始。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。`OpsMetrics` 和 `RedisPool` 的其余调用点还没改成注入。`MailStore` 还没开始。
 
-编译通过且 `gateway` 与 `ops_metrics_golden_test` 退出码为 0。
+编译通过且 `gateway`、`ops_metrics_golden_test`、`redis_pool_acquire_test` 退出码为 0。
