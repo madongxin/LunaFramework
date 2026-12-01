@@ -19,6 +19,7 @@
 #include <sstream>
 #include <sys/resource.h>
 #include "ProcessEnvConfig.h"
+#include "LockWaitProbe.h"
 
 namespace {
 
@@ -182,5 +183,6 @@ std::string BuildPrometheusMetricsText() {
         }
         os << MapLineView::PrometheusText(owner_only);
     }
+    os << luna::base::LockWaitPrometheusText();
     return os.str();
 }

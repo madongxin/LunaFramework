@@ -125,6 +125,10 @@ lunaserver_add_test(status_mapping_test
   "test/status_mapping_test.cpp"
   "")
 
+lunaserver_add_test(lock_wait_probe_test
+  "test/lock_wait_probe_test.cpp"
+  "")
+
 
 lunaserver_add_test(aoi_fanout_v2_test
   "test/aoi_fanout_v2_test.cpp;${MAP_RUNTIME_SRCS};runtime/OpsMetrics.cpp;runtime/MapStaticData.cpp;runtime/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
