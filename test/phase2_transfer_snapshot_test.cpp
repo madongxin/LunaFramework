@@ -2,6 +2,7 @@
  * 阶段二：运行时导出/导入幂等 + checksum
  */
 #include "GameLogic.h"
+#include "PublicError.h"
 #include "game.pb.h"
 
 #include <cstdio>
@@ -38,8 +39,13 @@ int main() {
     Expect(cds2[9] == 12345, "skill cd preserved");
     Expect(ver == 42, "asset version");
 
+    // 只导入了背包，人没有进这台逻辑的图。ok=true 加空视野会把客户端周围的人清掉。
     game::FullStateSnapshotRsp snap;
-    Expect(gl.BuildFullStateSnapshot(pid, &snap) && snap.ok(), "full snapshot");
+    Expect(!gl.BuildFullStateSnapshot(pid, &snap), "full snapshot returns false");
+    Expect(!snap.ok(), "full snapshot not ok");
+    Expect(snap.error_code() == gameproto::kErrAoiResyncRequired, "full snapshot resync required");
+    Expect(snap.message() == "snapshot not on this owner", "full snapshot not on this owner");
+    Expect(snap.aoi_entities_size() == 0, "full snapshot has no aoi entities");
     Expect(snap.item_ids_size() == 2, "snapshot items");
     Expect(snap.asset_version() == 42, "snapshot asset ver");
 
