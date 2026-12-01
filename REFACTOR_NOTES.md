@@ -1700,3 +1700,7 @@ CMake 用 protoc 把 `proto/` 写到构建目录的 `generated/proto/`。Lua 嵌
 ## Placement Lua
 
 上面写过 `PlacementStore.cpp` 和 `PlacementRecoveryScheduler.cpp` 里还有脚本没迁。那是当时的记录。现在这两处的 Redis Lua 都在 `game/lua/placement/`，构建时按原字节嵌入。脚本字节、KEYS/ARGV 和返回值处理没有改。
+
+## AoiEvidence 拆文件
+
+`WritePrometheusAcceptCounters`、`WritePrometheusMoveAndLeave`、`WritePrometheusConnSamples` 和 `AoiEvidenceWritePrometheus` 的函数体挪到 `runtime/aoi/AoiEvidencePrometheus.cpp`。计数器和采样缓冲仍在 `AoiEvidence.cpp`，经 `AoiEvidenceDetail.h` 给两份实现共用。公开声明、锁和指标名没有改。`AoiEvidence.cpp` 从约 1610 行减到约 1140 行。

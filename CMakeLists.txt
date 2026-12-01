@@ -322,6 +322,7 @@ if(ENABLE_BRPC)
     game/gateway/GatewayLoginOrchestrator.cpp
     runtime/outbox/BotLoginWave.cpp
     runtime/aoi/AoiEvidence.cpp
+    runtime/aoi/AoiEvidencePrometheus.cpp
     runtime/aoi/AoiEvidenceFrame.cpp
     runtime/aoi/AoiEvidenceVisible.cpp
     game/gateway/GatewayEnterMapOrchestrator.cpp
