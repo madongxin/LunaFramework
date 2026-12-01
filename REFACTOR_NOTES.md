@@ -1619,8 +1619,12 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 `session_store_test` 在现有 Redis 上跑过，退出码 0。开头多了一次「还没 Init 时 Available 为 false」。`gateway` 又编过，退出码 0。
 
+接着只做了 `PlacementStore`。`IPlacementStore` 有调用方用到的 32 个方法。`ReserveLine`、`ReserveDungeonEnter`、`public_map_capacity` 没有调用方，没有放进接口。`StateToString` 仍是静态函数。`PlacementStore` 实现接口，并且是 `final`。`Instance()` 仍是函数里的静态对象。`BootstrapInitRedis` 通过 `IPlacementStore&` 做 `InitFromSessionPrefix`，对象仍是 `Instance()`。其余生产调用仍是 `PlacementStore::Instance()`，前后都是 100 处。全库 `::Instance(` 仍是 1387。
+
+`placement_store_test` 在现有 Redis 上跑过，退出码 0。开头多了一次「还没 Init 时 Available 为 false，默认租约 30 秒」。`gateway` 又编过，退出码 0。
+
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。`OpsMetrics`、`RedisPool`、`MailStore`、`SessionStore` 的其余调用点还没改成注入。`PlacementStore` 还没开始。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。`MapRuntime` 还没开始。
 
-编译通过且 `gateway`、`ops_metrics_golden_test`、`redis_pool_acquire_test`、`mail_store_receipt_test`、`session_store_test` 退出码为 0。
+编译通过且 `gateway`、`placement_store_test` 退出码为 0。
