@@ -116,13 +116,31 @@ int main() {
     Expect(std::fabs(conf.x - 35.f) < 0.05f, "authority is the destination");
     Expect(conf.aoi_live && conf.aoi_x < 16.f, "presented position stays on the path");
     Expect(std::fabs(conf.vx - 10.f) < 0.2f, "long step walks at move_speed");
+    const auto limited_before = ServerStats::aoi_move_rate_limited.load();
+    const auto events_before = ServerStats::aoi_move_events.load();
+    const auto probe_t0 = std::chrono::steady_clock::now();
+    std::printf("probe before present aoi_x=%.3f x=%.3f vx=%.3f client_ms=4000\n", conf.aoi_x,
+                conf.x, conf.vx);
     for (int step = 0; step < 40 && CountOp(pushes, 1, 3) == 0; ++step) {
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        const auto n0 = pushes.events.size();
         std::vector<AoiPushBatch> more;
         rt.AdvancePresented(&more);
         for (const auto &b : more) {
             for (const auto &ev : b.events)
                 pushes.events.push_back(ev);
+        }
+        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                 std::chrono::steady_clock::now() - probe_t0)
+                                 .count();
+        for (size_t i = n0; i < pushes.events.size(); ++i) {
+            const auto &ev = pushes.events[i];
+            if (ev.recipient_id != 1 || ev.snapshot.player_id != 2)
+                continue;
+            if (ev.op != 2 && ev.op != 3)
+                continue;
+            std::printf("probe step=%d op=%d x=%.3f elapsed_ms=%lld\n", step, ev.op, ev.snapshot.x,
+                        static_cast<long long>(elapsed));
         }
     }
     Expect(CountOp(pushes, 1, 3) == 1, "p1 got LEAVE");
@@ -131,6 +149,10 @@ int main() {
         if (ev.op == 2 && ev.recipient_id == 1 && ev.snapshot.player_id == 2 && ev.snapshot.x > walked_x)
             walked_x = ev.snapshot.x;
     }
+    std::printf("probe rate_limited=%llu move_events=%llu walked_x=%.3f\n",
+                static_cast<unsigned long long>(ServerStats::aoi_move_rate_limited.load() - limited_before),
+                static_cast<unsigned long long>(ServerStats::aoi_move_events.load() - events_before),
+                walked_x);
     Expect(walked_x > 14.f && walked_x < 35.f, "AOI position walks toward the destination");
 
     // 跨地图隔离
