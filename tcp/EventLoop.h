@@ -4,11 +4,11 @@
  * @file EventLoop.h
  * @brief 事件循环：单线程 reactor 核心（epoll + 定时器 + 跨线程任务队列）
  *
- * 每个 IO 线程一个 EventLoop，线程内：
- *   Loop() -> epoll_wait -> 分发 Channel::HandleEvent -> DoToDoList()
+ * 每个 IO 线程一个 EventLoop。线程里的顺序是：
+ *   Loop -> epoll_wait -> Channel::HandleEvent -> DoToDoList
  *
- * 跨线程安全接口：
- *   QueueOneFunc / RunOneFunc：其他线程向本 loop 投递任务（经 eventfd 唤醒）
+ * 其它线程用 QueueOneFunc / RunOneFunc 把任务放进 to_do_list_，并写 eventfd 叫醒 epoll_wait。
+ * 本线程正在执行队列任务时再次入队，同样写 eventfd，避免新任务一直等到 poll 超时。
  */
 
 #include "common.h"
@@ -30,9 +30,13 @@ public:
     EventLoop();
     ~EventLoop();
 
-    /** 阻塞运行：poll -> 处理 IO -> 执行 to_do_list_ */
+    /**
+     * 阻塞运行：poll、处理 IO、执行 to_do_list_。
+     * 调用前如果已经 Quit，直接返回。Loop 不会把这个标志清掉，
+     * 这样线程对象析构时的 Quit 不会被入口处抹掉。
+     */
     void Loop();
-    /** 请求退出 Loop（可跨线程调用） */
+    /** 请求退出 Loop。其它线程调用时会写 eventfd，把卡在 epoll_wait 里的循环叫醒。 */
     void Quit();
     /**
      * 仅供信号处理函数调用。只写 eventfd 并置标志，不加锁、不分配。
@@ -52,17 +56,21 @@ public:
     /** 本轮 poll 结束后执行队列中的 functor */
     void DoToDoList();
 
-    /** 将任务加入 to_do_list_；非本线程则 write eventfd 唤醒 */
+    /**
+     * 把任务放进 to_do_list_。
+     * 其它线程，以及本线程正在执行队列任务时，都会写 eventfd。
+     * 正在执行的那一轮已经把队列换走了，不叫醒的话新任务要等到下一次 poll 超时。
+     */
     void QueueOneFunc(std::function<void()> fn);
 
-    /** 本线程则立即执行，否则等价于 QueueOneFunc */
+    /** 本线程立即执行。其它线程则放进队列。 */
     void RunOneFunc(std::function<void()> fn);
 
     bool IsInLoopThread();
     /** 尚未执行的跨线程任务数。 */
     int TodoDepth();
 
-    /** eventfd 可读：消费计数并 DoToDoList */
+    /** eventfd 可读。一次 8 字节读出把计数清掉，然后执行已经入队的任务。 */
     void HandleRead();
 
 private:
@@ -71,9 +79,14 @@ private:
     std::vector<std::function<void()>> to_do_list_;
     std::mutex mutex_;
 
+    /** 跨线程叫醒用的 eventfd。QueueOneFunc 和 Quit 都往这里写 1。 */
     int wakeup_fd_;
     std::unique_ptr<Channel> wakeup_channel_;
 
+    /**
+     * 只在本线程读写。为真表示正在执行 to_do_list_ 里的任务。
+     * 这时本线程再入队要写 eventfd。其它线程不读这个标志，它们总是写 eventfd。
+     */
     bool calling_functors_;
     std::atomic<bool> quit_;
     std::function<void()> before_quit_hook_;

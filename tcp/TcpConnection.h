@@ -6,7 +6,7 @@
  *
  * 生命周期：
  *   构造（创建 Channel、注册读/写回调，尚未加入 epoll）
- *   -> 所属 EventLoop 上 ConnectionEstablished（Tie + on_connect_；仍 Connected 才 EnableET/Read）
+ *   -> 所属 EventLoop 上 ConnectionEstablished（先 Tie，再 on_connect_；仍 Connected 才 EnableRead）
  *   -> HandleMessage 循环读直到 EAGAIN，触发 on_message_
  *   -> Send 可能触发 EPOLLOUT
  *   -> HandleClose -> on_close_ -> 主线程删 map -> ConnectionDestructor
@@ -25,7 +25,11 @@
 class Buffer;
 class HttpContext;
 
-/** 压住的最新位置何时可以写进内核。停放满 1 秒必须写出，重传不能把这一帧无限期留下。 */
+/**
+ * 停放中的移动帧这一轮要不要写进内核。
+ * 现在只返回 SkipUnsent 或 WriteRoom：内核未发送字节超过 16KB 就继续停放。
+ * SkipRetrans 和 WriteStarved 保留原来的数值，决策函数不返回它们。
+ */
 enum class ParkedMoveDecision {
     SkipRetrans = 0,
     SkipUnsent,
@@ -37,6 +41,7 @@ ParkedMoveDecision DecideParkedMove(bool retransmitting, int unsent_bytes, int64
 
 class TcpConnection : public std::enable_shared_from_this<TcpConnection> {
 public:
+    /** Disconected 的拼写沿用已有调用点。 */
     enum ConnectionState { Invalid = 1, Connected, Disconected };
 
     DISALLOW_COPY_AND_MOVE(TcpConnection);
@@ -47,11 +52,9 @@ public:
     void ConnectionEstablished();
     void ConnectionDestructor();
 
-    void
-    set_connection_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn);
-    void set_close_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn);
-    void
-    set_message_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn);
+    void set_connection_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> fn);
+    void set_close_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> fn);
+    void set_message_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> fn);
     /** 写出过字节且应用缓冲降到可靠水位以下时调用。只在所属 EventLoop 上触发。 */
     void set_drain_callback(std::function<void()> fn);
 
@@ -113,12 +116,10 @@ public:
     size_t control_hold_end() const;
     /**
      * 每个连接最多挂一帧最新移动。调用方先丢掉缓冲里的旧移动帧。
-     * 内核里还没送出的字节超过 1KB 时，这一帧先留在应用缓冲末尾，不立刻 write，
-     * 避免回包排在旧坐标后面。200ms 后定时器再决定：重传或在途过高时继续留着，
-     * 停放满 1 秒则写出这一帧，重传标志不能把位置无限期压住。
-     * 没写完的字节留在缓冲里，等 EPOLLOUT，这期间不能删掉；前面的回包超过 4KB 就先排队。
-     * 非移动数据已经超过 64KB 时返回 false，调用方再试。
-     * 不关连接。
+     * 内核里还没交给网卡的字节超过 16KB 时，这一帧留在应用缓冲末尾，不立刻 write。
+     * 200ms 后再看：仍超过 16KB 就继续留着，否则写出去。重传计数和停放时长不参与判断。
+     * 已经有字节进了内核的半帧不能删，只能等 EPOLLOUT。
+     * 应用缓冲里的非移动数据超过 64KB 时返回 false，调用方以后再试。不关连接。
      */
     bool TrySendLatestMove(const std::string &msg);
     struct LatestMoveAck {
@@ -144,6 +145,11 @@ public:
     bool latest_move_awaiting_write() const { return send_move_sticky_; }
     /** 这一帧已经有字节进了内核，剩下的半帧不能改、也不能撤回。 */
     bool move_bytes_entered_kernel() const { return MoveBytesAlreadyEntered(); }
+    /**
+     * 从文件开头发送 size 字节，不看 filefd 当前偏移，也不把内容放进 send_buf_。
+     * 先把已经排在 send_buf_ 里的字节写完，避免文件内容插到它们前面。
+     * 套接字暂时不可写时会在当前 IO 线程上继续试，直到写完、连接关闭或遇到硬错误。
+     */
     void SendFile(int filefd, int size);
 
     /** epoll 读就绪：读 socket -> 调 on_message_ */
@@ -212,7 +218,7 @@ private:
     size_t send_move_hold_off_ = 0;
     /** 定时器已经决定写出这帧。写到 EAGAIN 时留在缓冲里，等 EPOLLOUT，禁止再删。 */
     bool send_move_sticky_ = false;
-    /** 这一帧开始停放的时刻。超过 1 秒仍停着，就写出这一帧，避免位置一直不到客户端。 */
+    /** 这一帧开始停放的时刻，给停放时长采样用。决策不按这个时间强制写出。 */
     int64_t send_hold_since_ms_ = 0;
     /** 每个连接最多一个 200ms 定时器，用来在关掉 EPOLLOUT 之后再试暂存的移动帧。 */
     bool move_retry_armed_ = false;

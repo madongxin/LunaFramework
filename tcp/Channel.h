@@ -4,11 +4,11 @@
  * @file Channel.h
  * @brief 封装一个 fd 在 epoll 中的兴趣事件与回调（Reactor 模式中的「事件处理器」）
  *
- * 不把 IO 逻辑写在 Channel 里，只负责：
- *   listen_events_（关心 EPOLLIN/OUT/ET） + read/write_callback_
- *   epoll 返回后 SetReadyEvents -> HandleEvent 调用对应回调
+ * Channel 不做具体 IO，只保存这个 fd 关心的事件和读/写回调。
+ * epoll 返回后由 Epoller 调用 SetReadyEvents，再由 HandleEvent 分发回调。
  *
- * Tie(shared_ptr)：回调执行期间持有 TcpConnection，避免 use-after-free
+ * 当前监听和连接都用水平触发。EnableET 还留着，没有调用方。
+ * Tie 在回调执行期间持有 TcpConnection 的 shared_ptr。对象已经销毁时，这次事件直接丢掉。
  */
 
 #include "common.h"
@@ -45,8 +45,8 @@ public:
     void SetInEpoll(bool in = true);
 
     void SetReadyEvents(int ev);
-    void set_read_callback(std::function<void()> const &callback);
-    void set_write_callback(std::function<void()> const &callback);
+    void set_read_callback(std::function<void()> callback);
+    void set_write_callback(std::function<void()> callback);
 
     void Tie(const std::shared_ptr<void> &ptr);
 

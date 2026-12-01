@@ -26,7 +26,8 @@ void EventLoopThreadPool::start() {
 EventLoop *EventLoopThreadPool::nextloop() {
     EventLoop *ret = main_reactor_;
     if (!loops_.empty()) {
-        ret = loops_[next_++];
+        ret = loops_[static_cast<size_t>(next_)];
+        ++next_;
         if (next_ == static_cast<int>(loops_.size()))
             next_ = 0;
     }

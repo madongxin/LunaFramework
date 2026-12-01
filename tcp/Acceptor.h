@@ -2,10 +2,11 @@
 
 /**
  * @file Acceptor.h
- * @brief 监听套接字：create -> bind -> listen -> accept4
+ * @brief 监听套接字：create、bind、listen，再在主 EventLoop 上 accept
  *
- * 挂在主 EventLoop 上；listenfd 可读时 AcceptConnection，
- * 通过 new_connection_callback_ 把客户端 fd 交给 TcpServer::HandleNewConnection
+ * listenfd 可读时调用 AcceptConnection，经 new_connection_callback_
+ * 把客户端 fd 交给 TcpServer::HandleNewConnection。
+ * 监听是水平触发，一次唤醒接受一条。队列里还有连接时，epoll 会再次报告可读。
  */
 
 #include "common.h"
@@ -22,14 +23,14 @@ public:
     Acceptor(EventLoop *loop, const char *ip, const int port);
     ~Acceptor();
 
-    void set_newconnection_callback(std::function<void(int)> const &callback);
+    void set_newconnection_callback(std::function<void(int)> callback);
 
     void Create();
     void Bind(const char *ip, const int port);
     void Listen();
     void AcceptConnection();
 
-    /** 优雅停服：从 epoll 摘掉 listen（不再 accept） */
+    /** 去掉 listenfd 的读兴趣，不再 accept。已经建立的连接继续由各自的 EventLoop 处理。 */
     void PauseListening();
 
 private:

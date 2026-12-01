@@ -30,8 +30,8 @@ TcpServer::~TcpServer() {}
 void TcpServer::Start() { thread_pool_->start(); }
 
 /**
- * accept 得到的新 fd：分配单调 conn_id，挂到某个子 reactor，
- * 再在该线程 ConnectionEstablished（注册 epoll + on_connect_）。
+ * accept 得到的新 fd：分配单调 conn_id，挂到某个子 reactor。
+ * ConnectionEstablished 在那个线程上先 Tie，再跑 on_connect_。连接还在才注册读事件。
  */
 void TcpServer::HandleNewConnection(int fd) {
     assert(fd != -1);
@@ -69,17 +69,17 @@ void TcpServer::HandleCloseInLoop(const std::shared_ptr<TcpConnection> &conn) {
 }
 
 void TcpServer::set_connection_callback(
-    std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn) {
+    std::function<void(const std::shared_ptr<TcpConnection> &)> fn) {
     on_connect_ = std::move(fn);
 }
 
 void TcpServer::set_message_callback(
-    std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn) {
+    std::function<void(const std::shared_ptr<TcpConnection> &)> fn) {
     on_message_ = std::move(fn);
 }
 
 void TcpServer::set_disconnect_callback(
-    std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn) {
+    std::function<void(const std::shared_ptr<TcpConnection> &)> fn) {
     on_disconnect_ = std::move(fn);
 }
 

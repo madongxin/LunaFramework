@@ -7,15 +7,16 @@
 #include <string>
 #include <assert.h>
 #include <cstring>
+
 Buffer::Buffer()
-    : buffer_(kInitalSize)
-    , read_index_(kPrePendIndex)
-    , write_index_(kPrePendIndex) {}
+    : buffer_(kInitialSize)
+    , read_index_(kPrependIndex)
+    , write_index_(kPrependIndex) {}
 
 Buffer::~Buffer() {}
 
-char *Buffer::begin() { return &*buffer_.begin(); }
-const char *Buffer::begin() const { return &*buffer_.begin(); }
+char *Buffer::begin() { return buffer_.data(); }
+const char *Buffer::begin() const { return buffer_.data(); }
 char *Buffer::beginread() { return begin() + read_index_; }
 const char *Buffer::beginread() const { return begin() + read_index_; }
 char *Buffer::beginwrite() { return begin() + write_index_; }
@@ -57,20 +58,20 @@ void Buffer::Retrieve(int len) {
     assert(readablebytes() >= len);
     if (len < readablebytes()) {
         read_index_ += len;
-    } else {
-        // 恰好消费完全部可读字节（含 len==0）
-        RetrieveAll();
+        return;
     }
+    // 读指针追上写指针。两个指针都回到保留区，后面的 Append 继续用这块内存。
+    RetrieveAll();
 }
 
 void Buffer::RetrieveAll() {
-    write_index_ = kPrePendIndex;
+    write_index_ = kPrependIndex;
     read_index_ = write_index_;
 }
 
 void Buffer::RetrieveUtil(const char *end) {
-    // 保证没有进入可写部分
-    assert(beginwrite() >= end);
+    assert(end >= beginread());
+    assert(end <= beginwrite());
     read_index_ += static_cast<int>(end - beginread());
 }
 
@@ -102,12 +103,13 @@ std::string Buffer::RetrieveAllAsString() {
 void Buffer::EnsureWritableBytes(int len) {
     if (writablebytes() >= len)
         return;
-    if (writablebytes() + prependablebytes() >= kPrePendIndex + len) {
-        // 如果此时writable和prepenable的剩余空间超过写的长度，则先将已有数据复制到初始位置，
-        // 将不断读导致的read_index_后移使前方没有利用的空间利用上。
-        std::copy(beginread(), beginwrite(), begin() + kPrePendIndex);
-        write_index_ = kPrePendIndex + readablebytes();
-        read_index_ = kPrePendIndex;
+    // 尾部不够、但「已读空档 + 尾部」够放下保留区和这次写入时，把未读字节搬回 kPrependIndex。
+    // 读指针一定大于 kPrependIndex，否则尾部本身就够用，上面已经返回。搬移区间不会重叠。
+    if (writablebytes() + prependablebytes() >= kPrependIndex + len) {
+        const int readable = readablebytes();
+        std::memmove(begin() + kPrependIndex, beginread(), static_cast<size_t>(readable));
+        read_index_ = kPrependIndex;
+        write_index_ = kPrependIndex + readable;
     } else {
         buffer_.resize(write_index_ + len);
     }

@@ -20,6 +20,7 @@ Channel::~Channel() {}
 
 void Channel::HandleEvent() const {
     if (tied_) {
+        // 连接已经没人持有时，这次就绪事件不再回调，避免碰到已释放的 TcpConnection。
         std::shared_ptr<void> guard = tie_.lock();
         if (guard)
             HandleEventWithGuard();
@@ -85,9 +86,7 @@ bool Channel::IsInEpoll() const { return in_epoll_; }
 void Channel::SetInEpoll(bool in) { in_epoll_ = in; }
 void Channel::SetReadyEvents(int ev) { ready_events_ = ev; }
 
-void Channel::set_read_callback(std::function<void()> const &callback) {
-    read_callback_ = std::move(callback);
-}
-void Channel::set_write_callback(std::function<void()> const &callback) {
+void Channel::set_read_callback(std::function<void()> callback) { read_callback_ = std::move(callback); }
+void Channel::set_write_callback(std::function<void()> callback) {
     write_callback_ = std::move(callback);
 }

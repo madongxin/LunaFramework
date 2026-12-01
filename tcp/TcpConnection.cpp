@@ -40,29 +40,20 @@
 #define SIOCOUTQNSD 0x894B
 #endif
 
+namespace {
 // 和 ConnectionEstablished 里的 TCP_NOTSENT_LOWAT 是同一个上限。
-// 超过之后 write 会返回 EAGAIN。没到这个值就写出，不要用 1KB 把位置拦在应用缓冲里。
+// 超过之后 write 会返回 EAGAIN。没到这个值就写出，不要把位置拦在应用缓冲里。
 constexpr int kLatestMoveKernelBudget = 16 * 1024;
-constexpr int kLatestMoveReleaseUnsent = 16 * 1024;
 
 int64_t HoldNowMs() { return SteadyNowMs(); }
+}  // namespace
+
 ParkedMoveDecision DecideParkedMove(bool /*retransmitting*/, int unsent_bytes, int64_t /*age_ms*/) {
-    // tcpi_retransmits 在回包还在发出时也会大于 0，不能拿它当「先别写位置」。
-    // 只有本连接还没交给网卡的字节超过 16KB 时，内核才会拒绝 write。
-    if (unsent_bytes > kLatestMoveReleaseUnsent)
+    // 重传计数在正常发送时也会大于 0，不能拿它当「先别写位置」。
+    // 停放了多久也不在这里强制写出。只有还没交给网卡的字节超过 16KB，才继续停放。
+    if (unsent_bytes > kLatestMoveKernelBudget)
         return ParkedMoveDecision::SkipUnsent;
     return ParkedMoveDecision::WriteRoom;
-}
-
-bool TcpRetransmitting(int fd) {
-    if (fd < 0)
-        return false;
-    tcp_info info;
-    std::memset(&info, 0, sizeof(info));
-    socklen_t len = sizeof(info);
-    if (::getsockopt(fd, IPPROTO_TCP, TCP_INFO, &info, &len) != 0)
-        return false;
-    return info.tcpi_retransmits > 0 || info.tcpi_lost > 0;
 }
 
 TcpConnection::TcpConnection(EventLoop *loop, int connfd, uint64_t connid)
@@ -146,15 +137,15 @@ void TcpConnection::ConnectionDestructor() {
 }
 
 void TcpConnection::set_connection_callback(
-    std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn) {
+    std::function<void(const std::shared_ptr<TcpConnection> &)> fn) {
     on_connect_ = std::move(fn);
 }
 void TcpConnection::set_close_callback(
-    std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn) {
+    std::function<void(const std::shared_ptr<TcpConnection> &)> fn) {
     on_close_ = std::move(fn);
 }
 void TcpConnection::set_message_callback(
-    std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn) {
+    std::function<void(const std::shared_ptr<TcpConnection> &)> fn) {
     on_message_ = std::move(fn);
 }
 void TcpConnection::set_drain_callback(std::function<void()> fn) { on_drain_ = std::move(fn); }
@@ -988,6 +979,8 @@ void TcpConnection::FlushSendBufBestEffort() {
 }
 
 void TcpConnection::WriteNonBlocking() {
+    // 把 send_buf_ 写进内核。移动帧被停放且前面还有回包时，只写前面的字节。
+    // 控制字节写完就停，剩下的移动帧留到后面的轮次。已经开始进内核的半帧不受这条限制。
     if (!send_buf_ || !channel_ || state_ == ConnectionState::Disconected || in_close_)
         return;
     const int before = send_buf_->readablebytes();
@@ -1186,17 +1179,32 @@ TimeStamp TcpConnection::timestamp() const { return timestamp_; }
 void TcpConnection::UpdateTimeStamp(TimeStamp now) { timestamp_ = now; }
 
 void TcpConnection::SendFile(int filefd, int size) {
-    ssize_t send_size = 0;
-    ssize_t data_size = static_cast<ssize_t>(size);
-    while (send_size < data_size) {
-        ssize_t bytes_write = sendfile(connfd_, filefd, (off_t *)&send_size,
-                                       static_cast<size_t>(data_size - send_size));
-        if (bytes_write == -1) {
-            if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
-                continue;
-            }
-            break;
-        }
-        send_size += bytes_write;
+    // sendfile 不看 send_buf_。先把已经排队的字节写完，文件内容才不会排到它们前面。
+    while (send_buf_ && send_buf_->readablebytes() > 0 && state_ == ConnectionState::Connected &&
+           !in_close_) {
+        const int before = send_buf_->readablebytes();
+        WriteNonBlocking();
+        if (state_ != ConnectionState::Connected || in_close_)
+            return;
+        if (!send_buf_ || send_buf_->readablebytes() < before)
+            continue;
+        // WriteNonBlocking 遇到 EAGAIN 会留下原来的字节。继续等，不能在这里改去 sendfile。
+    }
+    if (state_ != ConnectionState::Connected || in_close_)
+        return;
+
+    // 从偏移 0 发送。内核会把 offset 拨到下一字节，这里不能再把返回值加一次，
+    // 否则某次没写满时，下一次会跳过一段文件。
+    // 暂时不可写就继续试。剩下的字节没有放进 send_buf_，离开这里就发不出去了。
+    off_t offset = 0;
+    const off_t data_size = static_cast<off_t>(size);
+    while (offset < data_size) {
+        const ssize_t n =
+            ::sendfile(connfd_, filefd, &offset, static_cast<size_t>(data_size - offset));
+        if (n > 0)
+            continue;
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
+            continue;
+        break;
     }
 }

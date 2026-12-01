@@ -58,7 +58,7 @@ void TestBufferExactConsume() {
     Expect(buf.readablebytes() == 11, "readable 11");
     buf.Retrieve(11);
     Expect(buf.readablebytes() == 0, "exact consume all");
-    Expect(buf.prependablebytes() == kPrePendIndex, "reset prepend");
+    Expect(buf.prependablebytes() == kPrependIndex, "reset prepend");
 }
 
 /** 对应 gw-0 宕机：整批帧 Retrieve 后 putback 再 RetrieveAllAsString，空缓冲不得 abort。 */

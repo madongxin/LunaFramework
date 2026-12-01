@@ -35,13 +35,14 @@
  *   主循环由调用方 loop.Loop() 驱动（accept 仍在主 reactor）
  *
  * 【新连接】
- *   listenfd 可读 -> Acceptor::AcceptConnection -> accept4 非阻塞
+ *   listenfd 可读 -> Acceptor::AcceptConnection -> accept4 一次取一条
  *   -> HandleNewConnection(fd)
  *        -> nextloop() 轮询选一个子 reactor
  *        -> new TcpConnection(sub_loop, fd, id)
- *        -> connectionsMap_[fd]=conn
- *        -> 子 reactor RunOneFunc(ConnectionEstablished)（同线程才立即执行）
- *        -> Tie + EnableET + EnableRead + on_connect_
+ *        -> connectionsMap_[conn_id]=conn
+ *        -> 子 reactor RunOneFunc(ConnectionEstablished)
+ *        -> 先 Tie，再 on_connect_。连接仍是 Connected 才 EnableRead
+ *          （水平触发，不注册 EPOLLET）
  *
  * 【收数据】（以 GameTcpGateway 为例）
  *   connfd 可读 -> TcpConnection::HandleMessage
@@ -60,11 +61,13 @@
  * =============================================================================
  * 设计要点
  * =============================================================================
- * - 主 reactor 只做 accept + 连接表管理，避免与子线程争用 map
- * - 一连接固定在一个子 EventLoop；epoll 注册 / IO / 析构都在该线程
- * - 关闭时 HandleClose 投递到主 loop 删 map，再投递子 loop ConnectionDestructor
- * - 非阻塞 socket + EPOLLET：读事件需循环 read 直到 EAGAIN
- * - Channel::Tie(shared_ptr) 防止回调执行中 TcpConnection 被析构
+ * - 主 reactor 做 accept 和连接表。connectionsMap_ 只在主 reactor 线程改
+ * - 一条连接固定在一个子 EventLoop 上。epoll 注册、IO、Channel 摘除都在那个线程
+ * - 关闭时 HandleClose 投递到主 loop 删 map，再投递子 loop 做 ConnectionDestructor
+ * - 套接字非阻塞，兴趣是水平触发。读侧仍要读到 EAGAIN，一次唤醒可能有多段数据
+ * - 不用 EPOLLET。write 返回 EAGAIN 之后、注册 EPOLLOUT 之前如果窗口又打开，
+ *   边缘触发不会再通知，发送缓冲里的字节会留到连接关闭
+ * - Channel::Tie 在回调期间持有 TcpConnection
  */
 
 #include "common.h"
@@ -92,20 +95,20 @@ public:
      */
     void Start();
 
+    void set_connection_callback(
+        std::function<void(const std::shared_ptr<TcpConnection> &)> fn);
     void
-    set_connection_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn);
+    set_message_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> fn);
+    /** 连接从 map 移除前调用。在主 reactor 线程。 */
     void
-    set_message_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn);
-    /** 连接从 map 移除前调用（主 reactor 线程） */
-    void
-    set_disconnect_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> const &fn);
+    set_disconnect_callback(std::function<void(const std::shared_ptr<TcpConnection> &)> fn);
 
-    /** 子线程连接关闭时回调；再投递到主 loop 删 map */
-    inline void HandleClose(const std::shared_ptr<TcpConnection> &);
-    inline void HandleCloseInLoop(const std::shared_ptr<TcpConnection> &);
+    /** 任意线程上的关闭入口。转到主 reactor 再改 connectionsMap_。 */
+    void HandleClose(const std::shared_ptr<TcpConnection> &);
+    void HandleCloseInLoop(const std::shared_ptr<TcpConnection> &);
 
-    /** Acceptor 回调：为新 fd 创建 TcpConnection 并注册到子 reactor */
-    inline void HandleNewConnection(int fd);
+    /** Acceptor 回调：为新 fd 创建 TcpConnection，并把它的建立过程投到子 reactor。 */
+    void HandleNewConnection(int fd);
 
     /** 设置子 EventLoop 数量（0 表示仅主 reactor 处理 IO，本项目中通常 >0） */
     void SetThreadNums(int thread_nums);
