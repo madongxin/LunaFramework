@@ -197,6 +197,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
                 game/SessionStoreLifecycle.cpp
                 game/SessionStoreReconnect.cpp
                 game/SessionStoreKick.cpp
+                game/SessionStoreSweep.cpp
                 game/PlacementStore.cpp game/PushReplayStore.cpp
                 runtime/MapLineView.cpp
                 runtime/SecureRandom.cpp runtime/HealthyLogicSnapshot.cpp)
