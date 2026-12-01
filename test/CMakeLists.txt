@@ -695,10 +695,10 @@ target_include_directories(reactor_unit_test PRIVATE ${CMAKE_SOURCE_DIR}/tcp ${C
 
 # 阶段 0：连接 ID / 发送队列 / EPOLLOUT 集成风格测试（本地 loopback）
 lunaserver_add_test(reactor_integration_test
-  "test/reactor_integration_test.cpp;runtime/metrics/OpsMetrics.cpp;${SRC_LIST1};${SRC_LIST2};${SRC_LIST3};${SRC_LIST4};${SRC_LIST5}"
-  "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${JSONCPP_LIBRARIES}")
+  "test/reactor_integration_test.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;${SRC_LIST1};${SRC_LIST2};${SRC_LIST3};${SRC_LIST4};${SRC_LIST5}"
+  "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${JSONCPP_LIBRARIES};${Protobuf_LIBRARIES}")
 
-target_include_directories(reactor_integration_test PRIVATE ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/tcp ${CMAKE_SOURCE_DIR}/http ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${CMAKE_SOURCE_DIR}/runtime ${OPENSSL_INCLUDE_DIR})
+target_include_directories(reactor_integration_test PRIVATE ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/tcp ${CMAKE_SOURCE_DIR}/http ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/game ${OPENSSL_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS})
 
 
 # 邮件/资产相关集成测试（需 MySQL；GameLogic 路径经 lunaserver_core）

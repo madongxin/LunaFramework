@@ -19,6 +19,7 @@
 #include <thread>
 #include <unistd.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 
 namespace {
 
@@ -751,6 +752,63 @@ void TestParkedMoveDecisionReleasesDuringRetransmit() {
 
 }  // namespace
 
+void TestSendFileWaitsInsteadOfSpinning() {
+    int fds[2];
+    Expect(MakeNonBlockingPair(fds), "socketpair sendfile");
+    EventLoop loop;
+    auto conn = std::make_shared<TcpConnection>(&loop, fds[0], 41);
+    conn->set_close_callback([](const std::shared_ptr<TcpConnection> &) {});
+    conn->set_message_callback([](const std::shared_ptr<TcpConnection> &) {});
+    conn->ConnectionEstablished();
+    conn->set_max_send_buf_bytes(1024 * 1024);
+    int snd = 4 * 1024;
+    setsockopt(fds[0], SOL_SOCKET, SO_SNDBUF, &snd, sizeof(snd));
+
+    std::string payload(256 * 1024, '\0');
+    for (size_t i = 0; i < payload.size(); ++i)
+        payload[i] = static_cast<char>(i & 0xff);
+    const char *path = "/tmp/lunaserver_sendfile_resume.bin";
+    const int filefd = ::open(path, O_CREAT | O_TRUNC | O_RDWR, 0600);
+    Expect(filefd >= 0, "sendfile temp open");
+    if (filefd >= 0) {
+        Expect(::write(filefd, payload.data(), payload.size()) ==
+                   static_cast<ssize_t>(payload.size()),
+               "sendfile temp write");
+        Expect(::lseek(filefd, 0, SEEK_SET) == 0, "sendfile rewind");
+        const auto t0 = std::chrono::steady_clock::now();
+        conn->SendFile(filefd, static_cast<int>(payload.size()));
+        ::close(filefd);
+        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                            std::chrono::steady_clock::now() - t0)
+                            .count();
+        Expect(ms < 500, "SendFile returned while socket was not writable");
+
+        std::string got;
+        got.reserve(payload.size());
+        char buf[8192];
+        for (int spin = 0; spin < 10000 && got.size() < payload.size(); ++spin) {
+            while (true) {
+                const ssize_t n = ::read(fds[1], buf, sizeof(buf));
+                if (n > 0) {
+                    got.append(buf, static_cast<size_t>(n));
+                    continue;
+                }
+                break;
+            }
+            if (got.size() >= payload.size())
+                break;
+            if (conn->state() == TcpConnection::Connected)
+                conn->HandleWrite();
+        }
+        Expect(got.size() == payload.size(), "sendfile delivered full file");
+        Expect(got == payload, "sendfile bytes match without skip or repeat");
+        conn->HandleClose();
+        conn->ConnectionDestructor();
+    }
+    ::close(fds[1]);
+    ::unlink(path);
+}
+
 int main() {
     TestConnIdWidth();
     TestCleanupOnClose();
@@ -767,6 +825,7 @@ int main() {
     TestSendBufV2LeaveDropsUnwrittenMove();
     TestParkedMoveDecisionReleasesDuringRetransmit();
     TestPartialControlDoesNotBlockLaterReplies();
+    TestSendFileWaitsInsteadOfSpinning();
     if (g_fail) {
         std::cerr << "reactor_integration_test failures=" << g_fail << "\n";
         return 1;

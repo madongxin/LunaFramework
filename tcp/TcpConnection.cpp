@@ -17,6 +17,7 @@
 #include "TimeStamp.h"
 #include "Logging.h"
 #include "AoiStrip.h"
+#include <sys/sendfile.h>
 #include <algorithm>
 #include <unordered_set>
 #include <chrono>
@@ -74,6 +75,7 @@ TcpConnection::TcpConnection(EventLoop *loop, int connfd, uint64_t connid)
 }
 
 TcpConnection::~TcpConnection() {
+    DropFileSend();
     if (connfd_ >= 0) {
         // 接收缓冲里还有客户端的移动包时，直接 close 会发 RST，
         // 对端看到「远程主机强迫关闭」后就不再发 Move。
@@ -153,6 +155,7 @@ void TcpConnection::HandleClose() {
         return;
     ParkProbe::EndEpisode(connid_);
     in_close_ = true;
+    DropFileSend();
     // 持有 self，避免 on_close_ 链路里最后一次 shared_ptr 释放导致中途析构。
     const auto self = shared_from_this();
     // 先摘掉 epoll 兴趣，避免同一轮 EPOLLIN|EPOLLOUT 在读关闭后再进写回调。
@@ -204,6 +207,10 @@ void TcpConnection::HandleWrite() {
     if (state_ != ConnectionState::Connected || in_close_)
         return;
     WriteNonBlocking();
+    if (state_ != ConnectionState::Connected || in_close_)
+        return;
+    if (file_send_fd_ >= 0)
+        ContinueFileSend();
 }
 
 EventLoop *TcpConnection::loop() const { return loop_; }
@@ -1174,8 +1181,19 @@ void TcpConnection::ArmWriteIfNeeded() {
 TimeStamp TcpConnection::timestamp() const { return timestamp_; }
 void TcpConnection::UpdateTimeStamp(TimeStamp now) { timestamp_ = now; }
 
-void TcpConnection::SendFile(int filefd, int size) {
-    // sendfile 不看 send_buf_。先把已经排队的字节写完，文件内容才不会排到它们前面。
+void TcpConnection::DropFileSend() {
+    if (file_send_fd_ >= 0) {
+        ::close(file_send_fd_);
+        file_send_fd_ = -1;
+    }
+    file_send_offset_ = 0;
+    file_send_size_ = 0;
+}
+
+void TcpConnection::ContinueFileSend() {
+    if (file_send_fd_ < 0 || state_ != ConnectionState::Connected || in_close_)
+        return;
+    // 先写完已经排队的字节。这一轮写不动就等 EPOLLOUT，不再占住当前线程。
     while (send_buf_ && send_buf_->readablebytes() > 0 && state_ == ConnectionState::Connected &&
            !in_close_) {
         const int before = send_buf_->readablebytes();
@@ -1184,23 +1202,46 @@ void TcpConnection::SendFile(int filefd, int size) {
             return;
         if (!send_buf_ || send_buf_->readablebytes() < before)
             continue;
-        // WriteNonBlocking 遇到 EAGAIN 会留下原来的字节。继续等，不能在这里改去 sendfile。
+        if (channel_)
+            channel_->EnableWrite();
+        return;
     }
     if (state_ != ConnectionState::Connected || in_close_)
         return;
 
-    // 从偏移 0 发送。内核会把 offset 拨到下一字节，这里不能再把返回值加一次，
-    // 否则某次没写满时，下一次会跳过一段文件。
-    // 暂时不可写就继续试。剩下的字节没有放进 send_buf_，离开这里就发不出去了。
-    off_t offset = 0;
-    const off_t data_size = static_cast<off_t>(size);
-    while (offset < data_size) {
-        const ssize_t n =
-            ::sendfile(connfd_, filefd, &offset, static_cast<size_t>(data_size - offset));
+    // 内核通过 offset 指针推进读位置。不要把返回值再加到 offset 上。
+    while (file_send_offset_ < file_send_size_) {
+        const ssize_t n = ::sendfile(connfd_, file_send_fd_, &file_send_offset_,
+                                     static_cast<size_t>(file_send_size_ - file_send_offset_));
         if (n > 0)
             continue;
-        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
+        if (n < 0 && errno == EINTR)
             continue;
-        break;
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+            if (channel_)
+                channel_->EnableWrite();
+            return;
+        }
+        DropFileSend();
+        return;
     }
+    DropFileSend();
+    if (channel_ && (!send_buf_ || send_buf_->readablebytes() == 0) && channel_->IsWriting())
+        channel_->DisableWrite();
+}
+
+void TcpConnection::SendFile(int filefd, int size) {
+    if (filefd < 0 || size < 0 || state_ != ConnectionState::Connected || in_close_)
+        return;
+    DropFileSend();
+    // 调用方在返回后会关掉自己的 fd。这里保留一份副本，等可写再发。
+    const int owned = ::dup(filefd);
+    if (owned < 0) {
+        LOG_ERROR << "TcpConnection::SendFile dup failed id#" << connid_;
+        return;
+    }
+    file_send_fd_ = owned;
+    file_send_offset_ = 0;
+    file_send_size_ = static_cast<off_t>(size);
+    ContinueFileSend();
 }

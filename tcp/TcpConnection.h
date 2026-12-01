@@ -147,7 +147,8 @@ public:
     /**
      * 从文件开头发送 size 字节，不看 filefd 当前偏移，也不把内容放进 send_buf_。
      * 先把已经排在 send_buf_ 里的字节写完，避免文件内容插到它们前面。
-     * 套接字暂时不可写时会在当前 IO 线程上继续试，直到写完、连接关闭或遇到硬错误。
+     * 套接字暂时不可写时保留文件副本和内核已经推进的偏移，等 EPOLLOUT 再继续。
+     * EINTR 会立刻重试。调用方可以在返回后关掉自己的 fd。
      */
     void SendFile(int filefd, int size);
 
@@ -248,6 +249,10 @@ private:
     /** 关闭路径专用：只写 socket，失败不回调 HandleClose。 */
     void FlushSendBufBestEffort();
     void CloseForBackpressure(const char *reason);
+    /** 关掉还没发完的文件副本。连接关闭时调用，避免留下已关闭的 fd。 */
+    void DropFileSend();
+    /** 先写完 send_buf_，再 sendfile。暂时不可写就登记 EPOLLOUT 并返回。 */
+    void ContinueFileSend();
     void ConsumeSendPrefix(int n);
     /** 用互不重叠的半帧前缀和 control_run_ 重算控制字节结束位置。 */
     void RefreshControlHoldEnd();
@@ -267,4 +272,8 @@ private:
                       bool control_over_cap = false);
 
     TimeStamp timestamp_;
+    /** SendFile 拥有的文件副本。-1 表示没有未完成的文件发送。 */
+    int file_send_fd_ = -1;
+    off_t file_send_offset_ = 0;
+    off_t file_send_size_ = 0;
 };
