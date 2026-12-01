@@ -68,9 +68,10 @@ int main() {
 
         Expect(!GatewayConnRegistry::Instance().FindBySession("sess-old", &out),
                "old session_id rejected/not found");
-        Expect(!GatewayConnRegistry::Instance().SendBySession("sess-old", "xxxx"),
+        // 找不到会话返回 <0。0 是没入队，1 是已入队，不能用布尔非。
+        Expect(GatewayConnRegistry::Instance().SendBySession("sess-old", "xxxx") < 0,
                "Push old session_id rejected");
-        Expect(GatewayConnRegistry::Instance().SendBySession("sess-new", "\x00\x00\x00\x01x"),
+        Expect(GatewayConnRegistry::Instance().SendBySession("sess-new", "\x00\x00\x00\x01x") > 0,
                "Push to bound gateway session ok");
         Expect(sent == 1, "Push delivered once to bound connection only");
 
