@@ -489,11 +489,7 @@ set(_luna_integration_tests
   session_store_test
   metrics_name_snapshot_test)
 set(_luna_known_failures
-  aoi200_subscription_test
-  auth_session_boundary_test
-  leave_pending_audit_test
-  map_runtime_aoi_test
-  phase2_transfer_snapshot_test)
+  map_runtime_aoi_test)
 set(_lunaserver_target_dirs "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/test")
 foreach(_dir ${_lunaserver_target_dirs})
 get_property(_lunaserver_targets DIRECTORY "${_dir}" PROPERTY BUILDSYSTEM_TARGETS)

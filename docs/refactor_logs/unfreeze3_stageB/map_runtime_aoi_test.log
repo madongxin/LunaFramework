@@ -1,0 +1,7 @@
+probe before present aoi_x=2.000 x=35.000 vx=10.000 client_ms=4000
+probe step=0 op=2 x=35.000 elapsed_ms=200
+probe step=0 op=3 x=35.000 elapsed_ms=200
+probe rate_limited=0 move_events=2 walked_x=35.000
+FAIL: AOI position walks toward the destination
+20261201 11:20:33.851137Z 26720 WARN  ERR_STALE_SEQ expected_seq_min=1 received_seq=1 player_id=8 - MapRuntimeMove.cpp:453
+map_runtime_aoi_test FAIL count=1
