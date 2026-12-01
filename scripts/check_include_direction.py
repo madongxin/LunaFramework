@@ -1,51 +1,167 @@
 #!/usr/bin/env python3
-# 提示反向 include。退出码始终是 0，不作为 CI 必过项。
+# 按文件名解析 #include "..."，对照目标方向。
+# 目标图里允许的边通过。图外、但名单里已经有的头文件只报告。
+# 名单外的新反向边，以及被禁头文件，退出码为 1。
 import os
 import re
 import sys
 
-ROOTS = ["apps", "base", "db", "game", "http", "log", "redis", "runtime", "tcp", "timer"]
-# 允许的依赖方向：左边可以 include 右边。
+ROOTS = [
+    "apps",
+    "base",
+    "db",
+    "game",
+    "http",
+    "interfaces",
+    "log",
+    "redis",
+    "runtime",
+    "tcp",
+    "timer",
+]
+# 左边可以 include 右边。同一模块内的引用不记。
 ALLOW = {
     "apps": set(ROOTS),
-    "runtime": {"base", "db", "game", "log", "redis", "runtime", "tcp", "timer"},
-    "game": {"base", "db", "game", "log", "redis", "timer"},
-    "db": {"base", "db", "log", "redis", "timer"},
-    "tcp": {"base", "log", "tcp", "timer"},
-    "http": {"base", "log", "http", "tcp", "timer"},
+    "game": {
+        "runtime",
+        "interfaces",
+        "db",
+        "redis",
+        "tcp",
+        "http",
+        "base",
+        "log",
+        "timer",
+        "game",
+    },
+    "runtime": {
+        "interfaces",
+        "db",
+        "redis",
+        "tcp",
+        "http",
+        "base",
+        "log",
+        "timer",
+        "runtime",
+    },
+    "db": {"interfaces", "redis", "base", "log", "timer", "db"},
+    "tcp": {"base", "log", "timer", "tcp"},
+    "http": {"tcp", "base", "log", "timer", "http"},
     "redis": {"base", "log", "redis"},
-    "base": {"base", "log"},
+    "base": {"log", "base"},
     "log": {"base", "log"},
     "timer": {"base", "log", "timer"},
+    "interfaces": {"interfaces"},
+}
+# (源模块, 目标模块, 头文件名)。只减不增：新的 basename 不算在内。
+# tcp 的 AoiStrip.h 仍在发送路径里，需先确认，本阶段不改。
+# tcp 的 HttpContext.h 是尚未执行的解耦，本阶段不拆。
+# base 的 MapInstanceRegistry.h / MapLineView.h 仍被指标代码直接包含，下一笔再拆。
+GRANDFATHER = {
+    ("base", "runtime", "MapInstanceRegistry.h"),
+    ("base", "runtime", "MapLineView.h"),
+    ("base", "runtime", "OpsMetrics.h"),
+    ("base", "runtime", "ProcessEnvConfig.h"),
+    ("base", "tcp", "EventLoop.h"),
+    ("db", "game", "MailStore.h"),
+    ("db", "game", "MailTypes.h"),
+    ("db", "game", "SessionStore.h"),
+    ("db", "game", "game.pb.h"),
+    ("db", "runtime", "BrpcSslUtil.h"),
+    ("db", "runtime", "FormalMode.h"),
+    ("db", "runtime", "FriendEnvConfig.h"),
+    ("db", "runtime", "GatewayConfigPath.h"),
+    ("db", "runtime", "IGameDbRepository.h"),
+    ("db", "runtime", "NatsThinClient.h"),
+    ("db", "runtime", "OpsMetrics.h"),
+    ("db", "runtime", "ProcessEnvConfig.h"),
+    ("db", "runtime", "PublicError.h"),
+    ("db", "runtime", "gamedb.pb.h"),
+    ("db", "tcp", "EventLoop.h"),
+    ("http", "runtime", "FormalMode.h"),
+    ("http", "runtime", "HttpAdminAccess.h"),
+    ("http", "runtime", "ProcessEnvConfig.h"),
+    ("log", "timer", "TimeStamp.h"),
+    ("runtime", "game", "CommandSpec.h"),
+    ("runtime", "game", "GameLogic.h"),
+    ("runtime", "game", "GameService.h"),
+    ("runtime", "game", "GatewayAuthPolicy.h"),
+    ("runtime", "game", "GatewayConnRegistry.h"),
+    ("runtime", "game", "GatewayLoginRoute.h"),
+    ("runtime", "game", "MailService.h"),
+    ("runtime", "game", "PlacementStore.h"),
+    ("runtime", "game", "ProtoFraming.h"),
+    ("runtime", "game", "PushReplayStore.h"),
+    ("runtime", "game", "SessionStore.h"),
+    ("runtime", "game", "game.pb.h"),
+    ("tcp", "http", "HttpContext.h"),
+    ("tcp", "runtime", "AoiStrip.h"),
+    ("tcp", "runtime", "MoveSendConfig.h"),
+    ("tcp", "runtime", "NetIoEnvConfig.h"),
+    ("tcp", "runtime", "ParkProbe.h"),
+    ("tcp", "runtime", "SendBufV2.h"),
+    ("timer", "tcp", "Channel.h"),
+    ("timer", "tcp", "EventLoop.h"),
 }
 INC = re.compile(r'^\s*#include\s+"([^"]+)"')
 
 
-def module_of(path):
-    parts = path.split("/")
+def module_of_rel(rel):
+    parts = rel.split("/")
     if parts and parts[0] in ALLOW:
         return parts[0]
     return None
 
 
-def target_module(include, src_mod):
-    if include.startswith("../"):
-        return None
-    first = include.split("/")[0]
-    if first in ALLOW:
-        return first
-    # "Foo.h" in the same directory is not a cross-module include.
-    return src_mod
-
-
-def main():
-    root = sys.argv[1] if len(sys.argv) > 1 else "."
-    hits = []
+def build_index(root):
+    # basename -> 所在模块。跳过作为源文件扫描的 *.pb.*，但头文件仍进入索引，供被 include 时归类。
+    index = {}
     for mod in ROOTS:
         base = os.path.join(root, mod)
         if not os.path.isdir(base):
             continue
         for dirpath, _, files in os.walk(base):
+            for name in files:
+                if not name.endswith((".h", ".hpp")):
+                    continue
+                index.setdefault(name, set()).add(mod)
+    return index
+
+
+def dest_module(include, index):
+    base = os.path.basename(include)
+    mods = set(index.get(base, ()))
+    first = include.split("/")[0]
+    if "/" in include and first in ALLOW and not include.startswith(".."):
+        return first
+    # include 路径目前含 runtime/，不含 interfaces/。同名头文件命中转接头。
+    if "runtime" in mods and "interfaces" in mods:
+        mods.discard("interfaces")
+    if len(mods) == 1:
+        return next(iter(mods))
+    return None
+
+
+def banned(src, base):
+    # AoiStrip.h 在祖父名单里，是 tcp 唯一可以碰到的 Aoi 头。
+    if src == "tcp" and base.startswith("Aoi") and base.endswith(".h") and base != "AoiStrip.h":
+        return True
+    return False
+
+
+def main():
+    root = sys.argv[1] if len(sys.argv) > 1 else "."
+    index = build_index(root)
+    edges = {}
+    grandfather_hits = {}
+    violations = []
+    unresolved = {}
+    for mod in ROOTS:
+        base_dir = os.path.join(root, mod)
+        if not os.path.isdir(base_dir):
+            continue
+        for dirpath, _, files in os.walk(base_dir):
             for name in files:
                 if not name.endswith((".h", ".cpp", ".cc")):
                     continue
@@ -53,24 +169,53 @@ def main():
                     continue
                 path = os.path.join(dirpath, name)
                 rel = os.path.relpath(path, root)
-                src = module_of(rel)
+                src = module_of_rel(rel)
+                if src is None:
+                    continue
                 try:
                     lines = open(path, encoding="utf-8", errors="replace")
                 except OSError:
                     continue
-                for i, line in enumerate(lines, 1):
-                    m = INC.match(line)
-                    if not m:
+                for lineno, line in enumerate(lines, 1):
+                    matched = INC.match(line)
+                    if not matched:
                         continue
-                    dst = target_module(m.group(1), src)
-                    if dst is None or dst == src:
+                    include = matched.group(1)
+                    dst = dest_module(include, index)
+                    base = os.path.basename(include)
+                    if dst is None:
+                        unresolved[include] = unresolved.get(include, 0) + 1
                         continue
-                    if dst not in ALLOW.get(src, set()):
-                        hits.append("%s:%d %s -> %s (%s)" % (rel, i, src, dst, m.group(1)))
-    print("reverse_or_unexpected_includes %d" % len(hits))
-    for h in hits:
-        print(h)
-    return 0
+                    if dst == src:
+                        continue
+                    key = (src, dst)
+                    edges[key] = edges.get(key, 0) + 1
+                    allowed = dst in ALLOW.get(src, set())
+                    grandfathered = (src, dst, base) in GRANDFATHER
+                    if banned(src, base) or (not allowed and not grandfathered):
+                        violations.append(
+                            "%s:%d %s -> %s (%s)" % (rel, lineno, src, dst, base)
+                        )
+                    elif not allowed:
+                        grandfather_hits[key] = grandfather_hits.get(key, 0) + 1
+
+    print("include_edges")
+    for (src, dst) in sorted(edges):
+        kind = "allow" if dst in ALLOW.get(src, set()) else "grandfather"
+        print("  %s %s -> %s %d" % (kind, src, dst, edges[(src, dst)]))
+    print("grandfather_edges")
+    for (src, dst) in sorted(grandfather_hits):
+        print("  %s -> %s %d" % (src, dst, grandfather_hits[(src, dst)]))
+    print("grandfather_headers")
+    print("  tcp AoiStrip.h 需先确认，发送路径未改")
+    print("  tcp HttpContext.h 解耦未做")
+    print("  base MapInstanceRegistry.h 仍直接包含")
+    print("  base MapLineView.h 仍直接包含")
+    print("unresolved_includes %d" % sum(unresolved.values()))
+    print("new_disallowed_includes %d" % len(violations))
+    for item in violations:
+        print(item)
+    return 1 if violations else 0
 
 
 if __name__ == "__main__":

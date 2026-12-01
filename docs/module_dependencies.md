@@ -1,19 +1,38 @@
 # 模块 include 方向
 
-口径：在 `apps/` `base/` `db/` `game/` `http/` `log/` `redis/` `runtime/` `tcp/` `timer/` 里，按文件名把 `#include "..."` 归到这些目录。跳过 `*.pb.*`。同一目录内的引用不算。数字是这次扫描的结果。
+口径：在 `apps/` `base/` `db/` `game/` `http/` `interfaces/` `log/` `redis/` `runtime/` `tcp/` `timer/` 里，按被包含文件的 basename 把 `#include "..."` 归到这些目录。跳过作为源文件的 `*.pb.cc` / `*.pb.h`。作为目标的 `*.pb.h` 计入。同一目录内的引用不算。源码树里找不到的头文件（构建目录里的 Lua 嵌入头、第三方、`rocksdb/`）不计入，也不导致失败。
 
-主要边：
+`IGameDbRepository.h` 同时在 `interfaces/` 和 `runtime/`。`LUNASERVER_BASE_INCLUDES` 含 `runtime/`、不含 `interfaces/`，所以这个 basename 记到 `runtime` 转接头。转接头去掉、include 路径改到 `interfaces/` 之后，再改成记到 `interfaces`。
 
-- `game` → `runtime` 310
+数字是这次扫描的结果：
+
+- `game` → `runtime` 314
 - `runtime` → `game` 73
 - `game` → `db` 70
+- `game` → `base` 45
+- `game` → `log` 30
+- `game` → `redis` 17
+- `game` → `tcp` 14
 - `db` → `runtime` 18
 - `db` → `game` 4（`MailStore.h`、`MailTypes.h`、`game.pb.h`、`SessionStore.h`）
-- `tcp` → `runtime` 5（`TcpConnection` 引用 `MoveSendConfig.h`、`ParkProbe.h`、`AoiStrip.h`、`NetIoEnvConfig.h`、`SendBufV2.h`）
+- `tcp` → `runtime` 5（都在 `TcpConnection`：`SendBufV2.h`、`MoveSendConfig.h`、`ParkProbe.h`、`AoiStrip.h`、`NetIoEnvConfig.h`）
 - `base` → `runtime` 4（都在 `base/PrometheusMetrics.cpp`：`OpsMetrics.h`、`MapInstanceRegistry.h`、`MapLineView.h`、`ProcessEnvConfig.h`）
 - `runtime` → `tcp` 4
-- `tcp` → `game` 0
+- `tcp` → `http` 1（`TcpConnection.cpp` 的 `HttpContext.h`）
+- `http` → `runtime` 3
+- `log` → `timer` 3（`TimeStamp.h`）
+- `db` → `tcp` 2
+- `timer` → `tcp` 2
+- `base` → `tcp` 1
 
-`scripts/check_include_direction.py` 用一份「当前已经存在的边」当允许列表，只打印名单之外的新边，退出码始终是 0。它不进 CI。
+`scripts/check_include_direction.py` 按上面的口径解析。目标方向写在脚本的 `ALLOW` 里：`game` 可以依赖 `runtime`，`runtime` 不得新增对 `game` 的依赖，`tcp` 只允许 `base` / `log` / `timer`，`base` 只允许 `log`。`ALLOW` 之外、当前已经存在的头文件在 `GRANDFATHER`。名单内的引用只打印，退出码仍是 0。名单外的新反向边退出码是 1。`tcp` 再 include 其它 `Aoi*.h` 也会失败。`AoiStrip.h` 是唯一留下的例外。
+
+单独写明的头文件：
+
+- `tcp` → `AoiStrip.h`：祖父，需先确认。发送路径仍调用 `RewriteAoiFrameDroppingEntities`，本阶段没有改。
+- `tcp` → `HttpContext.h`：祖父。把 `HttpContext` 从 `TcpConnection` 拿出来尚未执行。
+- `base` → `MapInstanceRegistry.h`、`MapLineView.h`：仍被 `BuildPrometheusMetricsText()` 直接调用，先祖父。`OpsMetrics.h` 与 `ProcessEnvConfig.h` 也在祖父名单里。
+
+CI 的 lowlevel 任务在 checkout 之后运行 `python3 scripts/check_include_direction.py`。
 
 `IGameDbRepository` 的声明在 `interfaces/IGameDbRepository.h`。`runtime/IGameDbRepository.h` 只转包含它。类仍在全局命名空间，`luna::db::IGameDbRepository` 是别名。
