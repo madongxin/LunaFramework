@@ -118,7 +118,8 @@ bool BootstrapInitRedis(const std::string &role) {
     const bool need_redis = ParseRole(role) != Role::Unknown;
     if (!need_redis)
         return true;
-    if (!SessionStore::Instance().InitFromConfig()) {
+    ISessionStore &sessions = SessionStore::Instance();
+    if (!sessions.InitFromConfig()) {
         // Formal：会话/路由/限流都依赖 Redis，不能带病宣称就绪
         if (FormalModeEnabled()) {
             LOG_ERROR << "formal mode: Redis required for role=" << role

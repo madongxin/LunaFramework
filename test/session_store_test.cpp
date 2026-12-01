@@ -25,7 +25,10 @@ int Fail(const char *msg) {
 int main() {
     if (SessionStore::kReconnectPrepareTtlSec != 10)
         return Fail("reconnect prepare ttl is not 10s");
-    if (!SessionStore::Instance().InitFromConfig()) {
+    ISessionStore &sessions = SessionStore::Instance();
+    if (sessions.Available())
+        return Fail("available before init");
+    if (!sessions.InitFromConfig()) {
         std::printf("FAIL session_store_test (Redis unavailable)\n");
         return 1;
     }

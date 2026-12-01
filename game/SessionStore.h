@@ -135,120 +135,6 @@ struct AcquireSessionResult {
  * 进程内单例：所有正式会话读写经此入口（Gateway/SessionService/Logic 共享语义）。
  * Available()==false 时 Formal 应 fail-closed，禁止静默降级到无会话。
  */
-class SessionStore {
-public:
-    static SessionStore &Instance();
-
-    /**
-     * 读 config/redis.cnf，初始化 RedisPool 与 key_prefix/grace/ttl。
-     * 失败则 Available()==false；正式路径不得继续当会话权威。
-     */
-    bool InitFromConfig();
-    /** Redis 池与配置是否就绪；false 时所有写路径应拒绝。 */
-    bool Available() const { return available_; }
-    /** MarkDisconnected 后允许 Reconnect 的宽限秒数（来自配置）。 */
-    int grace_sec() const { return grace_sec_; }
-    /** PrepareReconnect 候选 fence 的 Redis TTL。超期未 Commit 视为 Abort。 */
-    static constexpr int kReconnectPrepareTtlSec = 10;
-    /** BeginPlayerTransfer 后未 Commit/Abort 的最长存活秒数。 */
-    static constexpr int kTransferTtlSec = 30;
-    /** Redis key 前缀（如 lunaserver:dev:）；Placement/PushReplay 与之对齐。 */
-    const std::string &key_prefix() const { return key_prefix_; }
-
-    /**
-     * 配置可分配的 GameLogic instance_id 列表（勿写死端口）。
-     * 空列表时 Acquire 失败；publish_snapshot 可推健康 Logic 快照。
-     */
-    void SetLogicInstanceIds(std::vector<std::string> ids, bool publish_snapshot = true);
-    /** 当前可分配 Logic 实例列表的拷贝（受 cfg_mu_ 保护）。 */
-    std::vector<std::string> LogicInstanceIds() const;
-
-    // ----- 登录 / 重连 / 下线（核心会话生命周期）-----
-
-    /**
-     * 正式路径：创建或顶号会话，分配 fence + Logic 路由。
-     * kick_other_device 时旧会话写入 previous_*；operation_id 非空则 Redis 幂等。
-     */
-    bool AcquireSession(const AcquireSessionInput &in, AcquireSessionResult *out);
-    /** 旧 bool 接口的适配。不改 AcquireSession 的 Redis 行为。 */
-    luna::base::Status AcquireSessionStatus(const AcquireSessionInput &in, AcquireSessionResult *out);
-    /**
-     * 旧 proto Login 封装（内部仍写 Session）。
-     * 正式 Gateway 应走 Auth.Login → AcquireSession，勿让客户端直达此路径。
-     */
-    bool Login(const game::LoginReq &req, game::LoginRsp *rsp);
-    /**
-     * 断线宽限内重连：校验 session_id/ticket，恢复 ONLINE 并换新 fence。
-     * 宽限已过或校验失败时 out->ok=false。
-     */
-    bool Reconnect(const game::ReconnectReq &req, game::ReconnectRsp *rsp);
-    /** 同上，并额外写出权威路由字段到 *route_out（供 Gateway Bind / 粘性转发）。 */
-    bool Reconnect(const game::ReconnectReq &req, game::ReconnectRsp *rsp,
-                   SessionRecord *route_out);
-    /**
-     * Gateway ReconnectV2：带 operation_id 幂等的重连。
-     * 同 operation_id 重试返回同一 fence/generation，避免双绑。
-     */
-    bool ReconnectSession(const ReconnectSessionInput &in, AcquireSessionResult *out,
-                          SessionRecord *route_out);
-    /**
-     * 两阶段重连：Prepare 写出候选 fence（短 TTL）→ Gateway Bind 成功后再 Commit。
-     * 失败或超时应 Abort，避免半开会话。
-     */
-    bool PrepareReconnect(const ReconnectSessionInput &in, AcquireSessionResult *out);
-    bool CommitReconnect(uint64_t player_id, const std::string &operation_id,
-                         const std::string &candidate_fence, uint64_t candidate_generation,
-                         const std::string &gateway_instance_id, uint64_t connection_id,
-                         AcquireSessionResult *out);
-    bool AbortReconnect(uint64_t player_id, const std::string &operation_id,
-                        const std::string &candidate_fence);
-    /** 查询幂等操作结果（超时后结果未知） */
-    bool GetSessionOperation(const std::string &operation_id, SessionOpStatus *status,
-                             std::string *op_kind, AcquireSessionResult *out);
-    /** 校验 session_id/token 是否仍有效（调试/旧路径；业务写优先 ValidateToken）。 */
-    bool Validate(const game::ValidateSessionReq &req, game::ValidateSessionRsp *rsp);
-    /** 查询玩家是否 ONLINE（不含 DISCONNECTED 宽限态）。 */
-    bool CheckOnline(const game::CheckOnlineReq &req, game::CheckOnlineRsp *rsp);
-    /** 主动下线：删 Session；与 MarkDisconnected（断线宽限）不同。 */
-    bool Logout(const game::LogoutReq &req, game::LogoutRsp *rsp);
-
-    /** 仅 ONLINE 且 token 匹配才通过（DISCONNECTED 拒业务写） */
-    bool ValidateToken(uint64_t player_id, const std::string &token, std::string *err);
-    bool IsPlayerOnline(uint64_t player_id);
-
-    /** Gateway 在 Login/Reconnect 成功回包后绑定连接 */
-    bool BindConnection(uint64_t player_id, const std::string &token, const std::string &gateway_id,
-                        uint64_t connection_id);
-    /**
-     * 断线：token+generation 匹配才进入 DISCONNECTED + 宽限期。
-     * 旧连接迟到回调因 generation/token 不匹配而忽略。
-     * 不等于 Logout。
-     */
-    bool MarkDisconnected(uint64_t player_id, const std::string &token, uint64_t generation);
-
-    // ----- Session 进程定时清理 / 对账（leader 侧调用）-----
-
-    /**
-     * 扫描宽限已到期的 DISCONNECTED 会话：删 Session、ReleaseByPlayer、从分线占位摘除。
-     * 不等于 Logout；只处理 deadline 已过的断线号。Session 进程定时调用。
-     * 只处理 score ≤ now 的成员，单次最多 limit 条。
-     */
-    size_t ExpireDueDisconnected(size_t limit = 100);
-    /** 转移记录超过 kTransferTtlSec 未 Commit 时回滚为 ONLINE。 */
-    size_t ExpireDueTransfers(size_t limit = 100);
-    /**
-     * 释放没有 ONLINE/DISCONNECTED Session 的地图占位（切线失败、进程被杀留下的幽灵 occupancy）。
-     */
-    size_t ReclaimOrphanMapReservations(size_t limit = 64);
-    /** map:occ 对账：非 ONLINE Session 立刻摘除 softcap。 */
-    size_t ReconcileGhostMapOccupancy(size_t limit = 128);
-    /**
-     * 集群冷杀/Gateway 宕机后：ONLINE 且 gatewayId 非空，但 `gw_claim:{gw}` 已不存在时，
-     * 删 Session、UntrackOnline、ReleaseByPlayer（不等于 Logout，也无重连宽限——对端 Gateway 已死）。
-     * Session leader 定时调用；单次最多 limit 条。
-     */
-    size_t ExpireOnlineMissingGatewayClaim(size_t limit = 100);
-
     struct KickResult {
         bool ok = false;
         std::string message;
@@ -259,28 +145,6 @@ public:
         std::string old_session_id;
         std::string old_token;
     };
-    /** 顶号/踢人：CAS 抬升 generation 并使旧 fence 失效。 */
-    bool Kick(uint64_t player_id, const std::string &reason, std::string *err);
-    bool Kick(uint64_t player_id, const std::string &reason, KickResult *out);
-
-    /**
-     * Bind 失败补偿：仅当 Redis 仍是本次 Acquire 的 new fence 时恢复旧会话。
-     * previous_fence 为空则删除新会话。operation_id 非空时删除幂等 DONE，允许重试。
-     */
-    bool RestorePreviousSession(uint64_t player_id, const std::string &current_fence,
-                                const AcquireSessionResult &previous,
-                                const std::string &operation_id, std::string *err);
-    bool InvalidateOperation(const std::string &operation_id);
-
-    // ----- 路由 / 切线（GameLogic 权威，fence CAS）-----
-
-    /** 进图/迁移后更新权威路由（fence CAS；route_version 单调） */
-    bool UpdatePlayerRoute(uint64_t player_id, const std::string &fence_token,
-                           const std::string &gamelogic_instance_id, uint64_t map_instance_id,
-                           uint64_t map_owner_epoch, uint64_t route_version,
-                           const std::string &gateway_instance_id, const std::string &push_endpoint,
-                           uint64_t *route_version_out, std::string *err);
-
     struct TransferBeginIn {
         uint64_t player_id = 0;
         std::string fence_token;
@@ -300,12 +164,6 @@ public:
         uint64_t route_version = 0;
         std::string route_state;
     };
-    /**
-     * 切线/跨 Logic 迁移第一步：CAS 校验 fence+route_version，写入转移记录（短 TTL）。
-     * 成功后会话进入迁移态；须在 kTransferTtlSec 内 Commit 或 Abort。
-     */
-    bool BeginPlayerTransfer(const TransferBeginIn &in, TransferBeginOut *out);
-
     struct TransferCommitIn {
         uint64_t player_id = 0;
         std::string fence_token;
@@ -325,24 +183,273 @@ public:
         uint64_t map_owner_epoch = 0;
         std::string route_state;
     };
+    struct OnlinePushTarget {
+        uint64_t player_id = 0;
+        std::string gateway_id;
+        std::string session_id;
+        std::string fence_token;
+        uint64_t generation = 0;
+    };
+    struct PublicPresence {
+        std::string state = "offline";
+        uint64_t map_instance_id = 0;
+        std::string gamelogic_instance_id;
+        uint64_t map_owner_epoch = 0;
+        /** 在线或重连宽限中：本次登录时间。离线为 0，最近在线另见 BatchLastSeen。 */
+        int64_t last_online_unix = 0;
+    };
+    using FriendPresenceFn = void (*)(uint64_t player_id, bool online);
+
+/** 调用方实际用到的方法。默认对象仍由 Instance 返回。 */
+class ISessionStore {
+public:
+    virtual ~ISessionStore() = default;
+    virtual bool InitFromConfig() = 0;
+    virtual bool Available() const = 0;
+    virtual const std::string &key_prefix() const = 0;
+    virtual void SetLogicInstanceIds(std::vector<std::string> ids, bool publish_snapshot = true) = 0;
+    virtual std::vector<std::string> LogicInstanceIds() const = 0;
+    virtual bool AcquireSession(const AcquireSessionInput &in, AcquireSessionResult *out) = 0;
+    virtual luna::base::Status AcquireSessionStatus(const AcquireSessionInput &in, AcquireSessionResult *out) = 0;
+    virtual bool Login(const game::LoginReq &req, game::LoginRsp *rsp) = 0;
+    virtual bool Reconnect(const game::ReconnectReq &req, game::ReconnectRsp *rsp) = 0;
+    virtual bool Reconnect(const game::ReconnectReq &req, game::ReconnectRsp *rsp,
+                   SessionRecord *route_out) = 0;
+    virtual bool ReconnectSession(const ReconnectSessionInput &in, AcquireSessionResult *out,
+                          SessionRecord *route_out) = 0;
+    virtual bool PrepareReconnect(const ReconnectSessionInput &in, AcquireSessionResult *out) = 0;
+    virtual bool CommitReconnect(uint64_t player_id, const std::string &operation_id,
+                         const std::string &candidate_fence, uint64_t candidate_generation,
+                         const std::string &gateway_instance_id, uint64_t connection_id,
+                         AcquireSessionResult *out) = 0;
+    virtual bool AbortReconnect(uint64_t player_id, const std::string &operation_id,
+                        const std::string &candidate_fence) = 0;
+    virtual bool GetSessionOperation(const std::string &operation_id, SessionOpStatus *status,
+                             std::string *op_kind, AcquireSessionResult *out) = 0;
+    virtual bool Validate(const game::ValidateSessionReq &req, game::ValidateSessionRsp *rsp) = 0;
+    virtual bool CheckOnline(const game::CheckOnlineReq &req, game::CheckOnlineRsp *rsp) = 0;
+    virtual bool Logout(const game::LogoutReq &req, game::LogoutRsp *rsp) = 0;
+    virtual bool ValidateToken(uint64_t player_id, const std::string &token, std::string *err) = 0;
+    virtual bool IsPlayerOnline(uint64_t player_id) = 0;
+    virtual bool BindConnection(uint64_t player_id, const std::string &token, const std::string &gateway_id,
+                        uint64_t connection_id) = 0;
+    virtual bool MarkDisconnected(uint64_t player_id, const std::string &token, uint64_t generation) = 0;
+    virtual size_t ExpireDueDisconnected(size_t limit = 100) = 0;
+    virtual size_t ExpireDueTransfers(size_t limit = 100) = 0;
+    virtual size_t ReclaimOrphanMapReservations(size_t limit = 64) = 0;
+    virtual size_t ReconcileGhostMapOccupancy(size_t limit = 128) = 0;
+    virtual size_t ExpireOnlineMissingGatewayClaim(size_t limit = 100) = 0;
+    virtual bool Kick(uint64_t player_id, const std::string &reason, std::string *err) = 0;
+    virtual bool Kick(uint64_t player_id, const std::string &reason, KickResult *out) = 0;
+    virtual bool RestorePreviousSession(uint64_t player_id, const std::string &current_fence,
+                                const AcquireSessionResult &previous,
+                                const std::string &operation_id, std::string *err) = 0;
+    virtual bool UpdatePlayerRoute(uint64_t player_id, const std::string &fence_token,
+                           const std::string &gamelogic_instance_id, uint64_t map_instance_id,
+                           uint64_t map_owner_epoch, uint64_t route_version,
+                           const std::string &gateway_instance_id, const std::string &push_endpoint,
+                           uint64_t *route_version_out, std::string *err) = 0;
+    virtual bool BeginPlayerTransfer(const TransferBeginIn &in, TransferBeginOut *out) = 0;
+    virtual bool CommitPlayerTransfer(const TransferCommitIn &in, TransferCommitOut *out) = 0;
+    virtual bool AbortPlayerTransfer(uint64_t player_id, const std::string &fence_token,
+                             const std::string &transfer_id, std::string *err,
+                             uint64_t *route_version_out) = 0;
+    virtual bool GetPlayerRoute(uint64_t player_id, const std::string &fence_token, SessionRecord *out,
+                        std::string *route_state, std::string *transfer_id, std::string *err) = 0;
+    virtual bool ListOnlinePushTargets(std::vector<OnlinePushTarget> *out, size_t max_n = 256) = 0;
+    virtual bool QueryPublicPresence(uint64_t player_id, PublicPresence *out) = 0;
+    virtual bool PeekSession(uint64_t player_id, SessionRecord *out) = 0;
+    virtual bool GetOnlinePushTarget(uint64_t player_id, OnlinePushTarget *out) = 0;
+    virtual int64_t OnlinePlayerCount() = 0;
+    virtual bool ConsumeChatQuota(uint64_t player_id, int limit, int window_sec) = 0;
+    virtual bool ConsumeNameQueryQuota(uint64_t player_id, int limit, int window_sec) = 0;
+    virtual bool ConsumeFriendApplyQuota(uint64_t player_id) = 0;
+    virtual uint64_t NextWorldChatMessageId() = 0;
+    virtual bool BatchQueryPublicPresence(const std::vector<uint64_t> &player_ids,
+                                  std::vector<PublicPresence> *out) = 0;
+    virtual bool BatchOnlinePushTargets(const std::vector<uint64_t> &player_ids,
+                                std::vector<OnlinePushTarget> *out) = 0;
+    virtual bool ReplaceFriendIdCache(uint64_t player_id, const std::vector<uint64_t> &friend_ids) = 0;
+    virtual void AddFriendIdCache(uint64_t player_id, uint64_t friend_id) = 0;
+    virtual void RemoveFriendIdCache(uint64_t player_id, uint64_t friend_id) = 0;
+    virtual bool ListFriendIdsFromCache(uint64_t player_id, std::vector<uint64_t> *out) = 0;
+    virtual bool ListBlockedIdsFromCache(uint64_t player_id, std::vector<uint64_t> *out) = 0;
+    virtual bool ReplaceBlockCache(uint64_t player_id, const std::vector<uint64_t> &blocked_ids) = 0;
+    virtual void InvalidateBlockCache(uint64_t player_id) = 0;
+    virtual void RememberLastSeen(uint64_t player_id, int64_t unix_sec) = 0;
+    virtual bool BatchLastSeen(const std::vector<uint64_t> &player_ids, std::vector<int64_t> *out) = 0;
+    virtual void SetFriendPresenceFn(FriendPresenceFn fn) = 0;
+};
+
+class SessionStore final : public ISessionStore {
+public:
+    using KickResult = ::KickResult;
+    using TransferBeginIn = ::TransferBeginIn;
+    using TransferBeginOut = ::TransferBeginOut;
+    using TransferCommitIn = ::TransferCommitIn;
+    using TransferCommitOut = ::TransferCommitOut;
+    using OnlinePushTarget = ::OnlinePushTarget;
+    using PublicPresence = ::PublicPresence;
+    using FriendPresenceFn = ::FriendPresenceFn;
+
+    static SessionStore &Instance();
+
+    /**
+     * 读 config/redis.cnf，初始化 RedisPool 与 key_prefix/grace/ttl。
+     * 失败则 Available()==false；正式路径不得继续当会话权威。
+     */
+    bool InitFromConfig() override;
+    /** Redis 池与配置是否就绪；false 时所有写路径应拒绝。 */
+    bool Available() const override { return available_; }
+    /** MarkDisconnected 后允许 Reconnect 的宽限秒数（来自配置）。 */
+    int grace_sec() const { return grace_sec_; }
+    /** PrepareReconnect 候选 fence 的 Redis TTL。超期未 Commit 视为 Abort。 */
+    static constexpr int kReconnectPrepareTtlSec = 10;
+    /** BeginPlayerTransfer 后未 Commit/Abort 的最长存活秒数。 */
+    static constexpr int kTransferTtlSec = 30;
+    /** Redis key 前缀（如 lunaserver:dev:）；Placement/PushReplay 与之对齐。 */
+    const std::string &key_prefix() const override { return key_prefix_; }
+
+    /**
+     * 配置可分配的 GameLogic instance_id 列表（勿写死端口）。
+     * 空列表时 Acquire 失败；publish_snapshot 可推健康 Logic 快照。
+     */
+    void SetLogicInstanceIds(std::vector<std::string> ids, bool publish_snapshot = true) override;
+    /** 当前可分配 Logic 实例列表的拷贝（受 cfg_mu_ 保护）。 */
+    std::vector<std::string> LogicInstanceIds() const override;
+
+    // ----- 登录 / 重连 / 下线（核心会话生命周期）-----
+
+    /**
+     * 正式路径：创建或顶号会话，分配 fence + Logic 路由。
+     * kick_other_device 时旧会话写入 previous_*；operation_id 非空则 Redis 幂等。
+     */
+    bool AcquireSession(const AcquireSessionInput &in, AcquireSessionResult *out) override;
+    /** 旧 bool 接口的适配。不改 AcquireSession 的 Redis 行为。 */
+    luna::base::Status AcquireSessionStatus(const AcquireSessionInput &in, AcquireSessionResult *out) override;
+    /**
+     * 旧 proto Login 封装（内部仍写 Session）。
+     * 正式 Gateway 应走 Auth.Login → AcquireSession，勿让客户端直达此路径。
+     */
+    bool Login(const game::LoginReq &req, game::LoginRsp *rsp) override;
+    /**
+     * 断线宽限内重连：校验 session_id/ticket，恢复 ONLINE 并换新 fence。
+     * 宽限已过或校验失败时 out->ok=false。
+     */
+    bool Reconnect(const game::ReconnectReq &req, game::ReconnectRsp *rsp) override;
+    /** 同上，并额外写出权威路由字段到 *route_out（供 Gateway Bind / 粘性转发）。 */
+    bool Reconnect(const game::ReconnectReq &req, game::ReconnectRsp *rsp,
+                   SessionRecord *route_out) override;
+    /**
+     * Gateway ReconnectV2：带 operation_id 幂等的重连。
+     * 同 operation_id 重试返回同一 fence/generation，避免双绑。
+     */
+    bool ReconnectSession(const ReconnectSessionInput &in, AcquireSessionResult *out,
+                          SessionRecord *route_out) override;
+    /**
+     * 两阶段重连：Prepare 写出候选 fence（短 TTL）→ Gateway Bind 成功后再 Commit。
+     * 失败或超时应 Abort，避免半开会话。
+     */
+    bool PrepareReconnect(const ReconnectSessionInput &in, AcquireSessionResult *out) override;
+    bool CommitReconnect(uint64_t player_id, const std::string &operation_id,
+                         const std::string &candidate_fence, uint64_t candidate_generation,
+                         const std::string &gateway_instance_id, uint64_t connection_id,
+                         AcquireSessionResult *out) override;
+    bool AbortReconnect(uint64_t player_id, const std::string &operation_id,
+                        const std::string &candidate_fence) override;
+    /** 查询幂等操作结果（超时后结果未知） */
+    bool GetSessionOperation(const std::string &operation_id, SessionOpStatus *status,
+                             std::string *op_kind, AcquireSessionResult *out) override;
+    /** 校验 session_id/token 是否仍有效（调试/旧路径；业务写优先 ValidateToken）。 */
+    bool Validate(const game::ValidateSessionReq &req, game::ValidateSessionRsp *rsp) override;
+    /** 查询玩家是否 ONLINE（不含 DISCONNECTED 宽限态）。 */
+    bool CheckOnline(const game::CheckOnlineReq &req, game::CheckOnlineRsp *rsp) override;
+    /** 主动下线：删 Session；与 MarkDisconnected（断线宽限）不同。 */
+    bool Logout(const game::LogoutReq &req, game::LogoutRsp *rsp) override;
+
+    /** 仅 ONLINE 且 token 匹配才通过（DISCONNECTED 拒业务写） */
+    bool ValidateToken(uint64_t player_id, const std::string &token, std::string *err) override;
+    bool IsPlayerOnline(uint64_t player_id) override;
+
+    /** Gateway 在 Login/Reconnect 成功回包后绑定连接 */
+    bool BindConnection(uint64_t player_id, const std::string &token, const std::string &gateway_id,
+                        uint64_t connection_id) override;
+    /**
+     * 断线：token+generation 匹配才进入 DISCONNECTED + 宽限期。
+     * 旧连接迟到回调因 generation/token 不匹配而忽略。
+     * 不等于 Logout。
+     */
+    bool MarkDisconnected(uint64_t player_id, const std::string &token, uint64_t generation) override;
+
+    // ----- Session 进程定时清理 / 对账（leader 侧调用）-----
+
+    /**
+     * 扫描宽限已到期的 DISCONNECTED 会话：删 Session、ReleaseByPlayer、从分线占位摘除。
+     * 不等于 Logout；只处理 deadline 已过的断线号。Session 进程定时调用。
+     * 只处理 score ≤ now 的成员，单次最多 limit 条。
+     */
+    size_t ExpireDueDisconnected(size_t limit = 100) override;
+    /** 转移记录超过 kTransferTtlSec 未 Commit 时回滚为 ONLINE。 */
+    size_t ExpireDueTransfers(size_t limit = 100) override;
+    /**
+     * 释放没有 ONLINE/DISCONNECTED Session 的地图占位（切线失败、进程被杀留下的幽灵 occupancy）。
+     */
+    size_t ReclaimOrphanMapReservations(size_t limit = 64) override;
+    /** map:occ 对账：非 ONLINE Session 立刻摘除 softcap。 */
+    size_t ReconcileGhostMapOccupancy(size_t limit = 128) override;
+    /**
+     * 集群冷杀/Gateway 宕机后：ONLINE 且 gatewayId 非空，但 `gw_claim:{gw}` 已不存在时，
+     * 删 Session、UntrackOnline、ReleaseByPlayer（不等于 Logout，也无重连宽限——对端 Gateway 已死）。
+     * Session leader 定时调用；单次最多 limit 条。
+     */
+    size_t ExpireOnlineMissingGatewayClaim(size_t limit = 100) override;
+
+    /** 顶号/踢人：CAS 抬升 generation 并使旧 fence 失效。 */
+    bool Kick(uint64_t player_id, const std::string &reason, std::string *err) override;
+    bool Kick(uint64_t player_id, const std::string &reason, KickResult *out) override;
+
+    /**
+     * Bind 失败补偿：仅当 Redis 仍是本次 Acquire 的 new fence 时恢复旧会话。
+     * previous_fence 为空则删除新会话。operation_id 非空时删除幂等 DONE，允许重试。
+     */
+    bool RestorePreviousSession(uint64_t player_id, const std::string &current_fence,
+                                const AcquireSessionResult &previous,
+                                const std::string &operation_id, std::string *err) override;
+    bool InvalidateOperation(const std::string &operation_id);
+
+    // ----- 路由 / 切线（GameLogic 权威，fence CAS）-----
+
+    /** 进图/迁移后更新权威路由（fence CAS；route_version 单调） */
+    bool UpdatePlayerRoute(uint64_t player_id, const std::string &fence_token,
+                           const std::string &gamelogic_instance_id, uint64_t map_instance_id,
+                           uint64_t map_owner_epoch, uint64_t route_version,
+                           const std::string &gateway_instance_id, const std::string &push_endpoint,
+                           uint64_t *route_version_out, std::string *err) override;
+
+    /**
+     * 切线/跨 Logic 迁移第一步：CAS 校验 fence+route_version，写入转移记录（短 TTL）。
+     * 成功后会话进入迁移态；须在 kTransferTtlSec 内 Commit 或 Abort。
+     */
+    bool BeginPlayerTransfer(const TransferBeginIn &in, TransferBeginOut *out) override;
+
     /**
      * 迁移提交：把权威路由切到 to_logic/map/epoch，抬升 route_version，清转移记录。
      * fence/transfer_id 不匹配则失败，避免半切。
      */
-    bool CommitPlayerTransfer(const TransferCommitIn &in, TransferCommitOut *out);
+    bool CommitPlayerTransfer(const TransferCommitIn &in, TransferCommitOut *out) override;
     /**
      * 迁移回滚：恢复转移前 ONLINE 路由；须仍持有同一 fence 与 transfer_id。
      * *route_version_out 为回滚后的权威版本（可空）。
      */
     bool AbortPlayerTransfer(uint64_t player_id, const std::string &fence_token,
                              const std::string &transfer_id, std::string *err,
-                             uint64_t *route_version_out);
+                             uint64_t *route_version_out) override;
     /**
      * 带 fence 读权威路由与 route_state/transfer_id。
      * fence 不匹配返回 false（防过期连接读到新路由后乱写）。
      */
     bool GetPlayerRoute(uint64_t player_id, const std::string &fence_token, SessionRecord *out,
-                        std::string *route_state, std::string *transfer_id, std::string *err);
+                        std::string *route_state, std::string *transfer_id, std::string *err) override;
 
     // 仅供测试使用
     void SetAfterGraceLoadHookForTest(std::function<void()> hook) {
@@ -353,71 +460,55 @@ public:
 
     // ----- 在线态 / 推送目标 / 社交旁路缓存（不把 fence 泄漏给公网）-----
 
-    struct OnlinePushTarget {
-        uint64_t player_id = 0;
-        std::string gateway_id;
-        std::string session_id;
-        std::string fence_token;
-        uint64_t generation = 0;
-    };
 
     /** 聊天广播：仅 ONLINE 且有 gateway/session。不返回 token 给公网。 */
-    bool ListOnlinePushTargets(std::vector<OnlinePushTarget> *out, size_t max_n = 256);
+    bool ListOnlinePushTargets(std::vector<OnlinePushTarget> *out, size_t max_n = 256) override;
     /** 公网在线态：online | offline | disconnected。无会话视为 offline。 */
     bool QueryPublicOnlineState(uint64_t player_id, std::string *state);
 
-    struct PublicPresence {
-        std::string state = "offline";
-        uint64_t map_instance_id = 0;
-        std::string gamelogic_instance_id;
-        uint64_t map_owner_epoch = 0;
-        /** 在线或重连宽限中：本次登录时间。离线为 0，最近在线另见 BatchLastSeen。 */
-        int64_t last_online_unix = 0;
-    };
     /** 公网存在感：state + 地图/Logic 摘要 + last_online_unix（离线为 0）。 */
-    bool QueryPublicPresence(uint64_t player_id, PublicPresence *out);
+    bool QueryPublicPresence(uint64_t player_id, PublicPresence *out) override;
     /** 内部读会话（含 fence）；不校验 fence。勿把结果泄漏到公网客户端。 */
-    bool PeekSession(uint64_t player_id, SessionRecord *out);
+    bool PeekSession(uint64_t player_id, SessionRecord *out) override;
     /** 单玩家 ONLINE 推送目标；离线或不存在返回 false。 */
-    bool GetOnlinePushTarget(uint64_t player_id, OnlinePushTarget *out);
+    bool GetOnlinePushTarget(uint64_t player_id, OnlinePushTarget *out) override;
     /** Redis `online:players` 对账后的 ONLINE 人数（TTL/幽灵成员会被 SREM）。 */
-    int64_t OnlinePlayerCount();
+    int64_t OnlinePlayerCount() override;
     /** 聊天限流：窗口内超限返回 false（Redis 计数）。 */
-    bool ConsumeChatQuota(uint64_t player_id, int limit, int window_sec);
+    bool ConsumeChatQuota(uint64_t player_id, int limit, int window_sec) override;
     /** 按名查询限流（搜人/简介等）。 */
-    bool ConsumeNameQueryQuota(uint64_t player_id, int limit, int window_sec);
+    bool ConsumeNameQueryQuota(uint64_t player_id, int limit, int window_sec) override;
     /** 好友申请限流（固定窗口，配置在实现内）。 */
-    bool ConsumeFriendApplyQuota(uint64_t player_id);
+    bool ConsumeFriendApplyQuota(uint64_t player_id) override;
     /** 世界聊天消息单调 id（Redis INCR）。 */
-    uint64_t NextWorldChatMessageId();
+    uint64_t NextWorldChatMessageId() override;
 
     /** 批量公网存在感；out 与 player_ids 等长，缺席填 offline。 */
     bool BatchQueryPublicPresence(const std::vector<uint64_t> &player_ids,
-                                  std::vector<PublicPresence> *out);
+                                  std::vector<PublicPresence> *out) override;
     /** 一次 HGETALL 取出仍在线、且带 gateway 的推送目标。presence 不逐个 PeekSession。 */
     bool BatchOnlinePushTargets(const std::vector<uint64_t> &player_ids,
-                                std::vector<OnlinePushTarget> *out);
+                                std::vector<OnlinePushTarget> *out) override;
     /** 失败时删除 key，避免半截集合被当成完整好友列表。 */
-    bool ReplaceFriendIdCache(uint64_t player_id, const std::vector<uint64_t> &friend_ids);
+    bool ReplaceFriendIdCache(uint64_t player_id, const std::vector<uint64_t> &friend_ids) override;
     /** 接受好友后增量写入旁路缓存。 */
-    void AddFriendIdCache(uint64_t player_id, uint64_t friend_id);
+    void AddFriendIdCache(uint64_t player_id, uint64_t friend_id) override;
     /** 删友后从旁路缓存摘除。 */
-    void RemoveFriendIdCache(uint64_t player_id, uint64_t friend_id);
+    void RemoveFriendIdCache(uint64_t player_id, uint64_t friend_id) override;
     /** 读旁路好友 id 列表；key 不存在返回 false（需回源 GameDB）。 */
-    bool ListFriendIdsFromCache(uint64_t player_id, std::vector<uint64_t> *out);
+    bool ListFriendIdsFromCache(uint64_t player_id, std::vector<uint64_t> *out) override;
     /** `friend:block:{id}`。未命中返回 false；已知空集返回 true 且 out 为空。 */
-    bool ListBlockedIdsFromCache(uint64_t player_id, std::vector<uint64_t> *out);
+    bool ListBlockedIdsFromCache(uint64_t player_id, std::vector<uint64_t> *out) override;
     /** 全量替换拉黑旁路缓存（含空集，避免误判未命中）。 */
-    bool ReplaceBlockCache(uint64_t player_id, const std::vector<uint64_t> &blocked_ids);
+    bool ReplaceBlockCache(uint64_t player_id, const std::vector<uint64_t> &blocked_ids) override;
     /** 拉黑变更后删缓存，下次读强制回源。 */
-    void InvalidateBlockCache(uint64_t player_id);
+    void InvalidateBlockCache(uint64_t player_id) override;
     /** 离线后好友列表用的最近在线时间，保留 30 天。 */
-    void RememberLastSeen(uint64_t player_id, int64_t unix_sec);
-    bool BatchLastSeen(const std::vector<uint64_t> &player_ids, std::vector<int64_t> *out);
+    void RememberLastSeen(uint64_t player_id, int64_t unix_sec) override;
+    bool BatchLastSeen(const std::vector<uint64_t> &player_ids, std::vector<int64_t> *out) override;
 
     /** 上线/下线时回调（FriendService 注册 presence 扇出）。 */
-    using FriendPresenceFn = void (*)(uint64_t player_id, bool online);
-    void SetFriendPresenceFn(FriendPresenceFn fn);
+    void SetFriendPresenceFn(FriendPresenceFn fn) override;
 
 private:
     SessionStore() = default;
