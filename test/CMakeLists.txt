@@ -48,6 +48,12 @@ if(ENABLE_REDIS AND ENABLE_GAME_PROTOBUF)
 endif()
 
 # 流式文件哈希测试
+lunaserver_add_test(session_lua_embed_test
+  "test/session_lua_embed_test.cpp"
+  "")
+
+target_include_directories(session_lua_embed_test PRIVATE ${CMAKE_SOURCE_DIR}/game ${CMAKE_BINARY_DIR}/generated)
+
 lunaserver_add_test(file_hash_test
   "test/file_hash_test.cpp;base/FileHash.cpp"
   "${OPENSSL_CRYPTO_LIB}")

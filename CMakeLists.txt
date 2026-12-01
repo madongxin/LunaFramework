@@ -17,6 +17,7 @@ set(LUNASERVER_BASE_INCLUDES
     ${CMAKE_SOURCE_DIR}/runtime
     ${CMAKE_SOURCE_DIR}/runtime/discovery
     ${CMAKE_SOURCE_DIR}/apps
+    ${CMAKE_BINARY_DIR}/generated
 )
 
 # 正式栈四件套恒开：源码已去掉 WEBSERVER_ENABLE_{MYSQL,GAME_PROTOBUF,REDIS,BRPC} 条件编译。
@@ -385,7 +386,19 @@ function(lunaserver_apply_target_options tgt)
   endif()
 endfunction()
 
+file(GLOB SESSION_LUA_FILES "${CMAKE_SOURCE_DIR}/game/lua/session/kLua*.lua")
+set(SESSION_LUA_EMBED "${CMAKE_BINARY_DIR}/generated/SessionStoreLuaEmbed.h")
+add_custom_command(
+  OUTPUT "${SESSION_LUA_EMBED}"
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/generated"
+  COMMAND python3 "${CMAKE_SOURCE_DIR}/scripts/embed_session_lua.py"
+          "${CMAKE_SOURCE_DIR}/game/lua/session" "${SESSION_LUA_EMBED}"
+  DEPENDS ${SESSION_LUA_FILES} "${CMAKE_SOURCE_DIR}/scripts/embed_session_lua.py"
+  VERBATIM)
+add_custom_target(session_lua_embed DEPENDS "${SESSION_LUA_EMBED}")
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
+add_dependencies(lunaserver_core session_lua_embed)
 lunaserver_apply_target_options(lunaserver_core)
 
 add_executable(server test/http_server.cpp)
@@ -501,6 +514,10 @@ foreach(_t ${_lunaserver_targets})
   get_target_property(_typ ${_t} TYPE)
   if(_typ STREQUAL "EXECUTABLE" OR _typ STREQUAL "STATIC_LIBRARY")
     target_include_directories(${_t} PRIVATE ${LUNASERVER_BASE_INCLUDES})
+    get_target_property(_srcs ${_t} SOURCES)
+    if(_srcs MATCHES "SessionStore" OR _t STREQUAL "session_lua_embed_test")
+      add_dependencies(${_t} session_lua_embed)
+    endif()
     target_compile_options(${_t} PRIVATE -Wall)
     if(LUNASERVER_WERROR)
       target_compile_options(${_t} PRIVATE -Werror)
