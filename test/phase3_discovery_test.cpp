@@ -1,6 +1,7 @@
 /**
  * 阶段三：Redis 动态发现 Register/Discover/DRAINING + 空发现不覆盖
  */
+#include "TestIsolation.h"
 #include "IServiceRegistry.h"
 #include "Logging.h"
 #include "RedisConfigPath.h"
@@ -27,6 +28,8 @@ void Expect(bool cond, const char *msg) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     std::string host = "127.0.0.1";
     int port = 6379;
@@ -54,13 +57,17 @@ int main() {
             }
         }
     }
+    if (port == 6379) {
+        std::printf("FAIL: refusing shared redis port 6379\n");
+        return 1;
+    }
     IRedisPool &redis_pool_2 = RedisPool::Instance();
     IRedisPool &redis_pool_1 = RedisPool::Instance();
     if (!redis_pool_2.ready() && !redis_pool_1.Init(host, port, password, 2)) {
         std::printf("FAIL: Redis unavailable\n");
         return 1;
     }
-    RedisServiceRegistry::Get().Configure("lunaserver:p3test:");
+    RedisServiceRegistry::Get().Configure(TestRedisPrefix() + "p3test:");
     Expect(RedisServiceRegistry::Get().InitFromRedisConfig(), "redis registry init");
 
     IServiceRegistry::ServiceInstance a;

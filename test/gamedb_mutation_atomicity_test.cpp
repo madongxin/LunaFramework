@@ -1,6 +1,7 @@
 /**
  * 阶段一 P0：ApplyMutation 事务原子性 + failpoint 回滚断言
  */
+#include "TestIsolation.h"
 #include "ConnectionPool.h"
 #include "GameDbAssetStore.h"
 #include "GameDbOutbox.h"
@@ -65,6 +66,8 @@ bool AssertClean(const Snapshot &s, const char *tag) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     if (!ConnectionPool::getconnectionPool()->isInitialized()) {
         std::printf("ERROR: MySQL required\n");

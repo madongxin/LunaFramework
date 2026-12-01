@@ -1,6 +1,7 @@
 /**
  * 宽限期过期必须 Redis CAS：Reconnect 成功后不得删掉新 Session。
  */
+#include "TestIsolation.h"
 #include "Logging.h"
 #include "SessionStore.h"
 #include "game.pb.h"
@@ -10,6 +11,8 @@
 #include <unistd.h>
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     ISessionStore &sessions_10 = SessionStore::Instance();
     if (!sessions_10.InitFromConfig()) {

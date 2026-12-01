@@ -1,6 +1,7 @@
 /**
  * Remediation 阶段 2：Session Transfer Lua + GatewayConnRegistry ApplyRoute
  */
+#include "TestIsolation.h"
 #include "GatewayConnRegistry.h"
 #include "RedisPool.h"
 #include "ServerStats.h"
@@ -198,6 +199,8 @@ void TestTransferTimeout() {
 }
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     TestApplyRoute();
     TestTransferSm();
     TestTransferTimeout();

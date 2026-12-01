@@ -1,6 +1,7 @@
 /**
  * P2 DUNGEON：CreateDungeon + 队员校验 + 空本回收。
  */
+#include "TestIsolation.h"
 #include "PlacementStore.h"
 #include "RedisConfigPath.h"
 #include "RedisPool.h"
@@ -61,6 +62,8 @@ bool InitRedisPoolFromCnf() {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     if (!InitRedisPoolFromCnf()) {
         std::printf("FAIL map_dungeon_test (Redis unavailable)\n");
         return 1;

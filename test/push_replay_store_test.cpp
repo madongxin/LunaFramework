@@ -1,6 +1,7 @@
 /**
  * 阶段二：Redis PushReplayStore — session 隔离、原子 seq、回放、ACK、缺口
  */
+#include "TestIsolation.h"
 #include "PushReplayStore.h"
 #include "RedisConfigPath.h"
 #include "RedisPool.h"
@@ -59,11 +60,13 @@ int Fail(const char *msg) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     if (!InitRedis()) {
         std::printf("FAIL push_replay_store_test (Redis unavailable)\n");
         return 1;
     }
-    const std::string prefix = "lunaserver:dev:pushreplaytest:";
+    const std::string prefix = TestRedisPrefix() + "pushreplaytest:";
     if (!PushReplayStore::Instance().InitFromSessionPrefix(prefix, 8, 600))
         return Fail("init");
 

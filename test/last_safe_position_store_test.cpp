@@ -1,6 +1,7 @@
 /**
  * S2：last_safe 落库拒绝非有限坐标；合法坐标可读写。
  */
+#include "TestIsolation.h"
 #include "ConnectionPool.h"
 #include "LastSafePositionStore.h"
 #include "Logging.h"
@@ -24,6 +25,8 @@ void Expect(bool c, const char *m) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     if (!ConnectionPool::getconnectionPool()->isInitialized()) {
         std::printf("FAIL: MySQL pool not initialized\n");

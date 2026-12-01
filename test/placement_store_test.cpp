@@ -1,6 +1,7 @@
 /**
  * 阶段 2：权威 Placement（Redis Lua）
  */
+#include "TestIsolation.h"
 #include "PlacementStore.h"
 #include "RedisConfigPath.h"
 #include "RedisPool.h"
@@ -63,6 +64,8 @@ bool InitRedisPoolFromCnf() {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     IPlacementStore &placement = PlacementStore::Instance();
     if (placement.Available())
         return Fail("available before init");
@@ -73,9 +76,8 @@ int main() {
         return 1;
     }
     // 隔离前缀，避免与 E2E/正式拓扑共享 map:tpl 键导致并发唯一性假失败
-    const std::string prefix =
-        "lunaserver:test:placement_store:" + std::to_string(static_cast<unsigned long long>(::getpid())) +
-        ":";
+    const std::string prefix = TestRedisPrefix() + "placement_store:" +
+        std::to_string(static_cast<unsigned long long>(::getpid())) + ":";
     if (!placement.InitFromSessionPrefix(prefix))
         return Fail("PlacementStore init");
 

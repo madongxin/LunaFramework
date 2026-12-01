@@ -1,6 +1,7 @@
 /**
  * 阶段二：PlacementRecoveryScheduler — 过期 lease → RECOVERING → Migrate
  */
+#include "TestIsolation.h"
 #include "PlacementRecoveryScheduler.h"
 #include "PlacementStore.h"
 #include "RedisConfigPath.h"
@@ -61,13 +62,16 @@ int Fail(const char *m) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     if (!InitRedis()) {
         std::printf("FAIL placement_recovery_test (Redis unavailable)\n");
         return 1;
     }
     // 唯一前缀与 leader id，避免与上次残留互相扫描/抢 leader 干扰
     const std::string prefix =
-        "lunaserver:dev:placerecovertest:" + std::to_string(static_cast<long long>(::getpid())) + ":";
+        TestRedisPrefix() + "placerecovertest:" +
+        std::to_string(static_cast<long long>(::getpid())) + ":";
     IPlacementStore &placement_7 = PlacementStore::Instance();
     if (!placement_7.InitFromSessionPrefix(prefix, 2))
         return Fail("init");

@@ -1,6 +1,7 @@
 /**
  * S2：公共池 50/51 分配；100 并发占位无实例超过容量；指定实例满员不换图；幂等。
  */
+#include "TestIsolation.h"
 #include "PlacementStore.h"
 #include "RedisConfigPath.h"
 #include "RedisPool.h"
@@ -64,6 +65,8 @@ bool InitRedis() {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     if (!InitRedis())
         return Fail("redis unavailable");
     const std::string prefix = "lunaserver:test:map_occ:" +

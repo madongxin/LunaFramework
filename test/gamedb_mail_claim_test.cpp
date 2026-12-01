@@ -5,6 +5,7 @@
  * 运行：./build/test/gamedb_mail_claim_test
  */
 
+#include "TestIsolation.h"
 #include "AsyncMysqlGameDbRepository.h"
 #include "ConnectionPool.h"
 #include "GameDbAssetStore.h"
@@ -180,6 +181,8 @@ void ExpectReceiptWire() {
 }
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     ExpectReceiptWire();
 

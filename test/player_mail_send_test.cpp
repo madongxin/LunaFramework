@@ -1,6 +1,7 @@
 /**
  * 玩家邮件：合法发送、幂等、拒绝自报伪造由 TrustedPlayerId 覆盖；MailDeliver 仍危险。
  */
+#include "TestIsolation.h"
 #include "AsyncMysqlGameDbRepository.h"
 #include "ConnectionPool.h"
 #include "Logging.h"
@@ -42,6 +43,8 @@ uint64_t RegisterOne(const std::string &tag) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     if (!ConnectionPool::getconnectionPool()->isInitialized()) {
         std::printf("FAIL: MySQL pool not initialized\n");

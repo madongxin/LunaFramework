@@ -1,6 +1,7 @@
 /**
  * 两个 Redis 连接并发消费同一 refresh token：仅一路成功。
  */
+#include "TestIsolation.h"
 #include "AuthTokenStore.h"
 #include "Logging.h"
 #include "RedisClient.h"
@@ -55,6 +56,8 @@ bool ConnectFromCnf(RedisClient *c) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     if (!AuthTokenStore::Instance().InitFromConfig()) {
         std::printf("FAIL auth init\n");

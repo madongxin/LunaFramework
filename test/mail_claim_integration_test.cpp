@@ -6,6 +6,7 @@
  * 依赖：config/mysql.cnf 可用，库可建表
  */
 
+#include "TestIsolation.h"
 #include "ConnectionPool.h"
 #include "GameLogic.h"
 #include "Logging.h"
@@ -71,6 +72,8 @@ std::string MailAttachmentState(uint64_t mail_id) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
 
     if (!ConnectionPool::getconnectionPool()->isInitialized()) {

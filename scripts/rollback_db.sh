@@ -6,6 +6,19 @@ cd "$ROOT"
 CNF="${LUNASERVER_MYSQL_CNF:-$ROOT/config/mysql.cnf}"
 [[ -f "$CNF" ]] || { echo "ERROR: missing $CNF" >&2; exit 1; }
 
+if [[ "${LUNASERVER_TEST_ISOLATION:-}" == "1" ]]; then
+  iso_port="${LUNASERVER_MYSQL_PORT:-}"
+  iso_db="${LUNASERVER_MYSQL_DB:-}"
+  if [[ -z "$iso_port" || -z "$iso_db" ]]; then
+    echo "ERROR: isolation mode requires LUNASERVER_MYSQL_PORT and LUNASERVER_MYSQL_DB" >&2
+    exit 1
+  fi
+  if [[ "$iso_port" == "3306" || "$iso_db" == "lunaserver" || "$iso_db" == "metrics" ]]; then
+    echo "ERROR: refusing shared MySQL port=$iso_port db=$iso_db" >&2
+    exit 1
+  fi
+fi
+
 python3 - "$ROOT" "$CNF" <<'PY'
 import glob, os, re, subprocess, sys
 

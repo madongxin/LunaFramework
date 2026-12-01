@@ -1,6 +1,7 @@
 /**
  * 阶段一：Push ACK 原子校验（ahead / stale / duplicate）
  */
+#include "TestIsolation.h"
 #include "PushReplayStore.h"
 #include "RedisConfigPath.h"
 #include "RedisPool.h"
@@ -61,12 +62,15 @@ int Fail(const char *m) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     if (!InitRedis()) {
         std::printf("ERROR: Redis required for push_ack_redis_test\n");
         return 1;
     }
     const std::string prefix =
-        "lunaserver:dev:pushacktest:" + std::to_string(static_cast<long long>(::getpid())) + ":";
+        TestRedisPrefix() + "pushacktest:" +
+        std::to_string(static_cast<long long>(::getpid())) + ":";
     if (!PushReplayStore::Instance().InitFromSessionPrefix(prefix, 32, 600))
         return Fail("init");
 

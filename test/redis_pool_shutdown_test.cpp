@@ -1,6 +1,7 @@
 /**
  * RedisPool：CLOSING 拒绝 Acquire；Shutdown 等待 lease；旧 lease 不得归还到新 generation。
  */
+#include "TestIsolation.h"
 #include "Logging.h"
 #include "RedisClient.h"
 #include "RedisConfigPath.h"
@@ -57,6 +58,8 @@ bool InitFromCnf() {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     IRedisPool &redis_pool_9 = RedisPool::Instance();
     redis_pool_9.Shutdown();

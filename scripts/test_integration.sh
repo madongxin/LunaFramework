@@ -2,47 +2,52 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-# 集成项：依赖 Redis/MySQL 的必需测试；Redis/MySQL 不可用必须失败（禁止 SKIP→成功）
+# shellcheck disable=SC1090
+source "$ROOT/scripts/test_isolation_env.sh"
+require_test_isolation
+# 集成项：依赖隔离的 Redis/MySQL；不可用必须失败（禁止 SKIP→成功）
 wait_redis() {
-  local pass="" i
-  [[ -f "$ROOT/config/redis.cnf" ]] && pass="$(grep -E '^password=' "$ROOT/config/redis.cnf" | head -1 | cut -d= -f2- || true)"
+  local i
   command -v redis-cli >/dev/null 2>&1 || { echo "ERROR: redis-cli missing"; exit 1; }
   for i in $(seq 1 30); do
-    if [[ -n "$pass" ]]; then
-      redis-cli -a "$pass" --no-auth-warning ping 2>/dev/null | grep -q PONG && return 0
+    if [[ -n "${LUNASERVER_TEST_REDIS_PASSWORD}" ]]; then
+      redis-cli -h "$LUNASERVER_TEST_REDIS_HOST" -p "$LUNASERVER_TEST_REDIS_PORT" \
+        -a "$LUNASERVER_TEST_REDIS_PASSWORD" --no-auth-warning ping 2>/dev/null | grep -q PONG && return 0
     else
-      redis-cli ping 2>/dev/null | grep -q PONG && return 0
+      redis-cli -h "$LUNASERVER_TEST_REDIS_HOST" -p "$LUNASERVER_TEST_REDIS_PORT" \
+        ping 2>/dev/null | grep -q PONG && return 0
     fi
     sleep 1
+    [[ "$i" -eq 30 ]] && break
   done
-  echo "ERROR: Redis not ready after wait"
+  echo "ERROR: isolated Redis ${LUNASERVER_TEST_REDIS_HOST}:${LUNASERVER_TEST_REDIS_PORT} not ready"
   exit 1
 }
 wait_mysql() {
   local i
-  [[ -f "$ROOT/config/mysql.cnf" ]] || { echo "ERROR: config/mysql.cnf missing"; exit 1; }
   command -v mysql >/dev/null 2>&1 || { echo "ERROR: mysql client missing"; exit 1; }
   for i in $(seq 1 30); do
     if python3 - <<'PY'
-import subprocess
-kv={}
-for line in open("config/mysql.cnf"):
-    line=line.strip()
-    if not line or line.startswith("#") or "=" not in line: continue
-    k,v=line.split("=",1); kv[k.strip()]=v.strip()
-host=kv.get("ip","127.0.0.1"); port=kv.get("port","3306")
-user=kv.get("username", kv.get("user","root")); pw=kv.get("password","")
-db=kv.get("dbname","metrics")
+import os, subprocess
+host=os.environ["LUNASERVER_TEST_MYSQL_HOST"]
+port=os.environ["LUNASERVER_TEST_MYSQL_PORT"]
+user=os.environ["LUNASERVER_TEST_MYSQL_USER"]
+pw=os.environ["LUNASERVER_TEST_MYSQL_PASSWORD"]
+db=os.environ["LUNASERVER_TEST_MYSQL_DB"]
+if port in ("3306",) or db in ("lunaserver", "metrics"):
+    raise SystemExit(1)
 cmd=["mysql","-h",host,"-P",str(port),"-u",user,db,"-e","SELECT 1"]
-if pw: cmd.insert(-2, f"-p{pw}")
+if pw:
+    cmd.insert(-2, "-p"+pw)
 raise SystemExit(0 if subprocess.call(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)==0 else 1)
 PY
     then
       return 0
     fi
     sleep 1
+    [[ "$i" -eq 30 ]] && break
   done
-  echo "ERROR: MySQL not ready after wait"
+  echo "ERROR: isolated MySQL ${LUNASERVER_TEST_MYSQL_HOST}:${LUNASERVER_TEST_MYSQL_PORT}/${LUNASERVER_TEST_MYSQL_DB} not ready"
   exit 1
 }
 wait_redis

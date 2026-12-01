@@ -1,6 +1,7 @@
 /**
  * P1 LINE：指定线满员不换线、系统选线开新线、并发无重复线号、LEGACY 池仍可用。
  */
+#include "TestIsolation.h"
 #include "PlacementStore.h"
 #include "RedisConfigPath.h"
 #include "RedisPool.h"
@@ -79,6 +80,8 @@ ResolveOrCreateInput LineIn(uint64_t tpl, uint64_t player, uint32_t line_no = 0,
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     if (!InitRedisPoolFromCnf()) {
         std::printf("FAIL map_line_test (Redis unavailable)\n");
         return 1;

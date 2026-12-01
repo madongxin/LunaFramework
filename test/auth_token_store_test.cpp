@@ -1,6 +1,7 @@
 /**
  * 阶段 6：access/refresh 分离；Redis 仅存摘要；refresh 轮换。
  */
+#include "TestIsolation.h"
 #include "AuthTokenStore.h"
 #include "PasswordHash.h"
 #include "RedisClient.h"
@@ -59,6 +60,8 @@ int Fail(const char *m) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     if (!RedisReachable()) {
         std::printf("FAIL auth_token_store_test (no Redis)\n");
         return 1;

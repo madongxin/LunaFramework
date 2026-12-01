@@ -1,6 +1,7 @@
 /**
  * GameLogic 健康快照三态：Discover 失败保留、成功替换、成功空列表 fail-closed。
  */
+#include "TestIsolation.h"
 #include "HealthyLogicOwners.h"
 #include "HealthyLogicSnapshot.h"
 #include "IServiceRegistry.h"
@@ -74,6 +75,8 @@ bool InitRedisPoolFromCnf() {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     if (!InitRedisPoolFromCnf()) {
         std::printf("FAIL: Redis unavailable\n");

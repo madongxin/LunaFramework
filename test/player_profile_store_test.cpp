@@ -1,6 +1,7 @@
 /**
  * 注册事务创建 Profile；幂等重试不重复建号；老账号补档。
  */
+#include "TestIsolation.h"
 #include "Connection.h"
 #include "ConnectionPool.h"
 #include "Logging.h"
@@ -29,6 +30,8 @@ int64_t NowMs() {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     if (!ConnectionPool::getconnectionPool()->isInitialized()) {
         std::printf("FAIL: MySQL pool not initialized\n");

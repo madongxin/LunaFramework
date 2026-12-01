@@ -3,11 +3,20 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-CNF="${LUNASERVER_MYSQL_CNF:-$ROOT/config/mysql.cnf}"
+# shellcheck disable=SC1090
+source "$ROOT/scripts/test_isolation_env.sh"
+require_test_isolation
+CNF="${LUNASERVER_MYSQL_CNF:?isolated mysql cnf missing}"
 [[ -f "$CNF" ]] || { echo "ERROR: missing $CNF" >&2; exit 1; }
 command -v mysql >/dev/null 2>&1 || { echo "ERROR: mysql client missing" >&2; exit 1; }
 
-DB="lunaserver_migtest_$$"
+DB="luna_migtest_$$"
+case "$DB" in
+  lunaserver|metrics)
+    echo "ERROR: refusing to create database $DB" >&2
+    exit 1
+    ;;
+esac
 export LUNASERVER_MYSQL_DB="$DB"
 cleanup() { mysql_admin "DROP DATABASE IF EXISTS \`$DB\`" || true; }
 trap cleanup EXIT

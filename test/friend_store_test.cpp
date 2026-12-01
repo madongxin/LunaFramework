@@ -1,6 +1,7 @@
 /**
  * 好友事务：双向关系、幂等 Accept、Block 清理申请。
  */
+#include "TestIsolation.h"
 #include "Connection.h"
 #include "ConnectionPool.h"
 #include "FriendStore.h"
@@ -54,6 +55,8 @@ int64_t CountPending(uint64_t from, uint64_t to) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     if (!ConnectionPool::getconnectionPool()->isInitialized()) {
         std::printf("FAIL: MySQL pool not initialized\n");

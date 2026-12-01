@@ -1,6 +1,7 @@
 /**
  * FullSnapshot 序列 + Replay 空洞检测 + ACK gap + 真实 Protobuf baseline
  */
+#include "TestIsolation.h"
 #include "PushReplayStore.h"
 #include "RedisConfigPath.h"
 #include "RedisPool.h"
@@ -63,12 +64,15 @@ int Fail(const char *m) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     if (!InitRedis()) {
         std::printf("ERROR: Redis required for push_full_snapshot_test\n");
         return 1;
     }
     const std::string prefix =
-        "lunaserver:dev:pushsnap:" + std::to_string(static_cast<long long>(::getpid())) + ":";
+        TestRedisPrefix() + "pushsnap:" +
+        std::to_string(static_cast<long long>(::getpid())) + ":";
     if (!PushReplayStore::Instance().InitFromSessionPrefix(prefix, 64, 600))
         return Fail("init");
 

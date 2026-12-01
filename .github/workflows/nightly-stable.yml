@@ -9,16 +9,26 @@ jobs:
   stable-full:
     runs-on: ubuntu-latest
     timeout-minutes: 360
+    env:
+      LUNASERVER_TEST_REDIS_HOST: 127.0.0.1
+      LUNASERVER_TEST_REDIS_PORT: "16379"
+      LUNASERVER_TEST_REDIS_PASSWORD: ""
+      LUNASERVER_TEST_REDIS_PREFIX: luna:itest:
+      LUNASERVER_TEST_MYSQL_HOST: 127.0.0.1
+      LUNASERVER_TEST_MYSQL_PORT: "13306"
+      LUNASERVER_TEST_MYSQL_USER: root
+      LUNASERVER_TEST_MYSQL_PASSWORD: root
+      LUNASERVER_TEST_MYSQL_DB: luna_itest
     services:
       redis:
         image: redis:7
-        ports: ["6379:6379"]
+        ports: ["16379:6379"]
       mysql:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: lunaserver
-        ports: ["3306:3306"]
+          MYSQL_DATABASE: luna_itest
+        ports: ["13306:3306"]
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
           --health-interval=10s
@@ -76,15 +86,20 @@ jobs:
             sed -i 's/^password=.*/password=root/' config/mysql.cnf
             sed -i 's/^username=.*/username=root/' config/mysql.cnf || true
             grep -q '^username=' config/mysql.cnf || echo 'username=root' >> config/mysql.cnf
-            sed -i 's/^dbname=.*/dbname=lunaserver/' config/mysql.cnf
+            sed -i 's/^port=.*/port=13306/' config/mysql.cnf
+            sed -i 's/^dbname=.*/dbname=luna_itest/' config/mysql.cnf
+          fi
+          if [[ -f config/redis.cnf ]]; then
+            sed -i 's/^ip=.*/ip=127.0.0.1/' config/redis.cnf
+            sed -i 's/^port=.*/port=16379/' config/redis.cnf
           fi
           for i in $(seq 1 60); do
-            redis-cli ping 2>/dev/null | grep -q PONG && break
+            redis-cli -h 127.0.0.1 -p 16379 ping 2>/dev/null | grep -q PONG && break
             sleep 1
             [[ "$i" -eq 60 ]] && { echo "ERROR: Redis not ready"; exit 1; }
           done
           for i in $(seq 1 60); do
-            mysqladmin ping -h127.0.0.1 -uroot -proot --silent && break
+            mysqladmin ping -h127.0.0.1 -P13306 -uroot -proot --silent && break
             sleep 1
             [[ "$i" -eq 60 ]] && { echo "ERROR: MySQL not ready"; exit 1; }
           done

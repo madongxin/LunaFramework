@@ -34,7 +34,8 @@
 |------|------|----------|
 | `test.sh` | `unit` 转到 `test_unit.sh`，`integration` 转到 `test_integration.sh`，`lowlevel` 只跑三个不依赖 brpc 的二进制 | CI 和多份进度文档 |
 | `test_unit.sh` | 按固定顺序跑单元二进制，失败即停 | `test.sh`、`test_all.sh`、`AGENTS.md` |
-| `test_integration.sh` | 需要 Redis/MySQL 的集成用例 | `test.sh`、`test_all.sh`、CI |
+| `test_integration.sh` | 需要隔离 Redis/MySQL 的集成用例；未设置专用端口和库名就失败 | `test.sh`、`test_all.sh`、CI |
+| `test_isolation_env.sh` | 被集成入口 source，拒绝 `3306`/`6379`/`lunaserver`/`metrics` 和 `lunaserver:dev:` | `test_integration.sh`、`test_migrate_db.sh`、`test_placement.sh`、`test_push_reconnect.sh` |
 | `test_all.sh` | 依次跑 `test_reactor.sh`、`test_unit.sh`、`test_integration.sh` | `AGENTS.md`、`README.md`、`PHASE0_STATUS.md`、`PHASE3_STATUS.md` |
 | `test_reactor.sh` | Reactor / ProtoFraming | CI、`test_all.sh` |
 | `test_sanitizers.sh` | ASan/TSan 构建和测试，TSan 抑制文件是 `tools/tsan_suppressions.txt` | CI、`stable_gate.sh` |

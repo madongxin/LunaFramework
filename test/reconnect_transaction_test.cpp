@@ -1,6 +1,7 @@
 /**
  * Reconnect Prepare/Commit/Abort：Bind 前不得写 ONLINE；Abort 保留旧 ticket。
  */
+#include "TestIsolation.h"
 #include "Logging.h"
 #include "SessionStore.h"
 #include "game.pb.h"
@@ -10,6 +11,8 @@
 #include <unistd.h>
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     ISessionStore &sessions_17 = SessionStore::Instance();
     if (!sessions_17.InitFromConfig()) {

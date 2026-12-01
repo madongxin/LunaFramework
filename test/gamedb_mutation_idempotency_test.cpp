@@ -1,6 +1,7 @@
 /**
  * 阶段一最小闭环：ApplyMutation 幂等身份 + 转义/超长键
  */
+#include "TestIsolation.h"
 #include "ConnectionPool.h"
 #include "GameDbAssetStore.h"
 #include "GameDbOutbox.h"
@@ -28,6 +29,8 @@ int Fail(const char *m) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     if (!ConnectionPool::getconnectionPool()->isInitialized()) {
         std::printf("ERROR: MySQL required\n");

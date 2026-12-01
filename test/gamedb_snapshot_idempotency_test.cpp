@@ -1,6 +1,7 @@
 /**
  * 阶段一：SaveSnapshot 幂等 + 冲突
  */
+#include "TestIsolation.h"
 #include "ConnectionPool.h"
 #include "GameDbAssetStore.h"
 #include "GameDbOutbox.h"
@@ -29,6 +30,8 @@ int Fail(const char *m) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     if (!ConnectionPool::getconnectionPool()->isInitialized()) {
         std::printf("ERROR: MySQL required for gamedb_snapshot_idempotency_test\n");

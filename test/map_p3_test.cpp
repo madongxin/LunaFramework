@@ -1,6 +1,7 @@
 /**
  * P3：SwitchLine 原子迁占位、排队票、DRAINING 拒新进、热迁换 Owner。
  */
+#include "TestIsolation.h"
 #include "PlacementStore.h"
 #include "RedisConfigPath.h"
 #include "RedisPool.h"
@@ -75,6 +76,8 @@ ResolveOrCreateInput LineIn(uint64_t tpl, uint64_t player, uint32_t line_no = 0,
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     if (!InitRedisPoolFromCnf()) {
         std::printf("FAIL map_p3_test (Redis unavailable)\n");
         return 1;

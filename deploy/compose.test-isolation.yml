@@ -1,0 +1,27 @@
+version: "3.8"
+# 只给集成测试的 Redis / MySQL。
+# 主机端口是 16379 和 13306，库名是 luna_itest。
+# 不要改用 deploy/compose.cluster.yml 里 deps 的 3306:3306、6379:6379 和库名 lunaserver。
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: luna_itest
+      MYSQL_DATABASE: luna_itest
+    ports:
+      - "13306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pluna_itest"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7
+    ports:
+      - "16379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20

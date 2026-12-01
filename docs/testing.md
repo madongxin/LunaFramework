@@ -1,5 +1,7 @@
 # 怎么跑测试
 
+会连 Redis 或 MySQL 的集成入口必须使用隔离端口和库名。变量、禁止值，以及 `deploy/compose.test-isolation.yml` 的启动方式写在 `docs/unfreeze/testing_env.md`。未设置这些变量，或仍指向 `3306`、`6379`、库名 `lunaserver` / `metrics` 时，`scripts/test_integration.sh` 直接失败。
+
 `ctest` 是统一入口。`scripts/test_unit.sh` 还在，用法没变：失败就停，并且会做协议导出的 hash 和 manifest 检查。
 
 在 `build/` 目录里执行。标签是在根 `CMakeLists.txt` 里加的。

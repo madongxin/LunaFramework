@@ -1,6 +1,7 @@
 /**
  * 阶段一：未知结果查询闭环 QueryOperationResult
  */
+#include "TestIsolation.h"
 #include "ConnectionPool.h"
 #include "GameDbAssetStore.h"
 #include "Logging.h"
@@ -25,6 +26,8 @@ int Fail(const char *m) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     if (!ConnectionPool::getconnectionPool()->isInitialized()) {
         std::printf("ERROR: MySQL required for gamedb_unknown_result_test\n");

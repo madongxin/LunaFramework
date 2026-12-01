@@ -1,6 +1,7 @@
 /**
  * 阶段三：GameDB 资产版本 CAS + 幂等 + Outbox 双 publisher Claim
  */
+#include "TestIsolation.h"
 #include "ConnectionPool.h"
 #include "GameDbAssetStore.h"
 #include "GameDbOutbox.h"
@@ -34,6 +35,8 @@ int64_t NowMs() {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     Logger::setLogLevel(Logger::WARN);
     if (!ConnectionPool::getconnectionPool()->isInitialized()) {
         std::printf("FAIL: MySQL pool not initialized\n");

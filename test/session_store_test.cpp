@@ -1,6 +1,7 @@
 /**
  * Session 状态机 / 顶号 fence / 重连 / 并发 Acquire（需 Redis）
  */
+#include "TestIsolation.h"
 #include "SessionStore.h"
 #include "PlacementStore.h"
 #include "RedisPool.h"
@@ -23,6 +24,8 @@ int Fail(const char *msg) {
 }  // namespace
 
 int main() {
+    if (RejectUnisolatedTest())
+        return 1;
     if (SessionStore::kReconnectPrepareTtlSec != 10)
         return Fail("reconnect prepare ttl is not 10s");
     ISessionStore &sessions = SessionStore::Instance();
@@ -421,7 +424,7 @@ int main() {
     }
 
     {
-        const char *setk = "lunaserver:dev:online:players";
+        const std::string setk = SessionStore::Instance().key_prefix() + "online:players";
         IRedisPool &redis_pool_3 = RedisPool::Instance();
         auto lease = redis_pool_3.Acquire();
         if (!lease)

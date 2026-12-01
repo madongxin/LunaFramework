@@ -11,6 +11,19 @@ command -v python3 >/dev/null 2>&1 || { echo "ERROR: python3 missing" >&2; exit 
 
 MODE="${1:-apply}"
 
+if [[ "${LUNASERVER_TEST_ISOLATION:-}" == "1" ]]; then
+  iso_port="${LUNASERVER_MYSQL_PORT:-}"
+  iso_db="${LUNASERVER_MYSQL_DB:-}"
+  if [[ -z "$iso_port" || -z "$iso_db" ]]; then
+    echo "ERROR: isolation mode requires LUNASERVER_MYSQL_PORT and LUNASERVER_MYSQL_DB" >&2
+    exit 1
+  fi
+  if [[ "$iso_port" == "3306" || "$iso_db" == "lunaserver" || "$iso_db" == "metrics" ]]; then
+    echo "ERROR: refusing shared MySQL port=$iso_port db=$iso_db" >&2
+    exit 1
+  fi
+fi
+
 python3 - "$ROOT" "$CNF" "$MODE" <<'PY'
 import glob, hashlib, os, re, subprocess, sys
 
