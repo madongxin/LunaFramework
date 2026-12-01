@@ -152,6 +152,13 @@ int main() {
     Expect(rt.Move(6, 2, 2, 0, 1, 0, 1, 1000, &conf, &pushes, &err, true) == MapMoveReject::Ok,
            "AOI200-06 move into view");
     Apply(&sim, pushes, 1);
+    // 33 米按 50 单位/秒滑行。Move 返回时人还在远处，把时钟推过这段再呈现。
+    MapRuntime::SetNowMsForTest(2000);
+    std::vector<AoiPushBatch> walked;
+    rt.AdvancePresented(&walked);
+    for (const auto &b : walked)
+        Apply(&sim, b, 1);
+    MapRuntime::SetNowMsForTest(0);
     Expect(rt.SnapshotView(1, nullptr, &snap, nullptr), "AOI200-06 snap");
     Expect(sim.count(2) == 1 && HasId(snap, 2) && snap.size() == sim.size(),
            "AOI200-06 events converge to snapshot");
