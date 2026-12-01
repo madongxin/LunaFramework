@@ -568,6 +568,50 @@ int main() {
             return Fail("friend cache empty after remove");
     }
 
+    {
+        SessionStore::Instance().SetLogicInstanceIds({"gl-0", "gl-1"});
+        const uint64_t sid = 900311;
+        game::LogoutReq clo;
+        clo.set_player_id(sid);
+        game::LogoutRsp cr;
+        SessionStore::Instance().Logout(clo, &cr);
+        AcquireSessionInput bad;
+        AcquireSessionResult bout;
+        const luna::base::Status bad_st = SessionStore::Instance().AcquireSessionStatus(bad, &bout);
+        if (bad_st.ok() || bad_st.public_code != "INVALID_ARG" || bad_st.retryable ||
+            bad_st.code != luna::base::StatusCode::kInternal || std::string(bad_st.module) != "session" ||
+            bout.error_code != "INVALID_ARG")
+            return Fail("AcquireSessionStatus invalid arg");
+        AcquireSessionInput ok_in;
+        ok_in.player_id = sid;
+        ok_in.device_id = "status-dev";
+        ok_in.server_id = 1;
+        ok_in.kick_other_device = true;
+        AcquireSessionResult aout;
+        const luna::base::Status ok_st = SessionStore::Instance().AcquireSessionStatus(ok_in, &aout);
+        if (!ok_st.ok() || !aout.ok || aout.fence_token.empty())
+            return Fail("AcquireSessionStatus ok");
+        game::CheckOnlineReq cq;
+        cq.set_player_id(sid);
+        game::CheckOnlineRsp crsp;
+        if (!SessionStore::Instance().CheckOnline(cq, &crsp) || !crsp.ok() || !crsp.online() ||
+            crsp.message() != "online")
+            return Fail("CheckOnline while ONLINE");
+        if (!SessionStore::Instance().MarkDisconnected(sid, aout.fence_token, aout.generation))
+            return Fail("status mark disconnected");
+        if (!SessionStore::Instance().CheckOnline(cq, &crsp) || !crsp.ok() || crsp.online() ||
+            crsp.message() != "offline")
+            return Fail("CheckOnline during grace is offline");
+        game::ReconnectReq rq;
+        rq.set_player_id(sid);
+        rq.set_session_id(aout.session_id);
+        rq.set_reconnect_ticket(aout.fence_token);
+        game::ReconnectRsp rr;
+        if (!SessionStore::Instance().Reconnect(rq, &rr) || !rr.ok())
+            return Fail("status reconnect after check");
+        SessionStore::Instance().Logout(clo, &cr);
+    }
+
     std::printf("OK session_store_test login/replace/disconnect/reconnect/route/concurrent/idem\n");
     std::printf("PASS session_store_test\n");
     return 0;
