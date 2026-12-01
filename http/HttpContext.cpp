@@ -22,7 +22,7 @@ bool HttpContext::GetCompleteRequest() { return state_ == HttpRequestParaseState
 
 void HttpContext::ResetContextStatus() {
     state_ = HttpRequestParaseState::START;
-    request_.reset(new HttpRequest());
+    request_ = std::make_unique<HttpRequest>();
 }
 
 bool HttpContext::ParseRequest(const std::string &msg) {

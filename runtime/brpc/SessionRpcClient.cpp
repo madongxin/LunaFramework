@@ -181,6 +181,7 @@ void SessionRpcClient::MarkDisconnectedAsync(uint64_t player_id, const std::stri
         std::shared_ptr<brpc::Channel> channel_keep;
         uint64_t player_id = 0;
     };
+    // bRPC 在回调结束时 delete 这个 ctx，不能交给 unique_ptr。
     auto *ctx = new MarkDisconnectedCtx();
     ctx->channel_keep = ch;
     ctx->player_id = player_id;

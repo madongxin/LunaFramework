@@ -231,8 +231,8 @@ GatewayPushServer::~GatewayPushServer() { Stop(); }
 bool GatewayPushServer::Start(const std::string &listen_addr, int idle_timeout_sec) {
     if (running_)
         return true;
-    server_.reset(new brpc::Server());
-    service_.reset(new GatewayPushServiceImpl());
+    server_ = std::make_unique<brpc::Server>();
+    service_ = std::make_unique<GatewayPushServiceImpl>();
     if (server_->AddService(service_.get(), brpc::SERVER_DOESNT_OWN_SERVICE) != 0) {
         LOG_ERROR << "GatewayPushServer AddService failed";
         return false;

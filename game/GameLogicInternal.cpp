@@ -314,7 +314,7 @@ void EnsureAoiWorker() {
             hc = 4;
         g_aoi_lanes.reserve(hc);
         for (unsigned i = 0; i < hc; ++i)
-            g_aoi_lanes.push_back(std::unique_ptr<AoiLane>(new AoiLane()));
+            g_aoi_lanes.push_back(std::make_unique<AoiLane>());
         for (auto &lane : g_aoi_lanes)
             lane->worker = std::thread(AoiLaneMain, lane.get());
         OpsMetrics::Instance().SetAoiWorkerThreads(static_cast<int64_t>(g_aoi_lanes.size()));

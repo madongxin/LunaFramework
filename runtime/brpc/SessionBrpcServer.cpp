@@ -118,9 +118,9 @@ bool SessionBrpcServer::Start(const std::string &listen_addr, int idle_timeout_s
         if (SessionStore::Instance().Available())
             PlacementStore::Instance().InitFromSessionPrefix(SessionStore::Instance().key_prefix());
     }
-    server_.reset(new brpc::Server());
-    service_.reset(new SessionServiceImpl());
-    auth_service_.reset(new AuthServiceImpl());
+    server_ = std::make_unique<brpc::Server>();
+    service_ = std::make_unique<SessionServiceImpl>();
+    auth_service_ = std::make_unique<AuthServiceImpl>();
     if (server_->AddService(service_.get(), brpc::SERVER_DOESNT_OWN_SERVICE) != 0) {
         LOG_ERROR << "SessionBrpcServer: AddService Session failed";
         return false;

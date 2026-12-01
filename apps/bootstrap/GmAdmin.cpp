@@ -168,6 +168,7 @@ Json::Value GmExecute(const std::string &cmd) {
 static int *g_uaf_ptr = nullptr;
 
 void CrashUseAfterFree() {
+    // 故意先释放再写。顺序不能改成 unique_ptr，否则不再是 use-after-free。
     delete g_uaf_ptr;
     g_uaf_ptr = new int(42);
     *g_uaf_ptr = 1;

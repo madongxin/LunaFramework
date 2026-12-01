@@ -66,6 +66,7 @@ void TimerQueue::HandleRead() {
 void TimerQueue::AddTimer(TimeStamp timestamp, std::function<void()> const &cb, double interval) {
     // timers_ 是 std::set，只能由所属 EventLoop 线程改。跨线程插入会在 erase 时 SIGSEGV。
     assert(loop_->IsInLoopThread());
+    // 指针放进 timers_ 集合，由所属 EventLoop 线程 erase 时 delete。这里不能改成 unique_ptr。
     Timer *timer = new Timer(timestamp, cb, interval);
 
     if (Insert(timer)) {

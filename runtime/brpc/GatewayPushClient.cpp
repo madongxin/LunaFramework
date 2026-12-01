@@ -153,6 +153,7 @@ void GatewayPushClient::KickConnectionAsync(const std::string &gateway_instance_
         std::string gw;
         uint64_t player_id = 0;
     };
+    // bRPC 在回调结束时 delete 这个 ctx，不能交给 unique_ptr。
     auto *ctx = new KickCtx();
     ctx->ch = it->second;
     ctx->gw = gateway_instance_id;

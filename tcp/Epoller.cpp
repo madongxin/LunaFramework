@@ -14,6 +14,7 @@
 
 Epoller::Epoller() {
     fd_ = epoll_create1(0);
+    // 数组用 delete[]，析构里先 close(fd_) 再 delete[]。不能改成单个对象的 unique_ptr。
     events_ = new epoll_event[MAX_EVENTS];
     std::memset(events_, 0, sizeof(*events_) * MAX_EVENTS);
 }

@@ -162,9 +162,9 @@ bool GameLogicBrpcServer::Start(const std::string &listen_addr, int idle_timeout
     // 同一 map_instance_id 固定落在 id % n。序号相邻的分线摊到不同分片。
     PlayerSerialQueue::MapMailbox().Start(map_shards);
 
-    server_.reset(new brpc::Server());
-    service_.reset(new GameLogicForwardServiceImpl());
-    gl_service_.reset(new GameLogicServiceImpl());
+    server_ = std::make_unique<brpc::Server>();
+    service_ = std::make_unique<GameLogicForwardServiceImpl>();
+    gl_service_ = std::make_unique<GameLogicServiceImpl>();
     if (server_->AddService(service_.get(), brpc::SERVER_DOESNT_OWN_SERVICE) != 0) {
         LOG_ERROR << "GameLogicBrpcServer: AddService Forward failed";
         server_.reset();

@@ -381,6 +381,7 @@ void BrpcTransport::PostPlayerRequest(const SessionHandle &handle, std::string r
             }
             return;
         }
+        // bRPC 在回调结束时 delete 这个 ctx，不能交给 unique_ptr。
         auto *ctx = new GlobalServiceForwardCallContext();
         ctx->sink = std::move(sink);
         ctx->request_payload = request_payload;
@@ -438,6 +439,7 @@ void BrpcTransport::PostPlayerRequest(const SessionHandle &handle, std::string r
         return;
     }
 
+    // bRPC 在回调结束时 delete 这个 ctx，不能交给 unique_ptr。
     auto *ctx = new DispatchCallContext();
     ctx->channel_keep = ch;
     ctx->sink = std::move(sink);

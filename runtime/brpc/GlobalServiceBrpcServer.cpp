@@ -83,8 +83,8 @@ bool GlobalServiceBrpcServer::Start(const std::string &listen_addr, int idle_tim
 
     PlayerSerialQueue::Instance().Start(0);
 
-    server_.reset(new brpc::Server());
-    service_.reset(new GlobalServiceForwardServiceImpl());
+    server_ = std::make_unique<brpc::Server>();
+    service_ = std::make_unique<GlobalServiceForwardServiceImpl>();
     if (server_->AddService(service_.get(), brpc::SERVER_DOESNT_OWN_SERVICE) != 0) {
         LOG_ERROR << "GlobalServiceBrpcServer: AddService failed";
         server_.reset();

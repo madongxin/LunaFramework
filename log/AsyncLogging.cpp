@@ -64,7 +64,7 @@ void AsyncLogging::Append(const char *data, int len) {
         if (next_) {  // 如果预备缓冲区未被使用，则
             current_ = std::move(next_);
         } else {
-            current_.reset(new Buffer());
+            current_ = std::make_unique<Buffer>();
         }
         // 向新的缓冲区写入信息。
         current_->append(data, len);
@@ -115,7 +115,7 @@ void AsyncLogging::ThreadFunc() {
 
         if (logfile->writtenbytes() >= FileMaximumSize) {
             // 指向一个新的
-            logfile.reset(new LogFile(filepath_));
+            logfile = std::make_unique<LogFile>(filepath_);
         }
 
         if (active_buffers.size() > 2) {

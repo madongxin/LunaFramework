@@ -529,6 +529,7 @@ void GatewayAuthClients::UnbindPlayerAsync(const std::string &logic_instance_id,
         std::string logic_id;
         uint64_t player_id = 0;
     };
+    // bRPC 在回调结束时 delete 这个 ctx，不能交给 unique_ptr。
     auto *ctx = new UnbindCtx();
     ctx->channel_keep = ch;
     ctx->logic_id = logic_instance_id;

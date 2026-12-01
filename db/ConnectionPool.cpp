@@ -125,6 +125,7 @@ void ConnectionPool::Stop() {
 }
 
 void ConnectionPool::addConnection() {
+    // 连接放进裸指针队列，失败路径和析构都是 delete。不改成 unique_ptr，避免和队列所有权两套。
     Connection *conn = new Connection();
     if (!conn->connect(_ip, _port, _username, _password, _dbname)) {
         delete conn;

@@ -99,7 +99,7 @@ brpc::Channel *CachedGameDbChannel() {
     const std::string lb = SessionLoadBalancerName(addrs.size());
     if (ch && cached_naming == naming)
         return ch.get();
-    auto neu = std::unique_ptr<brpc::Channel>(new brpc::Channel());
+    auto neu = std::make_unique<brpc::Channel>();
     brpc::ChannelOptions opt;
     opt.timeout_ms = 2000;
     opt.max_retry = 0;

@@ -215,6 +215,7 @@ void BrpcGameDbRepository::ClaimMailAttachmentsAsync(GameDbMailClaimRequest req,
             done(std::move(out));
         return;
     }
+    // bRPC 在回调结束时 delete 这个 ctx，不能交给 unique_ptr。
     auto *ctx = new ClaimMailAsyncCtx();
     ctx->ch = std::move(ch);
     ctx->done = std::move(done);

@@ -84,8 +84,8 @@ bool BrpcGameServer::Start(const std::string &listen_addr, int idle_timeout_sec,
         LOG_WARN << "BrpcGameServer already running at " << listen_addr_;
         return true;
     }
-    server_.reset(new brpc::Server());
-    service_.reset(new MailBrpcServiceImpl());
+    server_ = std::make_unique<brpc::Server>();
+    service_ = std::make_unique<MailBrpcServiceImpl>();
 
     // SERVER_DOESNT_OWN_SERVICE：由我们持有 service_ 生命周期
     if (server_->AddService(service_.get(), brpc::SERVER_DOESNT_OWN_SERVICE) != 0) {

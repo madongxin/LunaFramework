@@ -89,8 +89,8 @@ bool GameDbBrpcServer::Start(const std::string &listen_addr, int idle_timeout_se
         return true;
     if (!AsyncMysqlGameDbRepository::Instance().started())
         AsyncMysqlGameDbRepository::Instance().Start(2);
-    server_.reset(new brpc::Server());
-    service_.reset(new GameDbServiceImpl());
+    server_ = std::make_unique<brpc::Server>();
+    service_ = std::make_unique<GameDbServiceImpl>();
     if (server_->AddService(service_.get(), brpc::SERVER_DOESNT_OWN_SERVICE) != 0) {
         LOG_ERROR << "GameDbBrpcServer: AddService failed";
         return false;
