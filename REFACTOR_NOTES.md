@@ -1637,12 +1637,14 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 接着只搬了重连事务。`Reconnect` 的两个重载、`ReconnectSession`、`PrepareReconnect`、`CommitReconnect`、`AbortReconnect` 的方法体在 `SessionStoreReconnect.cpp`，声明仍在 `SessionStore`。这六段函数体和原来逐段相同。`NowUnixSec`、`GenHex`、`ParseU64` 在新文件里各有一份相同实现。
 
-顶号和转移、清扫、Lua 独立文件还没搬。`MapRuntime` 的三个组件还没抽。
+接着只搬了顶号和切线事务。两个 `Kick`、`BeginPlayerTransfer`、`CommitPlayerTransfer`、`AbortPlayerTransfer` 的方法体在 `SessionStoreKick.cpp`，声明仍在 `SessionStore`。这五段函数体和原来逐段相同。`RestorePreviousSession`、`UpdatePlayerRoute`、`GetPlayerRoute` 仍留在 `SessionStore.cpp`。`GenHex` 只还被 `Kick` 使用，所以从 `SessionStore.cpp` 拿掉，新文件里留着同一份实现。
 
-`session_store_test` 和 `reconnect_transaction_test` 在现有 Redis 上跑过，退出码都是 0。`gateway` 又编过，退出码 0。全库 `::Instance(` 仍是 1387。
+清扫、Lua 独立文件还没搬。`MapRuntime` 的三个组件还没抽。
+
+`session_store_test` 在现有 Redis 上跑过，退出码 0。全库 `::Instance(` 仍是 1387。
 
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。本机没有做 Lua 5.1 语法检查。顶号、清扫、Lua 文件和 `MapRuntime` 组件还没开始。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。本机没有做 Lua 5.1 语法检查。清扫、Lua 文件和 `MapRuntime` 组件还没开始。这一刀没有单独再编 `gateway`。
 
-编译通过且 `gateway`、`session_store_test`、`reconnect_transaction_test` 退出码为 0。
+编译通过且 `session_store_test` 退出码为 0。
