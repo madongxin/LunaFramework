@@ -147,6 +147,7 @@ if(ENABLE_GAME_PROTOBUF)
     game/FriendService.cpp
     game/GameService.cpp
     ${GAME_TCP_GATEWAY_SRCS}
+    runtime/AoiEgressBudget.cpp
     game/GatewayConnRegistry.cpp
     game/GatewayAuthPolicy.cpp
     game/CommandPolicy.cpp

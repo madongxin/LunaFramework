@@ -797,7 +797,7 @@ target_include_directories(egress_frame_metrics_test PRIVATE ${CMAKE_SOURCE_DIR}
 
 
 lunaserver_add_test(egress_enforce_test
-  "test/egress_enforce_test.cpp;runtime/AoiEvidence.cpp"
+  "test/egress_enforce_test.cpp;runtime/AoiEvidence.cpp;runtime/AoiEgressBudget.cpp"
   "${CMAKE_THREAD_LIBS_INIT}")
 
 target_include_directories(egress_enforce_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base)
