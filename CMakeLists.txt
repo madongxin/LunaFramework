@@ -194,6 +194,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
     message(FATAL_ERROR "ENABLE_REDIS=ON but hiredis not found. Install hiredis-devel.")
   endif()
   list(APPEND SRC_REDIS redis/RedisClient.cpp redis/RedisPool.cpp game/SessionStore.cpp
+                game/SessionStoreLifecycle.cpp
                 game/PlacementStore.cpp game/PushReplayStore.cpp
                 runtime/MapLineView.cpp
                 runtime/SecureRandom.cpp runtime/HealthyLogicSnapshot.cpp)
