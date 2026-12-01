@@ -28,7 +28,7 @@
 | `build.sh` | CMake 构建入口 | CI、`AGENTS.md`、`README.md`、大量文档 |
 | `check_deps.sh` | 检查依赖，不改系统包 | CI、`AGENTS.md`、`bootstrap.sh` |
 | `install_deps.sh` | 安装依赖，可带 `--build-brpc` | CI、`build.sh`、`Dockerfile`、runbook |
-| `gen_proto.sh` | 生成 proto | 根目录 `README.md` |
+| `gen_proto.sh` | 预览 proto 的 C++ 生成物到构建目录 | 根目录 `README.md` |
 | `bootstrap.sh` | `exec check_deps.sh` | `PHASE3_STATUS.md`、`ops-basics.md` |
 | `bootstrap_local_config.sh` | 准备本机配置 | CI、`nightly-stable.yml`、`stable_gate.sh`、runbook |
 | `refresh_ide.sh`、`refresh_ide.ps1` | 刷新 IDE 编译数据库 | 只在 `REFACTOR_NOTES.md` 里被点名 |

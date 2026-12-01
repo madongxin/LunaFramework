@@ -1,6 +1,6 @@
 # 公网协议兼容策略
 
-`proto/game.proto` 是客户端外网协议的唯一事实源。C++ 生成物在 `game/game.pb.*`，Unity 必须从本仓库导出物生成 C#，禁止手改生成代码或维护分叉 proto。
+`proto/game.proto` 是客户端外网协议的唯一事实源。C++ 生成物由 CMake 写到构建目录的 `generated/proto/`，Unity 必须从本仓库导出物生成 C#，禁止手改生成代码或维护分叉 proto。
 
 ## 字段号冻结
 
@@ -15,7 +15,7 @@
    `game.proto`、`game.desc`、`protocol_manifest.json`、`game.proto.sha256`、`game.desc.sha256`
 2. Unity 管道只消费该目录，并用 `schema_sha256` 与本地文件核对。
 3. 用 `protoc` / protobuf-net 等从 **导出的 game.proto** 生成 C#（`csharp_namespace = LunaServer.Protocol`）。
-4. 禁止把服务器 `game/game.pb.h` 或手改 C# 当协议源。
+4. 禁止把服务器生成的 `game.pb.h` 或手改 C# 当协议源。
 
 ## schema hash、协议版本、build id
 

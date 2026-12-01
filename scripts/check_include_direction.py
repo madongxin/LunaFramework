@@ -42,14 +42,14 @@ RUNTIME_PARTS = {
 }
 # 左边可以 include 右边。同一模块内的引用不记。
 # 运行时子目录可以互相引用，也可以引用 runtime 根和底层模块，不能新增对 game 的依赖。
-_LOWER = {"interfaces", "db", "redis", "tcp", "http", "base", "log", "timer"}
+_LOWER = {"interfaces", "db", "redis", "tcp", "http", "base", "log", "timer", "generated"}
 ALLOW = {
-    "apps": set(ROOTS),
+    "apps": set(ROOTS) | {"generated"},
     "game": {"runtime", "game"} | set(RUNTIME_PARTS) | _LOWER,
     "runtime": {"runtime"} | set(RUNTIME_PARTS) | _LOWER,
-    "db": {"interfaces", "redis", "base", "log", "timer", "db"},
+    "db": {"interfaces", "redis", "base", "log", "timer", "db", "generated"},
     "tcp": {"base", "log", "timer", "tcp"},
-    "http": {"tcp", "base", "log", "timer", "http"},
+    "http": {"tcp", "base", "log", "timer", "http", "generated"},
     "redis": {"base", "log", "redis"},
     "base": {"log", "base"},
     "log": {"base", "log"},
@@ -69,7 +69,6 @@ GRANDFATHER = {
     ("db", "game", "MailStore.h"),
     ("db", "game", "MailTypes.h"),
     ("db", "game", "SessionStore.h"),
-    ("db", "game", "game.pb.h"),
     ("db", "config", "FormalMode.h"),
     ("db", "config", "FriendEnvConfig.h"),
     ("db", "config", "ProcessEnvConfig.h"),
@@ -77,7 +76,6 @@ GRANDFATHER = {
     ("db", "protocol", "PublicError.h"),
     ("db", "runtime", "BrpcSslUtil.h"),
     ("db", "runtime", "NatsThinClient.h"),
-    ("db", "runtime", "gamedb.pb.h"),
     ("db", "tcp", "EventLoop.h"),
     ("http", "auth", "HttpAdminAccess.h"),
     ("http", "config", "FormalMode.h"),
@@ -86,11 +84,9 @@ GRANDFATHER = {
     ("runtime", "game", "GatewayConfigPath.h"),
     ("runtime", "game", "GatewayPushClient.h"),
     ("aoi", "game", "ProtoFraming.h"),
-    ("aoi", "game", "game.pb.h"),
     ("map", "game", "GatewayPushClient.h"),
     ("map", "game", "PlacementStore.h"),
     ("map", "game", "SessionStore.h"),
-    ("map", "game", "game.pb.h"),
     ("health", "game", "PlacementStore.h"),
     ("health", "game", "SessionStore.h"),
     ("health", "game", "GatewayAuthClients.h"),
@@ -106,7 +102,6 @@ GRANDFATHER = {
     ("runtime", "game", "ProtoFraming.h"),
     ("runtime", "game", "PushReplayStore.h"),
     ("runtime", "game", "SessionStore.h"),
-    ("runtime", "game", "game.pb.h"),
     ("tcp", "config", "MoveSendConfig.h"),
     ("tcp", "config", "NetIoEnvConfig.h"),
     ("tcp", "http", "HttpContext.h"),
@@ -116,9 +111,7 @@ GRANDFATHER = {
     ("transport", "game", "GameService.h"),
     ("transport", "game", "GatewayConnRegistry.h"),
     ("transport", "game", "ProtoFraming.h"),
-    ("transport", "game", "game.pb.h"),
     ("protocol", "game", "ProtoFraming.h"),
-    ("protocol", "game", "game.pb.h"),
     ("outbox", "game", "GatewayConnRegistry.h"),
     ("timer", "tcp", "Channel.h"),
     ("timer", "tcp", "EventLoop.h"),
@@ -157,6 +150,9 @@ def build_index(root):
 
 def dest_module(include, index):
     base = os.path.basename(include)
+    # 生成的 protobuf 头在构建目录 generated/proto，不归到手写模块。
+    if base.endswith(".pb.h"):
+        return "generated"
     mods = set(index.get(base, ()))
     first = include.split("/")[0]
     if "/" in include and first in ALLOW and not include.startswith(".."):

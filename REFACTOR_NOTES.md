@@ -1688,3 +1688,7 @@ Gateway 登录和进图的手写 C++ 用 `git mv` 收到 `game/gateway/`。`game
 ## interfaces（阶段 3）
 
 `interfaces/` 加进头文件搜索路径，排在 `runtime/` 前面。`IGameDbRepository` 的权威声明仍在 `interfaces/`，转接头还在。`ITransport` 的契约进 `interfaces/`，`SessionHandle` 和 `ReplySink` 没跟着搬。`IServiceRegistry` 的抽象类进 `interfaces/`，`StaticServiceRegistry` 仍在 `runtime/discovery/`。`IOpsMetrics`、`IRedisPool`、`IMailStore`、`ISessionStore`、`IPlacementStore`、`IMapRuntime`、`IGameLogic` 仍写在各自的实现头里。`Instance()` 没改。
+
+## protobuf 生成物（阶段 4）
+
+CMake 用 protoc 把 `proto/` 写到构建目录的 `generated/proto/`。Lua 嵌入头仍在 `generated/` 根上。源码树里的 `*.pb.cc` / `*.pb.h` 不再提交。`.proto` 的消息定义没有改。

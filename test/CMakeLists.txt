@@ -14,7 +14,7 @@ target_include_directories(mail_unit_test PRIVATE ${CMAKE_SOURCE_DIR}/game ${CMA
 # brpc 邮件客户端（Login + MailList 等）
 if(ENABLE_BRPC)
   lunaserver_add_test(mail_brpc_client
-  "client/mail_brpc_client.cpp;game/brpc/mail_brpc.pb.cc;game/game.pb.cc"
+  "client/mail_brpc_client.cpp;${LUNASERVER_PROTO_GEN_DIR}/mail_brpc.pb.cc;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
   "${CMAKE_THREAD_LIBS_INIT};${Protobuf_LIBRARIES};${BRPC_LINK_LIBS};${OPENSSL_CRYPTO_LIB}")
 
   target_include_directories(mail_brpc_client PRIVATE ${BRPC_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/game/brpc)
@@ -22,14 +22,14 @@ if(ENABLE_BRPC)
   target_compile_options(mail_brpc_client PRIVATE -faligned-new)
 
   lunaserver_add_test(game_tcp_smoke_client
-  "client/game_tcp_smoke_client.cpp;game/framing/ProtoFraming.cpp;game/game.pb.cc"
+  "client/game_tcp_smoke_client.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
   "${CMAKE_THREAD_LIBS_INIT};${Protobuf_LIBRARIES}")
 
   target_include_directories(game_tcp_smoke_client PRIVATE ${Protobuf_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/game)
   
 
   lunaserver_add_test(game_tcp_e2e_client
-  "client/game_tcp_e2e_client.cpp;game/framing/ProtoFraming.cpp;game/game.pb.cc"
+  "client/game_tcp_e2e_client.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
   "${CMAKE_THREAD_LIBS_INIT};${Protobuf_LIBRARIES}")
 
   target_include_directories(game_tcp_e2e_client PRIVATE ${Protobuf_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/game)
@@ -38,7 +38,7 @@ endif()
 
 if(ENABLE_REDIS AND ENABLE_GAME_PROTOBUF)
   lunaserver_add_test(placement_seed_tool
-  "test/placement_seed_tool.cpp;game/placement/PlacementStore.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/placement_seed_tool.cpp;game/placement/PlacementStore.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(placement_seed_tool PRIVATE
@@ -167,7 +167,7 @@ lunaserver_add_test(bot_login_wave_test
 target_include_directories(bot_login_wave_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime)
 
 lunaserver_add_test(aoi_leave_slot_test
-  "test/aoi_leave_slot_test.cpp;game/framing/ProtoFraming.cpp;game/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/aoi_leave_slot_test.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${Protobuf_LIBRARIES}")
 
 target_include_directories(aoi_leave_slot_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${CMAKE_SOURCE_DIR}/game ${OPENSSL_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS})
@@ -204,7 +204,7 @@ target_include_directories(aoi200_subscription_test PRIVATE ${CMAKE_SOURCE_DIR}/
 # 阶段 6：消息类型 → World / Logic 路由分类
 if(ENABLE_GAME_PROTOBUF)
   lunaserver_add_test(message_route_test
-  "test/message_route_test.cpp;runtime/transport/MessageRoute.cpp;game/command/CommandSpec.cpp;game/game.pb.cc"
+  "test/message_route_test.cpp;runtime/transport/MessageRoute.cpp;game/command/CommandSpec.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
   "${Protobuf_LIBRARIES}")
 
   target_compile_definitions(message_route_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
@@ -226,7 +226,7 @@ if(ENABLE_GAME_PROTOBUF)
   lunaserver_apply_target_options(asset_dirty_consistency_test)
 
   lunaserver_add_test(phase1_gateway_boundary_test
-  "test/phase1_gateway_boundary_test.cpp;game/gateway/GatewayConnRegistry.cpp;game/gateway/GatewayAuthPolicy.cpp;game/framing/ProtoFraming.cpp;game/game.pb.cc;runtime/transport/MessageRoute.cpp;game/command/CommandSpec.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/phase1_gateway_boundary_test.cpp;game/gateway/GatewayConnRegistry.cpp;game/gateway/GatewayAuthPolicy.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;runtime/transport/MessageRoute.cpp;game/command/CommandSpec.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${Protobuf_LIBRARIES};${CMAKE_THREAD_LIBS_INIT}")
 
   target_compile_definitions(phase1_gateway_boundary_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
@@ -241,7 +241,7 @@ if(ENABLE_GAME_PROTOBUF)
   lunaserver_apply_target_options(phase1_correctness_test)
 
   lunaserver_add_test(trusted_player_id_test
-  "test/trusted_player_id_test.cpp;game/game.pb.cc"
+  "test/trusted_player_id_test.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
   "${Protobuf_LIBRARIES};${CMAKE_THREAD_LIBS_INIT}")
 
   target_compile_definitions(trusted_player_id_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
@@ -262,7 +262,7 @@ if(ENABLE_GAME_PROTOBUF)
   target_include_directories(placement_formal_fence_test PRIVATE ${CMAKE_SOURCE_DIR}/game)
 
   lunaserver_add_test(command_policy_test
-  "test/command_policy_test.cpp;game/command/CommandPolicy.cpp;game/command/CommandSpec.cpp;game/game.pb.cc"
+  "test/command_policy_test.cpp;game/command/CommandPolicy.cpp;game/command/CommandSpec.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
   "${Protobuf_LIBRARIES};${CMAKE_THREAD_LIBS_INIT}")
 
   target_compile_definitions(command_policy_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
@@ -270,7 +270,7 @@ if(ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(command_route_table_test
-  "test/command_route_table_test.cpp;game/command/CommandPolicy.cpp;game/command/CommandSpec.cpp;runtime/transport/MessageRoute.cpp;game/game.pb.cc"
+  "test/command_route_table_test.cpp;game/command/CommandPolicy.cpp;game/command/CommandSpec.cpp;runtime/transport/MessageRoute.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
   "${Protobuf_LIBRARIES};${CMAKE_THREAD_LIBS_INIT}")
 
   target_compile_definitions(command_route_table_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
@@ -278,7 +278,7 @@ if(ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(client_protocol_test
-  "test/client_protocol_test.cpp;game/game.pb.cc"
+  "test/client_protocol_test.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
   "${Protobuf_LIBRARIES};${CMAKE_THREAD_LIBS_INIT}")
 
   target_compile_definitions(client_protocol_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
@@ -293,7 +293,7 @@ if(ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(protocol_handshake_test
-  "test/protocol_handshake_test.cpp;runtime/protocol/ProtocolHandshake.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;game/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/protocol_handshake_test.cpp;runtime/protocol/ProtocolHandshake.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${Protobuf_LIBRARIES};${CMAKE_THREAD_LIBS_INIT}")
 
   target_compile_definitions(protocol_handshake_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
@@ -337,7 +337,7 @@ if(ENABLE_GAME_PROTOBUF)
     
 
     lunaserver_add_test(gateway_disconnect_async_test
-  "test/gateway_disconnect_async_test.cpp;game/gateway/GatewayDisconnectAsync.cpp;runtime/brpc/SessionRpcClient.cpp;game/gateway/GatewayAuthClients.cpp;runtime/brpc/session.pb.cc;runtime/brpc/auth.pb.cc;runtime/brpc/gamelogic_rpc.pb.cc;game/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/gateway_disconnect_async_test.cpp;game/gateway/GatewayDisconnectAsync.cpp;runtime/brpc/SessionRpcClient.cpp;game/gateway/GatewayAuthClients.cpp;${LUNASERVER_PROTO_GEN_DIR}/session.pb.cc;${LUNASERVER_PROTO_GEN_DIR}/auth.pb.cc;${LUNASERVER_PROTO_GEN_DIR}/gamelogic_rpc.pb.cc;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${BRPC_LINK_LIBS};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB};${CMAKE_THREAD_LIBS_INIT}")
 
     target_compile_definitions(gateway_disconnect_async_test PRIVATE
@@ -346,14 +346,14 @@ if(ENABLE_GAME_PROTOBUF)
     
 
     lunaserver_add_test(gamedb_rpc_tool
-  "test/gamedb_rpc_tool.cpp;runtime/brpc/gamedb.pb.cc"
+  "test/gamedb_rpc_tool.cpp;${LUNASERVER_PROTO_GEN_DIR}/gamedb.pb.cc"
   "${BRPC_LINK_LIBS};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB};${CMAKE_THREAD_LIBS_INIT}")
 
     target_include_directories(gamedb_rpc_tool PRIVATE ${CMAKE_SOURCE_DIR}/runtime/brpc ${BRPC_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS})
     
 
     lunaserver_add_test(logic_dispatch_tool
-  "test/logic_dispatch_tool.cpp;runtime/brpc/gamelogic_rpc.pb.cc"
+  "test/logic_dispatch_tool.cpp;${LUNASERVER_PROTO_GEN_DIR}/gamelogic_rpc.pb.cc"
   "${BRPC_LINK_LIBS};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB};${CMAKE_THREAD_LIBS_INIT}")
 
     target_include_directories(logic_dispatch_tool PRIVATE ${CMAKE_SOURCE_DIR}/runtime/brpc ${BRPC_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS})
@@ -421,14 +421,14 @@ endif()
 # 阶段 3：Session 状态机（需 Redis）
 if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   lunaserver_add_test(session_store_test
-  "test/session_store_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/session_store_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(session_store_test PRIVATE WEBSERVER_ENABLE_REDIS)
   target_include_directories(session_store_test PRIVATE ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/redis ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${CMAKE_SOURCE_DIR}/runtime ${HIREDIS_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS} ${OPENSSL_INCLUDE_DIR})
 
   lunaserver_add_test(player_transfer_test
-  "test/player_transfer_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;game/gateway/GatewayConnRegistry.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/player_transfer_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;game/gateway/GatewayConnRegistry.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${HIREDIS_LIB};${Protobuf_LIBRARIES};${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(player_transfer_test PRIVATE WEBSERVER_ENABLE_REDIS)
@@ -491,7 +491,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   
 
   lunaserver_add_test(healthy_logic_refresh_test
-  "test/healthy_logic_refresh_test.cpp;runtime/health/HealthyLogicOwners.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/auth/SecureRandom.cpp;runtime/metrics/OpsMetrics.cpp;runtime/discovery/RedisServiceRegistry.cpp;runtime/discovery/IServiceRegistry.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/protocol/PublicError.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/healthy_logic_refresh_test.cpp;runtime/health/HealthyLogicOwners.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/auth/SecureRandom.cpp;runtime/metrics/OpsMetrics.cpp;runtime/discovery/RedisServiceRegistry.cpp;runtime/discovery/IServiceRegistry.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/protocol/PublicError.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(healthy_logic_refresh_test PRIVATE WEBSERVER_ENABLE_REDIS
@@ -500,7 +500,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   
 
   lunaserver_add_test(session_grace_cas_test
-  "test/session_grace_cas_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/session_grace_cas_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(session_grace_cas_test PRIVATE WEBSERVER_ENABLE_REDIS)
@@ -508,7 +508,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   
 
   lunaserver_add_test(reconnect_transaction_test
-  "test/reconnect_transaction_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/reconnect_transaction_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(reconnect_transaction_test PRIVATE WEBSERVER_ENABLE_REDIS)
@@ -556,7 +556,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   
 
   lunaserver_add_test(push_full_snapshot_test
-  "test/push_full_snapshot_test.cpp;game/PushReplayStore.cpp;runtime/outbox/PushReplayCache.cpp;redis/RedisClient.cpp;redis/RedisPool.cpp;game/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/push_full_snapshot_test.cpp;game/PushReplayStore.cpp;runtime/outbox/PushReplayCache.cpp;redis/RedisClient.cpp;redis/RedisPool.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES}")
 
   target_compile_definitions(push_full_snapshot_test PRIVATE
@@ -618,13 +618,13 @@ target_include_directories(password_hash_test PRIVATE ${CMAKE_SOURCE_DIR}/runtim
 
   target_include_directories(sendbuf_v2_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime)
   lunaserver_add_test(recv_policy_test
-  "test/recv_policy_test.cpp;game/gateway/GatewayConnGuard.cpp;runtime/metrics/OpsMetrics.cpp;runtime/protocol/ProtocolHandshake.cpp;runtime/protocol/PublicError.cpp;runtime/outbox/ControlResponseOutbox.cpp;runtime/transport/ReplyStage.cpp;game/framing/ProtoFraming.cpp;game/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/recv_policy_test.cpp;game/gateway/GatewayConnGuard.cpp;runtime/metrics/OpsMetrics.cpp;runtime/protocol/ProtocolHandshake.cpp;runtime/protocol/PublicError.cpp;runtime/outbox/ControlResponseOutbox.cpp;runtime/transport/ReplyStage.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${Protobuf_LIBRARIES}")
 
   target_include_directories(recv_policy_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${Protobuf_INCLUDE_DIRS})
   
   lunaserver_add_test(aoi_move_frame_size_test
-  "test/aoi_move_frame_size_test.cpp;game/framing/ProtoFraming.cpp;game/game.pb.cc"
+  "test/aoi_move_frame_size_test.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
   "${CMAKE_THREAD_LIBS_INIT};${Protobuf_LIBRARIES}")
 
   target_include_directories(aoi_move_frame_size_test PRIVATE ${Protobuf_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/game)
@@ -677,7 +677,7 @@ endif()
 # RocksDB Demo KV 测试（需 ENABLE_ROCKSDB=ON）
 if(ENABLE_ROCKSDB)
   lunaserver_add_test(rocksdb_demo_test
-  "test/rocksdb_demo_test.cpp;rocksdb/RocksDbClient.cpp;rocksdb/DemoKvStore.cpp;rocksdb/kv_demo.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/rocksdb_demo_test.cpp;rocksdb/RocksDbClient.cpp;rocksdb/DemoKvStore.cpp;${LUNASERVER_PROTO_GEN_DIR}/kv_demo.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${ROCKSDB_LIB};${Protobuf_LIBRARIES}")
 
   target_compile_definitions(rocksdb_demo_test PRIVATE WEBSERVER_ENABLE_ROCKSDB)
@@ -766,7 +766,7 @@ if(ENABLE_MYSQL AND ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(friend_store_test
-  "test/friend_store_test.cpp;db/FriendStore.cpp;db/Connection.cpp;db/ConnectionPool.cpp;db/PlayerProfileStore.cpp;db/PlayerProfileDefaults.cpp;runtime/brpc/gamedb.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/friend_store_test.cpp;db/FriendStore.cpp;db/Connection.cpp;db/ConnectionPool.cpp;db/PlayerProfileStore.cpp;db/PlayerProfileDefaults.cpp;${LUNASERVER_PROTO_GEN_DIR}/gamedb.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${MYSQL_CLIENT_LIB};${Protobuf_LIBRARIES}")
 
   target_compile_definitions(friend_store_test PRIVATE WEBSERVER_ENABLE_MYSQL WEBSERVER_ENABLE_GAME_PROTOBUF)

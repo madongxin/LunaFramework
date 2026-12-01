@@ -6,7 +6,7 @@
 
 `runtime/` 下按子目录识别的模块还有 `config`、`transport`、`outbox`、`auth`、`protocol`、`metrics`。`runtime/brpc/` 和 `runtime/discovery/` 仍算 `runtime`。`runtime/` 根上只留 `IGameDbRepository.h` 转接头。
 
-玩法 C++ 在 `game/logic/`、`game/session/`、`game/social/`、`game/mail/`、`game/placement/`、`game/command/`、`game/framing/`。网关推送和登录、进图都在 `game/gateway/`。`game/lua/`、`PushReplayStore`、`TrustedPlayerId.h` 和 `game.pb.*` 仍在原来的位置。
+玩法 C++ 在 `game/logic/`、`game/session/`、`game/social/`、`game/mail/`、`game/placement/`、`game/command/`、`game/framing/`。网关推送和登录、进图都在 `game/gateway/`。`game/lua/`、`PushReplayStore`、`TrustedPlayerId.h` 仍在 `game/` 根上。`*.pb.h` 记到 `generated`，由构建目录的 `generated/proto/` 提供，不再放在源码树。
 
 数字是这次扫描的结果。`game` 对运行时子目录的引用是允许方向，例如 `game` → `runtime` 66、`game` → `aoi` 40、`game` → `map` 53、`game` → `config` 43、`game` → `transport` 48。
 
@@ -15,9 +15,10 @@
 - `game` → `log` 39
 - `game` → `redis` 18
 - `game` → `tcp` 14
-- `runtime` → `game` 25
-- `db` → `runtime` 10
-- `db` → `game` 5（`MailStore.h`、`MailTypes.h`、`game.pb.h`、`SessionStore.h`、`GatewayConfigPath.h`）
+- `runtime` → `game` 20
+- `db` → `runtime` 2
+- `db` → `game` 4（`MailStore.h`、`MailTypes.h`、`SessionStore.h`、`GatewayConfigPath.h`）
+- `db` → `generated` 4、`runtime` → `generated` 17、`game` → `generated` 47
 - `db` → `config` 4、`db` → `metrics` 2、`db` → `protocol` 1
 - `tcp` → `aoi` 1（`AoiStrip.h`）
 - `tcp` → `config` 2（`MoveSendConfig.h`、`NetIoEnvConfig.h`）

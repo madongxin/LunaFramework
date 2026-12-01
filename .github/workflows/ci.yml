@@ -16,6 +16,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: include direction
         run: python3 scripts/check_include_direction.py
+      - name: no tracked protobuf sources
+        run: |
+          tracked=$(git ls-files '*.pb.cc' '*.pb.h')
+          if [[ -n "$tracked" ]]; then
+            echo "tracked generated protobuf files:"
+            echo "$tracked"
+            exit 1
+          fi
       - name: deps
         run: |
           sudo apt-get update

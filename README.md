@@ -87,11 +87,7 @@ Client ──TCP──► VIP:8081 (L4) ──► Gateway ×2
 - 契约说明：`docs/client-protocol.md`、`docs/protocol/`
 - Unity / Windows 测试客户端：`client/`
 
-重新生成 C++ pb（改 `.proto` 后必做，勿手改二进制 descriptor）：
-
-```bash
-./scripts/gen_proto.sh
-```
+改 `.proto` 之后重新配置并构建即可。CMake 会把 C++ 生成物写到构建目录的 `generated/proto/`，不要提交这些文件。`./scripts/gen_proto.sh` 只做预览，也不会写回源码树。
 
 ## 文档索引
 

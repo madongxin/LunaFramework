@@ -88,10 +88,10 @@ else
   fi
 fi
 
-if [[ -f "$ROOT/game/game.pb.cc" ]]; then
-  ok "game/game.pb.cc present"
+if [[ -f "$ROOT/proto/game.proto" ]]; then
+  ok "proto/game.proto present (CMake generates C++ into <build>/generated/proto)"
 else
-  bad "game/game.pb.cc (run: protoc -I proto --cpp_out=game proto/game.proto)"
+  bad "proto/game.proto missing"
 fi
 
 # sanitizer 运行时（缺失时仍可普通构建；TSan 链接会失败）

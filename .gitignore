@@ -11,6 +11,10 @@ cmake_install.cmake
 Makefile
 compile_commands.json
 
+# protoc 输出。构建目录里的 generated/proto 也不提交。
+*.pb.cc
+*.pb.h
+
 # Compiled artifacts
 *.o
 *.a

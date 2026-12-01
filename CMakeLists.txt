@@ -36,6 +36,7 @@ set(LUNASERVER_BASE_INCLUDES
     ${CMAKE_SOURCE_DIR}/game/framing
     ${CMAKE_SOURCE_DIR}/apps
     ${CMAKE_BINARY_DIR}/generated
+    ${CMAKE_BINARY_DIR}/generated/proto
 )
 
 # 正式栈四件套恒开：源码已去掉 WEBSERVER_ENABLE_{MYSQL,GAME_PROTOBUF,REDIS,BRPC} 条件编译。
@@ -150,11 +151,27 @@ set(MAP_RUNTIME_SRCS
 set(SRC_GAME "")
 if(ENABLE_GAME_PROTOBUF)
   find_package(Protobuf REQUIRED)
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/game/game.pb.cc")
-    message(FATAL_ERROR "Run: protoc -I proto --cpp_out=game proto/game.proto")
+  set(LUNASERVER_PROTO_GEN_DIR "${CMAKE_BINARY_DIR}/generated/proto")
+  file(MAKE_DIRECTORY "${LUNASERVER_PROTO_GEN_DIR}")
+  set(LUNASERVER_PROTO_NAMES
+    auth forward game gamedb gamelogic_rpc gateway_push kv_demo mail_brpc session)
+  set(LUNASERVER_PROTO_INPUTS "")
+  foreach(_proto_name ${LUNASERVER_PROTO_NAMES})
+    list(APPEND LUNASERVER_PROTO_INPUTS "${CMAKE_SOURCE_DIR}/proto/${_proto_name}.proto")
+  endforeach()
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${LUNASERVER_PROTO_INPUTS})
+  execute_process(
+    COMMAND ${Protobuf_PROTOC_EXECUTABLE}
+            -I "${CMAKE_SOURCE_DIR}/proto"
+            --cpp_out "${LUNASERVER_PROTO_GEN_DIR}"
+            ${LUNASERVER_PROTO_INPUTS}
+    RESULT_VARIABLE _lunaserver_proto_rc
+  )
+  if(NOT _lunaserver_proto_rc EQUAL 0)
+    message(FATAL_ERROR "protoc failed while writing ${LUNASERVER_PROTO_GEN_DIR}")
   endif()
   list(APPEND SRC_GAME
-    game/game.pb.cc
+    "${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
     game/framing/ProtoFraming.cpp
     game/logic/GameLogic.cpp
     game/logic/GameLogicInternal.cpp
@@ -256,13 +273,10 @@ if(ENABLE_ROCKSDB)
   if(NOT ROCKSDB_INCLUDE_DIR OR NOT ROCKSDB_LIB)
     message(FATAL_ERROR "ENABLE_ROCKSDB=ON but RocksDB not found. Install librocksdb (e.g. to /usr/local).")
   endif()
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/rocksdb/kv_demo.pb.cc")
-    message(FATAL_ERROR "Run: protoc -I proto --cpp_out=rocksdb proto/kv_demo.proto")
-  endif()
   list(APPEND SRC_ROCKSDB
     rocksdb/RocksDbClient.cpp
     rocksdb/DemoKvStore.cpp
-    rocksdb/kv_demo.pb.cc)
+    "${LUNASERVER_PROTO_GEN_DIR}/kv_demo.pb.cc")
   message(STATUS "RocksDB: include=${ROCKSDB_INCLUDE_DIR} lib=${ROCKSDB_LIB}")
 endif()
 
@@ -283,29 +297,11 @@ if(ENABLE_BRPC)
   endif()
   # 本机 /usr/local/include 里有一份不带 butil 的 brpc 头。deps 路径必须排在它前面。
   include_directories(BEFORE ${BRPC_INCLUDE_DIR})
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/runtime/brpc/forward.pb.cc")
-    message(FATAL_ERROR "Run: protoc -I proto --cpp_out=runtime/brpc proto/forward.proto")
-  endif()
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/runtime/brpc/session.pb.cc")
-    message(FATAL_ERROR "Run: protoc -I proto --cpp_out=runtime/brpc proto/session.proto")
-  endif()
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/runtime/brpc/auth.pb.cc")
-    message(FATAL_ERROR "Run: protoc -I proto --cpp_out=runtime/brpc proto/auth.proto")
-  endif()
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/runtime/brpc/gamelogic_rpc.pb.cc")
-    message(FATAL_ERROR "Run: protoc -I proto --cpp_out=runtime/brpc proto/gamelogic_rpc.proto")
-  endif()
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/runtime/brpc/gateway_push.pb.cc")
-    message(FATAL_ERROR "Run: protoc -I proto --cpp_out=runtime/brpc proto/gateway_push.proto")
-  endif()
-  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/runtime/brpc/gamedb.pb.cc")
-    message(FATAL_ERROR "Run: protoc -I proto --cpp_out=runtime/brpc proto/gamedb.proto")
-  endif()
   list(APPEND SRC_BRPC
-    game/brpc/mail_brpc.pb.cc
+    "${LUNASERVER_PROTO_GEN_DIR}/mail_brpc.pb.cc"
     game/brpc/MailBrpcServiceImpl.cpp
     game/brpc/BrpcGameServer.cpp
-    runtime/brpc/forward.pb.cc
+    "${LUNASERVER_PROTO_GEN_DIR}/forward.pb.cc"
     runtime/brpc/BrpcChannelManager.cpp
     runtime/brpc/BrpcTransport.cpp
     runtime/brpc/GameLogicForwardServiceImpl.cpp
@@ -313,8 +309,8 @@ if(ENABLE_BRPC)
     runtime/brpc/GameLogicBrpcServer.cpp
     runtime/brpc/GlobalServiceForwardServiceImpl.cpp
     runtime/brpc/GlobalServiceBrpcServer.cpp
-    runtime/brpc/session.pb.cc
-    runtime/brpc/auth.pb.cc
+    "${LUNASERVER_PROTO_GEN_DIR}/session.pb.cc"
+    "${LUNASERVER_PROTO_GEN_DIR}/auth.pb.cc"
     runtime/brpc/AuthServiceImpl.cpp
     runtime/auth/PasswordExec.cpp
     runtime/brpc/AuthTokenStore.cpp
@@ -331,8 +327,8 @@ if(ENABLE_BRPC)
     game/gateway/GatewayEnterMapOrchestrator.cpp
     game/gateway/GatewayEnterMapInternal.cpp
     game/gateway/GatewayEnterMapScene.cpp
-    runtime/brpc/gamelogic_rpc.pb.cc
-    runtime/brpc/gateway_push.pb.cc
+    "${LUNASERVER_PROTO_GEN_DIR}/gamelogic_rpc.pb.cc"
+    "${LUNASERVER_PROTO_GEN_DIR}/gateway_push.pb.cc"
     game/gateway/GatewayPushServer.cpp
     game/gateway/GatewayPushClient.cpp
     runtime/brpc/GameLogicPush.cpp
@@ -341,7 +337,7 @@ if(ENABLE_BRPC)
     runtime/aoi/AoiRecipientGate.cpp
     runtime/map/MapLineSync.cpp
     runtime/outbox/PushReplayCache.cpp
-    runtime/brpc/gamedb.pb.cc
+    "${LUNASERVER_PROTO_GEN_DIR}/gamedb.pb.cc"
     runtime/brpc/GameDbServiceImpl.cpp
     runtime/brpc/GameDbBrpcServer.cpp
     db/BrpcGameDbRepository.cpp

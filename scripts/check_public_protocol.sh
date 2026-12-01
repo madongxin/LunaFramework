@@ -7,7 +7,6 @@ cd "$ROOT"
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 [[ -f proto/game.proto ]] || die "missing proto/game.proto"
-[[ -f game/game.pb.h ]] || die "missing game/game.pb.h"
 command -v protoc >/dev/null 2>&1 || die "protoc not found"
 
 grep -q 'option csharp_namespace = "LunaServer.Protocol";' proto/game.proto \
@@ -106,17 +105,18 @@ field("PlayerAttributes", "stats_version", 15)
 print("frozen fields ok")
 PY
 
-# pb.h 含生成标记与关键字段号
-grep -q "kLoginFieldNumber = 20" game/game.pb.h || die "game.pb.h login field != 20"
-grep -q "kMoveFieldNumber = 61" game/game.pb.h || die "game.pb.h move field != 61"
-grep -q "kPlayerMailSendFieldNumber = 63" game/game.pb.h || die "game.pb.h player_mail_send != 63"
-grep -q "kClientHelloFieldNumber = 70" game/game.pb.h || die "game.pb.h client_hello != 70"
-grep -q "kWorldSnapshotFieldNumber = 72" game/game.pb.h || die "game.pb.h world_snapshot != 72"
-grep -q "kSessionReplacedFieldNumber = 76" game/game.pb.h || die "game.pb.h session_replaced != 76"
-grep -q "kErrorCodeFieldNumber = 4" game/game.pb.h || die "game.pb.h error_code != 4"
-
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/pb"
+protoc -I proto --cpp_out="$TMP/pb" proto/game.proto
+# 生成头里的字段号要和 proto 冻结值一致。不依赖源码树里的 game.pb.h。
+grep -q "kLoginFieldNumber = 20" "$TMP/pb/game.pb.h" || die "game.pb.h login field != 20"
+grep -q "kMoveFieldNumber = 61" "$TMP/pb/game.pb.h" || die "game.pb.h move field != 61"
+grep -q "kPlayerMailSendFieldNumber = 63" "$TMP/pb/game.pb.h" || die "game.pb.h player_mail_send != 63"
+grep -q "kClientHelloFieldNumber = 70" "$TMP/pb/game.pb.h" || die "game.pb.h client_hello != 70"
+grep -q "kWorldSnapshotFieldNumber = 72" "$TMP/pb/game.pb.h" || die "game.pb.h world_snapshot != 72"
+grep -q "kSessionReplacedFieldNumber = 76" "$TMP/pb/game.pb.h" || die "game.pb.h session_replaced != 76"
+grep -q "kErrorCodeFieldNumber = 4" "$TMP/pb/game.pb.h" || die "game.pb.h error_code != 4"
 "$ROOT/scripts/export_unity_protocol.sh" "$TMP/out"
 [[ -s "$TMP/out/game.proto" ]] || die "export missing game.proto"
 [[ -s "$TMP/out/game.desc" ]] || die "export missing game.desc"
