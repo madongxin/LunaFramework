@@ -1,0 +1,43 @@
+20261201 11:40:10.007027Z  1529 INFO  RedisPool ready size=32 127.0.0.1:6379 generation=1 - RedisPool.cpp:46
+20261201 11:40:10.007125Z  1529 INFO  SessionStore: Redis ok 127.0.0.1:6379 pool=32 prefix=lunaserver:dev: default_ttl_sec=7200 grace_sec=120 - SessionStore.cpp:168
+20261201 11:40:10.025946Z  1529 INFO  SessionStore: AcquireSession player_id=900001 generation=1 logic=gl-0 kicked=0 prev_gw= - SessionStore.cpp:659
+20261201 11:40:10.026609Z  1529 INFO  SessionStore: AcquireSession player_id=900001 generation=2 logic=gl-0 kicked=1 prev_gw= - SessionStore.cpp:659
+20261201 11:40:10.028494Z  1529 INFO  SessionStore: DISCONNECTED player_id=900001 grace_sec=120 - SessionStore.cpp:1085
+20261201 11:40:10.028954Z  1529 INFO  SessionStore: Reconnect player_id=900001 generation=3 logic=gl-0 - SessionStore.cpp:846
+20261201 11:40:10.029392Z  1529 INFO  SessionStore: MarkDisconnected ignored player_id=900001 reason=STALE - SessionStore.cpp:1081
+20261201 11:40:10.029695Z  1529 INFO  SessionStore: AcquireSession player_id=900001 generation=4 logic=gl-1 kicked=1 prev_gw= - SessionStore.cpp:659
+20261201 11:40:10.030048Z  1529 INFO  SessionStore: AcquireSession player_id=900001 generation=5 logic=gl-1 kicked=1 prev_gw=gw-8083 - SessionStore.cpp:659
+20261201 11:40:10.030380Z  1529 INFO  SessionStore: RestorePrevious player_id=900001 result=RESTORED prev_gw=gw-8083 - SessionStore.cpp:1207
+20261201 11:40:10.030637Z  1529 INFO  SessionStore: DISCONNECTED player_id=900001 grace_sec=120 - SessionStore.cpp:1085
+20261201 11:40:10.030785Z  1529 INFO  SessionStore: Reconnect player_id=900001 generation=5 logic=gl-1 - SessionStore.cpp:846
+20261201 11:40:10.031903Z  1535 INFO  SessionStore: AcquireSession player_id=900002 generation=1 logic=gl-0 kicked=0 prev_gw= - SessionStore.cpp:659
+20261201 11:40:10.032063Z  1538 INFO  SessionStore: AcquireSession player_id=900002 generation=3 logic=gl-0 kicked=1 prev_gw=gw-c - SessionStore.cpp:659
+20261201 11:40:10.032068Z  1537 INFO  SessionStore: AcquireSession player_id=900002 generation=2 logic=gl-0 kicked=1 prev_gw=gw-c - SessionStore.cpp:659
+20261201 11:40:10.032297Z  1536 INFO  SessionStore: AcquireSession player_id=900002 generation=4 logic=gl-0 kicked=1 prev_gw=gw-c - SessionStore.cpp:659
+20261201 11:40:10.032440Z  1539 INFO  SessionStore: AcquireSession player_id=900002 generation=5 logic=gl-0 kicked=1 prev_gw=gw-c - SessionStore.cpp:659
+20261201 11:40:10.032484Z  1541 INFO  SessionStore: AcquireSession player_id=900002 generation=6 logic=gl-0 kicked=1 prev_gw=gw-c - SessionStore.cpp:659
+20261201 11:40:10.032503Z  1540 INFO  SessionStore: AcquireSession player_id=900002 generation=7 logic=gl-0 kicked=1 prev_gw=gw-c - SessionStore.cpp:659
+20261201 11:40:10.032592Z  1542 INFO  SessionStore: AcquireSession player_id=900002 generation=8 logic=gl-0 kicked=1 prev_gw=gw-c - SessionStore.cpp:659
+20261201 11:40:10.033446Z  1529 INFO  SessionStore: AcquireSession player_id=900002 generation=9 logic=gl-0 kicked=1 prev_gw=gw-c - SessionStore.cpp:659
+20261201 11:40:10.034559Z  1529 WARN  SessionStore: stale acquire DONE cache player_id=900003 op=test-acq-idem-900003 — session missing or fence mismatch, re-acquire - SessionStore.cpp:695
+20261201 11:40:10.035475Z  1529 INFO  SessionStore: AcquireSession player_id=900003 generation=1 logic=gl-1 kicked=0 prev_gw= - SessionStore.cpp:659
+20261201 11:40:10.036657Z  1529 WARN  SessionStore: stale acquire DONE cache player_id=900003 op=test-acq-idem-900003 — session missing or fence mismatch, re-acquire - SessionStore.cpp:695
+20261201 11:40:10.037071Z  1529 INFO  SessionStore: AcquireSession player_id=900003 generation=1 logic=gl-1 kicked=0 prev_gw= - SessionStore.cpp:659
+20261201 11:40:10.038002Z  1529 INFO  SessionStore: AcquireSession player_id=900004 generation=1 logic=gl-0 kicked=0 prev_gw= - SessionStore.cpp:659
+20261201 11:40:10.038560Z  1529 INFO  SessionStore: AcquireSession player_id=900088 generation=1 logic=gl-0 kicked=0 prev_gw= - SessionStore.cpp:659
+20261201 11:40:10.038895Z  1529 INFO  SessionStore: Kick player_id=900088 reason=e2e generation=2 old_gw=gw-0 - SessionStore.cpp:1145
+20261201 11:40:10.039619Z  1529 INFO  SessionStore: AcquireSession player_id=900099 generation=1 logic=gl-1 kicked=0 prev_gw= - SessionStore.cpp:659
+20261201 11:40:10.040892Z  1529 INFO  SessionStore: MarkDisconnected ignored player_id=900099 reason=NOT_FOUND - SessionStore.cpp:1081
+20261201 11:40:10.042384Z  1529 INFO  SessionStore: MarkDisconnected ignored player_id=900098 reason=NOT_FOUND - SessionStore.cpp:1081
+20261201 11:40:10.042709Z  1529 INFO  PlacementStore ready prefix=lunaserver:dev: lease_sec=30 - PlacementStore.cpp:114
+20261201 11:40:10.042923Z  1529 INFO  SessionStore: AcquireSession player_id=900077 generation=1 logic=gl-1 kicked=0 prev_gw= - SessionStore.cpp:659
+20261201 11:40:10.045709Z  1529 INFO  SessionStore: DISCONNECTED player_id=900077 grace_sec=120 - SessionStore.cpp:1085
+20261201 11:40:10.046648Z  1529 INFO  SessionStore: grace elapsed player_id=900077 -> OFFLINE - SessionStore.cpp:477
+20261201 11:40:10.047703Z  1529 INFO  SessionStore: AcquireSession player_id=900078 generation=1 logic=gl-0 kicked=0 prev_gw= - SessionStore.cpp:659
+20261201 11:40:10.048984Z  1529 INFO  SessionStore: ONLINE orphan expired (no gw_claim) player_id=900078 - SessionStore.cpp:1845
+20261201 11:40:10.049833Z  1529 INFO  SessionStore: AcquireSession player_id=900211 generation=1 logic=gl-1 kicked=0 prev_gw= - SessionStore.cpp:659
+20261201 11:40:10.056884Z  1529 INFO  SessionStore: AcquireSession player_id=900311 generation=1 logic=gl-1 kicked=0 prev_gw= - SessionStore.cpp:659
+20261201 11:40:10.057456Z  1529 INFO  SessionStore: DISCONNECTED player_id=900311 grace_sec=120 - SessionStore.cpp:1085
+20261201 11:40:10.057743Z  1529 INFO  SessionStore: Reconnect player_id=900311 generation=2 logic=gl-1 - SessionStore.cpp:846
+OK session_store_test login/replace/disconnect/reconnect/route/concurrent/idem
+PASS session_store_test

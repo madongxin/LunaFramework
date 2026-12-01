@@ -1,0 +1,27 @@
+file test lines branches
+MapRuntime.cpp aoi200_subscription_test lines 37.27% of 923 branches 37.48% of 1334
+MapRuntimeAoiPending.cpp aoi200_subscription_test lines 19.36% of 346 branches 18.04% of 632
+MapRuntimeEnterLeave.cpp aoi200_subscription_test lines 38.18% of 385 branches 42.71% of 590
+MapRuntimeInternal.cpp aoi200_subscription_test lines 20.73% of 82 branches 18.75% of 128
+MapRuntimeMove.cpp aoi200_subscription_test lines 72.33% of 347 branches 70.00% of 420
+MapRuntimePresent.cpp aoi200_subscription_test lines 55.16% of 310 branches 55.76% of 434
+FriendStore.cpp friend_store_test lines 55.79% of 993 branches 62.64% of 2602
+MapRuntime.cpp leave_pending_audit_test lines 39.11% of 923 branches 41.53% of 1334
+MapRuntimeAoiPending.cpp leave_pending_audit_test lines 51.45% of 346 branches 54.75% of 632
+MapRuntimeEnterLeave.cpp leave_pending_audit_test lines 20.00% of 385 branches 21.02% of 590
+MapRuntimeInternal.cpp leave_pending_audit_test lines 53.66% of 82 branches 39.06% of 128
+MapRuntimeMove.cpp leave_pending_audit_test lines 68.59% of 347 branches 67.14% of 420
+MapRuntimePresent.cpp leave_pending_audit_test lines 76.45% of 310 branches 78.80% of 434
+MapRuntime.cpp map_runtime_aoi_test lines 47.78% of 923 branches 50.82% of 1334
+MapRuntimeAoiPending.cpp map_runtime_aoi_test lines 55.20% of 346 branches 61.71% of 632
+MapRuntimeEnterLeave.cpp map_runtime_aoi_test lines 29.35% of 385 branches 28.14% of 590
+MapRuntimeInternal.cpp map_runtime_aoi_test lines 37.80% of 82 branches 31.25% of 128
+MapRuntimeMove.cpp map_runtime_aoi_test lines 88.18% of 347 branches 89.05% of 420
+MapRuntimePresent.cpp map_runtime_aoi_test lines 77.42% of 310 branches 79.26% of 434
+PlacementStore.cpp placement_store_test lines 24.03% of 1082 branches 23.59% of 2730
+PlacementStore.cpp reconnect_transaction_test lines 0.55% of 1082 branches 0.29% of 2730
+SessionStore.cpp reconnect_transaction_test lines 18.94% of 1832 branches 18.44% of 4534
+PlacementStore.cpp session_grace_cas_test lines 0.55% of 1082 branches 0.29% of 2730
+SessionStore.cpp session_grace_cas_test lines 21.40% of 1832 branches 22.45% of 4534
+PlacementStore.cpp session_store_test lines 16.08% of 1082 branches 12.38% of 2730
+SessionStore.cpp session_store_test lines 49.18% of 1832 branches 51.83% of 4534

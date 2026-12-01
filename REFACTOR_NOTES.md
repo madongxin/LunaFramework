@@ -1537,8 +1537,24 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 没有重编五个角色。没有各起一次做启动日志对照。没有再跑覆盖率，生产代码没改，相对阶段 A 没有下降。正式集群仍是停的。`da636a3` 没有改写。
 
+编译通过且上述四个测试退出码为 0。`map_runtime_aoi_test` 仍失败，FAIL 行仍是 `AOI position walks toward the destination`。
+
+### 第三批阶段 C
+
+没有改生产代码。缺口表在 `docs/unfreeze/coverage_gaps.md`。
+
+链了 `SessionStore.cpp` 的测试缺 `gameproto::ErrorCodeRetryable`。给 `session_store_test`、`session_grace_cas_test`、`reconnect_transaction_test`、`healthy_logic_refresh_test`、`placement_seed_tool`、`player_transfer_test` 加上 `PublicError.cpp`。`PublicError.cpp` 还引用 `OpsMetrics` 和 `EncodeFrame`，所以一并加上 `OpsMetrics.cpp`、`ProtoFraming.cpp`，并把这些目标放进会带上 `AoiEvidence.cpp` 的名单。`healthy_logic_refresh_test` 原来已经有 `OpsMetrics.cpp` 和 `AoiEvidence.cpp`。`player_transfer_test` 仍然编不过，类型不完整，和阶段 A 一样。
+
+这四个测试退出码都是 0：`session_store_test`、`session_grace_cas_test`、`reconnect_transaction_test`、`healthy_logic_refresh_test`。顶号、宽限清扫、没有 gateway claim 的清扫、Reconnect 的 Abort，原先的测试已经覆盖，这次是把它们跑起来。
+
+新写的只有 `session_store_test` 末尾两段。`AcquireSessionStatus` 在 `player_id == 0` 时 `public_code` 为 `INVALID_ARG`，`StatusCode` 为 `kInternal`，不可重试。`CheckOnline` 在 `ONLINE` 时消息是 `online`；`MarkDisconnected` 之后宽限还在，消息是 `offline`。
+
+覆盖率用带依赖前缀的 `build-cov3`，收完数字后删掉。同一条测试相对阶段 A 没有下降超过 2 个百分点。`SessionStore.cpp` 从没有 gcda 变成 `session_store_test` 行 49.18%（1832）、分支 51.83%（4534）。`PlacementStore.cpp` 的 `placement_store_test` 仍是行 24.03%、分支 23.59%。`FriendStore.cpp` 仍是行 55.79%、分支 62.64%。`MapRuntime.cpp` 的 `map_runtime_aoi_test` 仍是行 47.78%、分支 50.82%。`AsyncMysqlGameDbRepository` 仍然没有 gcda。Friend 和邮件没有新测试。
+
+没有新增疑似缺陷。关键字没有新的 `getenv`、`LUNASERVER_`、`mutex`、`lock_guard`、`RunEvery`、`signal`。没有重编五个角色，没有各起一次做启动日志对照。正式集群仍是停的。
+
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。阶段 C 还没开始。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。阶段 D 还没开始。
 
-编译通过且上述四个测试退出码为 0。`map_runtime_aoi_test` 仍失败，FAIL 行仍是 `AOI position walks toward the destination`。
+编译通过且上述 Session 测试退出码为 0。`map_runtime_aoi_test` 仍失败。`player_transfer_test` 仍编不过。
