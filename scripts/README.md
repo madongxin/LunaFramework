@@ -124,7 +124,7 @@
 |------|------|----------|
 | `aoi_reconcile.py` | AOI 对账 | `docs/perf_audit/stalled_conn_investigation.md`，以及未跟踪的 `run/formal/aoi_retest_20261113_1059.md` |
 | `egress_report.py` | 读 `egress_sampler.sh` 的采样 | `egress_sampler.sh`、停滞连接调查 |
-| `loadtest_summary.py` | 按时间窗汇总 Prometheus 指标，缺失就打印「缺失」 | `docs/data/loadtest605/before_after_metrics.md` |
+| `loadtest_summary.py` | 按时间窗汇总 Prometheus 指标，缺失就打印「缺失」 | `docs/archive/data/loadtest605/before_after_metrics.md` |
 | `mail_claim_reconcile.sql` | 邮件领取对账 SQL | `docs/mail_claim_receipt_contract.md`、`docs/mail_claim_e2e_runbook.md` |
 | `dump_client_side.md` | 客户端侧导出说明 | `docs/perf_audit/stalled_conn_investigation.md` |
 | `path_topology_check.md` | 路径拓扑检查说明 | 同上 |

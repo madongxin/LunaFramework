@@ -478,7 +478,7 @@ GatewayIdentity / PeriodicTasks / ServerBootstrap / GracefulShutdown / StartRole
 LUNASERVER_JOBS=1 ./scripts/build.sh Debug
 ```
 
-日志：`docs/refactor_logs/baseline/build_debug.log`。
+日志：`docs/archive/refactor_logs/baseline/build_debug.log`。
 
 结果：**FAIL（exit 2）**。CMake configure/generate 成功（`schema_sha256=3176fb13…`，`git sha=9a5daba`）。链接 `test/gateway_disconnect_async_test` 失败：
 
@@ -493,13 +493,13 @@ LUNASERVER_JOBS=1 ./scripts/build.sh Debug
 cmake --build build --target login_admission_test map_line_test placement_store_test gateway_logout_policy_test -j1
 ```
 
-该命令 **exit 0**。日志：`docs/refactor_logs/baseline/build_named_targets.log`。
+该命令 **exit 0**。日志：`docs/archive/refactor_logs/baseline/build_named_targets.log`。
 
-`cmake --build build --target help` 全文：`docs/refactor_logs/baseline/cmake_targets_help.txt`（928 行 `...` 目标，含 `all`/`clean`）。`CMakeLists.txt` 1759 行，`add_executable(` 111 处。与任务说明里的约数一致。
+`cmake --build build --target help` 全文：`docs/archive/refactor_logs/baseline/cmake_targets_help.txt`（928 行 `...` 目标，含 `all`/`clean`）。`CMakeLists.txt` 1759 行，`add_executable(` 111 处。与任务说明里的约数一致。
 
 #### `./scripts/test_unit.sh`
 
-**FAIL（exit 1）**。日志：`docs/refactor_logs/baseline/test_unit.sh.log`。
+**FAIL（exit 1）**。日志：`docs/archive/refactor_logs/baseline/test_unit.sh.log`。
 
 `set -e` 在 `map_runtime_aoi_test` 退出。此前：
 
@@ -515,7 +515,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 
 #### 单独用例
 
-每个用例的 stdout/stderr 与 exit code 在 `docs/refactor_logs/baseline/<name>.log` 与 `<name>.exit`。超时 240 秒，均未超时。
+每个用例的 stdout/stderr 与 exit code 在 `docs/archive/refactor_logs/baseline/<name>.log` 与 `<name>.exit`。超时 240 秒，均未超时。
 
 | 用例 | exit | 结果 |
 |------|------|------|
@@ -541,8 +541,8 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 
 | 文件 | 来源 |
 |------|------|
-| `docs/refactor_logs/baseline/metrics_gateway_8080.txt` | 当时存活的 formal `gateway` pid 4759，`127.0.0.1:8080/metrics`，HTTP 200，约 103550 字节 |
-| `docs/refactor_logs/baseline/metrics_gamelogic_8090.txt` | formal `gamelogic` pid 4686，`:8090/metrics`，约 90020 字节 |
+| `docs/archive/refactor_logs/baseline/metrics_gateway_8080.txt` | 当时存活的 formal `gateway` pid 4759，`127.0.0.1:8080/metrics`，HTTP 200，约 103550 字节 |
+| `docs/archive/refactor_logs/baseline/metrics_gamelogic_8090.txt` | formal `gamelogic` pid 4686，`:8090/metrics`，约 90020 字节 |
 
 两个进程都是 **2026-11-25 18:58** 启动的。磁盘上 `build/test/gateway` 与 `gamelogic` 的 mtime 是当天 22:18，运行中的进程仍是启动时的映像。计数器是进程累计值，**不是**当前 HEAD 的冷启动样本。后面做逐字节对比时，要另起相同初始状态的进程，不要拿这两份和冷启动 diff。
 
@@ -614,7 +614,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 - [x] 本方向没有改协议字段、指标名、环境变量名/默认值、锁顺序、日志关键字。无源码 diff。工作区里原有的 `.vscode/settings.json` 改动不属于本方向，不提交。
 - [x] 无代码搬迁，`git diff --color-moved` 不适用。
 - [x] 没有新增需要进 CMake 的源文件。
-- [x] 改动只有 `REFACTOR_NOTES.md` 与 `docs/refactor_logs/baseline/`。源文件行数未变。
+- [x] 改动只有 `REFACTOR_NOTES.md` 与 `docs/archive/refactor_logs/baseline/`。源文件行数未变。
 - [x] 待确认（本方向不处理）：`gateway_disconnect_async_test` 的 `SessionStore` 未解析符号。`/metrics` 样本来自 11 月 25 日仍在跑的 formal 进程，不能当作 HEAD 冷启动。
 
 #### 没做
@@ -641,7 +641,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 
 构建：`cmake --build build --target lunaserver_core -j1` 通过。全量 `all` 仍会在既有的 `gateway_disconnect_async_test` 链接错误上失败，未修。
 
-基线用例重跑：10 个指定用例 exit 0；五个已知失败的 FAIL 行与 `docs/refactor_logs/baseline/` 一致（去掉时间戳后）。`./scripts/test_unit.sh` 仍在 `map_runtime_aoi_test` exit 1。
+基线用例重跑：10 个指定用例 exit 0；五个已知失败的 FAIL 行与 `docs/archive/refactor_logs/baseline/` 一致（去掉时间戳后）。`./scripts/test_unit.sh` 仍在 `map_runtime_aoi_test` exit 1。
 
 ### 方向 1b：Lua 脚本搬到头文件（只搬迁）
 
@@ -753,7 +753,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 #### 检查
 
 - 编译：已有 Debug 构建目录，`cmake --build build --target lunaserver_core -j1` 通过，并编过基线 15 个测试目标。Release 这次没重配。
-- 基线：10 个用例 exit 0；五个已知失败的 exit 与去掉时间戳后的 FAIL/OK/PASS 行，和 `docs/refactor_logs/baseline/` 一致。
+- 基线：10 个用例 exit 0；五个已知失败的 exit 与去掉时间戳后的 FAIL/OK/PASS 行，和 `docs/archive/refactor_logs/baseline/` 一致。
 - `git diff` 检索 `getenv`、`LUNASERVER_`、`lunaserver_.*_total`、`mutex`、`lock_guard`：无匹配行。
 - 不是纯搬迁。函数体改成转调，时钟和裁剪的比较逻辑与原来相同；带覆盖值的两个 NowMs 仍先读覆盖。
 - 全量 `all` 仍会停在既有的 `gateway_disconnect_async_test` 链接错误，未修。
@@ -817,7 +817,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 #### 检查
 
 - 编译：已有 Debug 构建目录，`cmake --build build --target lunaserver_core -j1` 通过，并编过基线 15 个测试目标。Release 这次没重配。
-- 基线：10 个用例 exit 0；五个已知失败的 exit 与去掉时间戳后的 FAIL/OK/PASS 行，和 `docs/refactor_logs/baseline/` 一致。
+- 基线：10 个用例 exit 0；五个已知失败的 exit 与去掉时间戳后的 FAIL/OK/PASS 行，和 `docs/archive/refactor_logs/baseline/` 一致。
 - `git diff` 检索 `getenv`、`LUNASERVER_`、`lunaserver_.*_total`、`mutex`、`lock_guard`：无匹配行。
 - 不是纯搬迁。只改了包含和前置声明，函数体未动。
 - 全量 `all` 仍会停在既有的 `gateway_disconnect_async_test` 链接错误，未修。
@@ -892,7 +892,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 #### 检查
 
 - 编译：已有 Debug 构建目录，`cmake --build build --target lunaserver_core -j1` 通过，并编过基线 15 个测试目标。Release 这次没重配。
-- 基线：10 个用例 exit 0；五个已知失败的 exit 与去掉时间戳后的 FAIL/OK/PASS 行，和 `docs/refactor_logs/baseline/` 一致。
+- 基线：10 个用例 exit 0；五个已知失败的 exit 与去掉时间戳后的 FAIL/OK/PASS 行，和 `docs/archive/refactor_logs/baseline/` 一致。
 - `git diff` 检索 `getenv`、`LUNASERVER_`、`lunaserver_.*_total`、`mutex`、`lock_guard` 会碰到这些行，都不是行为改动：
   - `FailpointEnvConfig.h`、`GameDbAssetStore.cpp` 新增的是注释，getenv 调用没改。
   - `press_suzhou_1002.sh` 整文件删除。它自己会设置环境变量，但仓库里没有调用方。
@@ -907,7 +907,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 
 起点 `9a5daba`，收口前最后一笔是 `aa45f6f`。本地 `main` 比 `origin/main` 超前，没有推送。
 
-日志在 `docs/refactor_logs/`。`baseline/` 是方向 0。`final/` 是全部方向做完之后又跑的 15 个用例，去掉时间戳后的 FAIL/OK/PASS 行与基线一致。方向 1–6 当次的完整 stdout 没有另存。没有新的 `/metrics`。CMake 逻辑目标仍是 118 个，名称和顺序与方向 0 相同。
+日志在 `docs/archive/refactor_logs/`。`baseline/` 是方向 0。`final/` 是全部方向做完之后又跑的 15 个用例，去掉时间戳后的 FAIL/OK/PASS 行与基线一致。方向 1–6 当次的完整 stdout 没有另存。没有新的 `/metrics`。CMake 逻辑目标仍是 118 个，名称和顺序与方向 0 相同。
 
 ### 各方向
 
@@ -975,7 +975,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 
 ### 阶段 0
 
-五个目标增量编译 exit 0。当时 formal 集群已用这批二进制在跑，启动日志前 100 行、`/health/ready`、`/metrics` 记在 `docs/refactor_logs/apps_baseline/`。`test_unit.sh` exit 1，停在 `map_runtime_aoi_test`。15 个指定用例里 10 个 exit 0，五个已知失败的退出码与第二轮基线一致。
+五个目标增量编译 exit 0。当时 formal 集群已用这批二进制在跑，启动日志前 100 行、`/health/ready`、`/metrics` 记在 `docs/archive/refactor_logs/apps_baseline/`。`test_unit.sh` exit 1，停在 `map_runtime_aoi_test`。15 个指定用例里 10 个 exit 0，五个已知失败的退出码与第二轮基线一致。
 
 当时 `apps/` 行数：`ServerBootstrap.cpp` 303，`StartRoles.cpp` 539，`ClusterMonitor.cpp` 509，`AdminHttpRouter.cpp` 505，`PeriodicTasks.cpp` 173，`GmAdmin.cpp` 188，五个 `*_main.cpp` 各约 21–23。
 
@@ -1047,7 +1047,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 
 ### 检查
 
-五个目标与 `role_predicate_test` 编译通过。正式集群按 `start_formal.sh` 重启后，五个角色都 ready。启动前缀除 gateway 上 GameTcp ready 与 HTTP admin bind 的先后（后台线程和主线程抢日志）外，去掉时间戳、PID、行号后与阶段 0 一致。`/health/ready` 正文一致。`/metrics` 指标名一致。测试集与阶段 0 一致，含五个已知失败。日志和测试输出在 `docs/refactor_logs/apps_stage4/`。
+五个目标与 `role_predicate_test` 编译通过。正式集群按 `start_formal.sh` 重启后，五个角色都 ready。启动前缀除 gateway 上 GameTcp ready 与 HTTP admin bind 的先后（后台线程和主线程抢日志）外，去掉时间戳、PID、行号后与阶段 0 一致。`/health/ready` 正文一致。`/metrics` 指标名一致。测试集与阶段 0 一致，含五个已知失败。日志和测试输出在 `docs/archive/refactor_logs/apps_stage4/`。
 
 `git diff` 里出现 `RunEvery`、`RegisterInstance`、`signal`、`mutex`：间隔和注册实参没变，信号仍是先 draining 再 Quit，GM 锁只换了作用域。没有新增环境变量名。
 
@@ -1081,7 +1081,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 | 去掉三处 `(void)loop;` | `82c7992` | Session / GameDB / GameLogic 的函数体里没有用 `loop`。签名仍是 `EventLoop *` 加 `RoleStartOpts`，形参改成 `EventLoop * /*loop*/` |
 | `Start(listen, 30)` 命名 | `ce6ee9e` | 三处都是 brpc `idle_timeout_sec`，新增 `kBrpcIdleTimeoutSec = 30`，没有拿 `kRegistryTtlSec` 去替换 |
 | 周期任务顺序注释 | `424d8a4` | 只加注释，函数没拆 |
-| 补证据 | 本节同一次提交 | `role_predicate_test` 退出码 0。此前只在文字里写了 PASS，这次把输出存进 `docs/refactor_logs/apps_finish/` |
+| 补证据 | 本节同一次提交 | `role_predicate_test` 退出码 0。此前只在文字里写了 PASS，这次把输出存进 `docs/archive/refactor_logs/apps_finish/` |
 
 `StartRoles.cpp` 收尾前 554 行，收尾后 552 行：删了 3 行 `(void)loop;`，加了 1 行 `kBrpcIdleTimeoutSec`。
 
@@ -1094,7 +1094,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 
 `git diff -w --numstat c5d7155^ c5d7155` 是 `0 0`。
 
-五个目标重新编译通过，日志在 `docs/refactor_logs/apps_finish/build.log`。集群重启后，session、gamelogic、globalservice、gamedb 的启动前缀与 `apps_baseline` 一致。gateway 这次没有换序。gamedb 有一行 brpc `iobuf_profiler` 前面的数字每次启动都变，`sample_rate=100` 没变，写在 `log_diff.txt`。`/health/ready` 一致，`/metrics` 指标名一致。测试集与基线一致，五个已知失败的退出码和 FAIL/OK/PASS 行一致。
+五个目标重新编译通过，日志在 `docs/archive/refactor_logs/apps_finish/build.log`。集群重启后，session、gamelogic、globalservice、gamedb 的启动前缀与 `apps_baseline` 一致。gateway 这次没有换序。gamedb 有一行 brpc `iobuf_profiler` 前面的数字每次启动都变，`sample_rate=100` 没变，写在 `log_diff.txt`。`/health/ready` 一致，`/metrics` 指标名一致。测试集与基线一致，五个已知失败的退出码和 FAIL/OK/PASS 行一致。
 
 编译通过且启动日志、测试结果与基线一致。
 
@@ -1132,7 +1132,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 
 扫描（移动文档之前）：`docs/` 12M，顶层文件 62 个；`scripts/` 文件 90 个。格式化范围内（`apps/` `base/` `db/` `game/` `http/` `log/` `redis/` `runtime/` `tcp/` `timer/`，排除 `*.pb.h`、`*.pb.cc`、`*Lua.h`）382 个文件，超过 140 列的行 36 行。
 
-五个目标增量编译退出码 0。`test/` 里 `lunaserver_add_test` 106 个目标逐个 `-j1` 编译，9 个失败，其余通过。失败名单写在 `docs/refactor_logs/final2_baseline/build_tests.exit`：
+五个目标增量编译退出码 0。`test/` 里 `lunaserver_add_test` 106 个目标逐个 `-j1` 编译，9 个失败，其余通过。失败名单写在 `docs/archive/refactor_logs/final2_baseline/build_tests.exit`：
 
 | 目标 | 现象 |
 |------|------|
@@ -1147,7 +1147,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 
 这些失败按原样保留，没有修。具体报错在 `build_tests_errors.log`。
 
-`scripts/test_unit.sh` 退出码 1，停在 `map_runtime_aoi_test`。另外 10 个常规用例退出码 0：`aoi_present_slice_test`、`aoi_leave_slot_test`、`aoi_extrapolate_tick_test`、`reconnect_transaction_test`、`login_admission_test`、`placement_store_test`、`message_route_test`、`map_line_test`、`phase1_gateway_boundary_test`、`gateway_logout_policy_test`。五个已知失败退出码都是 1：`map_runtime_aoi_test`、`leave_pending_audit_test`、`aoi200_subscription_test`、`auth_session_boundary_test`、`phase2_transfer_snapshot_test`。FAIL 行摘在 `known_fail_lines.txt`。输出都在 `docs/refactor_logs/final2_baseline/`。
+`scripts/test_unit.sh` 退出码 1，停在 `map_runtime_aoi_test`。另外 10 个常规用例退出码 0：`aoi_present_slice_test`、`aoi_leave_slot_test`、`aoi_extrapolate_tick_test`、`reconnect_transaction_test`、`login_admission_test`、`placement_store_test`、`message_route_test`、`map_line_test`、`phase1_gateway_boundary_test`、`gateway_logout_policy_test`。五个已知失败退出码都是 1：`map_runtime_aoi_test`、`leave_pending_audit_test`、`aoi200_subscription_test`、`auth_session_boundary_test`、`phase2_transfer_snapshot_test`。FAIL 行摘在 `known_fail_lines.txt`。输出都在 `docs/archive/refactor_logs/final2_baseline/`。
 
 ## 整库收尾：阶段 A 文档
 
@@ -1155,7 +1155,7 @@ cmake --build build --target login_admission_test map_line_test placement_store_
 
 引用已改到新路径的文件：`AGENTS.md`、根目录 `README.md`、`docs/mmo-migration/` 下五份状态、三份 stable minimum、三份 stable remediation、三份 urgent audit、`urgent_minimum_stable_fix_phase1_progress.md`、`distributed_remediation_progress.md`、`three_phase_remediation_steps.md`、`stable_server_wp1_progress.md`，以及 `docs/perf_audit/` 里 8 份验收记录。`REFACTOR_NOTES.md` 里已经写过的旧路径没有回改。
 
-压测与诊断导出（只移动，不删除）。移动前都在 `docs/` 下，移动后在 `docs/data/` 下。体积是移动后 `du -sh`：
+压测与诊断导出（只移动，不删除）。移动前都在 `docs/` 下，移动后在 `docs/archive/data/` 下。体积是移动后 `du -sh`：
 
 | 目录 | 体积 | 引用 |
 |------|------|------|
@@ -1180,7 +1180,7 @@ Markdown `]( )` 链接：移动前 0，移动后 0。反引号里的 `docs/` 路
 
 本阶段 `git diff 4616e4a..fc579f9 --stat` 是 177 个文件，31886 行增、31872 行删，都是整文件搬家加路径替换。`git diff -w --stat` 数字一样。没有 `.cpp` / `.h`。
 
-五个目标编译退出码都是 0。106 个测试目标里失败的仍是基线那 9 个。`test_unit.sh` 退出码 1。十个常规用例退出码 0，五个已知失败退出码 1，FAIL/OK/PASS 行与基线一致。输出在 `docs/refactor_logs/final2_stageA/`。
+五个目标编译退出码都是 0。106 个测试目标里失败的仍是基线那 9 个。`test_unit.sh` 退出码 1。十个常规用例退出码 0，五个已知失败退出码 1，FAIL/OK/PASS 行与基线一致。输出在 `docs/archive/refactor_logs/final2_stageA/`。
 
 编译通过且测试结果与基线一致。
 
@@ -1220,7 +1220,7 @@ Dockerfile 和 compose 只对比，不合并：
 
 `git diff d5aa0dc..6f62673 --stat` 只有 `scripts/README.md`，172 行。没有 `.cpp` / `.h`。
 
-五个目标编译通过。测试目标失败名单与基线相同。`test_unit.sh` 退出码 1。十个常规用例和五个已知失败的退出码、FAIL/OK/PASS 行与基线一致。输出在 `docs/refactor_logs/final2_stageB/`。
+五个目标编译通过。测试目标失败名单与基线相同。`test_unit.sh` 退出码 1。十个常规用例和五个已知失败的退出码、FAIL/OK/PASS 行与基线一致。输出在 `docs/archive/refactor_logs/final2_stageB/`。
 
 编译通过且测试结果与基线一致。
 
@@ -1282,7 +1282,7 @@ CI 若要改用 ctest，建议是：单元用 `ctest -L unit -LE known_failure`�
 | 阶段 | 提交 | 结果 |
 |------|------|------|
 | 0 基线 | `4616e4a` | 五个目标通过。`test_unit.sh` 退出码 1。十个常规用例通过，五个已知失败退出码 1 |
-| A 移动 | `fc579f9` | 12 个提示词到 `docs/archive/`，12 个导出目录到 `docs/data/` |
+| A 移动 | `fc579f9` | 12 个提示词到 `docs/archive/`，12 个导出目录到 `docs/archive/data/` |
 | A 说明 | `d5aa0dc` | 索引和链接检查 |
 | B 索引 | `6f62673` | 只新增 `scripts/README.md` |
 | B 说明 | `12829e6` | 引用清单、Docker/compose 差异 |
@@ -1293,7 +1293,7 @@ CI 若要改用 ctest，建议是：单元用 `ctest -L unit -LE known_failure`�
 | C 说明 | `238ce69` | 指标和告警数量 |
 | D ctest | `b49e7fd` | 标签和 `docs/testing.md` |
 
-`docs/` 整理前 12M、顶层文件 62 个。整理后顶层文件 51 个（12 个提示词移进 `docs/archive/`，新增 `docs/testing.md`）。体积变成 14M，多出来的是 `docs/refactor_logs/final2_*`。`scripts/` 从 90 个文件到 91 个，多了 `scripts/README.md`。超过 140 列的行从 36 行降到 31 行，剩下的是没拆开的长字符串。
+`docs/` 整理前 12M、顶层文件 62 个。整理后顶层文件 51 个（12 个提示词移进 `docs/archive/`，新增 `docs/testing.md`）。体积变成 14M，多出来的是 `docs/archive/refactor_logs/final2_*`。`scripts/` 从 90 个文件到 91 个，多了 `scripts/README.md`。超过 140 列的行从 36 行降到 31 行，剩下的是没拆开的长字符串。
 
 ctest：96 个用例。`unit` 67，`aoi` 12，`integration` 29，`known_failure` 5。说明在 `docs/testing.md`。
 
@@ -1319,7 +1319,7 @@ ctest：96 个用例。`unit` 67，`aoi` 12，`integration` 29，`known_failure`
 
 ## 验证补充
 
-只跑命令和记结果。没有改业务代码、测试预期、CMake 目标名，也没有修失败用例。输出在 `docs/refactor_logs/final2_verify/`。本机 git 是 1.8.3.1，没有 `git worktree`，整理前的树用 `git clone --shared` 放到 `/root/project/luna-pre-4616e4a` 再检出 `4616e4a`，没有动当前工作区的检出。磁盘当时只剩约 3.5G，把 `log/*.log` 里的运行日志截成空文件（没有动 `log/*.cpp`、`log/*.h`），用来放下第二次构建。验证结束后删掉了临时克隆和 `build-verify/`。
+只跑命令和记结果。没有改业务代码、测试预期、CMake 目标名，也没有修失败用例。输出在 `docs/archive/refactor_logs/final2_verify/`。本机 git 是 1.8.3.1，没有 `git worktree`，整理前的树用 `git clone --shared` 放到 `/root/project/luna-pre-4616e4a` 再检出 `4616e4a`，没有动当前工作区的检出。磁盘当时只剩约 3.5G，把 `log/*.log` 里的运行日志截成空文件（没有动 `log/*.cpp`、`log/*.h`），用来放下第二次构建。验证结束后删掉了临时克隆和 `build-verify/`。
 
 依赖状态：Redis `127.0.0.1:6379`，密码来自 `config/redis.cnf`，`redis-cli ping` 为 `PONG`。MySQL `127.0.0.1:3306`，库 `metrics`，`SELECT 1` 退出码 0。`mail_claim_integration_test` 和 `world_snapshot_test` 都走这份 `mysql.cnf`。克隆出来的树没有未入库的 `config/*.cnf`，跑整理前的这两个用例前，把当前仓库的 `config/*.cnf` 拷进了克隆的 `config/`。
 
@@ -1368,7 +1368,7 @@ ctest：96 个用例。`unit` 67，`aoi` 12，`integration` 29，`known_failure`
 | 断言失败 | `aoi_client_model_test`、`mail_claim_integration_test`，以及五个 `known_failure` |
 | 崩溃 | `world_snapshot_test`（打印 OK 之后 SIGABRT，ctest 记为 `OTHER_FAULT`） |
 
-和上一轮 `docs/refactor_logs/final2_stageD/` 的 ctest 对照：96 个用例里只有 3 个状态变了。
+和上一轮 `docs/archive/refactor_logs/final2_stageD/` 的 ctest 对照：96 个用例里只有 3 个状态变了。
 
 | 用例 | 上一轮（旧 `build/test`） | 这次干净构建 | 原因 |
 |------|---------------------------|--------------|------|
@@ -1494,7 +1494,7 @@ SessionStore、PlacementStore、DoClaimMail、FriendStore 的表征测试没有�
 | 编译失败，ctest 记为 Not Run | `player_transfer_test` |
 | 崩溃 | 无 |
 
-覆盖率用 `LUNASERVER_COVERAGE=ON` 只编了约定的 9 个目标。数字在 `docs/refactor_logs/unfreeze3_stageA/coverage.txt`。能跑的结果里，`FriendStore.cpp` 行 55.79%（993 行）、分支 62.64%（2602）。`PlacementStore.cpp` 行 24.03%（1082 行）、分支 23.59%（2730）。`MapRuntime.cpp` 在 `map_runtime_aoi_test` 下行为 47.78%（923 行）、分支 50.82%（1334）；同一文件在 `aoi_present_slice_test` 下行为 24.92%、分支 20.84%。没有把两份 gcda 合成一个百分比。`SessionStore*` 没有 gcda，因为测试没链上。`AsyncMysqlGameDbRepository*` 也没有：插桩配置找到的 brpc 头里没有 `bthread/countdown_event.h`，`gamedb_mail_claim_test` 没编出来。全量构建里的 `gamedb_mail_claim_test` 是通过的，那次用的是 `scripts/build.sh` 带上的依赖前缀。
+覆盖率用 `LUNASERVER_COVERAGE=ON` 只编了约定的 9 个目标。数字在 `docs/archive/refactor_logs/unfreeze3_stageA/coverage.txt`。能跑的结果里，`FriendStore.cpp` 行 55.79%（993 行）、分支 62.64%（2602）。`PlacementStore.cpp` 行 24.03%（1082 行）、分支 23.59%（2730）。`MapRuntime.cpp` 在 `map_runtime_aoi_test` 下行为 47.78%（923 行）、分支 50.82%（1334）；同一文件在 `aoi_present_slice_test` 下行为 24.92%、分支 20.84%。没有把两份 gcda 合成一个百分比。`SessionStore*` 没有 gcda，因为测试没链上。`AsyncMysqlGameDbRepository*` 也没有：插桩配置找到的 brpc 头里没有 `bthread/countdown_event.h`，`gamedb_mail_claim_test` 没编出来。全量构建里的 `gamedb_mail_claim_test` 是通过的，那次用的是 `scripts/build.sh` 带上的依赖前缀。
 
 指标名：冷启动 249 个。同一条 `game_tcp_smoke_client 127.0.0.1 8081 register verify-metrics-1`（退出码 12）之后 261 个，和 `test/data/gateway_metric_names.txt` 一致。多出来的 12 个是 `lunaserver_conn_tx_bytes`、`lunaserver_error_code_total`、`lunaserver_tx_bytes_by_frame`，以及 `lunaserver_gateway_onmessage_total`、`lunaserver_gateway_onmessage_us_total`、`lunaserver_gateway_onmessage_us_p50`、`lunaserver_gateway_onmessage_us_p95`、`lunaserver_gateway_onmessage_us_p99`、`lunaserver_gateway_batch_frames_total`、`lunaserver_gateway_batch_frames_p50`、`lunaserver_gateway_batch_frames_p95`、`lunaserver_gateway_batch_frames_p99`。触发条件是这条会发出 hello 的 TCP 请求，不是进程刚起来。
 
@@ -1518,7 +1518,7 @@ SessionStore、PlacementStore、DoClaimMail、FriendStore 的表征测试没有�
 
 这四个通过之后，`known_failure` 去掉了它们。`ctest -N` 的标签仍是 `unit` 70、`aoi` 13、`integration` 30，`known_failure` 从 5 变成 1。`ctest -L known_failure` 只跑 `map_runtime_aoi_test`，退出码 8。
 
-`map_runtime_aoi_test` 的调查，日志在 `docs/refactor_logs/unfreeze3_stageB/map_runtime_aoi_test.log`：
+`map_runtime_aoi_test` 的调查，日志在 `docs/archive/refactor_logs/unfreeze3_stageB/map_runtime_aoi_test.log`：
 
 ```
 probe before present aoi_x=2.000 x=35.000 vx=10.000 client_ms=4000
@@ -1541,7 +1541,7 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 ### 第三批阶段 C
 
-没有改生产代码。缺口表在 `docs/unfreeze/coverage_gaps.md`。
+没有改生产代码。缺口表在 `docs/archive/reports/coverage_gaps.md`。
 
 链了 `SessionStore.cpp` 的测试缺 `gameproto::ErrorCodeRetryable`。给 `session_store_test`、`session_grace_cas_test`、`reconnect_transaction_test`、`healthy_logic_refresh_test`、`placement_seed_tool`、`player_transfer_test` 加上 `PublicError.cpp`。`PublicError.cpp` 还引用 `OpsMetrics` 和 `EncodeFrame`，所以一并加上 `OpsMetrics.cpp`、`ProtoFraming.cpp`，并把这些目标放进会带上 `AoiEvidence.cpp` 的名单。`healthy_logic_refresh_test` 原来已经有 `OpsMetrics.cpp` 和 `AoiEvidence.cpp`。`player_transfer_test` 仍然编不过，类型不完整，和阶段 A 一样。
 

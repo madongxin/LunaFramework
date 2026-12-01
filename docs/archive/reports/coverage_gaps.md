@@ -1,6 +1,6 @@
 # 第三批阶段 C 覆盖缺口
 
-数字来自 `gcov -b`，一次测试一份 gcda，没有合成一个百分比。明细在 `docs/refactor_logs/unfreeze3_stageC/coverage.txt`。阶段 A 的 `SessionStore` 和 `AsyncMysqlGameDbRepository` 没有 gcda。
+数字来自 `gcov -b`，一次测试一份 gcda，没有合成一个百分比。明细在 `docs/archive/refactor_logs/unfreeze3_stageC/coverage.txt`。阶段 A 的 `SessionStore` 和 `AsyncMysqlGameDbRepository` 没有 gcda。
 
 ## 已经有测试、这次跑通了
 

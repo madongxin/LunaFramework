@@ -1,6 +1,6 @@
 # 文档索引
 
-按主题列出还在用的入口。历史提示词在 `docs/archive/`，压测导出在 `docs/data/`。这里只做索引，不改那些文档的正文。
+按主题列出还在用的入口。历史提示词在 `docs/archive/`，压测导出在 `docs/archive/data/`。这里只做索引，不改那些文档的正文。
 
 ## 架构与设计
 
@@ -28,9 +28,9 @@
 
 ## 压测与验收
 
-- `docs/data/`：客户端移动导出、压测采样和 loadtest 目录，只保存当时的数据。
+- `docs/archive/data/`：客户端移动导出、压测采样和 loadtest 目录，只保存当时的数据。
 - `docs/server_movement_loadtest_report.md`、`docs/login_burst_capacity_report.md`：服务端压测结论。
-- `docs/perf_audit/` 里的 acceptance 记录引用 `docs/data/` 下的导出。
+- `docs/perf_audit/` 里的 acceptance 记录引用 `docs/archive/data/` 下的导出。
 
 ## 运维
 

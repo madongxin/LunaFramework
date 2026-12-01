@@ -1,6 +1,6 @@
 # P1g（RefreshViewers 墙钟）905 验收（2026-11-17）
 
-客户端：`docs/data/export-20261117-000141/`  
+客户端：`docs/archive/data/export-20261117-000141/`  
 服务端 A/B：`/root/metrics_P1g_905_{A,B}/`（142s）
 
 ## 结论

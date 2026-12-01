@@ -1,6 +1,6 @@
 # P1 外推联调验收（905 人，2026-11-15）
 
-客户端：`docs/data/export-20261115-000623/`（`bot_count=905`）。  
+客户端：`docs/archive/data/export-20261115-000623/`（`bot_count=905`）。  
 服务端 A/B：`/root/metrics_P1_905_{A,B}/`（`AOI_EXTRAPOLATE=1` + `EGRESS_ENFORCE=1` + C1）。
 
 对照：基线@905、P0@905（无外推）、P1@200。

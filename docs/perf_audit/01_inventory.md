@@ -53,4 +53,4 @@
 | run_1222 | 12:22–12:28 | unique login≈406 | 早盘；中途大量提前断线 |
 | **run_1339（本报告主窗）** | **13:39–14:03** | **unique login=409，enter=409** | 约 20 分钟在线后 14:01 集体 Logout |
 
-解析输出：`docs/perf_audit/data/run_1339/`、`data/run_1222/`。
+解析输出：`docs/archive/perf_audit_samples/data/run_1339/`、`docs/archive/perf_audit_samples/data/run_1222/`。

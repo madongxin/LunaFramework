@@ -1,6 +1,6 @@
 # 03 时间线（run_1339，本地墙钟）
 
-数据：`docs/perf_audit/data/run_1339/timeline_10s.csv`（OBSERVED 流式分桶）。
+数据：`docs/archive/perf_audit_samples/data/run_1339/timeline_10s.csv`（OBSERVED 流式分桶）。
 
 ## 阶段标注
 

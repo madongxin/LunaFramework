@@ -11,3 +11,5 @@
 
 - `docs/mmo-distributed-architecture.md` — 正式架构基线
 - `docs/mmo-migration/` — 迁移执行与拓扑
+
+`refactor_logs/`、`data/`、`perf_audit_samples/` 和 `reports/coverage_gaps.md` 是历史整理记录和压测原始表，不是现行 runbook。
