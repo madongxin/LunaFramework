@@ -36,7 +36,7 @@
 - Prometheus 进程指标仍在；登录/brpc 全量直方图后续补齐
 
 ### 3.7 脚本 / Docker / CI
-- `bootstrap.sh` `start_cluster.sh` `stop_cluster.sh` `smoke.sh` `load_test.sh` `chaos_kill.sh` `test_integration.sh`
+- `check_deps.sh` `start_cluster.sh` `stop_cluster.sh` `smoke.sh` `load_test.sh` `chaos_kill.sh` `test_integration.sh`
 - `Dockerfile` + `deploy/compose.cluster.yml`
 - `.github/workflows/ci.yml`
 
@@ -46,7 +46,7 @@
 ## 验证命令
 
 ```bash
-./scripts/bootstrap.sh
+./scripts/check_deps.sh
 ./scripts/build.sh Debug
 ./scripts/test_unit.sh
 ./scripts/test_integration.sh   # 需 Redis

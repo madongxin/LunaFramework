@@ -2,9 +2,9 @@
 
 口径：在 `apps/` `base/` `db/` `game/` `http/` `interfaces/` `log/` `redis/` `runtime/` `tcp/` `timer/` 里，按被包含文件的 basename 把 `#include "..."` 归到这些目录。`runtime/` 的 `aoi`、`map`、`health`、`config`、`transport`、`outbox`、`auth`、`protocol`、`metrics` 单独成模块。跳过作为源文件的 `*.pb.cc` / `*.pb.h`。作为目标的 `*.pb.h` 计入。同一模块内的引用不算。源码树里找不到的头文件（构建目录里的 Lua 嵌入头、第三方、`rocksdb/`）不计入，也不导致失败。
 
-`interfaces/` 在头文件搜索路径里，并且排在 `runtime/` 前面。`IGameDbRepository.h` 和 `ITransport.h` 记到 `interfaces/`。`runtime/IGameDbRepository.h` 和 `runtime/transport/ITransport.h` 仍是转接头。`IServiceRegistry.h` 先命中 `runtime/discovery/`，因为 `StaticServiceRegistry` 还写在那里；抽象类的正文在 `interfaces/IServiceRegistry.h`。
+`interfaces/` 在头文件搜索路径里，并且排在 `runtime/` 前面。`IGameDbRepository.h` 和 `ITransport.h` 只留在 `interfaces/`。`IServiceRegistry.h` 先命中 `runtime/discovery/`，因为 `StaticServiceRegistry` 还写在那里；抽象类的正文在 `interfaces/IServiceRegistry.h`。
 
-`runtime/` 下按子目录识别的模块还有 `config`、`transport`、`outbox`、`auth`、`protocol`、`metrics`。`runtime/brpc/` 和 `runtime/discovery/` 仍算 `runtime`。`runtime/` 根上只留 `IGameDbRepository.h` 转接头。
+`runtime/` 下按子目录识别的模块还有 `config`、`transport`、`outbox`、`auth`、`protocol`、`metrics`。`runtime/brpc/` 和 `runtime/discovery/` 仍算 `runtime`。`runtime/` 根上不再放转接头。
 
 玩法 C++ 在 `game/logic/`、`game/session/`、`game/social/`、`game/mail/`、`game/placement/`、`game/command/`、`game/framing/`。网关推送和登录、进图都在 `game/gateway/`。`game/lua/`、`PushReplayStore`、`TrustedPlayerId.h` 仍在 `game/` 根上。`*.pb.h` 记到 `generated`，由构建目录的 `generated/proto/` 提供，不再放在源码树。
 
@@ -43,4 +43,4 @@
 
 CI 的 lowlevel 任务在 checkout 之后运行 `python3 scripts/check_include_direction.py`。
 
-`IGameDbRepository` 的声明在 `interfaces/IGameDbRepository.h`。`runtime/IGameDbRepository.h` 只转包含它。类仍在全局命名空间，`luna::db::IGameDbRepository` 是别名。
+`IGameDbRepository` 的声明只在 `interfaces/IGameDbRepository.h`。类仍在全局命名空间，`luna::db::IGameDbRepository` 是别名。

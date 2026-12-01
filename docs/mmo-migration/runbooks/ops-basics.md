@@ -3,7 +3,7 @@
 ## 启动 / 停止
 
 ```bash
-./scripts/bootstrap.sh
+./scripts/check_deps.sh
 ./scripts/build.sh Debug
 ./scripts/run_cluster_local.sh   # 或 start_formal.sh / docker compose up
 ./scripts/smoke_test.sh

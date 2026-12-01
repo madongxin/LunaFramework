@@ -316,6 +316,6 @@ echo
 echo "拓扑: 2×gateway + 2×gamelogic + 2×gamedb + globalservice + session×2(+Auth)"
 echo "连接信息: $RUN_DIR/CLIENT.txt"
 echo "日志目录: $RUN_DIR/logs/"
-echo "停止命令: ./scripts/stop_formal.sh  或  ./scripts/stop_local.sh"
+echo "停止命令: ./scripts/stop_formal.sh"
 echo
 echo "全部角色已后台启动。"
