@@ -43,6 +43,8 @@ HttpServer::HttpServer(EventLoop *loop, const char *ip, const int port, bool aut
     server_ = std::make_unique<TcpServer>(loop_, ip, port);
     server_->set_connection_callback(
         std::bind(&HttpServer::onConnection, this, std::placeholders::_1));
+    server_->set_disconnect_callback(
+        std::bind(&HttpServer::onDisconnect, this, std::placeholders::_1));
     server_->set_message_callback(std::bind(&HttpServer::onMessage, this, std::placeholders::_1));
     SetHttpCallback(std::bind(&HttpServer::HttpDefaultCallBack, this, std::placeholders::_1,
                               std::placeholders::_2));
@@ -66,6 +68,20 @@ void HttpServer::onConnection(const TcpConnectionPtr &conn) {
         loop_->RunAfter(AUTOCLOSETIMEOUT, std::bind(&HttpServer::ActiveCloseConn, this,
                                                     std::weak_ptr<TcpConnection>(conn)));
     }
+    ContextFor(conn);
+}
+
+void HttpServer::onDisconnect(const TcpConnectionPtr &conn) {
+    std::lock_guard<std::mutex> lock(contexts_mu_);
+    contexts_.erase(conn->id());
+}
+
+std::shared_ptr<HttpContext> HttpServer::ContextFor(const TcpConnectionPtr &conn) {
+    std::lock_guard<std::mutex> lock(contexts_mu_);
+    std::shared_ptr<HttpContext> &slot = contexts_[conn->id()];
+    if (!slot)
+        slot = std::make_shared<HttpContext>();
+    return slot;
 }
 
 /** 可读：增量解析；凑齐一请求后进入 onRequest */
@@ -76,7 +92,7 @@ void HttpServer::onMessage(const TcpConnectionPtr &conn) {
     if (auto_close_conn_)
         conn->UpdateTimeStamp(TimeStamp::Now());
 
-    HttpContext *context = conn->context();
+    std::shared_ptr<HttpContext> context = ContextFor(conn);
     if (conn->read_buf()->readablebytes() <= 0)
         return;
     if (!context->ParseRequest(conn->read_buf()->RetrieveAllAsString())) {

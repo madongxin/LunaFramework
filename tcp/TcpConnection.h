@@ -23,7 +23,6 @@
 #include "TimeStamp.h"
 
 class Buffer;
-class HttpContext;
 
 /**
  * 停放中的移动帧这一轮要不要写进内核。
@@ -174,7 +173,6 @@ public:
     /** 位置帧停在应用缓冲里，是因为内核未发送队列还高于 16KB。这时不能把帧丢掉重选。 */
     bool move_parked_on_kernel_queue() const;
     uint64_t id() const;
-    HttpContext *context() const;
     bool IsWriting() const;
 
     TimeStamp timestamp() const;
@@ -268,6 +266,5 @@ private:
                       bool control = false, bool ignore_unsent_cap = false,
                       bool control_over_cap = false);
 
-    std::unique_ptr<HttpContext> context_;
     TimeStamp timestamp_;
 };

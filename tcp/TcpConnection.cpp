@@ -9,7 +9,6 @@
 #include "Channel.h"
 #include "common.h"
 #include "EventLoop.h"
-#include "HttpContext.h"
 #include "MoveSendConfig.h"
 #include "PacketTiming.h"
 #include "ParkProbe.h"
@@ -72,7 +71,6 @@ TcpConnection::TcpConnection(EventLoop *loop, int connfd, uint64_t connid)
     }
     read_buf_ = std::make_unique<Buffer>();
     send_buf_ = std::make_unique<Buffer>();
-    context_ = std::make_unique<HttpContext>();
 }
 
 TcpConnection::~TcpConnection() {
@@ -1172,8 +1170,6 @@ void TcpConnection::ArmWriteIfNeeded() {
     }
     channel_->EnableWrite();
 }
-
-HttpContext *TcpConnection::context() const { return context_.get(); }
 
 TimeStamp TcpConnection::timestamp() const { return timestamp_; }
 void TcpConnection::UpdateTimeStamp(TimeStamp now) { timestamp_ = now; }

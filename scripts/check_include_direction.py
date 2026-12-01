@@ -60,7 +60,6 @@ for _part in RUNTIME_PARTS:
     ALLOW[_part] = {"runtime", _part} | set(RUNTIME_PARTS) | _LOWER
 # (源模块, 目标模块, 头文件名)。只减不增：新的 basename 不算在内。
 # tcp 的 AoiStrip.h 仍在发送路径里，需先确认，本阶段不改。
-# tcp 的 HttpContext.h 是尚未执行的解耦，本阶段不拆。
 # base 不再包含 MapInstanceRegistry.h / MapLineView.h。这两份在 banned() 里直接失败。
 GRANDFATHER = {
     ("base", "metrics", "OpsMetrics.h"),
@@ -104,7 +103,6 @@ GRANDFATHER = {
     ("runtime", "game", "SessionStore.h"),
     ("tcp", "config", "MoveSendConfig.h"),
     ("tcp", "config", "NetIoEnvConfig.h"),
-    ("tcp", "http", "HttpContext.h"),
     ("tcp", "transport", "ParkProbe.h"),
     ("tcp", "transport", "SendBufV2.h"),
     ("transport", "game", "CommandSpec.h"),
@@ -243,7 +241,6 @@ def main():
         print("  %s -> %s %d" % (src, dst, grandfather_hits[(src, dst)]))
     print("grandfather_headers")
     print("  tcp AoiStrip.h 需先确认，发送路径未改")
-    print("  tcp HttpContext.h 解耦未做")
     print("  base MapInstanceRegistry.h 禁止")
     print("  base MapLineView.h 禁止")
     print("unresolved_includes %d" % sum(unresolved.values()))

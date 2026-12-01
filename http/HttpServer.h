@@ -14,7 +14,10 @@
 
 #include <functional>
 #include <memory>
+#include <mutex>
+#include <stdint.h>
 #include <stdio.h>
+#include <unordered_map>
 #include "common.h"
 
 /** 空闲连接自动关闭秒数（ActiveCloseConn 定时检查） */
@@ -25,6 +28,7 @@ class TcpServer;
 class TcpConnection;
 class HttpRequest;
 class HttpResponse;
+class HttpContext;
 class EventLoop;
 
 class HttpServer {
@@ -55,8 +59,10 @@ public:
      */
     void Start();
 
-    /** 新连接建立：可选挂上自动关闭定时器 */
+    /** 新连接建立：为这条连接准备解析状态，并可选挂上自动关闭定时器 */
     void onConnection(const TcpConnectionPtr &conn);
+    /** 连接从 TcpServer 表里移除时丢掉解析状态 */
+    void onDisconnect(const TcpConnectionPtr &conn);
     /** 可读：把数据喂给 HttpContext，凑齐请求后调 onRequest */
     void onMessage(const TcpConnectionPtr &conn);
     /**
@@ -72,8 +78,12 @@ public:
     void ActiveCloseConn(std::weak_ptr<TcpConnection> &conn);
 
 private:
+    std::shared_ptr<HttpContext> ContextFor(const TcpConnectionPtr &conn);
+
     EventLoop *loop_;
     std::unique_ptr<TcpServer> server_;
     bool auto_close_conn_;
     HttpResponseCallback response_callback_;
+    std::mutex contexts_mu_;
+    std::unordered_map<uint64_t, std::shared_ptr<HttpContext>> contexts_;
 };

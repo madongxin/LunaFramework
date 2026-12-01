@@ -25,7 +25,6 @@
 - `tcp` → `transport` 2（`SendBufV2.h`、`ParkProbe.h`）
 - `base` → `metrics` 1（`base/PrometheusMetrics.cpp` 的 `OpsMetrics.h`）
 - `runtime` → `tcp` 1
-- `tcp` → `http` 1（`TcpConnection.cpp` 的 `HttpContext.h`）
 - `http` → `config` 2、`http` → `auth` 1
 - `log` → `timer` 3（`TimeStamp.h`）
 - `db` → `tcp` 2
@@ -37,7 +36,7 @@
 单独写明的头文件：
 
 - `tcp` → `AoiStrip.h`：祖父，目标模块是 `aoi`，需先确认。发送路径仍调用 `RewriteAoiFrameDroppingEntities`，没有改。`tcp` 再包含其它 `Aoi*.h` 会失败。
-- `tcp` → `HttpContext.h`：祖父。把 `HttpContext` 从 `TcpConnection` 拿出来尚未执行。
+- `tcp` 不再包含 `HttpContext.h`。解析状态由 `HttpServer` 按连接保存。游戏 TCP 连接不再构造 `HttpContext`。
 - `base` → `MapInstanceRegistry.h`、`MapLineView.h`：禁止。`/metrics` 仍输出原来的分线指标；过滤规则在 `MapLineView::PrometheusTextForThisProcess()`，`BuildPrometheusMetricsText()` 只拼接调用方传入的文本。`OpsMetrics.h` 仍在祖父名单里。`ProcessEnvConfig.h` 不再被 `base` 包含。
 - `GatewayConfigPath.h` 记在 `db` → `game` 和 `runtime` → `game`。`GatewayPushClient.h` 搬到 `game/gateway/` 之后，`runtime/brpc/SessionServiceImpl.cpp`、`runtime/brpc/GameLogicPush.cpp` 和 `runtime/map/MapLineSync.cpp` 仍包含它，分别记在 `runtime` → `game` 和 `map` → `game`。没有新增 include 行。
 
