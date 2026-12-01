@@ -1611,8 +1611,12 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 `redis_pool_acquire_test` 用假客户端，退出码 0。末尾多了一次从接口借连接。`gateway` 又编过，退出码 0。
 
+接着只做了 `MailStore`。`IMailStore` 有调用方用到的 27 个方法。`MailStore` 实现它们，并且是 `final`。`Instance()` 仍是函数里的静态对象。`Available`、`CountFavorites`、`LoadMailForUpdate` 没有调用方，没有放进接口。`MailService::Init` 通过 `IMailStore&` 做建表检查，对象仍是 `Instance()`。其余生产调用仍是 `MailStore::Instance()`，前后都是 115 处。全库 `::Instance(` 仍是 1387。
+
+`mail_store_receipt_test` 不连数据库。领取回执编出来再解回去，非法文本解不出来。退出码 0。`gateway` 又编过，退出码 0。
+
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。`OpsMetrics` 和 `RedisPool` 的其余调用点还没改成注入。`MailStore` 还没开始。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。`OpsMetrics`、`RedisPool`、`MailStore` 的其余调用点还没改成注入。`SessionStore` 还没开始。
 
-编译通过且 `gateway`、`ops_metrics_golden_test`、`redis_pool_acquire_test` 退出码为 0。
+编译通过且 `gateway`、`ops_metrics_golden_test`、`redis_pool_acquire_test`、`mail_store_receipt_test` 退出码为 0。

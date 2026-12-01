@@ -17,7 +17,9 @@
 
 `IRedisPool` 同样只列调用方用到的方法。`RedisPool` 是 `final`。`Instance()` 仍是函数内静态对象。`RedisPool::Lease` 现在是 `RedisLease` 的别名，租约的归还规则没改。`InitWithClientsForTest` 仍留在具体类上，现有假客户端测试还用它。`HealthProbe` 通过 `IRedisPool&` 借连接，对象仍是 `Instance()`。生产代码里 `RedisPool::Instance(` 前后都是 110 处。
 
-全库 `::Instance(` 口径仍是 1387。`MailStore` 及后面的对象还没开始。
+`IMailStore` 只列调用方用到的方法。`MailStore` 是 `final`。`Instance()` 仍是函数内静态对象。`Available`、`CountFavorites`、`LoadMailForUpdate` 没有调用方，没有放进接口。`MailService::Init` 通过 `IMailStore&` 做建表检查，对象仍是 `Instance()`。生产代码里 `MailStore::Instance(` 前后都是 115 处。
+
+全库 `::Instance(` 口径仍是 1387。`SessionStore` 及后面的对象还没开始。
 
 ## 初始化
 
