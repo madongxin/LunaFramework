@@ -6,10 +6,13 @@
 #include "MapLineView.h"
 
 #include "MapCatalog.h"
+#include "MapInstanceRegistry.h"
 #include "PlacementStore.h"
+#include "ProcessEnvConfig.h"
 #include "SceneKind.h"
 
 #include <cstdio>
+#include <cstring>
 #include <sstream>
 #include <unordered_map>
 
@@ -190,6 +193,20 @@ std::string PrometheusText(const std::string &owner_only) {
         os << d_os.str() << d_cnt.str();
     }
     return os.str();
+}
+
+std::string PrometheusTextForThisProcess() {
+    std::string owner_only;
+    if (const char *id = InstanceIdEnvRaw()) {
+        if (std::strncmp(id, "gl-", 3) == 0)
+            owner_only = id;
+    }
+    if (owner_only.empty()) {
+        const std::string &local = MapInstanceRegistry::Instance().local_instance_id();
+        if (local.rfind("gl-", 0) == 0 && local != "gl-local")
+            owner_only = local;
+    }
+    return PrometheusText(owner_only);
 }
 
 }  // namespace MapLineView

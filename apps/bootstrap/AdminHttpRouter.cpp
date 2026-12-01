@@ -28,6 +28,7 @@ constexpr const char kMetricsTableName[] = "lunaserver_metrics";
 #include "LunaServerPaths.h"
 #include "HealthDeps.h"
 #include "Logging.h"
+#include "MapLineView.h"
 #include "OpsMetrics.h"
 #include "PrometheusMetrics.h"
 #include "ResourceWatchdog.h"
@@ -141,7 +142,9 @@ bool AdminHandleMetricsDiagRoutes(const HttpRequest &request, HttpResponse *resp
                 }
             }
         }
-        SendPrometheusMetrics(response, BuildPrometheusMetricsText(), head_only);
+        SendPrometheusMetrics(
+            response, BuildPrometheusMetricsText(MapLineView::PrometheusTextForThisProcess()),
+            head_only);
         return true;
     }
     if (url == "/aoi/visible") {

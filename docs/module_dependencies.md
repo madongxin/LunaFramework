@@ -16,7 +16,7 @@
 - `db` → `runtime` 18
 - `db` → `game` 4（`MailStore.h`、`MailTypes.h`、`game.pb.h`、`SessionStore.h`）
 - `tcp` → `runtime` 5（都在 `TcpConnection`：`SendBufV2.h`、`MoveSendConfig.h`、`ParkProbe.h`、`AoiStrip.h`、`NetIoEnvConfig.h`）
-- `base` → `runtime` 4（都在 `base/PrometheusMetrics.cpp`：`OpsMetrics.h`、`MapInstanceRegistry.h`、`MapLineView.h`、`ProcessEnvConfig.h`）
+- `base` → `runtime` 1（`base/PrometheusMetrics.cpp` 的 `OpsMetrics.h`）
 - `runtime` → `tcp` 4
 - `tcp` → `http` 1（`TcpConnection.cpp` 的 `HttpContext.h`）
 - `http` → `runtime` 3
@@ -31,7 +31,7 @@
 
 - `tcp` → `AoiStrip.h`：祖父，需先确认。发送路径仍调用 `RewriteAoiFrameDroppingEntities`，本阶段没有改。
 - `tcp` → `HttpContext.h`：祖父。把 `HttpContext` 从 `TcpConnection` 拿出来尚未执行。
-- `base` → `MapInstanceRegistry.h`、`MapLineView.h`：仍被 `BuildPrometheusMetricsText()` 直接调用，先祖父。`OpsMetrics.h` 与 `ProcessEnvConfig.h` 也在祖父名单里。
+- `base` → `MapInstanceRegistry.h`、`MapLineView.h`：禁止。`/metrics` 仍输出原来的分线指标；过滤规则在 `MapLineView::PrometheusTextForThisProcess()`，`BuildPrometheusMetricsText()` 只拼接调用方传入的文本。`OpsMetrics.h` 仍在祖父名单里。`ProcessEnvConfig.h` 不再被 `base` 包含。
 
 CI 的 lowlevel 任务在 checkout 之后运行 `python3 scripts/check_include_direction.py`。
 

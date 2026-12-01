@@ -57,12 +57,9 @@ ALLOW = {
 # (源模块, 目标模块, 头文件名)。只减不增：新的 basename 不算在内。
 # tcp 的 AoiStrip.h 仍在发送路径里，需先确认，本阶段不改。
 # tcp 的 HttpContext.h 是尚未执行的解耦，本阶段不拆。
-# base 的 MapInstanceRegistry.h / MapLineView.h 仍被指标代码直接包含，下一笔再拆。
+# base 不再包含 MapInstanceRegistry.h / MapLineView.h。这两份在 banned() 里直接失败。
 GRANDFATHER = {
-    ("base", "runtime", "MapInstanceRegistry.h"),
-    ("base", "runtime", "MapLineView.h"),
     ("base", "runtime", "OpsMetrics.h"),
-    ("base", "runtime", "ProcessEnvConfig.h"),
     ("base", "tcp", "EventLoop.h"),
     ("db", "game", "MailStore.h"),
     ("db", "game", "MailTypes.h"),
@@ -144,6 +141,8 @@ def dest_module(include, index):
 
 
 def banned(src, base):
+    if src == "base" and base in ("MapInstanceRegistry.h", "MapLineView.h"):
+        return True
     # AoiStrip.h 在祖父名单里，是 tcp 唯一可以碰到的 Aoi 头。
     if src == "tcp" and base.startswith("Aoi") and base.endswith(".h") and base != "AoiStrip.h":
         return True
@@ -209,8 +208,8 @@ def main():
     print("grandfather_headers")
     print("  tcp AoiStrip.h 需先确认，发送路径未改")
     print("  tcp HttpContext.h 解耦未做")
-    print("  base MapInstanceRegistry.h 仍直接包含")
-    print("  base MapLineView.h 仍直接包含")
+    print("  base MapInstanceRegistry.h 禁止")
+    print("  base MapLineView.h 禁止")
     print("unresolved_includes %d" % sum(unresolved.values()))
     print("new_disallowed_includes %d" % len(violations))
     for item in violations:

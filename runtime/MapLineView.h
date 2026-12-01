@@ -37,5 +37,11 @@ bool FillQueryRsp(uint32_t realm_id, uint64_t map_template_id, game::QueryMapLin
  * owner_only 非空时只导出该 GameLogic 的实例。
  */
 std::string PrometheusText(const std::string &owner_only);
+/**
+ * 本进程要导出的分线指标。
+ * 环境变量 LUNASERVER_INSTANCE_ID 以 gl- 开头时只用它过滤；
+ * 否则再用本地实例 id，且跳过 gl-local。
+ */
+std::string PrometheusTextForThisProcess();
 
 }  // namespace MapLineView

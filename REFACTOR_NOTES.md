@@ -1668,3 +1668,11 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。`PlacementStore.cpp` 和 `PlacementRecoveryScheduler.cpp` 里的 Lua 没有迁，也没有做语法检查。
 
 编译通过且 `gateway`、`session_lua_embed_test`、`egress_enforce_test`、`session_store_test` 退出码为 0。
+
+## include 方向（阶段 1，不搬家）
+
+`scripts/check_include_direction.py` 按文件名解析 `#include "..."`。目标图之外的现有头文件在祖父名单里，只报告。新的反向边退出码是 1。lowlevel CI 会跑这个脚本。
+
+`base/PrometheusMetrics.cpp` 不再包含 `MapInstanceRegistry.h` 和 `MapLineView.h`。分线指标仍由 `/metrics` 拼进同一位置，过滤规则在 `MapLineView::PrometheusTextForThisProcess()`。指标名没有改。
+
+`tcp/TcpConnection.cpp` 对 `AoiStrip.h` 的包含还在，需先确认，发送路径没改。`HttpContext` 也还在 `TcpConnection` 里。

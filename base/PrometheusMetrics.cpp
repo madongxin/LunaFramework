@@ -9,16 +9,12 @@
 #include "PacketTiming.h"
 #include "ProcessMetricsSnapshot.h"
 
-#include "MapInstanceRegistry.h"
-#include "MapLineView.h"
-
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
 #include <sys/resource.h>
-#include "ProcessEnvConfig.h"
 #include "LockWaitProbe.h"
 
 namespace {
@@ -37,8 +33,8 @@ void EmitCounter(std::ostringstream &os, const char *name, const char *help, dou
 
 }  // namespace
 
-/** 拉取各模块计数拼成 Prometheus text */
-std::string BuildPrometheusMetricsText() {
+/** 拉取各模块计数拼成 Prometheus text。地图分线文本由调用方传入。 */
+std::string BuildPrometheusMetricsText(const std::string &map_metrics_text) {
     ProcessMetricsSnapshot m;
     if (!FillProcessMetricsSnapshot(&m))
         return "# error collecting metrics\n";
@@ -171,19 +167,7 @@ std::string BuildPrometheusMetricsText() {
     IOpsMetrics &ops = OpsMetrics::Instance();
     os << ops.PrometheusText();
     os << PacketTimingPrometheus();
-    {
-        std::string owner_only;
-        if (const char *id = InstanceIdEnvRaw()) {
-            if (std::strncmp(id, "gl-", 3) == 0)
-                owner_only = id;
-        }
-        if (owner_only.empty()) {
-            const std::string &local = MapInstanceRegistry::Instance().local_instance_id();
-            if (local.rfind("gl-", 0) == 0 && local != "gl-local")
-                owner_only = local;
-        }
-        os << MapLineView::PrometheusText(owner_only);
-    }
+    os << map_metrics_text;
     os << luna::base::LockWaitPrometheusText();
     return os.str();
 }
