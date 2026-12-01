@@ -1502,6 +1502,43 @@ SessionStore、PlacementStore、DoClaimMail、FriendStore 的表征测试没有�
 
 本阶段没有改生产代码，所以没有新的 getenv、锁或信号差异。`AcquireSessionStatus` 造成的链接失败留到后面单独修测试的链接行，不混进别的改动。
 
-阶段 B 还没开始。
-
 编译通过且五个角色目标退出码为 0。integration 结果与上面的表一致，不是全绿。
+
+### 第三批阶段 B
+
+只改了四个测试的预期。生产代码没有改。`map_runtime_aoi_test` 只加了测试侧打印。
+
+`auth_session_boundary_test`：`SendBySession` 找不到会话返回 `< 0`。原先写成 `!SendBySession(...)`，`-1` 的布尔值是真，取反之后断言失败。头文件写明 `1` 是已入队，`0` 是没入队。成功断言用 `> 0`，拒绝用 `< 0`。`0` 不会被当成发送成功。退出码 0。
+
+`leave_pending_audit_test`：长步只要不少于 0.4 米就滑行，`move_speed` 是 400。同一毫秒里 `AdvancePresented` 把 dt 抬到 1 毫秒，只走 0.4 米，发不出 `op==3`。测试在 `Move` 之后把时钟推 250 毫秒再呈现。放弃上限仍从这一拍起算。没有 LEAVE 时 `FailLeaves` 仍是 0，断言会失败。退出码 0。
+
+`aoi200_subscription_test`：只有 `AOI200-06` 失败过。人从 x=35 收到 x=2，`Move` 返回时呈现点还在远处。测试把时钟从 1000 推到 2000 再 `AdvancePresented`，然后才对快照。其余子项没改。退出码 0。
+
+`phase2_transfer_snapshot_test`：没有改成先进图。人只导入了背包。断言改成 `BuildFullStateSnapshot` 返回 false，`ok==false`，错误码 `ERR_AOI_RESYNC_REQUIRED`，消息是 `snapshot not on this owner`，视野实体数为 0，背包仍是 2 项。退出码 0。
+
+这四个通过之后，`known_failure` 去掉了它们。`ctest -N` 的标签仍是 `unit` 70、`aoi` 13、`integration` 30，`known_failure` 从 5 变成 1。`ctest -L known_failure` 只跑 `map_runtime_aoi_test`，退出码 8。
+
+`map_runtime_aoi_test` 的调查，日志在 `docs/refactor_logs/unfreeze3_stageB/map_runtime_aoi_test.log`：
+
+```
+probe before present aoi_x=2.000 x=35.000 vx=10.000 client_ms=4000
+probe step=0 op=2 x=35.000 elapsed_ms=200
+probe step=0 op=3 x=35.000 elapsed_ms=200
+probe rate_limited=0 move_events=2 walked_x=35.000
+```
+
+第一次 `AdvancePresented` 就把呈现点从 2 积到权威点 35，同时发出 MOVE 和 LEAVE。`aoi_move_rate_limited` 增量是 0，不是发送节流。呈现坐标也没有停住。断言要的是 `(14, 35)` 里的中间点，这一步直接到了终点，所以 `walked_x < 35` 失败。
+
+原因在时钟。测试把 `Move` 的服务器时间传成 4000。`AdvancePresented` 用 `NowMs()`，测试没冻结时钟时这是 `steady_clock` 距开机的毫秒。`last_present_ms` 被写成 4000 之后，dt 是整段开机时间，一步就钳到权威点（`MapRuntimePresent.cpp` 里 `vel * dt` 超过剩余距离就落到 `e.x`）。正式移动在 `GameLogicMap.cpp` 把 `NowMs()` 传进 `Move`，不是客户端时间。所以这不是生产缺陷。
+
+最小改法在测试侧：用 `SetNowMsForTest` 和 `Move` 的时间走同一条时钟，按 200 毫秒往前推，再收集 `op==2` 的 `snapshot.x`。不要改 `MapRuntime`。这一步等确认，本阶段没有改断言。
+
+关键字差异：没有新的 `getenv`、`LUNASERVER_`、`mutex`、`lock_guard`、`RunEvery`、`signal`。`git diff` 里出现的 `Instance(` 是原来的 `GatewayConnRegistry::Instance()`，只改了返回值比较。
+
+没有重编五个角色。没有各起一次做启动日志对照。没有再跑覆盖率，生产代码没改，相对阶段 A 没有下降。正式集群仍是停的。`da636a3` 没有改写。
+
+### 没有做
+
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。阶段 C 还没开始。
+
+编译通过且上述四个测试退出码为 0。`map_runtime_aoi_test` 仍失败，FAIL 行仍是 `AOI position walks toward the destination`。
