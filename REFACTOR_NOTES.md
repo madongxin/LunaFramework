@@ -1553,8 +1553,50 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 没有新增疑似缺陷。关键字没有新的 `getenv`、`LUNASERVER_`、`mutex`、`lock_guard`、`RunEvery`、`signal`。没有重编五个角色，没有各起一次做启动日志对照。正式集群仍是停的。
 
+编译通过且上述 Session 测试退出码为 0。`map_runtime_aoi_test` 仍失败。`player_transfer_test` 仍编不过。
+
+### 第三批阶段 D
+
+生产代码只动了两类：已经由 `unique_ptr` 持有的 `new` 改成 `make_unique`，以及 `LUNASERVER_LOCK_WAIT_METRICS=1` 时多一份新的直方图。默认关闭，不增加已有指标名。协议、锁顺序、环境变量名都没有改。
+
+`unique_ptr` 换成 `make_unique` 的位置：`AsyncLogging` 的缓冲和日志文件，`HttpContext` 的请求，`AoiLane`，`AuthService` 的 `brpc::Channel`，以及各角色 brpc `Server` / `Service`。释放顺序和原来一样，都是先丢掉旧对象再持有新的。
+
+仍然用裸 `new` 的，注释里写了原因：
+
+| 位置 | 原因 |
+|------|------|
+| `Epoller` 的 `epoll_event` 数组 | 析构先 `close` 再 `delete[]` |
+| `TimerQueue::AddTimer` | 指针放进所属循环的集合，由那条线程 `delete` |
+| `ConnectionPool` | 单例不 `delete`，避免退出时和已 detach 的线程抢条件变量。队列里的 `Connection*` 由入队和析构 `delete` |
+| bRPC 的 `ctx` | 回调结束时由 bRPC `delete` |
+| `GmAdmin::CrashUseAfterFree` | 故意先释放再写 |
+
+`MapStaticData` 的 `shared_ptr<MapStaticData>(new MapStaticData())` 没改。那是两次分配，不是 `unique_ptr`。
+
+`g_*`：匿名命名空间里的不动，包括 `g_main_loop`、`g_async_log`、`g_signal_quit` 和 `AoiEvidence` 里的表。跨文件还要留着的是 `g_process_role`、`g_game_port`（管理 HTTP）和 `g_logLevel`（日志宏）。这次没有收窄。
+
+遗留项只补了表，没有删：
+
+| 项 | 引用 | 建议去掉的版本 | 前置条件 |
+|----|------|----------------|----------|
+| `GameLogicForward` | `GameLogicBrpcServer.cpp` 仍注册 | 未定 | 确认网关和测试不再走这条 Forward |
+| `WEBSERVER_ENABLE_ROCKSDB` / demo | `CMakeLists.txt` 默认关 | 未定 | 没有部署还开着 RocksDB |
+| `/mhw` `/fileserver` `/download` `/about` | `AdminHttpRouter.cpp` | 未定 | 没有外部还在访问 |
+| `demo/demo`、`asan/asan` | `AdminHttpRouter.cpp` 的 `/login` | 未定 | 先换可配置口令。方案在 `docs/unfreeze/fixed_passwords.md`，代码没改 |
+| `files/`、`static/cat.jpg` | 静态页 | 未定 | 没有页面还引用 |
+
+`bool` 加 `std::string *err` 仍留在原来的函数上，没有加新的 `Status` 适配。`IGameDbRepository` 的领取接口已经是 `GameDbMailClaimResult`，虚函数没换。边界上还在用这套写法的有 `SessionStore::ValidateToken` / `Kick`、`GatewayIdentity::Resolve` / `ClaimOrFail`、`BindAuthenticatedPlayer`、`MailService::Deliver`、`BrpcGameDbRepository` 的 `LoadPlayer` / `FriendOp`。内部的有 `MapStaticData::Parse`、`MapCatalog::LoadDirectory`、`FetchAuthorityPlacement`。现有 `CodeFor` 只认识一部分 `ERR_*`，给这些函数新造一套映射会变成另一套错误分类，所以停在清单。
+
+`luna::runtime` 和 `luna::tcp` 没有新落文件。`MapRuntime::*` 必须留在现在的类上。`TcpConnection` 直接调用 `ParkProbe`、`SendBufV2`、`AoiStrip`，`PrometheusMetrics.cpp` 直接拼 `OpsMetrics`、`MapInstanceRegistry`、`MapLineView`。把这些 include 搬走会改调用或初始化顺序，所以反向依赖停在 `docs/module_dependencies.md` 的现有数字上，没有改。
+
+锁等待：环境变量仍是 `LUNASERVER_LOCK_WAIT_METRICS`，只有值正好是 `1` 才采样。打开之后，除了原来的 stderr `lock_wait`，Prometheus 文本里会多出 `lunaserver_lock_wait_ms` 直方图（`_bucket`、`_sum`、`_count`）。关掉时这段文本是空的，不出现这些名字。`lock_wait_probe_test` 在打开开关后退出码 0，计数是 1。
+
+五个角色在现有 `build-unfreeze3` 里增量编过，退出码都是 0。没有再做一份全新构建目录：磁盘只够一份完整构建。没有重跑 gcov。这次没有改 `SessionStore`、`PlacementStore`、`MapRuntime`、`FriendStore` 的分支。没有 perf。没有对五个角色发 `SIGTERM` 做启动日志对照：信号代码这次没改，也没有改信号之前的日志可以逐行比。正式集群仍是停的。
+
+关键字：没有新的环境变量名，没有新的 `mutex` / `lock_guard` / `RunEvery` / `signal`。`getenv("LUNASERVER_LOCK_WAIT_METRICS")` 还是原来那一次读取。
+
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。阶段 D 还没开始。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。阶段 E 还没开始。
 
-编译通过且上述 Session 测试退出码为 0。`map_runtime_aoi_test` 仍失败。`player_transfer_test` 仍编不过。
+编译通过且五个角色目标退出码为 0。`lock_wait_probe_test` 退出码为 0。默认不注册 `lunaserver_lock_wait_ms`。
