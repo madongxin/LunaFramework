@@ -16,6 +16,7 @@ set(LUNASERVER_BASE_INCLUDES
     ${CMAKE_SOURCE_DIR}/rocksdb
     ${CMAKE_SOURCE_DIR}/runtime
     ${CMAKE_SOURCE_DIR}/runtime/discovery
+    ${CMAKE_SOURCE_DIR}/game/gateway
     ${CMAKE_SOURCE_DIR}/apps
     ${CMAKE_BINARY_DIR}/generated
 )
@@ -117,9 +118,9 @@ aux_source_directory(timer SRC_LIST4)
 aux_source_directory(log SRC_LIST5)
 
 set(GAME_TCP_GATEWAY_SRCS
-  game/GameTcpGateway.cpp
-  game/GameTcpGatewayInternal.cpp
-  game/GameTcpGatewayOnMessage.cpp)
+  game/gateway/GameTcpGateway.cpp
+  game/gateway/GameTcpGatewayInternal.cpp
+  game/gateway/GameTcpGatewayOnMessage.cpp)
 
 set(MAP_RUNTIME_SRCS
   runtime/MapRuntime.cpp
@@ -148,19 +149,19 @@ if(ENABLE_GAME_PROTOBUF)
     game/GameService.cpp
     ${GAME_TCP_GATEWAY_SRCS}
     runtime/AoiEgressBudget.cpp
-    game/GatewayConnRegistry.cpp
-    game/GatewayAuthPolicy.cpp
+    game/gateway/GatewayConnRegistry.cpp
+    game/gateway/GatewayAuthPolicy.cpp
     game/CommandPolicy.cpp
     game/CommandSpec.cpp
     runtime/PlayerSerialQueue.cpp
-    runtime/GatewayDisconnectAsync.cpp
+    game/gateway/GatewayDisconnectAsync.cpp
     runtime/InProcessTransport.cpp
     runtime/TcpReplySink.cpp
     runtime/ReplyStage.cpp
     runtime/ControlResponseOutbox.cpp
     runtime/PublicError.cpp
     runtime/ProtocolHandshake.cpp
-    runtime/GatewayConnGuard.cpp
+    game/gateway/GatewayConnGuard.cpp
     runtime/LoginAdmission.cpp
     runtime/GameRequestPlayerId.cpp
     runtime/GameRequestTransport.cpp
@@ -304,15 +305,15 @@ if(ENABLE_BRPC)
     runtime/brpc/SessionServiceImpl.cpp
     runtime/brpc/SessionBrpcServer.cpp
     runtime/brpc/SessionRpcClient.cpp
-    runtime/brpc/GatewayAuthClients.cpp
-    runtime/brpc/GatewayLoginOrchestrator.cpp
+    game/gateway/GatewayAuthClients.cpp
+    game/gateway/GatewayLoginOrchestrator.cpp
     runtime/BotLoginWave.cpp
     runtime/AoiEvidence.cpp
     runtime/AoiEvidenceFrame.cpp
     runtime/AoiEvidenceVisible.cpp
-    runtime/brpc/GatewayEnterMapOrchestrator.cpp
-    runtime/brpc/GatewayEnterMapInternal.cpp
-    runtime/brpc/GatewayEnterMapScene.cpp
+    game/gateway/GatewayEnterMapOrchestrator.cpp
+    game/gateway/GatewayEnterMapInternal.cpp
+    game/gateway/GatewayEnterMapScene.cpp
     runtime/brpc/gamelogic_rpc.pb.cc
     runtime/brpc/gateway_push.pb.cc
     runtime/brpc/GatewayPushServer.cpp
@@ -351,7 +352,7 @@ set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
     apps/bootstrap/GameTcpStart.cpp
     apps/bootstrap/GracefulShutdown.cpp
     runtime/ServiceHealth.cpp runtime/PasswordHash.cpp
-    runtime/GatewayIdentity.cpp runtime/GatewayAuthFlow.cpp runtime/OpsMetrics.cpp
+    game/gateway/GatewayIdentity.cpp game/gateway/GatewayAuthFlow.cpp runtime/OpsMetrics.cpp
     runtime/HealthDeps.cpp runtime/HealthProbe.cpp runtime/RpcOffloadPool.cpp)
 set(LUNASERVER_COMMON_SRCS
   ${SRC_LIST1} ${SRC_LIST2} ${SRC_LIST3} ${SRC_LIST4} ${SRC_LIST5}
@@ -455,11 +456,11 @@ if(ENABLE_BRPC)
     runtime/brpc/SessionRpcClient.cpp
     runtime/brpc/AuthServiceImpl.cpp
     runtime/brpc/AuthTokenStore.cpp
-    runtime/brpc/GatewayAuthClients.cpp
-    runtime/brpc/GatewayLoginOrchestrator.cpp
-    runtime/brpc/GatewayEnterMapOrchestrator.cpp
-    runtime/brpc/GatewayEnterMapInternal.cpp
-    runtime/brpc/GatewayEnterMapScene.cpp
+    game/gateway/GatewayAuthClients.cpp
+    game/gateway/GatewayLoginOrchestrator.cpp
+    game/gateway/GatewayEnterMapOrchestrator.cpp
+    game/gateway/GatewayEnterMapInternal.cpp
+    game/gateway/GatewayEnterMapScene.cpp
     runtime/brpc/GatewayPushServer.cpp
     runtime/brpc/GatewayPushClient.cpp
     runtime/brpc/GameLogicPush.cpp

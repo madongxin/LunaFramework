@@ -226,7 +226,7 @@ if(ENABLE_GAME_PROTOBUF)
   lunaserver_apply_target_options(asset_dirty_consistency_test)
 
   lunaserver_add_test(phase1_gateway_boundary_test
-  "test/phase1_gateway_boundary_test.cpp;game/GatewayConnRegistry.cpp;game/GatewayAuthPolicy.cpp;game/ProtoFraming.cpp;game/game.pb.cc;runtime/MessageRoute.cpp;game/CommandSpec.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/phase1_gateway_boundary_test.cpp;game/gateway/GatewayConnRegistry.cpp;game/gateway/GatewayAuthPolicy.cpp;game/ProtoFraming.cpp;game/game.pb.cc;runtime/MessageRoute.cpp;game/CommandSpec.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${Protobuf_LIBRARIES};${CMAKE_THREAD_LIBS_INIT}")
 
   target_compile_definitions(phase1_gateway_boundary_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
@@ -337,7 +337,7 @@ if(ENABLE_GAME_PROTOBUF)
     
 
     lunaserver_add_test(gateway_disconnect_async_test
-  "test/gateway_disconnect_async_test.cpp;runtime/GatewayDisconnectAsync.cpp;runtime/brpc/SessionRpcClient.cpp;runtime/brpc/GatewayAuthClients.cpp;runtime/brpc/session.pb.cc;runtime/brpc/auth.pb.cc;runtime/brpc/gamelogic_rpc.pb.cc;game/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/gateway_disconnect_async_test.cpp;game/gateway/GatewayDisconnectAsync.cpp;runtime/brpc/SessionRpcClient.cpp;game/gateway/GatewayAuthClients.cpp;runtime/brpc/session.pb.cc;runtime/brpc/auth.pb.cc;runtime/brpc/gamelogic_rpc.pb.cc;game/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${BRPC_LINK_LIBS};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB};${CMAKE_THREAD_LIBS_INIT}")
 
     target_compile_definitions(gateway_disconnect_async_test PRIVATE
@@ -368,14 +368,14 @@ if(ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(gateway_conn_race_test
-  "test/gateway_conn_race_test.cpp;game/GatewayConnRegistry.cpp;runtime/GatewayAuthFlow.cpp;runtime/GatewayIdentity.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/gateway_conn_race_test.cpp;game/gateway/GatewayConnRegistry.cpp;game/gateway/GatewayAuthFlow.cpp;game/gateway/GatewayIdentity.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT}")
 
   target_include_directories(gateway_conn_race_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer)
   
 
   lunaserver_add_test(gateway_conn_bench
-  "test/gateway_conn_bench.cpp;game/GatewayConnRegistry.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/gateway_conn_bench.cpp;game/gateway/GatewayConnRegistry.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT}")
 
   target_include_directories(gateway_conn_bench PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer)
@@ -389,7 +389,7 @@ if(ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(reliable_outbox_test
-  "test/reliable_outbox_test.cpp;runtime/ReliableOutbox.cpp;runtime/OpsMetrics.cpp;game/GatewayConnRegistry.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/reliable_outbox_test.cpp;runtime/ReliableOutbox.cpp;runtime/OpsMetrics.cpp;game/gateway/GatewayConnRegistry.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${BRPC_LINK_LIBS};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB};${CMAKE_THREAD_LIBS_INIT}")
 
   target_compile_definitions(reliable_outbox_test PRIVATE WEBSERVER_ENABLE_BRPC)
@@ -428,7 +428,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   target_include_directories(session_store_test PRIVATE ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/redis ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${CMAKE_SOURCE_DIR}/runtime ${HIREDIS_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS} ${OPENSSL_INCLUDE_DIR})
 
   lunaserver_add_test(player_transfer_test
-  "test/player_transfer_test.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/SessionStoreReconnect.cpp;game/SessionStoreKick.cpp;game/SessionStoreSweep.cpp;game/SessionStoreRoute.cpp;game/SessionStoreSocial.cpp;game/PlacementStore.cpp;game/GatewayConnRegistry.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/SecureRandom.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/PublicError.cpp;runtime/OpsMetrics.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/player_transfer_test.cpp;game/SessionStore.cpp;game/SessionStoreLifecycle.cpp;game/SessionStoreReconnect.cpp;game/SessionStoreKick.cpp;game/SessionStoreSweep.cpp;game/SessionStoreRoute.cpp;game/SessionStoreSocial.cpp;game/PlacementStore.cpp;game/gateway/GatewayConnRegistry.cpp;game/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/SecureRandom.cpp;runtime/HealthyLogicSnapshot.cpp;runtime/PublicError.cpp;runtime/OpsMetrics.cpp;game/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${HIREDIS_LIB};${Protobuf_LIBRARIES};${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(player_transfer_test PRIVATE WEBSERVER_ENABLE_REDIS)
@@ -618,7 +618,7 @@ target_include_directories(password_hash_test PRIVATE ${CMAKE_SOURCE_DIR}/runtim
 
   target_include_directories(sendbuf_v2_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime)
   lunaserver_add_test(recv_policy_test
-  "test/recv_policy_test.cpp;runtime/GatewayConnGuard.cpp;runtime/OpsMetrics.cpp;runtime/ProtocolHandshake.cpp;runtime/PublicError.cpp;runtime/ControlResponseOutbox.cpp;runtime/ReplyStage.cpp;game/ProtoFraming.cpp;game/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/recv_policy_test.cpp;game/gateway/GatewayConnGuard.cpp;runtime/OpsMetrics.cpp;runtime/ProtocolHandshake.cpp;runtime/PublicError.cpp;runtime/ControlResponseOutbox.cpp;runtime/ReplyStage.cpp;game/ProtoFraming.cpp;game/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${Protobuf_LIBRARIES}")
 
   target_include_directories(recv_policy_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${Protobuf_INCLUDE_DIRS})
