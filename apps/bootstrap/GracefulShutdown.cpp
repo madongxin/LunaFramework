@@ -52,8 +52,10 @@ void BootstrapGracefulShutdown(const std::string &role,
     }
     LocalRegistry::UnregisterAll();
     if (RoleIn(role, {Role::Gamelogic, Role::All})) {
-        GameLogic::Instance().FlushAllLastSafe("graceful_shutdown");
-        GameLogic::Instance().StopAoiPublisher();
+        IGameLogic &game_logic_2 = GameLogic::Instance();
+        game_logic_2.FlushAllLastSafe("graceful_shutdown");
+        IGameLogic &game_logic_1 = GameLogic::Instance();
+        game_logic_1.StopAoiPublisher();
         RpcOffloadPool::Instance().Stop();
     }
     // 按角色停对应 brpc；role=all 全停

@@ -87,10 +87,13 @@ bool FetchAuthorityPlacement(uint64_t map_instance_id, PlacementRecord *out, std
             *err = "ERR_INVALID_MAP";
         return false;
     }
-    if (PlacementStore::Instance().Available() &&
-        PlacementStore::Instance().Get(map_instance_id, out)) {
+    IPlacementStore &placement_2 = PlacementStore::Instance();
+        IPlacementStore &placement_1 = PlacementStore::Instance();
+    if (placement_2.Available() &&
+        placement_1.Get(map_instance_id, out)) {
         if (out->state == PlacementState::Closed) {
-            MapRuntime::Instance().Unload(map_instance_id);
+            IMapRuntime &map_runtime_3 = MapRuntime::Instance();
+            map_runtime_3.Unload(map_instance_id);
             if (err)
                 *err = IsDungeonKind(out->kind) ? "ERR_DUNGEON_NOT_FOUND" : "ERR_MAP_NOT_READY";
             return false;
@@ -113,7 +116,8 @@ bool FetchAuthorityPlacement(uint64_t map_instance_id, PlacementRecord *out, std
             out->lease_until = p.lease_until();
             out->kind = p.kind();
             if (out->state == PlacementState::Closed) {
-                MapRuntime::Instance().Unload(map_instance_id);
+                IMapRuntime &map_runtime_2 = MapRuntime::Instance();
+                map_runtime_2.Unload(map_instance_id);
                 if (err)
                     *err = IsDungeonKind(out->kind) ? "ERR_DUNGEON_NOT_FOUND" : "ERR_MAP_NOT_READY";
                 return false;
@@ -297,13 +301,18 @@ void AoiLaneMain(AoiLane *lane) {
                 lane->q.pop_front();
             }
             g_aoi_queued.fetch_sub(static_cast<int64_t>(taken.size()), std::memory_order_relaxed);
-            OpsMetrics::Instance().SetAoiPushBacklog(g_aoi_queued.load(std::memory_order_relaxed));
-            OpsMetrics::Instance().SetAoiWorkerInflight(static_cast<int64_t>(taken.size()));
-            OpsMetrics::Instance().SetAoiBatchOldestAgeMs(oldest);
+            IOpsMetrics &ops_8 = OpsMetrics::Instance();
+            ops_8.SetAoiPushBacklog(g_aoi_queued.load(std::memory_order_relaxed));
+            IOpsMetrics &ops_7 = OpsMetrics::Instance();
+            ops_7.SetAoiWorkerInflight(static_cast<int64_t>(taken.size()));
+            IOpsMetrics &ops_6 = OpsMetrics::Instance();
+            ops_6.SetAoiBatchOldestAgeMs(oldest);
         }
         PublishTaken(std::move(taken));
-        OpsMetrics::Instance().SetAoiWorkerInflight(0);
-        OpsMetrics::Instance().SetAoiBatchOldestAgeMs(0);
+        IOpsMetrics &ops_5 = OpsMetrics::Instance();
+        ops_5.SetAoiWorkerInflight(0);
+        IOpsMetrics &ops_4 = OpsMetrics::Instance();
+        ops_4.SetAoiBatchOldestAgeMs(0);
     }
 }
 
@@ -317,7 +326,8 @@ void EnsureAoiWorker() {
             g_aoi_lanes.push_back(std::make_unique<AoiLane>());
         for (auto &lane : g_aoi_lanes)
             lane->worker = std::thread(AoiLaneMain, lane.get());
-        OpsMetrics::Instance().SetAoiWorkerThreads(static_cast<int64_t>(g_aoi_lanes.size()));
+        IOpsMetrics &ops_3 = OpsMetrics::Instance();
+        ops_3.SetAoiWorkerThreads(static_cast<int64_t>(g_aoi_lanes.size()));
     });
 }
 
@@ -338,12 +348,14 @@ void EnqueueAoi(AoiPushBatch batch) {
         const size_t before = lane->q.size();
         lane->q.push_back(std::move(batch));
         const size_t shed = ShedAoiMoveBatches(&lane->q, kAoiQueueCap);
+            IOpsMetrics &ops_2 = OpsMetrics::Instance();
         if (shed != 0)
-            OpsMetrics::Instance().AddAoiMoveShed(static_cast<uint64_t>(shed));
+            ops_2.AddAoiMoveShed(static_cast<uint64_t>(shed));
         const size_t after = lane->q.size();
         g_aoi_queued.fetch_add(static_cast<int64_t>(after) - static_cast<int64_t>(before),
                                std::memory_order_relaxed);
-        OpsMetrics::Instance().SetAoiPushBacklog(g_aoi_queued.load(std::memory_order_relaxed));
+        IOpsMetrics &ops_1 = OpsMetrics::Instance();
+        ops_1.SetAoiPushBacklog(g_aoi_queued.load(std::memory_order_relaxed));
     }
     lane->cv.notify_one();
 }
@@ -443,7 +455,8 @@ void PublishAoiBatch(const AoiPushBatch &batch) {
             auto it = written.find(note.viewer);
             if (it != written.end())
                 ok = it->second;
-            MapRuntime::Instance().NoteAoiWrite(note.viewer, note.subject, note.op, ok,
+            IMapRuntime &map_runtime_1 = MapRuntime::Instance();
+            map_runtime_1.NoteAoiWrite(note.viewer, note.subject, note.op, ok,
                                                 note.version);
         }
     }

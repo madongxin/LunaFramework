@@ -88,8 +88,10 @@ namespace {
 bool ConsumePlayerMailQuota(uint64_t sender_id, int limit, int window_sec) {
     if (sender_id == 0 || limit <= 0)
         return true;
-    if (RedisPool::Instance().ready()) {
-        auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_2 = RedisPool::Instance();
+    if (redis_pool_2.ready()) {
+        IRedisPool &redis_pool_1 = RedisPool::Instance();
+        auto lease = redis_pool_1.Acquire();
         if (lease) {
             char key[192];
             std::snprintf(key, sizeof(key), "lunaserver:dev:mailrate:%llu",
@@ -117,10 +119,12 @@ void BestEffortMailboxChanged(uint64_t receiver_id) {
         rreq.set_player_id(receiver_id);
         got = SessionRpcClient::Instance().GetPlayerRoute(rreq, &rrsp) && rrsp.ok();
     }
-    if (!got && SessionStore::Instance().Available()) {
+    ISessionStore &sessions_2 = SessionStore::Instance();
+    if (!got && sessions_2.Available()) {
         SessionRecord rec;
         std::string route_state, transfer_id, err;
-        if (SessionStore::Instance().GetPlayerRoute(receiver_id, "", &rec, &route_state,
+        ISessionStore &sessions_1 = SessionStore::Instance();
+        if (sessions_1.GetPlayerRoute(receiver_id, "", &rec, &route_state,
                                                     &transfer_id, &err)) {
             rrsp.set_ok(true);
             rrsp.set_session_id(rec.session_id);
@@ -139,7 +143,8 @@ void BestEffortMailboxChanged(uint64_t receiver_id) {
         return;
     int us = 0, ua = 0, uso = 0, ut = 0, unc = 0, exp = 0, cur = 0;
     const int64_t now = static_cast<int64_t>(std::time(nullptr));
-    (void)MailStore::Instance().Summarize(receiver_id, now,
+    IMailStore &mail_store_1 = MailStore::Instance();
+    (void)mail_store_1.Summarize(receiver_id, now,
                                           MailService::Instance().MailboxVersion(receiver_id), &us,
                                           &ua, &uso, &ut, &unc, &exp, &cur);
     const uint32_t unread = static_cast<uint32_t>(us + ua + uso + ut);

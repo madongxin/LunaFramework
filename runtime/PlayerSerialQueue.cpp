@@ -249,7 +249,8 @@ void PlayerSerialQueue::WorkerLoop(Shard *shard) {
             LOG_ERROR << "PlayerSerialQueue: task threw";
         }
         pending_global_.fetch_sub(1, std::memory_order_relaxed);
-        OpsMetrics::Instance().SetMailboxPending(
+        IOpsMetrics &ops_3 = OpsMetrics::Instance();
+        ops_3.SetMailboxPending(
             static_cast<int64_t>(pending_global_.load(std::memory_order_relaxed)));
         {
             std::lock_guard<std::mutex> lk(shard->mu);
@@ -286,7 +287,8 @@ bool PlayerSerialQueue::TryPost(uint64_t player_id, std::function<void()> task,
                 return false;
             dq.push_back(std::move(entry));
             pending_global_.fetch_add(1, std::memory_order_relaxed);
-            OpsMetrics::Instance().SetMailboxPending(
+            IOpsMetrics &ops_2 = OpsMetrics::Instance();
+            ops_2.SetMailboxPending(
                 static_cast<int64_t>(pending_global_.load(std::memory_order_relaxed)));
             return true;
         }
@@ -294,7 +296,8 @@ bool PlayerSerialQueue::TryPost(uint64_t player_id, std::function<void()> task,
             return false;
         shard->q.push_back(std::move(entry));
         pending_global_.fetch_add(1, std::memory_order_relaxed);
-        OpsMetrics::Instance().SetMailboxPending(
+        IOpsMetrics &ops_1 = OpsMetrics::Instance();
+        ops_1.SetMailboxPending(
             static_cast<int64_t>(pending_global_.load(std::memory_order_relaxed)));
     }
     shard->cv.notify_one();

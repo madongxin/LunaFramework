@@ -104,7 +104,8 @@ int main() {
         Expect(full.AddFrame(999, "f") == ReliableSendQueue::Add::Overflow, "512 cap");
     }
 
-    const auto before = OpsMetrics::Instance().PrometheusText();
+    IOpsMetrics &ops_4 = OpsMetrics::Instance();
+    const auto before = ops_4.PrometheusText();
     const uint64_t pending_before = Metric(before, "lunaserver_reliable_replay_pending_total{reason=\"buffer_full\"}");
     const uint64_t resend_before = Metric(before, "lunaserver_reliable_resend_total ");
     const uint64_t overflow_before = Metric(before, "lunaserver_reliable_outbox_overflow_total ");
@@ -124,7 +125,8 @@ int main() {
             std::lock_guard<std::mutex> lk(pipe.mu);
             Expect(pipe.sent.empty(), "still full: retry does not skip ahead");
         }
-        const auto mid = OpsMetrics::Instance().PrometheusText();
+        IOpsMetrics &ops_3 = OpsMetrics::Instance();
+        const auto mid = ops_3.PrometheusText();
         Expect(Metric(mid, "lunaserver_reliable_replay_pending_total{reason=\"buffer_full\"}") ==
                    pending_before + 1,
                "one buffer_full per frame, not per retry");
@@ -136,7 +138,8 @@ int main() {
                    "resend is in seq order");
         }
         Expect(ReliableOutboxHub::Instance().Depth(41) == 0, "queue drains");
-        const auto after = OpsMetrics::Instance().PrometheusText();
+        IOpsMetrics &ops_2 = OpsMetrics::Instance();
+        const auto after = ops_2.PrometheusText();
         Expect(Metric(after, "lunaserver_reliable_resend_total ") == resend_before + 1,
                "only the frame that failed is a resend");
         Expect(Metric(after, "lunaserver_reliable_outbox_peak ") >= 2, "peak depth recorded");
@@ -163,7 +166,8 @@ int main() {
             Expect(pipe.sent.empty(), "overflow does not dump the queue onto the socket");
         }
         Expect(Push(42, 1001, "after") == -1, "closed connection accepts nothing more");
-        const auto after = OpsMetrics::Instance().PrometheusText();
+        IOpsMetrics &ops_1 = OpsMetrics::Instance();
+        const auto after = ops_1.PrometheusText();
         Expect(Metric(after, "lunaserver_reliable_outbox_overflow_total ") == overflow_before + 1,
                "overflow counted");
         ReliableOutboxHub::Instance().Forget(42);

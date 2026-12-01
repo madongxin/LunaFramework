@@ -162,7 +162,8 @@ void HandleClientHelloFrame(const std::shared_ptr<TcpConnection> &conn,
     *outer.mutable_server_hello() = hello;
     if (hello.ok()) {
         GatewayConnGuard::Instance().SetHelloOk(conn->id(), true);
-        OpsMetrics::Instance().IncHelloOk();
+        IOpsMetrics &ops_28 = OpsMetrics::Instance();
+        ops_28.IncHelloOk();
         static std::atomic<uint32_t> hello_logs{0};
         if ((hello_logs.fetch_add(1, std::memory_order_relaxed) & 31) == 0) {
             LOG_INFO << "ClientHello ok conn#" << conn->id()
@@ -173,7 +174,8 @@ void HandleClientHelloFrame(const std::shared_ptr<TcpConnection> &conn,
         }
     } else {
         GatewayConnGuard::Instance().SetHelloOk(conn->id(), false);
-        OpsMetrics::Instance().IncHelloFail();
+        IOpsMetrics &ops_27 = OpsMetrics::Instance();
+        ops_27.IncHelloFail();
         LOG_WARN << "ClientHello fail conn#" << conn->id() << " code=" << hello.error_code();
     }
     std::string body, out;
@@ -192,7 +194,8 @@ void HandleHeartbeatFrame(const std::shared_ptr<TcpConnection> &conn,
     }
     const std::string hb_lim = GatewayConnGuard::Instance().CheckHeartbeatRate(conn->id(), bound);
     if (!hb_lim.empty()) {
-        OpsMetrics::Instance().IncHeartbeatLimited();
+        IOpsMetrics &ops_26 = OpsMetrics::Instance();
+        ops_26.IncHeartbeatLimited();
         SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrRateLimited,
                       "heartbeat rate limited");
         return;
@@ -215,7 +218,8 @@ void HandleHeartbeatFrame(const std::shared_ptr<TcpConnection> &conn,
         ReplyStage::Inc("heartbeat", ReplyStage::GatewayCallbackReceived);
         ReplyStage::Inc("heartbeat", ReplyStage::LogicResponseReady);
         ReplyStage::Inc("heartbeat", ReplyStage::EventLoopEnqueued);
-        OpsMetrics::Instance().IncReplyGenerated();
+        IOpsMetrics &ops_25 = OpsMetrics::Instance();
+        ops_25.IncReplyGenerated();
         hb_rc = SubmitControlOnLoop(conn, peek.seq(), "heartbeat", out);
     } else {
         ReplyStage::Inc("heartbeat", ReplyStage::ConnectionClosedBeforeReply);
@@ -224,7 +228,8 @@ void HandleHeartbeatFrame(const std::shared_ptr<TcpConnection> &conn,
                            std::chrono::steady_clock::now() - handler_t0)
                            .count();
     if (hb_ms >= 500) {
-        OpsMetrics::Instance().IncSlowReply("heartbeat");
+        IOpsMetrics &ops_24 = OpsMetrics::Instance();
+        ops_24.IncSlowReply("heartbeat");
         LOG_WARN << "slow heartbeat conn#" << conn->id() << " ms=" << hb_ms
                  << " wrote=" << (hb_rc > 0 ? 1 : 0) << " queued=" << (hb_rc == 0 ? 1 : 0)
                  << " send_buf=" << (conn->send_buf() ? conn->send_buf()->readablebytes() : 0)
@@ -242,7 +247,8 @@ bool BeginBoundMapOrchestration(const std::shared_ptr<TcpConnection> &conn,
                                 uint64_t req_seq, const char *pkt_kind, bool reject_if_draining,
                                 bool apply_route_on_ok, const BoundMapBeginFn &begin_fn) {
     if (reject_if_draining && ServiceHealth::Instance().draining()) {
-        OpsMetrics::Instance().IncDrainReject();
+        IOpsMetrics &ops_23 = OpsMetrics::Instance();
+        ops_23.IncDrainReject();
         SendPublicErr(tcp_sink, conn->id(), req_seq, gameproto::kErrOverloaded, "gateway draining");
         return true;  // handled
     }
@@ -263,7 +269,8 @@ bool BeginBoundMapOrchestration(const std::shared_ptr<TcpConnection> &conn,
                          sink->SendFrame(out);
                  });
     if (!started) {
-        OpsMetrics::Instance().IncQueueOverload();
+        IOpsMetrics &ops_22 = OpsMetrics::Instance();
+        ops_22.IncQueueOverload();
         SendPublicErr(tcp_sink, conn->id(), req_seq, gameproto::kErrOverloaded, "queue overloaded");
     }
     return true;
@@ -299,19 +306,24 @@ bool HandlePushAckFrame(const std::shared_ptr<TcpConnection> &conn,
             ok_ack = ar.ok();
             trimmed = ar.trimmed_to_seq;
             if (ar.status == PushReplayStore::AckStatus::Ok) {
-                OpsMetrics::Instance().IncPushAckOk();
+                IOpsMetrics &ops_21 = OpsMetrics::Instance();
+                ops_21.IncPushAckOk();
                 ack_msg = "acked";
             } else if (ar.status == PushReplayStore::AckStatus::Duplicate) {
-                OpsMetrics::Instance().IncPushAckDuplicate();
+                IOpsMetrics &ops_20 = OpsMetrics::Instance();
+                ops_20.IncPushAckDuplicate();
                 ack_msg = "acked";
             } else if (ar.status == PushReplayStore::AckStatus::Ahead) {
-                OpsMetrics::Instance().IncPushAckAheadRejected();
+                IOpsMetrics &ops_19 = OpsMetrics::Instance();
+                ops_19.IncPushAckAheadRejected();
                 ack_msg = ar.error_code.empty() ? "ERR_ACK_AHEAD" : ar.error_code;
             } else if (ar.status == PushReplayStore::AckStatus::Stale) {
-                OpsMetrics::Instance().IncPushAckStaleRejected();
+                IOpsMetrics &ops_18 = OpsMetrics::Instance();
+                ops_18.IncPushAckStaleRejected();
                 ack_msg = gameproto::kErrAoiResyncRequired;
             } else if (ar.status == PushReplayStore::AckStatus::Gap) {
-                OpsMetrics::Instance().IncPushAckGap();
+                IOpsMetrics &ops_17 = OpsMetrics::Instance();
+                ops_17.IncPushAckGap();
                 ack_msg = gameproto::kErrAoiResyncRequired;
             } else {
                 ack_msg = ar.error_code.empty() ? "ack rejected" : ar.error_code;
@@ -320,7 +332,8 @@ bool HandlePushAckFrame(const std::shared_ptr<TcpConnection> &conn,
             ack_msg = "ERR_ACK_UNAVAILABLE";
         }
     } else {
-        OpsMetrics::Instance().IncPushAckStaleRejected();
+        IOpsMetrics &ops_16 = OpsMetrics::Instance();
+        ops_16.IncPushAckStaleRejected();
         ack_msg = "ERR_ACK_STALE";
     }
     ack->set_ok(ok_ack);
@@ -335,7 +348,8 @@ bool HandlePushAckFrame(const std::shared_ptr<TcpConnection> &conn,
         ReplyStage::Inc("push_ack", ReplyStage::GatewayCallbackReceived);
         ReplyStage::Inc("push_ack", ReplyStage::LogicResponseReady);
         ReplyStage::Inc("push_ack", ReplyStage::EventLoopEnqueued);
-        OpsMetrics::Instance().IncReplyGenerated();
+        IOpsMetrics &ops_15 = OpsMetrics::Instance();
+        ops_15.IncReplyGenerated();
         ack_rc = SubmitControlOnLoop(conn, peek.seq(), "push_ack", out);
     } else {
         ReplyStage::Inc("push_ack", ReplyStage::ConnectionClosedBeforeReply);
@@ -344,7 +358,8 @@ bool HandlePushAckFrame(const std::shared_ptr<TcpConnection> &conn,
                             std::chrono::steady_clock::now() - handler_t0)
                             .count();
     if (ack_ms >= 500) {
-        OpsMetrics::Instance().IncSlowReply("push_ack");
+        IOpsMetrics &ops_14 = OpsMetrics::Instance();
+        ops_14.IncSlowReply("push_ack");
         LOG_WARN << "slow push_ack conn#" << conn->id() << " ms=" << ack_ms
                  << " wrote=" << (ack_rc > 0 ? 1 : 0) << " queued=" << (ack_rc == 0 ? 1 : 0)
                  << " send_buf=" << (conn->send_buf() ? conn->send_buf()->readablebytes() : 0)
@@ -363,7 +378,8 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
     peek.ParseFromString(frame);
     // 摘流：拒绝新 Login/Register；Reconnect/Logout 仍放行以便迁移
     if (ServiceHealth::Instance().draining() && (peek.has_login() || peek.has_register_())) {
-        OpsMetrics::Instance().IncDrainReject();
+        IOpsMetrics &ops_13 = OpsMetrics::Instance();
+        ops_13.IncDrainReject();
         SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrOverloaded,
                       "gateway draining");
         return true;
@@ -408,10 +424,12 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
                    needs_flow](bool ok, std::string out, gameproto::GatewayLoginRoute route,
                                bool is_login, bool is_reconnect, bool is_register) {
         if (is_login) {
+            IOpsMetrics &ops_12 = OpsMetrics::Instance();
+            IOpsMetrics &ops_11 = OpsMetrics::Instance();
             if (ok)
-                OpsMetrics::Instance().IncLoginOk();
+                ops_12.IncLoginOk();
             else
-                OpsMetrics::Instance().IncLoginFail();
+                ops_11.IncLoginFail();
             if (ok && route.player_id != 0) {
                 if (GatewayAuthFlow::Instance().AcceptCallback(conn_id, flow_gen)) {
                     RememberBind(conn_id, route.player_id, route.fence_token, route.session_id,
@@ -425,15 +443,19 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
                 }
             }
         } else if (is_register) {
+            IOpsMetrics &ops_10 = OpsMetrics::Instance();
+            IOpsMetrics &ops_9 = OpsMetrics::Instance();
             if (ok)
-                OpsMetrics::Instance().IncRegisterOk();
+                ops_10.IncRegisterOk();
             else
-                OpsMetrics::Instance().IncRegisterFail();
+                ops_9.IncRegisterFail();
         } else if (is_reconnect) {
+            IOpsMetrics &ops_8 = OpsMetrics::Instance();
+            IOpsMetrics &ops_7 = OpsMetrics::Instance();
             if (ok)
-                OpsMetrics::Instance().IncReconnectOk();
+                ops_8.IncReconnectOk();
             else
-                OpsMetrics::Instance().IncReconnectFail();
+                ops_7.IncReconnectFail();
             if (ok && route.player_id != 0) {
                 if (GatewayAuthFlow::Instance().AcceptCallback(conn_id, flow_gen)) {
                     RememberBind(conn_id, route.player_id, route.fence_token, route.session_id,
@@ -529,7 +551,8 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
             GatewayAuthFlow::Instance().End(conn_id, flow_gen);
             LoginAdmission::Instance().Release();
         }
-        OpsMetrics::Instance().IncQueueOverload();
+        IOpsMetrics &ops_6 = OpsMetrics::Instance();
+        ops_6.IncQueueOverload();
         SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrOverloaded,
                       "queue overloaded");
     }
@@ -596,14 +619,16 @@ bool TryHandleBoundMapCommands(const std::shared_ptr<TcpConnection> &conn,
 bool DecodeAndCapInboundFrames(const std::shared_ptr<TcpConnection> &conn, Buffer *rb,
                                std::vector<InboundFrame> *frames, size_t *out_frame_count) {
     const size_t nread = static_cast<size_t>(rb->readablebytes());
-    OpsMetrics::Instance().AddGatewayRxBytes(nread);
+    IOpsMetrics &ops_5 = OpsMetrics::Instance();
+    ops_5.AddGatewayRxBytes(nread);
 
     const std::string raw = rb->PeekAllAsString();
     size_t offset = 0;
     size_t parses = 0;
     constexpr size_t kScanCap = 256;
     if (!DecodeInboundFrames(raw, kScanCap, frames, &offset, &parses)) {
-        OpsMetrics::Instance().IncIllegalFrame();
+        IOpsMetrics &ops_4 = OpsMetrics::Instance();
+        ops_4.IncIllegalFrame();
         LOG_WARN << "GameTcpGateway invalid frame conn#" << conn->id()
                  << " stream_bytes=" << raw.size();
         rb->RetrieveAll();
@@ -611,8 +636,9 @@ bool DecodeAndCapInboundFrames(const std::shared_ptr<TcpConnection> &conn, Buffe
         return false;
     }
     (void)parses;
+        IOpsMetrics &ops_3 = OpsMetrics::Instance();
     for (size_t i = 0; i < frames->size(); ++i)
-        OpsMetrics::Instance().AddGatewayRxFrames(1);
+        ops_3.AddGatewayRxFrames(1);
     if (offset > 0)
         rb->Retrieve(static_cast<int>(offset));
     if (frames->size() > 1) {
@@ -717,7 +743,8 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
 
         game::GameRequest peek = item.req;
         if (!item.ok) {
-            OpsMetrics::Instance().IncIllegalFrame();
+            IOpsMetrics &ops_2 = OpsMetrics::Instance();
+            ops_2.IncIllegalFrame();
             SendPublicErr(tcp_sink, conn->id(), 0, gameproto::kErrInvalidArgument,
                           "invalid protobuf");
             LOG_WARN << "GameTcpGateway illegal protobuf conn#" << conn->id();
@@ -797,7 +824,8 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
         {
             std::string cerr;
             if (!gameproto::AllowClientTcpPayload(frame, bound, FormalModeEnabled(), &cerr)) {
-                OpsMetrics::Instance().IncCommandForbidden();
+                IOpsMetrics &ops_1 = OpsMetrics::Instance();
+                ops_1.IncCommandForbidden();
                 SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrCommandForbidden,
                               cerr.empty() ? "command forbidden" : cerr.c_str());
                 continue;

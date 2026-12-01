@@ -115,13 +115,16 @@ bool GameLogic::HandleChatSend(const game::ChatSendReq &req, game::GameResponse 
     std::string tec;
     if (!social::ValidWorldChatText(req.text(), max_cp, max_bytes, &tec))
         return fail(tec.empty() ? "ERR_TEXT_LENGTH" : tec.c_str(), "invalid chat text");
-    if (!SessionStore::Instance().Available())
+    ISessionStore &sessions_8 = SessionStore::Instance();
+    if (!sessions_8.Available())
         return fail("ERR_DEPENDENCY_UNAVAILABLE", "chat requires redis");
     const int limit = ChatPerPlayer();
     const int win = ChatWindowSec();
-    if (!SessionStore::Instance().ConsumeChatQuota(req.player_id(), limit, win))
+    ISessionStore &sessions_7 = SessionStore::Instance();
+    if (!sessions_7.ConsumeChatQuota(req.player_id(), limit, win))
         return fail("ERR_RATE_LIMITED", "chat rate limited");
-    const uint64_t mid = SessionStore::Instance().NextWorldChatMessageId();
+    ISessionStore &sessions_6 = SessionStore::Instance();
+    const uint64_t mid = sessions_6.NextWorldChatMessageId();
     if (mid == 0)
         return fail("ERR_DEPENDENCY_UNAVAILABLE", "chat seq unavailable");
     std::string sender_name;
@@ -156,11 +159,13 @@ bool GameLogic::HandleChatSend(const game::ChatSendReq &req, game::GameResponse 
         if (whisper) {
             if (!hide_whisper) {
                 SessionStore::OnlinePushTarget one;
-                if (SessionStore::Instance().GetOnlinePushTarget(req.target_player_id(), &one))
+                ISessionStore &sessions_5 = SessionStore::Instance();
+                if (sessions_5.GetOnlinePushTarget(req.target_player_id(), &one))
                     targets.push_back(std::move(one));
             }
         } else {
-            SessionStore::Instance().ListOnlinePushTargets(&targets, 256);
+            ISessionStore &sessions_4 = SessionStore::Instance();
+            sessions_4.ListOnlinePushTargets(&targets, 256);
         }
         std::map<std::string, gwpush::PushBatchRequest> batches;
         for (const auto &t : targets) {
@@ -278,8 +283,10 @@ bool GameLogic::HandleGetPlayerBrief(const game::GetPlayerBriefReq &req, game::G
             return fail(nec.empty() ? "ERR_TEXT_LENGTH" : nec.c_str(), "invalid player_name");
         const int limit = NameQueryPerPlayer();
         const int win = NameQueryWindowSec();
-        if (!SessionStore::Instance().Available() ||
-            !SessionStore::Instance().ConsumeNameQueryQuota(querier, limit, win))
+        ISessionStore &sessions_3 = SessionStore::Instance();
+            ISessionStore &sessions_2 = SessionStore::Instance();
+        if (!sessions_3.Available() ||
+            !sessions_2.ConsumeNameQueryQuota(querier, limit, win))
             return fail("ERR_RATE_LIMITED", "name query rate limited");
     } else if (target_id == 0) {
         return fail("ERR_INVALID_ARGUMENT", "target_player_id or player_name required");
@@ -315,14 +322,17 @@ bool GameLogic::HandleQueryOnlineState(const game::QueryOnlineStateReq &req,
     const uint64_t target = req.target_player_id() != 0 ? req.target_player_id() : req.player_id();
     std::string state = "offline";
     SessionStore::PublicPresence pres;
-    if (!SessionStore::Instance().QueryPublicPresence(target, &pres))
+    ISessionStore &sessions_1 = SessionStore::Instance();
+    if (!sessions_1.QueryPublicPresence(target, &pres))
         return fail("ERR_DEPENDENCY_UNAVAILABLE", "session unavailable");
     state = pres.state;
     body->set_map_instance_id(pres.map_instance_id);
     body->set_gamelogic_instance_id(pres.gamelogic_instance_id);
-    if (pres.map_instance_id != 0 && PlacementStore::Instance().Available()) {
+    IPlacementStore &placement_2 = PlacementStore::Instance();
+    if (pres.map_instance_id != 0 && placement_2.Available()) {
         PlacementRecord rec;
-        if (PlacementStore::Instance().Get(pres.map_instance_id, &rec)) {
+        IPlacementStore &placement_1 = PlacementStore::Instance();
+        if (placement_1.Get(pres.map_instance_id, &rec)) {
             body->set_line_no(rec.line_no);
             body->set_map_template_id(rec.map_template_id);
             body->set_kind(rec.kind);

@@ -125,8 +125,10 @@ void GatewayDisconnectAsync::SetExecutorForTest(std::function<void(const Task &)
 void GatewayDisconnectAsync::RunDefault(const std::shared_ptr<State> &st, const Task &t) {
     if (!st || st->stop.load(std::memory_order_acquire))
         return;
-    if (SessionStore::Instance().Available())
-        SessionStore::Instance().MarkDisconnected(t.player_id, t.token, t.generation);
+    ISessionStore &sessions_2 = SessionStore::Instance();
+        ISessionStore &sessions_1 = SessionStore::Instance();
+    if (sessions_2.Available())
+        sessions_1.MarkDisconnected(t.player_id, t.token, t.generation);
 }
 
 void GatewayDisconnectAsync::WorkerLoop(std::shared_ptr<State> st) {

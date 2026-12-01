@@ -55,7 +55,8 @@ uint32_t BagCount(uint64_t player_id, uint32_t item_id) {
 }
 
 int CountOkClaims(uint64_t mail_id) {
-    auto conn = MailStore::Instance().GetConnection();
+    IMailStore &mail_store_2 = MailStore::Instance();
+    auto conn = mail_store_2.GetConnection();
     if (!conn)
         return -1;
     std::ostringstream sql;
@@ -205,7 +206,8 @@ int main() {
             uint64_t ver0 = 0;
             (void)GameDbAssetStore::Instance().LoadInventory(player_id, &bag0, &ver0);
             std::map<uint32_t, int64_t> cds;
-            GameLogic::Instance().ImportRuntimeState(player_id, bag0, cds, ver0 == 0 ? 1 : ver0);
+            IGameLogic &game_logic_9 = GameLogic::Instance();
+            game_logic_9.ImportRuntimeState(player_id, bag0, cds, ver0 == 0 ? 1 : ver0);
         }
         const std::string biz = "gamedb_idem_" + std::to_string(NowMs());
         const uint64_t mail_id = DeliverTestMail(player_id, item_id, 5, biz);
@@ -266,7 +268,8 @@ int main() {
         uint64_t ver0 = 0;
         EXPECT_TRUE(GameDbAssetStore::Instance().LoadInventory(pid, &bag, &ver0));
         std::map<uint32_t, int64_t> cds;
-        EXPECT_TRUE(GameLogic::Instance().ImportRuntimeState(pid, bag, cds, ver0));
+        IGameLogic &game_logic_8 = GameLogic::Instance();
+        EXPECT_TRUE(game_logic_8.ImportRuntimeState(pid, bag, cds, ver0));
         EXPECT_TRUE(GameLogic::Instance().GetAssetVersion(pid) == ver0);
 
         const std::string biz = "gamedb_ver_" + std::to_string(NowMs());
@@ -296,7 +299,8 @@ int main() {
             std::map<uint32_t, uint32_t> b2;
             uint64_t v2 = 0;
             EXPECT_TRUE(GameDbAssetStore::Instance().LoadInventory(pid, &b2, &v2));
-            EXPECT_TRUE(GameLogic::Instance().ImportRuntimeState(pid, b2, cds, v2));
+            IGameLogic &game_logic_7 = GameLogic::Instance();
+            EXPECT_TRUE(game_logic_7.ImportRuntimeState(pid, b2, cds, v2));
         }
 
         std::map<uint32_t, uint32_t> snap_bag;
@@ -323,7 +327,8 @@ int main() {
         db_req.mail_id = mail_id;
         db_req.idempotency_key = idem;
         db_req.trace_id = "crash1";
-        GameLogic::Instance().CopyInventory(pid, &db_req.bag_snapshot);
+        IGameLogic &game_logic_6 = GameLogic::Instance();
+        game_logic_6.CopyInventory(pid, &db_req.bag_snapshot);
         auto first = AsyncMysqlGameDbRepository::Instance().ClaimMailAttachments(db_req);
         EXPECT_TRUE(first.ok);
         EXPECT_TRUE(first.should_apply_memory);
@@ -341,7 +346,8 @@ int main() {
         EXPECT_TRUE(GameDbOutbox::Instance().CountByIdempotency(idem) == 1);
 
         // 模拟响应丢失后补 Apply：版本对齐且不重复加道具
-        EXPECT_TRUE(GameLogic::Instance().ApplyItemRewardsWithVersion(pid, first.grants,
+        IGameLogic &game_logic_5 = GameLogic::Instance();
+        EXPECT_TRUE(game_logic_5.ApplyItemRewardsWithVersion(pid, first.grants,
                                                                       first.asset_version));
         EXPECT_TRUE(GameLogic::Instance().GetAssetVersion(pid) == claimed_ver);
     }
@@ -353,7 +359,8 @@ int main() {
         uint64_t ver = 0;
         (void)GameDbAssetStore::Instance().LoadInventory(pid, &bag, &ver);
         std::map<uint32_t, int64_t> cds;
-        GameLogic::Instance().ImportRuntimeState(pid, bag, cds, ver == 0 ? 1 : ver);
+        IGameLogic &game_logic_4 = GameLogic::Instance();
+        game_logic_4.ImportRuntimeState(pid, bag, cds, ver == 0 ? 1 : ver);
         uint64_t cur = GameLogic::Instance().GetAssetVersion(pid);
         for (int i = 0; i < 3; ++i) {
             const std::string biz = "gamedb_batch_" + std::to_string(NowMs()) + "_" + std::to_string(i);
@@ -453,7 +460,8 @@ int main() {
         uint64_t ver = 0;
         (void)GameDbAssetStore::Instance().LoadInventory(pid, &bag, &ver);
         std::map<uint32_t, int64_t> cds;
-        GameLogic::Instance().ImportRuntimeState(pid, bag, cds, ver == 0 ? 1 : ver);
+        IGameLogic &game_logic_3 = GameLogic::Instance();
+        game_logic_3.ImportRuntimeState(pid, bag, cds, ver == 0 ? 1 : ver);
         GameLogic::Instance().SetAssetApplyBlockedForTest(true);
         const uint32_t before = GameLogic::Instance().GetItemCount(pid, item_id);
         const std::string biz = "gamedb_reload_ok_" + std::to_string(NowMs());
@@ -480,7 +488,8 @@ int main() {
         uint64_t ver = 0;
         (void)GameDbAssetStore::Instance().LoadInventory(pid, &bag, &ver);
         std::map<uint32_t, int64_t> cds;
-        GameLogic::Instance().ImportRuntimeState(pid, bag, cds, ver == 0 ? 1 : ver);
+        IGameLogic &game_logic_2 = GameLogic::Instance();
+        game_logic_2.ImportRuntimeState(pid, bag, cds, ver == 0 ? 1 : ver);
         const uint32_t db_before = BagCount(pid, item_id);
         const uint32_t mem_before = GameLogic::Instance().GetItemCount(pid, item_id);
         const std::string biz = "gamedb_sync_req_" + std::to_string(NowMs());
@@ -633,7 +642,8 @@ int main() {
         stale[item_id] = before;
         std::map<uint32_t, int64_t> cds;
         const uint64_t stale_ver = first.asset_version - 1;
-        EXPECT_TRUE(GameLogic::Instance().ImportRuntimeState(pid, stale, cds, stale_ver == 0 ? 1 : stale_ver));
+        IGameLogic &game_logic_1 = GameLogic::Instance();
+        EXPECT_TRUE(game_logic_1.ImportRuntimeState(pid, stale, cds, stale_ver == 0 ? 1 : stale_ver));
         game::MailClaimReq req;
         req.set_player_id(pid);
         req.set_mail_id(mail_id);
@@ -1013,7 +1023,8 @@ int main() {
         EXPECT_TRUE(batch_back.ParseFromString(batch_wire));
         EXPECT_TRUE(batch_back.mail_batch_claim().results_size() == 2);
 
-        auto conn = MailStore::Instance().GetConnection();
+        IMailStore &mail_store_1 = MailStore::Instance();
+        auto conn = mail_store_1.GetConnection();
         EXPECT_TRUE(static_cast<bool>(conn));
         std::ostringstream sql;
         sql << "UPDATE mail_operation_log SET after_state="

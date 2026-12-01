@@ -49,23 +49,27 @@ bool InitRedis() {
         else if (key == "password")
             password = val;
     }
-    return RedisPool::Instance().Init(host, port, password, 4);
+    IRedisPool &redis_pool_1 = RedisPool::Instance();
+    return redis_pool_1.Init(host, port, password, 4);
 }
 
 int RunResolveReclaim(uint64_t map_id, const std::string &healthy_owner) {
     PlacementRecord before;
-    if (!PlacementStore::Instance().Get(map_id, &before)) {
+    IPlacementStore &placement_9 = PlacementStore::Instance();
+    if (!placement_9.Get(map_id, &before)) {
         std::fprintf(stderr, "map not found\n");
         return 1;
     }
-    PlacementStore::Instance().SetLogicOwners({healthy_owner});
+    IPlacementStore &placement_8 = PlacementStore::Instance();
+    placement_8.SetLogicOwners({healthy_owner});
     ResolveOrCreateInput in;
     in.realm_id = before.realm_id;
     in.map_template_id = before.map_template_id;
     in.map_instance_id = map_id;
     in.preferred_owner = healthy_owner;
     ResolveOrCreateResult out;
-    if (!PlacementStore::Instance().ResolveOrCreate(in, &out) || !out.ok) {
+    IPlacementStore &placement_7 = PlacementStore::Instance();
+    if (!placement_7.ResolveOrCreate(in, &out) || !out.ok) {
         std::fprintf(stderr, "ResolveOrCreate failed: %s\n", out.message.c_str());
         return 1;
     }
@@ -78,7 +82,8 @@ int RunResolveReclaim(uint64_t map_id, const std::string &healthy_owner) {
         return 1;
     }
     int64_t until = 0;
-    if (PlacementStore::Instance().Heartbeat(map_id, before.owner_logic_server_id,
+    IPlacementStore &placement_6 = PlacementStore::Instance();
+    if (placement_6.Heartbeat(map_id, before.owner_logic_server_id,
                                              before.owner_epoch, 30, &until)) {
         std::fprintf(stderr, "old owner heartbeat should fail\n");
         return 1;
@@ -101,7 +106,8 @@ int main(int argc, char **argv) {
                      argv[0], argv[0]);
         return 2;
     }
-    if (!InitRedis() || !PlacementStore::Instance().InitFromSessionPrefix("lunaserver:dev:")) {
+    IPlacementStore &placement_5 = PlacementStore::Instance();
+    if (!InitRedis() || !placement_5.InitFromSessionPrefix("lunaserver:dev:")) {
         std::fprintf(stderr, "redis/placement init failed\n");
         return 1;
     }
@@ -118,7 +124,8 @@ int main(int argc, char **argv) {
     const std::string new_owner = argv[2];
     const uint64_t expect_old = argc > 3 ? std::strtoull(argv[3], nullptr, 10) : 0;
     PlacementRecord before;
-    if (!PlacementStore::Instance().Get(map_id, &before)) {
+    IPlacementStore &placement_4 = PlacementStore::Instance();
+    if (!placement_4.Get(map_id, &before)) {
         std::fprintf(stderr, "map not found\n");
         return 1;
     }
@@ -128,13 +135,15 @@ int main(int argc, char **argv) {
         return 1;
     }
     PlacementRecord rec;
-    if (!PlacementStore::Instance().MarkRecovering(map_id, "kill_logic_drill", &rec)) {
+    IPlacementStore &placement_3 = PlacementStore::Instance();
+    if (!placement_3.MarkRecovering(map_id, "kill_logic_drill", &rec)) {
         std::fprintf(stderr, "MarkRecovering failed\n");
         return 1;
     }
     PlacementRecord mig;
     std::string err;
-    if (!PlacementStore::Instance().Migrate(map_id, new_owner, before.owner_epoch, "kill-drill",
+    IPlacementStore &placement_2 = PlacementStore::Instance();
+    if (!placement_2.Migrate(map_id, new_owner, before.owner_epoch, "kill-drill",
                                             &mig, &err)) {
         std::fprintf(stderr, "Migrate failed: %s\n", err.c_str());
         return 1;
@@ -145,7 +154,8 @@ int main(int argc, char **argv) {
         return 1;
     }
     int64_t until = 0;
-    if (PlacementStore::Instance().Heartbeat(map_id, before.owner_logic_server_id,
+    IPlacementStore &placement_1 = PlacementStore::Instance();
+    if (placement_1.Heartbeat(map_id, before.owner_logic_server_id,
                                              before.owner_epoch, 30, &until)) {
         std::fprintf(stderr, "old owner heartbeat should fail\n");
         return 1;

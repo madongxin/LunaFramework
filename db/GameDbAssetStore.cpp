@@ -611,7 +611,8 @@ bool GameDbAssetStore::ApplyMutation(uint64_t player_id, const std::string &idem
         conn.reset();
         out->ok = false;
         out->error_code = "UNKNOWN_RESULT";
-        OpsMetrics::Instance().IncGamedbUnknownResult();
+        IOpsMetrics &ops_3 = OpsMetrics::Instance();
+        ops_3.IncGamedbUnknownResult();
         out->message = "commit failpoint; result unknown";
         return false;
     }
@@ -642,14 +643,16 @@ bool GameDbAssetStore::ApplyMutation(uint64_t player_id, const std::string &idem
             if (q.status == "IN_PROGRESS") {
                 out->ok = false;
                 out->error_code = "UNKNOWN_RESULT";
-                OpsMetrics::Instance().IncGamedbUnknownResult();
+                IOpsMetrics &ops_2 = OpsMetrics::Instance();
+                ops_2.IncGamedbUnknownResult();
                 out->message = "commit unknown; still in progress";
                 return false;
             }
         }
         out->ok = false;
         out->error_code = "UNKNOWN_RESULT";
-        OpsMetrics::Instance().IncGamedbUnknownResult();
+        IOpsMetrics &ops_1 = OpsMetrics::Instance();
+        ops_1.IncGamedbUnknownResult();
         out->message = "commit result unknown";
         return false;
     }

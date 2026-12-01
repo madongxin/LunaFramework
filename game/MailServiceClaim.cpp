@@ -57,7 +57,8 @@ bool MailService::ClaimOne(uint64_t player_id, uint64_t mail_id, const std::stri
         result->set_message("gamedb unavailable");
         return false;
     }
-    if (!GameLogic::Instance().EnsureAssetsSynced(player_id)) {
+    IGameLogic &game_logic_7 = GameLogic::Instance();
+    if (!game_logic_7.EnsureAssetsSynced(player_id)) {
         result->set_error_code(mail::err::kStateSyncRequired);
         result->set_message("asset memory sync required");
         return false;
@@ -69,7 +70,8 @@ bool MailService::ClaimOne(uint64_t player_id, uint64_t mail_id, const std::stri
     db_req.idempotency_key = idempotency_key;
     db_req.trace_id = trace_id;
     db_req.inventory_soft_cap = kInventorySoftCap;
-    GameLogic::Instance().CopyInventory(player_id, &db_req.bag_snapshot);
+    IGameLogic &game_logic_6 = GameLogic::Instance();
+    game_logic_6.CopyInventory(player_id, &db_req.bag_snapshot);
 
     // 非玩家串行路径（MailBrpc/单测）：同步接口，禁止 promise+future.get
     GameDbMailClaimResult db_rsp = repo->ClaimMailAttachments(std::move(db_req));
@@ -95,18 +97,21 @@ bool MailService::ApplyClaimMemory(uint64_t player_id, const GameDbMailClaimResu
     bool aligned = false;
     if (db_rsp.should_apply_memory) {
         if (db_rsp.asset_version != 0) {
-            aligned = GameLogic::Instance().ApplyItemRewardsWithVersion(player_id, db_rsp.grants,
+            IGameLogic &game_logic_5 = GameLogic::Instance();
+            aligned = game_logic_5.ApplyItemRewardsWithVersion(player_id, db_rsp.grants,
                                                                         db_rsp.asset_version);
         } else {
             aligned = true;
             for (const auto &g : db_rsp.grants) {
-                if (!GameLogic::Instance().ApplyItemReward(
+                IGameLogic &game_logic_4 = GameLogic::Instance();
+                if (!game_logic_4.ApplyItemReward(
                         player_id, static_cast<uint32_t>(g.asset_id), g.count))
                     aligned = false;
             }
         }
     } else {
-        aligned = GameLogic::Instance().ReloadAuthoritativeAssets(player_id);
+        IGameLogic &game_logic_3 = GameLogic::Instance();
+        aligned = game_logic_3.ReloadAuthoritativeAssets(player_id);
     }
     if (!aligned)
         return false;
@@ -148,7 +153,8 @@ bool MailService::BeginHandleMailClaimAsync(const game::MailClaimReq &req, game:
     db_req.idempotency_key = req.idempotency_key();
     db_req.trace_id = req.trace_id();
     db_req.inventory_soft_cap = kInventorySoftCap;
-    GameLogic::Instance().CopyInventory(req.player_id(), &db_req.bag_snapshot);
+    IGameLogic &game_logic_2 = GameLogic::Instance();
+    game_logic_2.CopyInventory(req.player_id(), &db_req.bag_snapshot);
 
     const uint64_t player_id = req.player_id();
     const uint64_t mail_id = req.mail_id();
@@ -253,7 +259,8 @@ bool MailService::BeginHandleMailBatchClaimAsync(const game::MailBatchClaimReq &
     std::vector<std::pair<int64_t, uint64_t>> order;
     for (int i = 0; i < req.mail_ids_size(); ++i) {
         mail::MailInstanceRow row;
-        const MailLookup loaded = MailStore::Instance().LookupMail(req.mail_ids(i), &row);
+        IMailStore &mail_store_4 = MailStore::Instance();
+        const MailLookup loaded = mail_store_4.LookupMail(req.mail_ids(i), &row);
         if (loaded != MailLookup::kHit || row.receiver_id != req.player_id()) {
             game::MailClaimResult denied;
             denied.set_mail_id(req.mail_ids(i));
@@ -272,7 +279,8 @@ bool MailService::BeginHandleMailBatchClaimAsync(const game::MailBatchClaimReq &
             continue;
         }
         std::vector<mail::MailAttachmentRow> atts;
-        if (!MailStore::Instance().LoadAttachments(row.mail_id, &atts)) {
+        IMailStore &mail_store_3 = MailStore::Instance();
+        if (!mail_store_3.LoadAttachments(row.mail_id, &atts)) {
             game::MailClaimResult denied;
             denied.set_mail_id(row.mail_id);
             denied.set_ok(false);
@@ -343,7 +351,8 @@ bool MailService::BeginHandleMailBatchClaimAsync(const game::MailBatchClaimReq &
         db_req.idempotency_key = key;
         db_req.trace_id = st->trace_id;
         db_req.inventory_soft_cap = kInventorySoftCap;
-        GameLogic::Instance().CopyInventory(st->player_id, &db_req.bag_snapshot);
+        IGameLogic &game_logic_1 = GameLogic::Instance();
+        game_logic_1.CopyInventory(st->player_id, &db_req.bag_snapshot);
 
         repo->ClaimMailAttachmentsAsync(
             std::move(db_req), [st, start_next, mid](GameDbMailClaimResult db_rsp) {
@@ -430,7 +439,8 @@ bool MailService::HandleMailBatchClaim(const game::MailBatchClaimReq &req,
     std::vector<std::pair<int64_t, uint64_t>> order;
     for (int i = 0; i < req.mail_ids_size(); ++i) {
         mail::MailInstanceRow row;
-        const MailLookup loaded = MailStore::Instance().LookupMail(req.mail_ids(i), &row);
+        IMailStore &mail_store_2 = MailStore::Instance();
+        const MailLookup loaded = mail_store_2.LookupMail(req.mail_ids(i), &row);
         if (loaded != MailLookup::kHit || row.receiver_id != req.player_id()) {
             game::MailClaimResult denied;
             denied.set_mail_id(req.mail_ids(i));
@@ -449,7 +459,8 @@ bool MailService::HandleMailBatchClaim(const game::MailBatchClaimReq &req,
             continue;
         }
         std::vector<mail::MailAttachmentRow> atts;
-        if (!MailStore::Instance().LoadAttachments(row.mail_id, &atts)) {
+        IMailStore &mail_store_1 = MailStore::Instance();
+        if (!mail_store_1.LoadAttachments(row.mail_id, &atts)) {
             game::MailClaimResult denied;
             denied.set_mail_id(row.mail_id);
             denied.set_ok(false);

@@ -57,7 +57,8 @@ bool InitRedis() {
         else if (key == "password")
             password = val;
     }
-    return RedisPool::Instance().Init(host, port, password, 8);
+    IRedisPool &redis_pool_1 = RedisPool::Instance();
+    return redis_pool_1.Init(host, port, password, 8);
 }
 
 }  // namespace
@@ -67,10 +68,13 @@ int main() {
         return Fail("redis unavailable");
     const std::string prefix = "lunaserver:test:map_occ:" +
                                std::to_string(static_cast<unsigned long long>(::getpid())) + ":";
-    if (!PlacementStore::Instance().InitFromSessionPrefix(prefix))
+    IPlacementStore &placement_16 = PlacementStore::Instance();
+    if (!placement_16.InitFromSessionPrefix(prefix))
         return Fail("PlacementStore init");
-    PlacementStore::Instance().SetLogicOwners({"gl-0", "gl-1"});
-    PlacementStore::Instance().SetPublicMapCapacity(50);
+    IPlacementStore &placement_15 = PlacementStore::Instance();
+    placement_15.SetLogicOwners({"gl-0", "gl-1"});
+    IPlacementStore &placement_14 = PlacementStore::Instance();
+    placement_14.SetPublicMapCapacity(50);
 
     const uint32_t realm = 1;
     const uint64_t tpl = 1001;
@@ -85,14 +89,16 @@ int main() {
         in.operation_id = "seq-" + std::to_string(i);
         in.capacity = 50;
         ResolveOrCreateResult out;
-        if (!PlacementStore::Instance().ReservePublicSlot(in, &out) || !out.ok)
+        IPlacementStore &placement_13 = PlacementStore::Instance();
+        if (!placement_13.ReservePublicSlot(in, &out) || !out.ok)
             return Fail("reserve 1-50");
         if (first == 0)
             first = out.placement.map_instance_id;
         else if (out.placement.map_instance_id != first)
             return Fail("first 50 not same instance");
     }
-    if (PlacementStore::Instance().Occupancy(first) != 50)
+    IPlacementStore &placement_12 = PlacementStore::Instance();
+    if (placement_12.Occupancy(first) != 50)
         return Fail("occupancy != 50");
 
     ResolveOrCreateInput in51;
@@ -102,13 +108,16 @@ int main() {
     in51.operation_id = "seq-51";
     in51.capacity = 50;
     ResolveOrCreateResult out51;
-    if (!PlacementStore::Instance().ReservePublicSlot(in51, &out51) || !out51.ok)
+    IPlacementStore &placement_11 = PlacementStore::Instance();
+    if (!placement_11.ReservePublicSlot(in51, &out51) || !out51.ok)
         return Fail("51st should create new instance");
     if (out51.placement.map_instance_id == first)
         return Fail("51st stayed on full instance");
-    if (PlacementStore::Instance().Occupancy(first) != 50)
+    IPlacementStore &placement_10 = PlacementStore::Instance();
+    if (placement_10.Occupancy(first) != 50)
         return Fail("first still 50 after overflow");
-    if (PlacementStore::Instance().Occupancy(out51.placement.map_instance_id) != 1)
+    IPlacementStore &placement_9 = PlacementStore::Instance();
+    if (placement_9.Occupancy(out51.placement.map_instance_id) != 1)
         return Fail("51st occupancy != 1");
 
     // 指定满员实例：错误，不换图
@@ -120,14 +129,16 @@ int main() {
     pin.operation_id = "pin-full";
     pin.capacity = 50;
     ResolveOrCreateResult pout;
-    if (PlacementStore::Instance().ReservePublicSlot(pin, &pout) && pout.ok)
+    IPlacementStore &placement_8 = PlacementStore::Instance();
+    if (placement_8.ReservePublicSlot(pin, &pout) && pout.ok)
         return Fail("pinned full should fail");
     if (pout.error_code != "ERR_MAP_FULL")
         return Fail("expected ERR_MAP_FULL");
 
     // 幂等
     ResolveOrCreateResult again;
-    if (!PlacementStore::Instance().ReservePublicSlot(in51, &again) || !again.ok)
+    IPlacementStore &placement_7 = PlacementStore::Instance();
+    if (!placement_7.ReservePublicSlot(in51, &again) || !again.ok)
         return Fail("idempotent retry");
     if (again.placement.map_instance_id != out51.placement.map_instance_id)
         return Fail("idempotent different instance");
@@ -135,9 +146,11 @@ int main() {
         return Fail("idempotent_hit");
 
     // 释放补偿
-    if (!PlacementStore::Instance().ReleaseByPlayer(2051))
+    IPlacementStore &placement_6 = PlacementStore::Instance();
+    if (!placement_6.ReleaseByPlayer(2051))
         return Fail("release 51");
-    if (PlacementStore::Instance().Occupancy(out51.placement.map_instance_id) != 0)
+    IPlacementStore &placement_5 = PlacementStore::Instance();
+    if (placement_5.Occupancy(out51.placement.map_instance_id) != 0)
         return Fail("released occupancy not 0");
 
     // 101 并发，另一 template，容量 50 → [50,50,1]
@@ -149,6 +162,7 @@ int main() {
     std::vector<std::thread> th;
     th.reserve(kN);
     for (int i = 0; i < kN; ++i) {
+            IPlacementStore &placement_4 = PlacementStore::Instance();
         th.emplace_back([&, i]() {
             ResolveOrCreateInput in;
             in.realm_id = realm;
@@ -157,7 +171,7 @@ int main() {
             in.operation_id = "c-" + std::to_string(i);
             in.capacity = 50;
             ResolveOrCreateResult out;
-            if (PlacementStore::Instance().ReservePublicSlot(in, &out) && out.ok) {
+            if (placement_4.ReservePublicSlot(in, &out) && out.ok) {
                 got[static_cast<size_t>(i)] = out.placement.map_instance_id;
                 ok.fetch_add(1);
             } else {
@@ -178,7 +192,8 @@ int main() {
     for (const auto &kv : counts) {
         if (kv.second > 50)
             return Fail("instance over capacity");
-        if (PlacementStore::Instance().Occupancy(kv.first) != static_cast<uint32_t>(kv.second))
+        IPlacementStore &placement_3 = PlacementStore::Instance();
+        if (placement_3.Occupancy(kv.first) != static_cast<uint32_t>(kv.second))
             return Fail("occupancy mismatch");
     }
     std::vector<int> layout;
@@ -190,10 +205,12 @@ int main() {
         return Fail("expected occupancy [50,50,1]");
 
     // 失败补偿：释放全部，容量归零
+        IPlacementStore &placement_2 = PlacementStore::Instance();
     for (int i = 0; i < kN; ++i)
-        PlacementStore::Instance().ReleaseByPlayer(3000 + static_cast<uint64_t>(i));
+        placement_2.ReleaseByPlayer(3000 + static_cast<uint64_t>(i));
     for (const auto &kv : counts) {
-        if (PlacementStore::Instance().Occupancy(kv.first) != 0)
+        IPlacementStore &placement_1 = PlacementStore::Instance();
+        if (placement_1.Occupancy(kv.first) != 0)
             return Fail("leak after release");
     }
 

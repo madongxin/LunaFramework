@@ -68,11 +68,13 @@ bool PlacementRecoveryScheduler::TryAcquireOrRenewLeader() {
         is_leader_ = true;
         return true;
     }
-    if (!RedisPool::Instance().ready()) {
+    IRedisPool &redis_pool_2 = RedisPool::Instance();
+    if (!redis_pool_2.ready()) {
         is_leader_ = false;
         return false;
     }
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_1 = RedisPool::Instance();
+    auto lease = redis_pool_1.Acquire();
     if (!lease) {
         is_leader_ = false;
         return false;
@@ -89,7 +91,8 @@ bool PlacementRecoveryScheduler::TryAcquireOrRenewLeader() {
 }
 
 void PlacementRecoveryScheduler::Tick() {
-    if (!PlacementStore::Instance().Available())
+    IPlacementStore &placement_10 = PlacementStore::Instance();
+    if (!placement_10.Available())
         return;
 
     if (!TryAcquireOrRenewLeader()) {
@@ -102,7 +105,8 @@ void PlacementRecoveryScheduler::Tick() {
     for (int round = 0; round < kMaxScanRounds; ++round) {
         std::vector<uint64_t> expired;
         std::vector<uint64_t> recovering;
-        if (!PlacementStore::Instance().ScanRecoveryCandidates(&cursor_, scan_count_, &expired,
+        IPlacementStore &placement_9 = PlacementStore::Instance();
+        if (!placement_9.ScanRecoveryCandidates(&cursor_, scan_count_, &expired,
                                                                &recovering)) {
             cursor_ = "0";
             return;
@@ -110,16 +114,20 @@ void PlacementRecoveryScheduler::Tick() {
 
         for (uint64_t mid : expired) {
             PlacementRecord before;
-            PlacementStore::Instance().Get(mid, &before);
+            IPlacementStore &placement_8 = PlacementStore::Instance();
+            placement_8.Get(mid, &before);
             PlacementRecord after;
             std::string err;
-            if (!PlacementStore::Instance().ExpireLeaseToRecovering(mid, &after, &err)) {
+            IPlacementStore &placement_7 = PlacementStore::Instance();
+            if (!placement_7.ExpireLeaseToRecovering(mid, &after, &err)) {
                 ++recover_fail_;
-                OpsMetrics::Instance().IncPlacementRecoverFail();
+                IOpsMetrics &ops_4 = OpsMetrics::Instance();
+                ops_4.IncPlacementRecoverFail();
                 LOG_WARN << "PlacementRecovery: expire failed map=" << mid << " err=" << err;
                 continue;
             }
-            PlacementStore::Instance().AppendAudit(
+            IPlacementStore &placement_6 = PlacementStore::Instance();
+            placement_6.AppendAudit(
                 mid, "EXPIRE_RECOVERING", before.owner_logic_server_id, after.owner_logic_server_id,
                 before.owner_epoch, after.owner_epoch, "lease_expired");
             recovering.push_back(mid);
@@ -127,15 +135,18 @@ void PlacementRecoveryScheduler::Tick() {
 
         for (uint64_t mid : recovering) {
             PlacementRecord cur;
-            if (!PlacementStore::Instance().Get(mid, &cur))
+            IPlacementStore &placement_5 = PlacementStore::Instance();
+            if (!placement_5.Get(mid, &cur))
                 continue;
             if (cur.state != PlacementState::Recovering)
                 continue;
+                IPlacementStore &placement_4 = PlacementStore::Instance();
             const std::string new_owner =
-                PlacementStore::Instance().PickHealthyOwner(cur.owner_logic_server_id);
+                placement_4.PickHealthyOwner(cur.owner_logic_server_id);
             if (new_owner.empty() || new_owner == cur.owner_logic_server_id) {
                 ++recover_fail_;
-                OpsMetrics::Instance().IncPlacementRecoverFail();
+                IOpsMetrics &ops_3 = OpsMetrics::Instance();
+                ops_3.IncPlacementRecoverFail();
                 LOG_WARN << "PlacementRecovery: no alternate owner map=" << mid
                          << " stuck_owner=" << cur.owner_logic_server_id;
                 continue;
@@ -144,20 +155,25 @@ void PlacementRecoveryScheduler::Tick() {
             std::string err;
             const std::string idem = "auto-recover:" + std::to_string(mid) + ":" +
                                      std::to_string(cur.owner_epoch) + ":" + new_owner;
-            if (!PlacementStore::Instance().Migrate(mid, new_owner, cur.owner_epoch, idem, &out,
+            IPlacementStore &placement_3 = PlacementStore::Instance();
+            if (!placement_3.Migrate(mid, new_owner, cur.owner_epoch, idem, &out,
                                                     &err)) {
                 ++recover_fail_;
-                OpsMetrics::Instance().IncPlacementRecoverFail();
+                IOpsMetrics &ops_2 = OpsMetrics::Instance();
+                ops_2.IncPlacementRecoverFail();
                 LOG_WARN << "PlacementRecovery: migrate failed map=" << mid << " -> " << new_owner
                          << " err=" << err;
-                PlacementStore::Instance().AppendAudit(mid, "MIGRATE_FAIL",
+                IPlacementStore &placement_2 = PlacementStore::Instance();
+                placement_2.AppendAudit(mid, "MIGRATE_FAIL",
                                                        cur.owner_logic_server_id, new_owner,
                                                        cur.owner_epoch, cur.owner_epoch, err);
                 continue;
             }
             ++recover_ok_;
-            OpsMetrics::Instance().IncPlacementRecoverOk();
-            PlacementStore::Instance().AppendAudit(mid, "MIGRATE_OK", cur.owner_logic_server_id,
+            IOpsMetrics &ops_1 = OpsMetrics::Instance();
+            ops_1.IncPlacementRecoverOk();
+            IPlacementStore &placement_1 = PlacementStore::Instance();
+            placement_1.AppendAudit(mid, "MIGRATE_OK", cur.owner_logic_server_id,
                                                    out.owner_logic_server_id, cur.owner_epoch,
                                                    out.owner_epoch, "auto_scheduler");
             LOG_WARN << "PlacementRecovery: map=" << mid << " " << cur.owner_logic_server_id << "@"

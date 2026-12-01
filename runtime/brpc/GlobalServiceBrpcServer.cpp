@@ -104,7 +104,8 @@ bool GlobalServiceBrpcServer::Start(const std::string &listen_addr, int idle_tim
         return false;
     }
     listen_addr_ = listen_addr;
-    OpsMetrics::Instance().SetBrpcWorkerThreads(bthread_getconcurrency());
+    IOpsMetrics &ops_1 = OpsMetrics::Instance();
+    ops_1.SetBrpcWorkerThreads(bthread_getconcurrency());
     running_ = true;
     LOG_INFO << "GlobalServiceBrpcServer listening on " << listen_addr_
              << " (GlobalServiceForward, no combat tick)";

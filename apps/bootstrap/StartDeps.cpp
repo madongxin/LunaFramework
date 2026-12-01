@@ -54,14 +54,16 @@ bool BootstrapPrepareRole(const std::string &role, int http_port) {
     // GameLogic：判断 viewer 是否仍挂在本机地图运行时
     if (RoleIn(role, {Role::Gamelogic, Role::All})) {
         AoiSetViewerOnlineFn([](uint64_t id, bool *online) {
+            IMapRuntime &map_runtime_1 = MapRuntime::Instance();
             if (online)
-                *online = MapRuntime::Instance().ViewerConnected(id);
+                *online = map_runtime_1.ViewerConnected(id);
             return true;
         });
     }
     // Formal：好友相关客户端命令默认关闭（走专用策略）
+        IGameLogic &game_logic_1 = GameLogic::Instance();
     if (ParseRole(role) == Role::Gamelogic && FormalModeEnabled())
-        GameLogic::Instance().SetFriendCommandsEnabled(false);
+        game_logic_1.SetFriendCommandsEnabled(false);
     // Formal：非 gamedb 禁止初始化连接池，资产经 GameDB brpc
     if (!FormalModeAllowsMysql(role)) {
         ::setenv("LUNASERVER_FORBID_MYSQL", "1", 1);
@@ -132,13 +134,17 @@ bool BootstrapInitRedis(const std::string &role) {
     if (RoleIn(role,
                {Role::All, Role::Session, Role::Gamelogic, Role::GlobalService, Role::Gateway})) {
         IPlacementStore &placement = PlacementStore::Instance();
-        placement.InitFromSessionPrefix(SessionStore::Instance().key_prefix());
+        ISessionStore &sessions_4 = SessionStore::Instance();
+        placement.InitFromSessionPrefix(sessions_4.key_prefix());
     }
     if (ParseRole(role) != Role::Unknown) {
-        PushReplayStore::Instance().InitFromSessionPrefix(SessionStore::Instance().key_prefix());
+        ISessionStore &sessions_3 = SessionStore::Instance();
+        PushReplayStore::Instance().InitFromSessionPrefix(sessions_3.key_prefix());
     }
-    AuthLoginRateLimit::Instance().Configure(SessionStore::Instance().key_prefix());
-    RedisServiceRegistry::Get().Configure(SessionStore::Instance().key_prefix());
+    ISessionStore &sessions_2 = SessionStore::Instance();
+    AuthLoginRateLimit::Instance().Configure(sessions_2.key_prefix());
+    ISessionStore &sessions_1 = SessionStore::Instance();
+    RedisServiceRegistry::Get().Configure(sessions_1.key_prefix());
     RedisServiceRegistry::Get().InitFromRedisConfig();
     return true;
 }

@@ -50,36 +50,43 @@ bool InitFromCnf() {
         else if (key == "password")
             password = val;
     }
-    return RedisPool::Instance().Init(host, port, password, 2);
+    IRedisPool &redis_pool_10 = RedisPool::Instance();
+    return redis_pool_10.Init(host, port, password, 2);
 }
 
 }  // namespace
 
 int main() {
     Logger::setLogLevel(Logger::WARN);
-    RedisPool::Instance().Shutdown();
+    IRedisPool &redis_pool_9 = RedisPool::Instance();
+    redis_pool_9.Shutdown();
     if (!InitFromCnf()) {
         std::printf("FAIL redis init\n");
         return 1;
     }
-    const uint64_t gen1 = RedisPool::Instance().generation();
+    IRedisPool &redis_pool_8 = RedisPool::Instance();
+    const uint64_t gen1 = redis_pool_8.generation();
     {
-        auto lease = RedisPool::Instance().Acquire();
+        IRedisPool &redis_pool_7 = RedisPool::Instance();
+        auto lease = redis_pool_7.Acquire();
         if (!lease) {
             std::printf("FAIL acquire\n");
             return 1;
         }
-        if (RedisPool::Instance().active_leases() < 1) {
+        IRedisPool &redis_pool_6 = RedisPool::Instance();
+        if (redis_pool_6.active_leases() < 1) {
             std::printf("FAIL active_leases\n");
             return 1;
         }
         std::atomic<bool> done{false};
+            IRedisPool &redis_pool_5 = RedisPool::Instance();
         std::thread th([&]() {
-            RedisPool::Instance().Shutdown(std::chrono::milliseconds(2000));
+            redis_pool_5.Shutdown(std::chrono::milliseconds(2000));
             done.store(true);
         });
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        auto denied = RedisPool::Instance().Acquire(50);
+        IRedisPool &redis_pool_4 = RedisPool::Instance();
+        auto denied = redis_pool_4.Acquire(50);
         if (denied) {
             std::printf("FAIL acquire during closing\n");
             lease = RedisPool::Lease();
@@ -97,18 +104,21 @@ int main() {
         std::printf("FAIL reinit\n");
         return 1;
     }
-    const uint64_t gen2 = RedisPool::Instance().generation();
+    IRedisPool &redis_pool_3 = RedisPool::Instance();
+    const uint64_t gen2 = redis_pool_3.generation();
     if (gen2 <= gen1) {
         std::printf("FAIL generation not bumped\n");
         return 1;
     }
-    auto lease2 = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_2 = RedisPool::Instance();
+    auto lease2 = redis_pool_2.Acquire();
     if (!lease2 || !lease2->Ping()) {
         std::printf("FAIL new generation acquire\n");
         return 1;
     }
     lease2 = RedisPool::Lease();
-    RedisPool::Instance().Shutdown();
+    IRedisPool &redis_pool_1 = RedisPool::Instance();
+    redis_pool_1.Shutdown();
     std::printf("OK redis_pool_shutdown_test gen1=%llu gen2=%llu\n",
                 static_cast<unsigned long long>(gen1), static_cast<unsigned long long>(gen2));
     return 0;

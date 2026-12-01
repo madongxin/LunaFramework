@@ -6,6 +6,7 @@
  * ClaimOrFail/RenewClaim 在无 Redis 时降级为非空校验。
  */
 
+#include "GatewayIdentityLuaEmbed.h"
 #include "GatewayIdentity.h"
 
 #include "FormalMode.h"
@@ -145,12 +146,14 @@ bool GatewayIdentity::ClaimOrFail(std::string *err) {
             *err = "gateway_instance_id not resolved";
         return false;
     }
-    if (!RedisPool::Instance().ready()) {
+    IRedisPool &redis_pool_4 = RedisPool::Instance();
+    if (!redis_pool_4.ready()) {
         LOG_WARN << "GatewayIdentity: Redis unavailable; skip duplicate claim for " << id_;
         return true;
     }
     const std::string key = ClaimKey();
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_3 = RedisPool::Instance();
+    auto lease = redis_pool_3.Acquire();
     if (!lease) {
         if (FormalModeEnabled()) {
             if (err)
@@ -159,11 +162,6 @@ bool GatewayIdentity::ClaimOrFail(std::string *err) {
         }
         return true;
     }
-    static const char kLuaClaim[] = R"LUA(
-local r = redis.call('SET', KEYS[1], ARGV[1], 'NX', 'EX', tonumber(ARGV[2]))
-if r then return {'1'} end
-return {'0'}
-)LUA";
     std::vector<std::string> reply;
     if (!lease->Eval(kLuaClaim, {key}, {id_, std::to_string(kClaimTtlSec)}, &reply) ||
         reply.empty()) {
@@ -183,24 +181,15 @@ return {'0'}
 bool GatewayIdentity::RenewClaim() {
     if (id_.empty())
         return false;
-    if (!RedisPool::Instance().ready())
+    IRedisPool &redis_pool_2 = RedisPool::Instance();
+    if (!redis_pool_2.ready())
         return false;
     const std::string key = ClaimKey();
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_1 = RedisPool::Instance();
+    auto lease = redis_pool_1.Acquire();
     if (!lease)
         return false;
     // 刷新 TTL；仅当 value 仍是本实例时续租，避免覆盖他人 claim。
-    static const char kLuaRenew[] = R"LUA(
-local cur = redis.call('GET', KEYS[1])
-if cur == false then
-  local r = redis.call('SET', KEYS[1], ARGV[1], 'NX', 'EX', tonumber(ARGV[2]))
-  if r then return {'1', 'RECLAIMED'} end
-  return {'0', 'HELD'}
-end
-if cur ~= ARGV[1] then return {'0', 'FOREIGN'} end
-redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))
-return {'1', 'RENEWED'}
-)LUA";
     std::vector<std::string> reply;
     if (!lease->Eval(kLuaRenew, {key}, {id_, std::to_string(kClaimTtlSec)}, &reply) ||
         reply.empty() || reply[0] != "1") {

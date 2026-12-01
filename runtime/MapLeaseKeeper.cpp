@@ -40,11 +40,14 @@ void MapLeaseKeeper::Tick() {
                 continue;
             }
             PlacementRecord rec;
-            if (PlacementStore::Instance().Available() &&
-                PlacementStore::Instance().Get(p.first, &rec) &&
+            IPlacementStore &placement_5 = PlacementStore::Instance();
+                IPlacementStore &placement_4 = PlacementStore::Instance();
+            if (placement_5.Available() &&
+                placement_4.Get(p.first, &rec) &&
                 (rec.state == PlacementState::Closed ||
                  (!rec.owner_logic_server_id.empty() && rec.owner_logic_server_id != owner))) {
-                MapRuntime::Instance().Unload(p.first);
+                IMapRuntime &map_runtime_4 = MapRuntime::Instance();
+                map_runtime_4.Unload(p.first);
                 MapInstanceRegistry::Instance().Release(p.first);
                 continue;
             }
@@ -53,7 +56,8 @@ void MapLeaseKeeper::Tick() {
                                                              &until)) {
                 LOG_WARN << "MapLeaseKeeper: heartbeat failed map=" << p.first
                          << " epoch=" << p.second << " -> Release";
-                MapRuntime::Instance().Unload(p.first);
+                IMapRuntime &map_runtime_3 = MapRuntime::Instance();
+                map_runtime_3.Unload(p.first);
                 MapInstanceRegistry::Instance().Release(p.first);
                 continue;
             }
@@ -62,26 +66,31 @@ void MapLeaseKeeper::Tick() {
         }
         return;
     }
-    if (PlacementStore::Instance().Available()) {
+    IPlacementStore &placement_3 = PlacementStore::Instance();
+    if (placement_3.Available()) {
         for (const auto &p : owned) {
             if (MapInstanceRegistry::Instance().PlayerCount(p.first) == 0) {
                 MapInstanceRegistry::Instance().Release(p.first);
                 continue;
             }
             PlacementRecord rec;
-            if (PlacementStore::Instance().Get(p.first, &rec) &&
+            IPlacementStore &placement_2 = PlacementStore::Instance();
+            if (placement_2.Get(p.first, &rec) &&
                 (rec.state == PlacementState::Closed ||
                  (!rec.owner_logic_server_id.empty() && rec.owner_logic_server_id != owner))) {
-                MapRuntime::Instance().Unload(p.first);
+                IMapRuntime &map_runtime_2 = MapRuntime::Instance();
+                map_runtime_2.Unload(p.first);
                 MapInstanceRegistry::Instance().Release(p.first);
                 continue;
             }
             int64_t until = 0;
-            if (!PlacementStore::Instance().Heartbeat(p.first, owner, p.second, lease_sec_,
+            IPlacementStore &placement_1 = PlacementStore::Instance();
+            if (!placement_1.Heartbeat(p.first, owner, p.second, lease_sec_,
                                                       &until)) {
                 LOG_WARN << "MapLeaseKeeper: local Placement heartbeat failed map=" << p.first
                          << " -> Release";
-                MapRuntime::Instance().Unload(p.first);
+                IMapRuntime &map_runtime_1 = MapRuntime::Instance();
+                map_runtime_1.Unload(p.first);
                 MapInstanceRegistry::Instance().Release(p.first);
                 continue;
             }

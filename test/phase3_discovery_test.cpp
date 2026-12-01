@@ -54,7 +54,9 @@ int main() {
             }
         }
     }
-    if (!RedisPool::Instance().ready() && !RedisPool::Instance().Init(host, port, password, 2)) {
+    IRedisPool &redis_pool_2 = RedisPool::Instance();
+    IRedisPool &redis_pool_1 = RedisPool::Instance();
+    if (!redis_pool_2.ready() && !redis_pool_1.Init(host, port, password, 2)) {
         std::printf("FAIL: Redis unavailable\n");
         return 1;
     }

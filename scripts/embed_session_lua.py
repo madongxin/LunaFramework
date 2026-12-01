@@ -4,14 +4,15 @@ import sys
 from pathlib import Path
 
 def main():
-    if len(sys.argv) != 3:
-        sys.stderr.write("usage: embed_session_lua.py SRC_DIR OUT_H\n")
+    if len(sys.argv) not in (3, 4):
+        sys.stderr.write("usage: embed_session_lua.py SRC_DIR OUT_H [MACRO]\n")
         return 2
     src = Path(sys.argv[1])
     out = Path(sys.argv[2])
-    files = sorted(src.glob("kLua*.lua"))
+    macro = sys.argv[3] if len(sys.argv) == 4 else "SESSION_LUA_EMBED_LIST"
+    files = sorted(src.glob("*.lua"))
     if not files:
-        sys.stderr.write("no kLua*.lua in %s\n" % src)
+        sys.stderr.write("no lua files in %s\n" % src)
         return 1
     parts = [
         "#pragma once\n",
@@ -26,7 +27,7 @@ def main():
         name = path.stem
         parts.append("constexpr char %s[] = R\"LUAEMBED(%s)LUAEMBED\";\n" % (name, body.decode()))
         macros.append('X(%s, "%s")' % (name, path.name))
-    parts.append("#define SESSION_LUA_EMBED_LIST \\\n")
+    parts.append("#define %s \\\n" % macro)
     parts.append(" \\\n".join(macros))
     parts.append("\n")
     out.parent.mkdir(parents=True, exist_ok=True)

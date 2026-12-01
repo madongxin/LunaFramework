@@ -56,7 +56,8 @@ bool InitRedisPoolFromCnf() {
         else if (key == "password")
             password = val;
     }
-    return RedisPool::Instance().Init(host, port, password, 8);
+    IRedisPool &redis_pool_3 = RedisPool::Instance();
+    return redis_pool_3.Init(host, port, password, 8);
 }
 
 ResolveOrCreateInput LineIn(uint64_t tpl, uint64_t player, uint32_t line_no = 0,
@@ -85,24 +86,29 @@ int main() {
     const std::string prefix =
         "lunaserver:test:map_line:" + std::to_string(static_cast<unsigned long long>(::getpid())) +
         ":";
-    if (!PlacementStore::Instance().InitFromSessionPrefix(prefix))
+    IPlacementStore &placement_29 = PlacementStore::Instance();
+    if (!placement_29.InitFromSessionPrefix(prefix))
         return Fail("PlacementStore init");
-    PlacementStore::Instance().SetLogicOwners({"gl-0", "gl-1"});
+    IPlacementStore &placement_28 = PlacementStore::Instance();
+    placement_28.SetLogicOwners({"gl-0", "gl-1"});
 
     const uint64_t tpl = 1101000ULL + static_cast<uint64_t>(::getpid() % 100000);
 
     // 1. 指定线满员第三人：ERR_MAP_LINE_FULL，第三人 instance 不变（未占位）
     {
         ResolveOrCreateResult a, b, c;
-        if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl, 91001), &a) || !a.ok)
+        IPlacementStore &placement_27 = PlacementStore::Instance();
+        if (!placement_27.ResolveOrCreate(LineIn(tpl, 91001), &a) || !a.ok)
             return Fail("line1 p1");
         if (a.placement.line_no != 1 || a.placement.kind != "LINE")
             return Fail("line1 first line_no/kind");
-        if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl, 91002, 1), &b) || !b.ok)
+        IPlacementStore &placement_26 = PlacementStore::Instance();
+        if (!placement_26.ResolveOrCreate(LineIn(tpl, 91002, 1), &b) || !b.ok)
             return Fail("line1 p2");
         if (b.placement.map_instance_id != a.placement.map_instance_id)
             return Fail("line1 p2 instance");
-        if (PlacementStore::Instance().ResolveOrCreate(LineIn(tpl, 91003, 1), &c) || c.ok)
+        IPlacementStore &placement_25 = PlacementStore::Instance();
+        if (placement_25.ResolveOrCreate(LineIn(tpl, 91003, 1), &c) || c.ok)
             return Fail("line1 p3 should fail");
         if (c.error_code != "ERR_MAP_LINE_FULL")
             return Fail("line1 p3 code");
@@ -114,20 +120,24 @@ int main() {
     {
         const uint64_t tpl2 = tpl + 1;
         ResolveOrCreateResult a, b, c;
-        if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl2, 92001), &a) || !a.ok)
+        IPlacementStore &placement_24 = PlacementStore::Instance();
+        if (!placement_24.ResolveOrCreate(LineIn(tpl2, 92001), &a) || !a.ok)
             return Fail("auto p1");
-        if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl2, 92002), &b) || !b.ok)
+        IPlacementStore &placement_23 = PlacementStore::Instance();
+        if (!placement_23.ResolveOrCreate(LineIn(tpl2, 92002), &b) || !b.ok)
             return Fail("auto p2");
         if (b.placement.line_no != a.placement.line_no)
             return Fail("auto p2 same line");
-        if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl2, 92003), &c) || !c.ok)
+        IPlacementStore &placement_22 = PlacementStore::Instance();
+        if (!placement_22.ResolveOrCreate(LineIn(tpl2, 92003), &c) || !c.ok)
             return Fail("auto p3");
         if (c.placement.line_no == a.placement.line_no)
             return Fail("auto p3 must new line");
         if (c.placement.map_instance_id == a.placement.map_instance_id)
             return Fail("auto p3 instance");
         std::vector<MapLineInfo> lines;
-        if (!PlacementStore::Instance().ListLines(1, tpl2, &lines) || lines.size() != 2)
+        IPlacementStore &placement_21 = PlacementStore::Instance();
+        if (!placement_21.ListLines(1, tpl2, &lines) || lines.size() != 2)
             return Fail("auto list 2 lines");
     }
 
@@ -135,22 +145,26 @@ int main() {
     {
         const uint64_t tpl2b = tpl + 2;
         ResolveOrCreateResult a, b, c;
-        if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl2b, 92101), &a) || !a.ok)
+        IPlacementStore &placement_20 = PlacementStore::Instance();
+        if (!placement_20.ResolveOrCreate(LineIn(tpl2b, 92101), &a) || !a.ok)
             return Fail("echo p1");
-        if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl2b, 92102, 0, a.placement.map_instance_id),
+        IPlacementStore &placement_19 = PlacementStore::Instance();
+        if (!placement_19.ResolveOrCreate(LineIn(tpl2b, 92102, 0, a.placement.map_instance_id),
                                                         &b) ||
             !b.ok)
             return Fail("echo p2");
         if (b.placement.line_no != a.placement.line_no)
             return Fail("echo p2 same line");
-        if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl2b, 92103, 0, a.placement.map_instance_id),
+        IPlacementStore &placement_18 = PlacementStore::Instance();
+        if (!placement_18.ResolveOrCreate(LineIn(tpl2b, 92103, 0, a.placement.map_instance_id),
                                                         &c) ||
             !c.ok)
             return Fail("echo p3");
         if (c.placement.line_no == a.placement.line_no)
             return Fail("echo p3 must new line");
         std::vector<MapLineInfo> lines;
-        if (!PlacementStore::Instance().ListLines(1, tpl2b, &lines) || lines.size() != 2)
+        IPlacementStore &placement_17 = PlacementStore::Instance();
+        if (!placement_17.ListLines(1, tpl2b, &lines) || lines.size() != 2)
             return Fail("echo list 2 lines");
         // 10 人 soft=2 且每人都回传第一条线 instance → 5 条线
         const uint64_t tpl5 = tpl + 21;
@@ -159,7 +173,8 @@ int main() {
         for (int i = 0; i < 10; ++i) {
             ResolveOrCreateResult out;
             auto in = LineIn(tpl5, 92200ULL + static_cast<uint64_t>(i), 0, echo_inst);
-            if (!PlacementStore::Instance().ResolveOrCreate(in, &out) || !out.ok)
+            IPlacementStore &placement_16 = PlacementStore::Instance();
+            if (!placement_16.ResolveOrCreate(in, &out) || !out.ok)
                 return Fail("five join");
             if (echo_inst == 0)
                 echo_inst = out.placement.map_instance_id;
@@ -172,7 +187,8 @@ int main() {
     // 3. 指定不存在的线
     {
         ResolveOrCreateResult out;
-        if (PlacementStore::Instance().ResolveOrCreate(LineIn(tpl, 93001, 99), &out) || out.ok)
+        IPlacementStore &placement_15 = PlacementStore::Instance();
+        if (placement_15.ResolveOrCreate(LineIn(tpl, 93001, 99), &out) || out.ok)
             return Fail("no line should fail");
         if (out.error_code != "ERR_MAP_NO_LINE")
             return Fail("no line code");
@@ -182,11 +198,13 @@ int main() {
     {
         const uint64_t tpl_heal = tpl + 80;
         ResolveOrCreateResult created;
-        if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl_heal, 99001), &created) || !created.ok)
+        IPlacementStore &placement_14 = PlacementStore::Instance();
+        if (!placement_14.ResolveOrCreate(LineIn(tpl_heal, 99001), &created) || !created.ok)
             return Fail("heal create");
         if (created.placement.line_no != 1)
             return Fail("heal create line");
-        auto lease = RedisPool::Instance().Acquire();
+        IRedisPool &redis_pool_2 = RedisPool::Instance();
+        auto lease = redis_pool_2.Acquire();
         if (!lease)
             return Fail("heal redis");
         const std::string line_key =
@@ -194,7 +212,8 @@ int main() {
         if (!lease->Del(line_key))
             return Fail("heal del index");
         ResolveOrCreateResult again;
-        if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl_heal, 99002, 1), &again) || !again.ok)
+        IPlacementStore &placement_13 = PlacementStore::Instance();
+        if (!placement_13.ResolveOrCreate(LineIn(tpl_heal, 99002, 1), &again) || !again.ok)
             return Fail("heal reenter");
         if (again.placement.map_instance_id != created.placement.map_instance_id ||
             again.placement.line_no != 1)
@@ -211,13 +230,14 @@ int main() {
         std::vector<uint64_t> insts(static_cast<size_t>(kN), 0);
         std::vector<std::thread> th;
         for (int i = 0; i < kN; ++i) {
+                IPlacementStore &placement_12 = PlacementStore::Instance();
             th.emplace_back([&, i]() {
                 ResolveOrCreateResult out;
                 auto in = LineIn(tpl3, 94000ULL + static_cast<uint64_t>(i));
                 in.soft_cap = 2;
                 in.hard_cap = 2;
                 in.max_lines = 16;
-                if (PlacementStore::Instance().ResolveOrCreate(in, &out) && out.ok) {
+                if (placement_12.ResolveOrCreate(in, &out) && out.ok) {
                     lines[static_cast<size_t>(i)] = out.placement.line_no;
                     insts[static_cast<size_t>(i)] = out.placement.map_instance_id;
                     ok.fetch_add(1);
@@ -241,7 +261,8 @@ int main() {
         if (uniq_lines.size() != static_cast<size_t>(kN / 2))
             return Fail("concurrent line count");
         for (uint64_t id : uniq_inst) {
-            if (PlacementStore::Instance().Occupancy(id) > 2)
+            IPlacementStore &placement_11 = PlacementStore::Instance();
+            if (placement_11.Occupancy(id) > 2)
                 return Fail("concurrent over hard");
         }
     }
@@ -256,18 +277,21 @@ int main() {
         in.player_id = 95001;
         in.capacity = 50;
         in.operation_id = "legacy-a";
-        if (!PlacementStore::Instance().ResolveOrCreate(in, &a) || !a.ok)
+        IPlacementStore &placement_10 = PlacementStore::Instance();
+        if (!placement_10.ResolveOrCreate(in, &a) || !a.ok)
             return Fail("legacy a");
         in.player_id = 95002;
         in.operation_id = "legacy-b";
-        if (!PlacementStore::Instance().ResolveOrCreate(in, &b) || !b.ok)
+        IPlacementStore &placement_9 = PlacementStore::Instance();
+        if (!placement_9.ResolveOrCreate(in, &b) || !b.ok)
             return Fail("legacy b");
         if (a.placement.map_instance_id != b.placement.map_instance_id)
             return Fail("legacy same pool");
         if (a.placement.kind == "LINE")
             return Fail("legacy not LINE");
         std::vector<MapLineInfo> lines;
-        if (!PlacementStore::Instance().ListLines(1, tpl4, &lines))
+        IPlacementStore &placement_8 = PlacementStore::Instance();
+        if (!placement_8.ListLines(1, tpl4, &lines))
             return Fail("legacy list");
         if (!lines.empty())
             return Fail("legacy must not write map:lines");
@@ -281,7 +305,8 @@ int main() {
         in.player_id = 96001;
         in.kind = "DUNGEON";
         ResolveOrCreateResult out;
-        if (PlacementStore::Instance().ResolveOrCreate(in, &out) || out.ok)
+        IPlacementStore &placement_7 = PlacementStore::Instance();
+        if (placement_7.ResolveOrCreate(in, &out) || out.ok)
             return Fail("dungeon 0 should fail");
         if (out.error_code != "ERR_DUNGEON_CREATE_FORBIDDEN")
             return Fail("dungeon 0 code");
@@ -291,12 +316,15 @@ int main() {
     {
         const uint64_t tpl7 = tpl + 7;
         ResolveOrCreateResult a, b;
-        if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl7, 97001), &a) || !a.ok)
+        IPlacementStore &placement_6 = PlacementStore::Instance();
+        if (!placement_6.ResolveOrCreate(LineIn(tpl7, 97001), &a) || !a.ok)
             return Fail("lease p1");
         if (a.placement.line_no != 1)
             return Fail("lease p1 line");
-        PlacementStore::Instance().ReleaseByPlayer(97001);
-        auto rlease = RedisPool::Instance().Acquire();
+        IPlacementStore &placement_5 = PlacementStore::Instance();
+        placement_5.ReleaseByPlayer(97001);
+        IRedisPool &redis_pool_1 = RedisPool::Instance();
+        auto rlease = redis_pool_1.Acquire();
         if (!rlease)
             return Fail("lease redis");
         const std::string key =
@@ -305,7 +333,8 @@ int main() {
         if (!rlease->Eval("redis.call('HSET', KEYS[1], 'leaseUntil', '1') return 1", {key}, {},
                           &reply))
             return Fail("lease expire hset");
-        if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl7, 97002), &b) || !b.ok)
+        IPlacementStore &placement_4 = PlacementStore::Instance();
+        if (!placement_4.ResolveOrCreate(LineIn(tpl7, 97002), &b) || !b.ok)
             return Fail("lease p2");
         if (b.placement.line_no != 1)
             return Fail("expired line must stay line 1");
@@ -320,7 +349,8 @@ int main() {
             auto in = LineIn(tpl8, player, line_no);
             in.soft_cap = 2;
             in.hard_cap = 4;
-            return PlacementStore::Instance().ResolveOrCreate(in, out) && out->ok;
+            IPlacementStore &placement_3 = PlacementStore::Instance();
+            return placement_3.ResolveOrCreate(in, out) && out->ok;
         };
         ResolveOrCreateResult p1, p2, p3, p4, p5, p6;
         if (!join(98001, 0, &p1) || p1.placement.line_no != 1)
@@ -350,7 +380,8 @@ int main() {
             auto in = LineIn(tpl9, player, line_no);
             in.soft_cap = 2;
             in.hard_cap = hard;
-            return PlacementStore::Instance().ResolveOrCreate(in, out);
+            IPlacementStore &placement_2 = PlacementStore::Instance();
+            return placement_2.ResolveOrCreate(in, out);
         };
         if (!join(99111, 0, 4, &a) || !a.ok || a.placement.line_no != 1 ||
             a.placement.hard_cap != 4)
@@ -364,7 +395,8 @@ int main() {
         if (denied.error_code != "ERR_MAP_LINE_FULL")
             return Fail("lowered hard code");
         std::vector<MapLineInfo> lines;
-        if (!PlacementStore::Instance().ListLines(1, tpl9, &lines) || lines.size() != 1 ||
+        IPlacementStore &placement_1 = PlacementStore::Instance();
+        if (!placement_1.ListLines(1, tpl9, &lines) || lines.size() != 1 ||
             lines[0].hard_cap != 3)
             return Fail("list hard stays lowered");
     }

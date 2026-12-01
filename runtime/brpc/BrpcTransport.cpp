@@ -194,10 +194,12 @@ bool ResolvePlacementAuthority(uint32_t realm_id, uint64_t map_template_id,
             return false;
         return PlacementFromPb(rsp.placement(), out);
     }
-    if (PlacementStore::Instance().Available()) {
+    IPlacementStore &placement_3 = PlacementStore::Instance();
+    if (placement_3.Available()) {
         if (map_instance_id != 0) {
             PlacementRecord rec;
-            if (!PlacementStore::Instance().Get(map_instance_id, &rec))
+            IPlacementStore &placement_2 = PlacementStore::Instance();
+            if (!placement_2.Get(map_instance_id, &rec))
                 return false;
             if (rec.state == PlacementState::Recovering || rec.state == PlacementState::Closed ||
                 rec.state == PlacementState::Frozen)
@@ -215,7 +217,8 @@ bool ResolvePlacementAuthority(uint32_t realm_id, uint64_t map_template_id,
         in.realm_id = realm_id;
         in.map_template_id = map_template_id;
         ResolveOrCreateResult result;
-        if (!PlacementStore::Instance().ResolveOrCreate(in, &result) || !result.ok)
+        IPlacementStore &placement_1 = PlacementStore::Instance();
+        if (!placement_1.ResolveOrCreate(in, &result) || !result.ok)
             return false;
         out->realm_id = result.placement.realm_id;
         out->map_template_id = result.placement.map_template_id;

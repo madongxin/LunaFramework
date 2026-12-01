@@ -130,7 +130,8 @@ bool ResolveTarget(const game::EnterMapReq &e, uint64_t player_id, std::string *
         *placement_rv = p.route_version();
         return !owner->empty() && *map_id != 0;
     }
-    if (PlacementStore::Instance().Available()) {
+    IPlacementStore &placement_2 = PlacementStore::Instance();
+    if (placement_2.Available()) {
         ResolveOrCreateInput in;
         in.realm_id = MapLineView::EffectiveRealm(e.realm_id());
         in.map_template_id = e.map_template_id();
@@ -140,7 +141,8 @@ bool ResolveTarget(const game::EnterMapReq &e, uint64_t player_id, std::string *
         in.queue_token = e.queue_token();
         ApplyEnterMapScenePolicy(e, nullptr, &in);
         ResolveOrCreateResult result;
-        if (!PlacementStore::Instance().ResolveOrCreate(in, &result) || !result.ok) {
+        IPlacementStore &placement_1 = PlacementStore::Instance();
+        if (!placement_1.ResolveOrCreate(in, &result) || !result.ok) {
             if (err)
                 *err = result.message.empty() ? "placement resolve failed" : result.message;
             if (err_code)
@@ -162,6 +164,7 @@ void AbortTransfer(uint64_t player_id, const std::string &fence, const std::stri
                    const std::string &from_logic) {
     if (tid.empty())
         return;
+    ISessionStore &sessions_2 = SessionStore::Instance();
     if (GatewayAuthClients::Instance().ready()) {
         sess::AbortPlayerTransferRequest areq;
         areq.set_player_id(player_id);
@@ -170,9 +173,10 @@ void AbortTransfer(uint64_t player_id, const std::string &fence, const std::stri
         areq.set_reason("enter_map_failed");
         sess::AbortPlayerTransferResponse arsp;
         GatewayAuthClients::Instance().AbortPlayerTransfer(areq, &arsp);
-    } else if (SessionStore::Instance().Available()) {
+    } else if (sessions_2.Available()) {
         std::string err;
-        SessionStore::Instance().AbortPlayerTransfer(player_id, fence, tid, &err, nullptr);
+        ISessionStore &sessions_1 = SessionStore::Instance();
+        sessions_1.AbortPlayerTransfer(player_id, fence, tid, &err, nullptr);
     }
     (void)from_logic;
 }

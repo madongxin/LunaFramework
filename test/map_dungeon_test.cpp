@@ -54,7 +54,8 @@ bool InitRedisPoolFromCnf() {
         else if (key == "password")
             password = val;
     }
-    return RedisPool::Instance().Init(host, port, password, 8);
+    IRedisPool &redis_pool_2 = RedisPool::Instance();
+    return redis_pool_2.Init(host, port, password, 8);
 }
 
 }  // namespace
@@ -67,9 +68,11 @@ int main() {
     const std::string prefix =
         "lunaserver:test:map_dungeon:" + std::to_string(static_cast<unsigned long long>(::getpid())) +
         ":";
-    if (!PlacementStore::Instance().InitFromSessionPrefix(prefix))
+    IPlacementStore &placement_35 = PlacementStore::Instance();
+    if (!placement_35.InitFromSessionPrefix(prefix))
         return Fail("PlacementStore init");
-    PlacementStore::Instance().SetLogicOwners({"gl-0", "gl-1"});
+    IPlacementStore &placement_34 = PlacementStore::Instance();
+    placement_34.SetLogicOwners({"gl-0", "gl-1"});
 
     const uint64_t tpl = 2101000ULL + static_cast<uint64_t>(::getpid() % 100000);
     const uint64_t leader = 81001;
@@ -89,7 +92,8 @@ int main() {
         lin.min_lines = 1;
         lin.operation_id = "line-before-dungeon";
         ResolveOrCreateResult lout;
-        if (!PlacementStore::Instance().ResolveOrCreate(lin, &lout) || !lout.ok)
+        IPlacementStore &placement_33 = PlacementStore::Instance();
+        if (!placement_33.ResolveOrCreate(lin, &lout) || !lout.ok)
             return Fail("occupy line before create dungeon");
         line_inst = lout.placement.map_instance_id;
         if (line_inst == 0 || lout.occupancy < 1)
@@ -105,7 +109,8 @@ int main() {
     cin.hard_cap = 5;
     cin.empty_close_delay = 1;
     CreateDungeonResult created;
-    if (!PlacementStore::Instance().CreateDungeon(cin, &created) || !created.ok)
+    IPlacementStore &placement_32 = PlacementStore::Instance();
+    if (!placement_32.CreateDungeon(cin, &created) || !created.ok)
         return Fail("create dungeon");
     if (created.placement.kind != "DUNGEON" || created.placement.map_instance_id == 0)
         return Fail("create kind/id");
@@ -120,14 +125,17 @@ int main() {
         return Fail("members must include leader and invitee");
     {
         uint64_t still = 0;
-        if (!PlacementStore::Instance().GetPlayerPresence(leader, &still) || still != line_inst)
+        IPlacementStore &placement_31 = PlacementStore::Instance();
+        if (!placement_31.GetPlayerPresence(leader, &still) || still != line_inst)
             return Fail("create dungeon must not move occupancy");
-        if (PlacementStore::Instance().Occupancy(created.placement.map_instance_id) != 0)
+        IPlacementStore &placement_30 = PlacementStore::Instance();
+        if (placement_30.Occupancy(created.placement.map_instance_id) != 0)
             return Fail("new dungeon occupancy must stay 0 until EnterMap");
     }
 
     CreateDungeonResult again;
-    if (!PlacementStore::Instance().CreateDungeon(cin, &again) || !again.ok)
+    IPlacementStore &placement_29 = PlacementStore::Instance();
+    if (!placement_29.CreateDungeon(cin, &again) || !again.ok)
         return Fail("create dungeon idempotent");
     if (!again.idempotent_hit ||
         again.placement.map_instance_id != created.placement.map_instance_id)
@@ -141,7 +149,8 @@ int main() {
     enter.kind = "DUNGEON";
     enter.operation_id = "enter-stranger";
     ResolveOrCreateResult bad;
-    if (PlacementStore::Instance().ResolveOrCreate(enter, &bad) || bad.ok)
+    IPlacementStore &placement_28 = PlacementStore::Instance();
+    if (placement_28.ResolveOrCreate(enter, &bad) || bad.ok)
         return Fail("stranger should fail");
     if (bad.error_code != "ERR_DUNGEON_NOT_MEMBER")
         return Fail("stranger code");
@@ -149,13 +158,15 @@ int main() {
     enter.player_id = member;
     enter.operation_id = "enter-member";
     ResolveOrCreateResult okm;
-    if (!PlacementStore::Instance().ResolveOrCreate(enter, &okm) || !okm.ok)
+    IPlacementStore &placement_27 = PlacementStore::Instance();
+    if (!placement_27.ResolveOrCreate(enter, &okm) || !okm.ok)
         return Fail("member enter");
     if (okm.placement.map_instance_id != created.placement.map_instance_id)
         return Fail("member instance");
     {
         std::vector<MapDungeonInfo> listed;
-        if (!PlacementStore::Instance().ListDungeons(1, tpl, &listed) || listed.size() != 1)
+        IPlacementStore &placement_26 = PlacementStore::Instance();
+        if (!placement_26.ListDungeons(1, tpl, &listed) || listed.size() != 1)
             return Fail("list dungeons after enter");
         if (listed[0].map_instance_id != created.placement.map_instance_id)
             return Fail("list dungeon id");
@@ -167,7 +178,8 @@ int main() {
             return Fail("list dungeon state");
     }
 
-    if (!PlacementStore::Instance().ReleaseByPlayer(member))
+    IPlacementStore &placement_25 = PlacementStore::Instance();
+    if (!placement_25.ReleaseByPlayer(member))
         return Fail("release member");
 
     const int64_t now = static_cast<int64_t>(
@@ -175,31 +187,36 @@ int main() {
             std::chrono::system_clock::now().time_since_epoch())
             .count());
     std::vector<uint64_t> closed;
-    if (!PlacementStore::Instance().CloseIdleInstances(now, 16, &closed))
+    IPlacementStore &placement_24 = PlacementStore::Instance();
+    if (!placement_24.CloseIdleInstances(now, 16, &closed))
         return Fail("close idle too early call");
     if (!closed.empty())
         return Fail("must not close before delay");
 
-    if (!PlacementStore::Instance().CloseIdleInstances(now + 2, 16, &closed))
+    IPlacementStore &placement_23 = PlacementStore::Instance();
+    if (!placement_23.CloseIdleInstances(now + 2, 16, &closed))
         return Fail("close idle");
     if (closed.size() != 1 || closed[0] != created.placement.map_instance_id)
         return Fail("closed id");
 
     PlacementRecord rec;
-    if (!PlacementStore::Instance().Get(created.placement.map_instance_id, &rec) ||
+    IPlacementStore &placement_22 = PlacementStore::Instance();
+    if (!placement_22.Get(created.placement.map_instance_id, &rec) ||
         rec.state != PlacementState::Closed)
         return Fail("state CLOSED");
 
     enter.player_id = member;
     enter.operation_id = "enter-after-close";
     ResolveOrCreateResult gone;
-    if (PlacementStore::Instance().ResolveOrCreate(enter, &gone) || gone.ok)
+    IPlacementStore &placement_21 = PlacementStore::Instance();
+    if (placement_21.ResolveOrCreate(enter, &gone) || gone.ok)
         return Fail("enter after close should fail");
     if (gone.error_code != "ERR_DUNGEON_NOT_FOUND")
         return Fail("after close code");
     {
         std::vector<MapDungeonInfo> after;
-        if (!PlacementStore::Instance().ListDungeons(1, tpl, &after))
+        IPlacementStore &placement_20 = PlacementStore::Instance();
+        if (!placement_20.ListDungeons(1, tpl, &after))
             return Fail("list dungeons after close");
         if (!after.empty())
             return Fail("closed dungeon still listed");
@@ -224,19 +241,23 @@ int main() {
             return in;
         };
         ResolveOrCreateResult a, b;
-        if (!PlacementStore::Instance().ResolveOrCreate(line_in(82001), &a) || !a.ok)
+        IPlacementStore &placement_19 = PlacementStore::Instance();
+        if (!placement_19.ResolveOrCreate(line_in(82001), &a) || !a.ok)
             return Fail("line idle a");
-        if (!PlacementStore::Instance().ResolveOrCreate(line_in(82002), &b) || !b.ok)
+        IPlacementStore &placement_18 = PlacementStore::Instance();
+        if (!placement_18.ResolveOrCreate(line_in(82002), &b) || !b.ok)
             return Fail("line idle b");
         if (a.placement.line_no == b.placement.line_no)
             return Fail("need two lines");
-        PlacementStore::Instance().ReleaseByPlayer(82002);
+        IPlacementStore &placement_17 = PlacementStore::Instance();
+        placement_17.ReleaseByPlayer(82002);
         const int64_t lnow = static_cast<int64_t>(
             std::chrono::duration_cast<std::chrono::seconds>(
                 std::chrono::system_clock::now().time_since_epoch())
                 .count());
         std::vector<uint64_t> lc;
-        if (!PlacementStore::Instance().CloseIdleInstances(lnow + 2, 16, &lc))
+        IPlacementStore &placement_16 = PlacementStore::Instance();
+        if (!placement_16.CloseIdleInstances(lnow + 2, 16, &lc))
             return Fail("line close idle");
         bool found = false;
         for (uint64_t id : lc) {
@@ -247,9 +268,11 @@ int main() {
         }
         if (!found)
             return Fail("empty extra line not closed");
-        PlacementStore::Instance().ReleaseByPlayer(82001);
+        IPlacementStore &placement_15 = PlacementStore::Instance();
+        placement_15.ReleaseByPlayer(82001);
         lc.clear();
-        if (!PlacementStore::Instance().CloseIdleInstances(lnow + 4, 16, &lc))
+        IPlacementStore &placement_14 = PlacementStore::Instance();
+        if (!placement_14.CloseIdleInstances(lnow + 4, 16, &lc))
             return Fail("line last close call");
         for (uint64_t id : lc) {
             if (id == a.placement.map_instance_id)
@@ -276,20 +299,25 @@ int main() {
             return in;
         };
         ResolveOrCreateResult a, b;
-        if (!PlacementStore::Instance().ResolveOrCreate(ein(82101), &a) || !a.ok)
+        IPlacementStore &placement_13 = PlacementStore::Instance();
+        if (!placement_13.ResolveOrCreate(ein(82101), &a) || !a.ok)
             return Fail("empty-all a");
-        if (!PlacementStore::Instance().ResolveOrCreate(ein(82102), &b) || !b.ok)
+        IPlacementStore &placement_12 = PlacementStore::Instance();
+        if (!placement_12.ResolveOrCreate(ein(82102), &b) || !b.ok)
             return Fail("empty-all b");
         if (a.placement.line_no == b.placement.line_no)
             return Fail("empty-all need two lines");
-        PlacementStore::Instance().ReleaseByPlayer(82101);
-        PlacementStore::Instance().ReleaseByPlayer(82102);
+        IPlacementStore &placement_11 = PlacementStore::Instance();
+        placement_11.ReleaseByPlayer(82101);
+        IPlacementStore &placement_10 = PlacementStore::Instance();
+        placement_10.ReleaseByPlayer(82102);
         const int64_t now = static_cast<int64_t>(
             std::chrono::duration_cast<std::chrono::seconds>(
                 std::chrono::system_clock::now().time_since_epoch())
                 .count());
         std::vector<uint64_t> closed;
-        if (!PlacementStore::Instance().CloseIdleInstances(now, 16, &closed))
+        IPlacementStore &placement_9 = PlacementStore::Instance();
+        if (!placement_9.CloseIdleInstances(now, 16, &closed))
             return Fail("empty-all close");
         bool extra_closed = false;
         for (uint64_t id : closed) {
@@ -301,7 +329,8 @@ int main() {
         if (closed.size() > 1)
             return Fail("must keep min_lines when template empty");
         std::vector<MapLineInfo> leftover;
-        if (!PlacementStore::Instance().ListLines(1, etpl, &leftover))
+        IPlacementStore &placement_8 = PlacementStore::Instance();
+        if (!placement_8.ListLines(1, etpl, &leftover))
             return Fail("empty-all list");
         uint32_t ready_n = 0, leftover_ln = 0;
         for (const auto &r : leftover) {
@@ -326,18 +355,22 @@ int main() {
         in.min_lines = 1;
         in.operation_id = "orphan-pres-82201";
         ResolveOrCreateResult out;
-        if (!PlacementStore::Instance().ResolveOrCreate(in, &out) || !out.ok)
+        IPlacementStore &placement_7 = PlacementStore::Instance();
+        if (!placement_7.ResolveOrCreate(in, &out) || !out.ok)
             return Fail("orphan reserve");
-        if (PlacementStore::Instance().Occupancy(out.placement.map_instance_id) != 1)
+        IPlacementStore &placement_6 = PlacementStore::Instance();
+        if (placement_6.Occupancy(out.placement.map_instance_id) != 1)
             return Fail("orphan occ");
         size_t n = 0;
         for (int i = 0; i < 400 && n < 1; ++i) {
-            n += PlacementStore::Instance().ReclaimStaleReservations(
+            IPlacementStore &placement_5 = PlacementStore::Instance();
+            n += placement_5.ReclaimStaleReservations(
                 [](uint64_t pid) { return pid != 82201; }, 16);
         }
         if (n < 1)
             return Fail("orphan reclaim");
-        if (PlacementStore::Instance().Occupancy(out.placement.map_instance_id) != 0)
+        IPlacementStore &placement_4 = PlacementStore::Instance();
+        if (placement_4.Occupancy(out.placement.map_instance_id) != 0)
             return Fail("orphan occ after reclaim");
     }
     {
@@ -356,12 +389,15 @@ int main() {
             return in;
         };
         ResolveOrCreateResult a;
-        if (!PlacementStore::Instance().ResolveOrCreate(sin(82301), &a) || !a.ok)
+        IPlacementStore &placement_3 = PlacementStore::Instance();
+        if (!placement_3.ResolveOrCreate(sin(82301), &a) || !a.ok)
             return Fail("stale seed");
         if (a.placement.line_no != 1)
             return Fail("stale seed line");
-        PlacementStore::Instance().ReleaseByPlayer(82301);
-        auto rlease = RedisPool::Instance().Acquire();
+        IPlacementStore &placement_2 = PlacementStore::Instance();
+        placement_2.ReleaseByPlayer(82301);
+        IRedisPool &redis_pool_1 = RedisPool::Instance();
+        auto rlease = redis_pool_1.Acquire();
         if (!rlease)
             return Fail("stale redis");
         const std::string ikey =
@@ -375,7 +411,8 @@ int main() {
             return Fail("stale plant");
         rlease = RedisPool::Lease();
         ResolveOrCreateResult b;
-        if (!PlacementStore::Instance().ResolveOrCreate(sin(82302), &b) || !b.ok)
+        IPlacementStore &placement_1 = PlacementStore::Instance();
+        if (!placement_1.ResolveOrCreate(sin(82302), &b) || !b.ok)
             return Fail("stale join");
         if (b.placement.line_no != 1)
             return Fail("stale closed line 1 must not skip to line 2");

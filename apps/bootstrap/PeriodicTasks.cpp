@@ -100,14 +100,21 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
     // GameLogic：Owner lease 续租（默认 lease/3，至少 5s）
     if (RoleIn(role, {Role::Gamelogic, Role::All})) {
         uint32_t lease_sec = 30;
-        if (PlacementStore::Instance().Available())
-            lease_sec = static_cast<uint32_t>(PlacementStore::Instance().default_lease_sec());
+        IPlacementStore &placement_3 = PlacementStore::Instance();
+            IPlacementStore &placement_2 = PlacementStore::Instance();
+        if (placement_3.Available())
+            lease_sec = static_cast<uint32_t>(placement_2.default_lease_sec());
         MapLeaseKeeper::Instance().SetLeaseSec(lease_sec);
         const double hb = std::max(5.0, static_cast<double>(lease_sec) / 3.0);
         loop->RunEvery(hb, []() { MapLeaseKeeper::Instance().Tick(); });
-        loop->RunEvery(kPresentAdvanceSec,
-                       []() { GameLogic::Instance().AdvancePresentedMotion(); });
-        loop->RunEvery(kDisconnectSweepSec, []() { GameLogic::Instance().SweepDisconnected(); });
+        loop->RunEvery(kPresentAdvanceSec, []() {
+            IGameLogic &game_logic_2 = GameLogic::Instance();
+            game_logic_2.AdvancePresentedMotion();
+        });
+        loop->RunEvery(kDisconnectSweepSec, []() {
+            IGameLogic &game_logic_1 = GameLogic::Instance();
+            game_logic_1.SweepDisconnected();
+        });
         LOG_INFO << "MapLeaseKeeper interval_sec=" << hb << " lease_sec=" << lease_sec;
     }
     // Session：空线/空本回收（正式常开；与实验热迁恢复解耦）
@@ -134,30 +141,36 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
         if (session_sweep_leader) {
             const double iv = PlacementIdleIntervalSec();
             loop->RunEvery(iv, []() {
+                IPlacementStore &placement_1 = PlacementStore::Instance();
+                ISessionStore &sessions_5 = SessionStore::Instance();
+                ISessionStore &sessions_4 = SessionStore::Instance();
+                ISessionStore &sessions_3 = SessionStore::Instance();
+                ISessionStore &sessions_2 = SessionStore::Instance();
+                ISessionStore &sessions_1 = SessionStore::Instance();
                 static int sweep_tick = 0;
                 ++sweep_tick;
                 std::vector<uint64_t> closed;
-                if (PlacementStore::Instance().CloseIdleInstances(0, 64, &closed) &&
+                if (placement_1.CloseIdleInstances(0, 64, &closed) &&
                     !closed.empty())
                     LOG_INFO << "PlacementIdleCloser: closed idle maps n=" << closed.size();
-                const size_t expired = SessionStore::Instance().ExpireDueDisconnected(100);
-                const size_t aborted = SessionStore::Instance().ExpireDueTransfers(100);
+                const size_t expired = sessions_5.ExpireDueDisconnected(100);
+                const size_t aborted = sessions_4.ExpireDueTransfers(100);
                 if (aborted > 0)
                     LOG_WARN << "SessionTransferSweeper: aborted n=" << aborted;
                 if (expired > 0)
                     LOG_INFO << "SessionGraceSweeper: expired n=" << expired;
                 // Gateway 进程被杀且 claim 过期后：清幽灵 ONLINE + 分线占位。
                 const size_t gw_orphans =
-                    SessionStore::Instance().ExpireOnlineMissingGatewayClaim(100);
+                    sessions_3.ExpireOnlineMissingGatewayClaim(100);
                 if (gw_orphans > 0)
                     LOG_INFO << "SessionGwClaimSweeper: expired n=" << gw_orphans;
-                const size_t orphans = SessionStore::Instance().ReclaimOrphanMapReservations(64);
+                const size_t orphans = sessions_2.ReclaimOrphanMapReservations(64);
                 if (orphans > 0)
                     LOG_INFO << "PlacementOrphanReclaim: released n=" << orphans;
                 // occ 对账较重：每 3 个 tick（默认 ~15s）跑一次，避免与 MarkDisconnected 抢 Redis。
                 if (sweep_tick % 3 == 0) {
                     const size_t ghost_occ =
-                        SessionStore::Instance().ReconcileGhostMapOccupancy(64);
+                        sessions_1.ReconcileGhostMapOccupancy(64);
                     if (ghost_occ > 0)
                         LOG_INFO << "PlacementOccReconcile: parked ghost n=" << ghost_occ;
                 }
@@ -192,7 +205,8 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
     HealthProbeStore::Instance().Refresh(role);
     if (RoleIn(role, {Role::GameDb, Role::All})) {
         loop->RunEvery(kOutboxBacklogSec, []() {
-            OpsMetrics::Instance().SetOutboxBacklog(
+            IOpsMetrics &ops_1 = OpsMetrics::Instance();
+            ops_1.SetOutboxBacklog(
                 static_cast<int64_t>(GameDbOutbox::Instance().CountUnpublished()));
         });
         loop->RunEvery(kFriendExpireSec,

@@ -30,7 +30,8 @@ int64_t NowSec() {
 }
 
 bool EnsureRedis() {
-    if (RedisPool::Instance().ready())
+    IRedisPool &redis_pool_5 = RedisPool::Instance();
+    if (redis_pool_5.ready())
         return true;
     std::string host = "127.0.0.1";
     int port = 6379;
@@ -63,7 +64,8 @@ bool EnsureRedis() {
                 password = val;
         }
     }
-    return RedisPool::Instance().Init(host, port, password, 4);
+    IRedisPool &redis_pool_4 = RedisPool::Instance();
+    return redis_pool_4.Init(host, port, password, 4);
 }
 
 std::string FailKey(const std::string &prefix, uint64_t player_id) {
@@ -117,7 +119,8 @@ bool AuthLoginRateLimit::IsLimited(uint64_t player_id) {
     if (player_id == 0)
         return false;
     if (EnsureRedis()) {
-        auto lease = RedisPool::Instance().Acquire();
+        IRedisPool &redis_pool_3 = RedisPool::Instance();
+        auto lease = redis_pool_3.Acquire();
         if (lease) {
             const std::string key = FailKey(key_prefix_, player_id);
             std::vector<std::string> out;
@@ -136,7 +139,8 @@ void AuthLoginRateLimit::RecordFail(uint64_t player_id) {
     if (player_id == 0)
         return;
     if (EnsureRedis()) {
-        auto lease = RedisPool::Instance().Acquire();
+        IRedisPool &redis_pool_2 = RedisPool::Instance();
+        auto lease = redis_pool_2.Acquire();
         if (lease) {
             const std::string key = FailKey(key_prefix_, player_id);
             std::vector<std::string> out;
@@ -155,7 +159,8 @@ void AuthLoginRateLimit::Clear(uint64_t player_id) {
     if (player_id == 0)
         return;
     if (EnsureRedis()) {
-        auto lease = RedisPool::Instance().Acquire();
+        IRedisPool &redis_pool_1 = RedisPool::Instance();
+        auto lease = redis_pool_1.Acquire();
         if (lease) {
             lease->Del(FailKey(key_prefix_, player_id));
         }

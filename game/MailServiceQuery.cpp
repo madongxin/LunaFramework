@@ -101,7 +101,8 @@ bool MailService::HandleMailboxSummary(const game::MailboxSummaryReq &req,
     }
     ScanExpire(50);
     int us = 0, ua = 0, uso = 0, ut = 0, unc = 0, exp = 0, cur = 0;
-    if (!MailStore::Instance().Summarize(req.player_id(), now, MailboxVersion(req.player_id()), &us,
+    IMailStore &mail_store_40 = MailStore::Instance();
+    if (!mail_store_40.Summarize(req.player_id(), now, MailboxVersion(req.player_id()), &us,
                                          &ua, &uso, &ut, &unc, &exp, &cur)) {
         rsp->set_ok(false);
         body->set_ok(false);
@@ -153,7 +154,8 @@ bool MailService::HandleMailList(const game::MailListReq &req, game::GameRespons
     f.limit = req.limit() > 0 ? req.limit() : MailConfig::Instance().Values().page_size_default;
     std::vector<MailListItem> items;
     std::string next;
-    if (!MailStore::Instance().ListMails(req.player_id(), f, &items, &next)) {
+    IMailStore &mail_store_39 = MailStore::Instance();
+    if (!mail_store_39.ListMails(req.player_id(), f, &items, &next)) {
         rsp->set_ok(false);
         body->set_ok(false);
         body->set_error_code(mail::err::kInternal);
@@ -183,7 +185,8 @@ bool MailService::HandleMailGet(const game::MailGetReq &req, game::GameResponse 
     const int64_t now = NowUtc();
     body->set_server_time_utc(now);
     mail::MailInstanceRow row;
-    const MailLookup loaded = MailStore::Instance().LookupMail(req.mail_id(), &row);
+    IMailStore &mail_store_38 = MailStore::Instance();
+    const MailLookup loaded = mail_store_38.LookupMail(req.mail_id(), &row);
     if (loaded == MailLookup::kError) {
         rsp->set_ok(false);
         body->set_ok(false);
@@ -210,7 +213,8 @@ bool MailService::HandleMailGet(const game::MailGetReq &req, game::GameResponse 
     }
     TouchExpireIfNeeded(&row, now);
     std::vector<mail::MailAttachmentRow> atts;
-    if (!MailStore::Instance().LoadAttachments(row.mail_id, &atts)) {
+    IMailStore &mail_store_37 = MailStore::Instance();
+    if (!mail_store_37.LoadAttachments(row.mail_id, &atts)) {
         rsp->set_ok(false);
         body->set_ok(false);
         body->set_error_code(mail::err::kInternal);
@@ -249,8 +253,9 @@ bool MailService::HandleMailRead(const game::MailReadReq &req, game::GameRespons
         return false;
     }
     MailOpLogRow existed;
+        IMailStore &mail_store_36 = MailStore::Instance();
     const MailLookup prior =
-        MailStore::Instance().FindOpByIdempotency(req.idempotency_key(), &existed);
+        mail_store_36.FindOpByIdempotency(req.idempotency_key(), &existed);
     if (prior == MailLookup::kError) {
         rsp->set_ok(false);
         body->set_ok(false);
@@ -272,7 +277,8 @@ bool MailService::HandleMailRead(const game::MailReadReq &req, game::GameRespons
         return replay;
     }
     mail::MailInstanceRow row;
-    if (!MailStore::Instance().LoadMail(req.mail_id(), &row) ||
+    IMailStore &mail_store_35 = MailStore::Instance();
+    if (!mail_store_35.LoadMail(req.mail_id(), &row) ||
         row.receiver_id != req.player_id()) {
         rsp->set_ok(false);
         body->set_ok(false);
@@ -298,7 +304,8 @@ bool MailService::HandleMailRead(const game::MailReadReq &req, game::GameRespons
         rsp->set_message(body->message());
         return false;
     }
-    auto conn = MailStore::Instance().GetConnection();
+    IMailStore &mail_store_34 = MailStore::Instance();
+    auto conn = mail_store_34.GetConnection();
     if (!conn) {
         rsp->set_ok(false);
         body->set_ok(false);
@@ -307,7 +314,8 @@ bool MailService::HandleMailRead(const game::MailReadReq &req, game::GameRespons
         rsp->set_message(body->message());
         return false;
     }
-    if (!MailStore::Instance().Begin(conn.get())) {
+    IMailStore &mail_store_33 = MailStore::Instance();
+    if (!mail_store_33.Begin(conn.get())) {
         rsp->set_ok(false);
         body->set_ok(false);
         body->set_error_code(mail::err::kInternal);
@@ -320,8 +328,10 @@ bool MailService::HandleMailRead(const game::MailReadReq &req, game::GameRespons
         row.read_at = now;
         row.updated_at = now;
         row.row_version += 1;
-        if (!MailStore::Instance().UpdateMailRow(conn.get(), row)) {
-            MailStore::Instance().Rollback(conn.get());
+        IMailStore &mail_store_32 = MailStore::Instance();
+        if (!mail_store_32.UpdateMailRow(conn.get(), row)) {
+            IMailStore &mail_store_31 = MailStore::Instance();
+            mail_store_31.Rollback(conn.get());
             rsp->set_ok(false);
             body->set_ok(false);
             body->set_error_code(mail::err::kInternal);
@@ -339,12 +349,16 @@ bool MailService::HandleMailRead(const game::MailReadReq &req, game::GameRespons
     op.after_state = "{\"read\":\"READ\"}";
     op.result_code = mail::err::kOk;
     op.created_at = now;
-    if (!MailStore::Instance().InsertOpLog(conn.get(), op) ||
-        !MailStore::Instance().Commit(conn.get())) {
-        MailStore::Instance().Rollback(conn.get());
+    IMailStore &mail_store_30 = MailStore::Instance();
+        IMailStore &mail_store_29 = MailStore::Instance();
+    if (!mail_store_30.InsertOpLog(conn.get(), op) ||
+        !mail_store_29.Commit(conn.get())) {
+        IMailStore &mail_store_28 = MailStore::Instance();
+        mail_store_28.Rollback(conn.get());
         MailOpLogRow raced;
+            IMailStore &mail_store_27 = MailStore::Instance();
         const MailLookup again =
-            MailStore::Instance().FindOpByIdempotency(req.idempotency_key(), &raced);
+            mail_store_27.FindOpByIdempotency(req.idempotency_key(), &raced);
         if (again == MailLookup::kHit) {
             std::string ec, msg;
             const bool replay =
@@ -380,8 +394,9 @@ bool MailService::HandleMailFavorite(const game::MailFavoriteReq &req, game::Gam
     const char *fav_op = req.favorite() ? "FAVORITE" : "UNFAVORITE";
     if (!req.idempotency_key().empty()) {
         MailOpLogRow existed;
+            IMailStore &mail_store_26 = MailStore::Instance();
         const MailLookup prior =
-            MailStore::Instance().FindOpByIdempotency(req.idempotency_key(), &existed);
+            mail_store_26.FindOpByIdempotency(req.idempotency_key(), &existed);
         if (prior == MailLookup::kError) {
             rsp->set_ok(false);
             body->set_ok(false);
@@ -405,7 +420,8 @@ bool MailService::HandleMailFavorite(const game::MailFavoriteReq &req, game::Gam
         }
     }
     mail::MailInstanceRow row;
-    if (!MailStore::Instance().LoadMail(req.mail_id(), &row) ||
+    IMailStore &mail_store_25 = MailStore::Instance();
+    if (!mail_store_25.LoadMail(req.mail_id(), &row) ||
         row.receiver_id != req.player_id()) {
         rsp->set_ok(false);
         body->set_ok(false);
@@ -414,8 +430,10 @@ bool MailService::HandleMailFavorite(const game::MailFavoriteReq &req, game::Gam
         rsp->set_message(body->message());
         return false;
     }
-    auto conn = MailStore::Instance().GetConnection();
-    if (!conn || !MailStore::Instance().Begin(conn.get())) {
+    IMailStore &mail_store_24 = MailStore::Instance();
+    auto conn = mail_store_24.GetConnection();
+    IMailStore &mail_store_23 = MailStore::Instance();
+    if (!conn || !mail_store_23.Begin(conn.get())) {
         rsp->set_ok(false);
         body->set_ok(false);
         body->set_error_code(mail::err::kInternal);
@@ -424,10 +442,12 @@ bool MailService::HandleMailFavorite(const game::MailFavoriteReq &req, game::Gam
         return false;
     }
     mail::MailInstanceRow locked;
+        IMailStore &mail_store_22 = MailStore::Instance();
     const MailLookup locked_lookup =
-        MailStore::Instance().LookupMailForUpdate(conn.get(), req.mail_id(), &locked);
+        mail_store_22.LookupMailForUpdate(conn.get(), req.mail_id(), &locked);
     if (locked_lookup != MailLookup::kHit || locked.receiver_id != req.player_id()) {
-        MailStore::Instance().Rollback(conn.get());
+        IMailStore &mail_store_21 = MailStore::Instance();
+        mail_store_21.Rollback(conn.get());
         rsp->set_ok(false);
         body->set_ok(false);
         body->set_error_code(locked_lookup == MailLookup::kError ? mail::err::kInternal
@@ -438,8 +458,10 @@ bool MailService::HandleMailFavorite(const game::MailFavoriteReq &req, game::Gam
     }
     if (req.favorite() && !locked.is_favorite) {
         int fav = 0;
-        if (!MailStore::Instance().CountFavoritesForUpdate(conn.get(), req.player_id(), &fav)) {
-            MailStore::Instance().Rollback(conn.get());
+        IMailStore &mail_store_20 = MailStore::Instance();
+        if (!mail_store_20.CountFavoritesForUpdate(conn.get(), req.player_id(), &fav)) {
+            IMailStore &mail_store_19 = MailStore::Instance();
+            mail_store_19.Rollback(conn.get());
             rsp->set_ok(false);
             body->set_ok(false);
             body->set_error_code(mail::err::kInternal);
@@ -448,7 +470,8 @@ bool MailService::HandleMailFavorite(const game::MailFavoriteReq &req, game::Gam
             return false;
         }
         if (fav >= MailConfig::Instance().Values().favorite_max) {
-            MailStore::Instance().Rollback(conn.get());
+            IMailStore &mail_store_18 = MailStore::Instance();
+            mail_store_18.Rollback(conn.get());
             rsp->set_ok(false);
             body->set_ok(false);
             body->set_error_code(mail::err::kFavoriteLimit);
@@ -460,8 +483,10 @@ bool MailService::HandleMailFavorite(const game::MailFavoriteReq &req, game::Gam
     locked.is_favorite = req.favorite();
     locked.updated_at = NowUtc();
     locked.row_version += 1;
-    if (!MailStore::Instance().UpdateMailRow(conn.get(), locked)) {
-        MailStore::Instance().Rollback(conn.get());
+    IMailStore &mail_store_17 = MailStore::Instance();
+    if (!mail_store_17.UpdateMailRow(conn.get(), locked)) {
+        IMailStore &mail_store_16 = MailStore::Instance();
+        mail_store_16.Rollback(conn.get());
         rsp->set_ok(false);
         body->set_ok(false);
         body->set_error_code(mail::err::kInternal);
@@ -479,8 +504,10 @@ bool MailService::HandleMailFavorite(const game::MailFavoriteReq &req, game::Gam
         op.after_state = req.favorite() ? "{\"favorite\":1}" : "{\"favorite\":0}";
         op.result_code = mail::err::kOk;
         op.created_at = NowUtc();
-        if (!MailStore::Instance().InsertOpLog(conn.get(), op)) {
-            MailStore::Instance().Rollback(conn.get());
+        IMailStore &mail_store_15 = MailStore::Instance();
+        if (!mail_store_15.InsertOpLog(conn.get(), op)) {
+            IMailStore &mail_store_14 = MailStore::Instance();
+            mail_store_14.Rollback(conn.get());
             rsp->set_ok(false);
             body->set_ok(false);
             body->set_error_code(mail::err::kInternal);
@@ -489,8 +516,10 @@ bool MailService::HandleMailFavorite(const game::MailFavoriteReq &req, game::Gam
             return false;
         }
     }
-    if (!MailStore::Instance().Commit(conn.get())) {
-        MailStore::Instance().Rollback(conn.get());
+    IMailStore &mail_store_13 = MailStore::Instance();
+    if (!mail_store_13.Commit(conn.get())) {
+        IMailStore &mail_store_12 = MailStore::Instance();
+        mail_store_12.Rollback(conn.get());
         rsp->set_ok(false);
         body->set_ok(false);
         body->set_error_code(mail::err::kInternal);
@@ -563,8 +592,9 @@ bool MailService::HandleMailBatchDelete(const game::MailBatchDeleteReq &req,
             : static_cast<uint64_t>(std::strtoull(fingerprint.c_str(), nullptr, 10));
     if (!req.idempotency_key().empty()) {
         MailOpLogRow existed;
+            IMailStore &mail_store_11 = MailStore::Instance();
         const MailLookup prior =
-            MailStore::Instance().FindOpByIdempotency(req.idempotency_key(), &existed);
+            mail_store_11.FindOpByIdempotency(req.idempotency_key(), &existed);
         if (prior == MailLookup::kError) {
             rsp->set_ok(false);
             body->set_ok(false);
@@ -595,8 +625,10 @@ bool MailService::HandleMailBatchDelete(const game::MailBatchDeleteReq &req,
         }
     }
     const int64_t now = NowUtc();
-    auto conn = MailStore::Instance().GetConnection();
-    if (!conn || !MailStore::Instance().Begin(conn.get())) {
+    IMailStore &mail_store_10 = MailStore::Instance();
+    auto conn = mail_store_10.GetConnection();
+    IMailStore &mail_store_9 = MailStore::Instance();
+    if (!conn || !mail_store_9.Begin(conn.get())) {
         rsp->set_ok(false);
         body->set_ok(false);
         body->set_error_code(mail::err::kInternal);
@@ -611,9 +643,11 @@ bool MailService::HandleMailBatchDelete(const game::MailBatchDeleteReq &req,
         seen.insert(req.mail_ids(i));
     for (uint64_t mid : seen) {
         mail::MailInstanceRow row;
-        const MailLookup loaded = MailStore::Instance().LookupMailForUpdate(conn.get(), mid, &row);
+        IMailStore &mail_store_8 = MailStore::Instance();
+        const MailLookup loaded = mail_store_8.LookupMailForUpdate(conn.get(), mid, &row);
         if (loaded == MailLookup::kError) {
-            MailStore::Instance().Rollback(conn.get());
+            IMailStore &mail_store_7 = MailStore::Instance();
+            mail_store_7.Rollback(conn.get());
             rsp->set_ok(false);
             body->set_ok(false);
             body->set_error_code(mail::err::kInternal);
@@ -631,8 +665,10 @@ bool MailService::HandleMailBatchDelete(const game::MailBatchDeleteReq &req,
         row.deleted_at = now;
         row.updated_at = now;
         row.row_version += 1;
-        if (!MailStore::Instance().UpdateMailRow(conn.get(), row)) {
-            MailStore::Instance().Rollback(conn.get());
+        IMailStore &mail_store_6 = MailStore::Instance();
+        if (!mail_store_6.UpdateMailRow(conn.get(), row)) {
+            IMailStore &mail_store_5 = MailStore::Instance();
+            mail_store_5.Rollback(conn.get());
             rsp->set_ok(false);
             body->set_ok(false);
             body->set_error_code(mail::err::kInternal);
@@ -660,8 +696,10 @@ bool MailService::HandleMailBatchDelete(const game::MailBatchDeleteReq &req,
             "ids=" + fingerprint + ";ok=" + std::to_string(ok_n) + ";failed=" + failed_text;
         op.result_code = mail::err::kOk;
         op.created_at = now;
-        if (!MailStore::Instance().InsertOpLog(conn.get(), op)) {
-            MailStore::Instance().Rollback(conn.get());
+        IMailStore &mail_store_4 = MailStore::Instance();
+        if (!mail_store_4.InsertOpLog(conn.get(), op)) {
+            IMailStore &mail_store_3 = MailStore::Instance();
+            mail_store_3.Rollback(conn.get());
             rsp->set_ok(false);
             body->set_ok(false);
             body->set_error_code(mail::err::kInternal);
@@ -670,8 +708,10 @@ bool MailService::HandleMailBatchDelete(const game::MailBatchDeleteReq &req,
             return false;
         }
     }
-    if (!MailStore::Instance().Commit(conn.get())) {
-        MailStore::Instance().Rollback(conn.get());
+    IMailStore &mail_store_2 = MailStore::Instance();
+    if (!mail_store_2.Commit(conn.get())) {
+        IMailStore &mail_store_1 = MailStore::Instance();
+        mail_store_1.Rollback(conn.get());
         rsp->set_ok(false);
         body->set_ok(false);
         body->set_error_code(mail::err::kInternal);

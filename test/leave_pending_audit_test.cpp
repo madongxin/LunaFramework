@@ -102,7 +102,8 @@ int CountLeaveTo(const AoiPushBatch &batch, uint64_t viewer_lo, uint64_t viewer_
 bool KnowOnline(uint64_t id, bool *online) {
     if (!online)
         return false;
-    *online = MapRuntime::Instance().ViewerConnected(id);
+    IMapRuntime &map_runtime_1 = MapRuntime::Instance();
+    *online = map_runtime_1.ViewerConnected(id);
     return true;
 }
 

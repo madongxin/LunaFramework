@@ -31,7 +31,8 @@ bool InternalDeliverTokenOk(const std::string &presented) {
 }
 
 bool RequireToken(uint64_t player_id, const std::string &token, std::string *err) {
-    if (!SessionStore::Instance().Available()) {
+    ISessionStore &sessions_4 = SessionStore::Instance();
+    if (!sessions_4.Available()) {
         if (MailDevSkipSession())
             return true;
         if (err)
@@ -43,7 +44,8 @@ bool RequireToken(uint64_t player_id, const std::string &token, std::string *err
             *err = "session invalid";
         return false;
     }
-    return SessionStore::Instance().ValidateToken(player_id, token, err);
+    ISessionStore &sessions_3 = SessionStore::Instance();
+    return sessions_3.ValidateToken(player_id, token, err);
 }
 
 template <typename AuthedReq, typename RspBody>
@@ -73,12 +75,14 @@ void MailBrpcServiceImpl::Login(::google::protobuf::RpcController *controller,
         }
         return;
     }
-    if (!SessionStore::Instance().Available()) {
+    ISessionStore &sessions_2 = SessionStore::Instance();
+    if (!sessions_2.Available()) {
         response->set_ok(false);
         response->set_message("redis session not available");
         return;
     }
-    SessionStore::Instance().Login(*request, response);
+    ISessionStore &sessions_1 = SessionStore::Instance();
+    sessions_1.Login(*request, response);
 }
 
 void MailBrpcServiceImpl::MailboxSummary(::google::protobuf::RpcController *controller,

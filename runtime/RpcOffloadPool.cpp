@@ -72,7 +72,8 @@ public:
             q_.clear();
             q_fast_.clear();
         }
-        OpsMetrics::Instance().SetRpcOffloadPending(0, 0);
+        IOpsMetrics &ops_3 = OpsMetrics::Instance();
+        ops_3.SetRpcOffloadPending(0, 0);
         started_.store(false, std::memory_order_release);
         LOG_INFO << "RpcOffloadPool stopped";
     }
@@ -104,7 +105,8 @@ private:
             if (q.size() >= cap)
                 return false;
             q.push_back(std::move(fn));
-            OpsMetrics::Instance().SetRpcOffloadPending(static_cast<int64_t>(q_.size()),
+            IOpsMetrics &ops_2 = OpsMetrics::Instance();
+            ops_2.SetRpcOffloadPending(static_cast<int64_t>(q_.size()),
                                                         static_cast<int64_t>(q_fast_.size()));
         }
         cv_.notify_all();
@@ -136,7 +138,8 @@ private:
                 } else {
                     continue;
                 }
-                OpsMetrics::Instance().SetRpcOffloadPending(static_cast<int64_t>(q_.size()),
+                IOpsMetrics &ops_1 = OpsMetrics::Instance();
+                ops_1.SetRpcOffloadPending(static_cast<int64_t>(q_.size()),
                                                             static_cast<int64_t>(q_fast_.size()));
             }
             try {

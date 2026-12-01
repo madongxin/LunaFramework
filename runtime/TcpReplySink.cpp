@@ -255,6 +255,7 @@ void TcpReplySink::SendFrame(const std::string &response_frame) {
     const int64_t enqueued_ms = SteadyMs();
     const bool snapshot = FrameHasFullSnapshot(response_frame);
     loop_->QueueOneFunc([weak, response_frame, enqueued_ms, seq, kind, snapshot]() {
+        IOpsMetrics &ops_1 = OpsMetrics::Instance();
         auto c = weak.lock();
         if (!c || c->state() != TcpConnection::Connected) {
             ReplyStage::Inc(kind, ReplyStage::ConnectionClosedBeforeReply);
@@ -276,7 +277,7 @@ void TcpReplySink::SendFrame(const std::string &response_frame) {
         if (std::strcmp(kind, "move") == 0) {
             AoiNoteMoveStage(AoiMoveStage::ReplyQueue, wait_ms * 1000, piled, true);
         }
-        OpsMetrics::Instance().IncReplyGenerated();
+        ops_1.IncReplyGenerated();
         const auto send_t0 = std::chrono::steady_clock::now();
         const int rc = SubmitControlOnLoop(c, seq, kind, response_frame);
         if (std::strcmp(kind, "move") == 0) {

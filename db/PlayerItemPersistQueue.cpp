@@ -170,8 +170,10 @@ void PlayerItemPersistQueue::FlushOnlinePlayers() {
         if (online_ids.count(e.player_id))
             continue;
         bool online = false;
-        if (SessionStore::Instance().Available())
-            online = SessionStore::Instance().IsPlayerOnline(e.player_id);
+        ISessionStore &sessions_2 = SessionStore::Instance();
+            ISessionStore &sessions_1 = SessionStore::Instance();
+        if (sessions_2.Available())
+            online = sessions_1.IsPlayerOnline(e.player_id);
         else
             online = local_online.count(e.player_id) > 0;
         if (online)

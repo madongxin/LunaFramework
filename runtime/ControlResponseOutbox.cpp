@@ -129,13 +129,17 @@ void NotePeak(size_t frames, size_t bytes) {
 }
 
 void NoteWritten(uint64_t conn_id, const Item &item) {
-    OpsMetrics::Instance().IncReplyQueueAccepted();
-    OpsMetrics::Instance().AddGatewayTxBytes(item.frame.size());
-    OpsMetrics::Instance().AddGatewayTxFrames(1);
+    IOpsMetrics &ops_4 = OpsMetrics::Instance();
+    ops_4.IncReplyQueueAccepted();
+    IOpsMetrics &ops_3 = OpsMetrics::Instance();
+    ops_3.AddGatewayTxBytes(item.frame.size());
+    IOpsMetrics &ops_2 = OpsMetrics::Instance();
+    ops_2.AddGatewayTxFrames(1);
     ReplyStage::Inc(item.kind, ReplyStage::SocketWriteAccepted);
     ReplyStage::NoteWritten(conn_id, item.seq, item.kind);
+        IOpsMetrics &ops_1 = OpsMetrics::Instance();
     if (item.kind && std::strcmp(item.kind, "heartbeat") == 0)
-        OpsMetrics::Instance().IncHeartbeatOk();
+        ops_1.IncHeartbeatOk();
 }
 
 bool Fits(const Box &box, size_t frame_bytes) {

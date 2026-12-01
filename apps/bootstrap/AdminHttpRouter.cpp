@@ -119,17 +119,25 @@ bool AdminHandleMetricsDiagRoutes(const HttpRequest &request, HttpResponse *resp
 
     if (url == "/metrics") {
         if (HasGameTcp(g_process_role)) {
-            OpsMetrics::Instance().SetOnlinePlayers(
+            IOpsMetrics &ops_4 = OpsMetrics::Instance();
+            ops_4.SetOnlinePlayers(
                 GatewayConnRegistry::Instance().BoundPlayerCount());
         }
         if (RoleIn(g_process_role, {Role::Session, Role::All})) {
-            if (SessionStore::Instance().Available()) {
-                const int64_t online = SessionStore::Instance().OnlinePlayerCount();
-                OpsMetrics::Instance().SetSessionOnlinePlayers(online);
-                if (PlacementStore::Instance().Available()) {
-                    const int64_t occ = PlacementStore::Instance().SumAllOccupancy(64);
-                    OpsMetrics::Instance().SetLineOccupancyTotal(occ);
-                    OpsMetrics::Instance().SetGhostOccupancy(occ > online ? occ - online : 0);
+            ISessionStore &sessions_3 = SessionStore::Instance();
+            if (sessions_3.Available()) {
+                ISessionStore &sessions_2 = SessionStore::Instance();
+                const int64_t online = sessions_2.OnlinePlayerCount();
+                IOpsMetrics &ops_3 = OpsMetrics::Instance();
+                ops_3.SetSessionOnlinePlayers(online);
+                IPlacementStore &placement_2 = PlacementStore::Instance();
+                if (placement_2.Available()) {
+                    IPlacementStore &placement_1 = PlacementStore::Instance();
+                    const int64_t occ = placement_1.SumAllOccupancy(64);
+                    IOpsMetrics &ops_2 = OpsMetrics::Instance();
+                    ops_2.SetLineOccupancyTotal(occ);
+                    IOpsMetrics &ops_1 = OpsMetrics::Instance();
+                    ops_1.SetGhostOccupancy(occ > online ? occ - online : 0);
                 }
             }
         }
@@ -380,7 +388,8 @@ bool AdminHandleHealthClusterRoutes(const HttpRequest &request, HttpResponse *re
     if (url == "/api/redis/status") {
         Json::Value j;
         j["enabled"] = true;
-        j["available"] = SessionStore::Instance().Available();
+        ISessionStore &sessions_1 = SessionStore::Instance();
+        j["available"] = sessions_1.Available();
         SendJson(response, j);
         return true;
     }

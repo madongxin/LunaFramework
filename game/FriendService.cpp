@@ -54,7 +54,8 @@ void AttachOnline(std::vector<game::FriendBrief *> briefs) {
             ids.push_back(b->player_id());
     }
     std::vector<SessionStore::PublicPresence> pres;
-    if (!SessionStore::Instance().BatchQueryPublicPresence(ids, &pres) ||
+    ISessionStore &sessions_26 = SessionStore::Instance();
+    if (!sessions_26.BatchQueryPublicPresence(ids, &pres) ||
         pres.size() != ids.size()) {
         return;
     }
@@ -79,7 +80,8 @@ void AttachOnline(std::vector<game::FriendBrief *> briefs) {
         offline_briefs.push_back(briefs[i]);
     }
     std::vector<int64_t> seen;
-    if (!offline_ids.empty() && SessionStore::Instance().BatchLastSeen(offline_ids, &seen)) {
+    ISessionStore &sessions_25 = SessionStore::Instance();
+    if (!offline_ids.empty() && sessions_25.BatchLastSeen(offline_ids, &seen)) {
         for (size_t i = 0; i < offline_briefs.size() && i < seen.size(); ++i) {
             if (seen[i] > 0)
                 offline_briefs[i]->set_last_online_time(static_cast<uint64_t>(seen[i]));
@@ -189,7 +191,8 @@ bool RejectOperationId(const std::string &operation_id, game::GameResponse *rsp)
 void PushToPlayer(uint64_t player_id, const std::string &message_type, bool reliable,
                   const game::GameResponse &inner) {
     SessionRecord rec;
-    if (!SessionStore::Instance().PeekSession(player_id, &rec) || rec.session_id.empty())
+    ISessionStore &sessions_24 = SessionStore::Instance();
+    if (!sessions_24.PeekSession(player_id, &rec) || rec.session_id.empty())
         return;
     const bool online = rec.state == SessionState::Online && !rec.gateway_id.empty();
     const bool hold_for_reconnect =
@@ -247,7 +250,8 @@ FriendService &FriendService::Instance() {
 namespace {
 struct FriendPresenceInstall {
     FriendPresenceInstall() {
-        SessionStore::Instance().SetFriendPresenceFn(
+        ISessionStore &sessions_23 = SessionStore::Instance();
+        sessions_23.SetFriendPresenceFn(
             [](uint64_t pid, bool on) { FriendService::Instance().FanoutPresence(pid, on); });
     }
 } g_friend_presence_install;
@@ -287,7 +291,8 @@ bool FriendService::HandleList(const game::FriendListReq &req, game::GameRespons
         for (auto *p : ptrs)
             if (p && p->player_id() != 0)
                 ids.push_back(p->player_id());
-        SessionStore::Instance().ReplaceFriendIdCache(req.player_id(), ids);
+        ISessionStore &sessions_22 = SessionStore::Instance();
+        sessions_22.ReplaceFriendIdCache(req.player_id(), ids);
     }
     rsp->set_ok(orsp.ok());
     rsp->set_error_code(orsp.error_code());
@@ -299,12 +304,15 @@ namespace {
 // 角色表没有区服列。这里只比较双方都在线时的会话 server_id。
 // 任一方离线、会话没有 server_id、或 Redis 不可用时保持放行，避免把离线玩家全部拒绝。
 bool SameRealm(uint64_t actor, uint64_t target) {
-    if (!SessionStore::Instance().Available() || actor == 0 || target == 0)
+    ISessionStore &sessions_21 = SessionStore::Instance();
+    if (!sessions_21.Available() || actor == 0 || target == 0)
         return true;
     SessionRecord actor_rec;
     SessionRecord target_rec;
-    if (!SessionStore::Instance().PeekSession(actor, &actor_rec) ||
-        !SessionStore::Instance().PeekSession(target, &target_rec))
+    ISessionStore &sessions_20 = SessionStore::Instance();
+        ISessionStore &sessions_19 = SessionStore::Instance();
+    if (!sessions_20.PeekSession(actor, &actor_rec) ||
+        !sessions_19.PeekSession(target, &target_rec))
         return true;
     if (actor_rec.server_id == 0 || target_rec.server_id == 0)
         return true;
@@ -372,7 +380,8 @@ bool FriendService::HandleApply(const game::FriendApplyReq &req, game::GameRespo
         FillFail(rsp, "ERR_PLAYER_NOT_FOUND", "player not found");
         return false;
     }
-    if (!SessionStore::Instance().ConsumeFriendApplyQuota(req.player_id())) {
+    ISessionStore &sessions_18 = SessionStore::Instance();
+    if (!sessions_18.ConsumeFriendApplyQuota(req.player_id())) {
         body->set_ok(false);
         body->set_error_code("ERR_OPERATION_TOO_FREQUENT");
         body->set_message("rate limited");
@@ -495,8 +504,10 @@ bool FriendService::HandleAccept(const game::FriendAcceptReq &req, game::GameRes
             p->mutable_peer()->set_player_id(req.player_id());
         std::vector<game::FriendBrief *> ptrs{p->mutable_peer()};
         AttachOnline(ptrs);
-        SessionStore::Instance().AddFriendIdCache(req.player_id(), orsp.peer_player_id());
-        SessionStore::Instance().AddFriendIdCache(orsp.peer_player_id(), req.player_id());
+        ISessionStore &sessions_17 = SessionStore::Instance();
+        sessions_17.AddFriendIdCache(req.player_id(), orsp.peer_player_id());
+        ISessionStore &sessions_16 = SessionStore::Instance();
+        sessions_16.AddFriendIdCache(orsp.peer_player_id(), req.player_id());
         PushToPlayer(orsp.peer_player_id(), "friend.added.v1", true, inner);
     }
     rsp->set_ok(orsp.ok());
@@ -557,8 +568,10 @@ bool FriendService::HandleDelete(const game::FriendDeleteReq &req, game::GameRes
         inner.set_ok(true);
         inner.mutable_friend_removed_push()->set_friend_player_id(req.player_id());
         PushToPlayer(orsp.peer_player_id(), "friend.removed.v1", true, inner);
-        SessionStore::Instance().RemoveFriendIdCache(req.player_id(), orsp.peer_player_id());
-        SessionStore::Instance().RemoveFriendIdCache(orsp.peer_player_id(), req.player_id());
+        ISessionStore &sessions_15 = SessionStore::Instance();
+        sessions_15.RemoveFriendIdCache(req.player_id(), orsp.peer_player_id());
+        ISessionStore &sessions_14 = SessionStore::Instance();
+        sessions_14.RemoveFriendIdCache(orsp.peer_player_id(), req.player_id());
     }
     rsp->set_ok(orsp.ok());
     rsp->set_error_code(orsp.error_code());
@@ -592,12 +605,16 @@ bool FriendService::HandleBlock(const game::FriendBlockReq &req, game::GameRespo
         inner.set_ok(true);
         inner.mutable_friend_removed_push()->set_friend_player_id(req.player_id());
         PushToPlayer(orsp.peer_player_id(), "friend.removed.v1", true, inner);
-        SessionStore::Instance().RemoveFriendIdCache(req.player_id(), orsp.peer_player_id());
-        SessionStore::Instance().RemoveFriendIdCache(orsp.peer_player_id(), req.player_id());
+        ISessionStore &sessions_13 = SessionStore::Instance();
+        sessions_13.RemoveFriendIdCache(req.player_id(), orsp.peer_player_id());
+        ISessionStore &sessions_12 = SessionStore::Instance();
+        sessions_12.RemoveFriendIdCache(orsp.peer_player_id(), req.player_id());
     }
     if (orsp.ok()) {
-        SessionStore::Instance().InvalidateBlockCache(req.player_id());
-        SessionStore::Instance().InvalidateBlockCache(req.target_player_id());
+        ISessionStore &sessions_11 = SessionStore::Instance();
+        sessions_11.InvalidateBlockCache(req.player_id());
+        ISessionStore &sessions_10 = SessionStore::Instance();
+        sessions_10.InvalidateBlockCache(req.target_player_id());
     }
     rsp->set_ok(orsp.ok());
     rsp->set_error_code(orsp.error_code());
@@ -630,8 +647,10 @@ bool FriendService::HandleUnblock(const game::FriendUnblockReq &req, game::GameR
     rsp->set_error_code(orsp.error_code());
     rsp->set_message(orsp.message());
     if (orsp.ok()) {
-        SessionStore::Instance().InvalidateBlockCache(req.player_id());
-        SessionStore::Instance().InvalidateBlockCache(req.target_player_id());
+        ISessionStore &sessions_9 = SessionStore::Instance();
+        sessions_9.InvalidateBlockCache(req.player_id());
+        ISessionStore &sessions_8 = SessionStore::Instance();
+        sessions_8.InvalidateBlockCache(req.target_player_id());
     }
     LogFriend("unblock", req.player_id(), req.target_player_id(), 0, orsp.error_code());
     return orsp.ok();
@@ -665,7 +684,8 @@ bool LoadBlockSet(uint64_t player_id, std::unordered_set<uint64_t> *out) {
         return false;
     out->clear();
     std::vector<uint64_t> cached;
-    if (SessionStore::Instance().ListBlockedIdsFromCache(player_id, &cached)) {
+    ISessionStore &sessions_7 = SessionStore::Instance();
+    if (sessions_7.ListBlockedIdsFromCache(player_id, &cached)) {
         ServerStats::friend_block_gate_cache_hit.fetch_add(1, std::memory_order_relaxed);
         out->insert(cached.begin(), cached.end());
         return true;
@@ -705,8 +725,10 @@ bool LoadBlockSet(uint64_t player_id, std::unordered_set<uint64_t> *out) {
     if (!complete)
         return false;
     out->insert(ids.begin(), ids.end());
-    if (!SessionStore::Instance().ReplaceBlockCache(player_id, ids))
-        SessionStore::Instance().InvalidateBlockCache(player_id);
+    ISessionStore &sessions_6 = SessionStore::Instance();
+        ISessionStore &sessions_5 = SessionStore::Instance();
+    if (!sessions_6.ReplaceBlockCache(player_id, ids))
+        sessions_5.InvalidateBlockCache(player_id);
     return true;
 }
 }  // namespace
@@ -746,22 +768,26 @@ void RunPresenceFanout(uint64_t player_id, bool online) {
     if (player_id == 0)
         return;
     const uint64_t now = static_cast<uint64_t>(WallNowMs() / 1000);
-    SessionStore::Instance().RememberLastSeen(player_id, static_cast<int64_t>(now));
+    ISessionStore &sessions_4 = SessionStore::Instance();
+    sessions_4.RememberLastSeen(player_id, static_cast<int64_t>(now));
     std::vector<uint64_t> ids;
-    if (SessionStore::Instance().ListFriendIdsFromCache(player_id, &ids)) {
+    ISessionStore &sessions_3 = SessionStore::Instance();
+    if (sessions_3.ListFriendIdsFromCache(player_id, &ids)) {
         ServerStats::friend_cache_hit.fetch_add(1, std::memory_order_relaxed);
     } else {
         ServerStats::friend_cache_miss.fetch_add(1, std::memory_order_relaxed);
         if (!LoadAllFriendIds(player_id, &ids))
             return;
-        if (!SessionStore::Instance().ReplaceFriendIdCache(player_id, ids))
+        ISessionStore &sessions_2 = SessionStore::Instance();
+        if (!sessions_2.ReplaceFriendIdCache(player_id, ids))
             return;
     }
     if (ids.empty())
         return;
     const auto t0 = std::chrono::steady_clock::now();
     std::vector<SessionStore::OnlinePushTarget> targets;
-    const bool listed = SessionStore::Instance().BatchOnlinePushTargets(ids, &targets);
+    ISessionStore &sessions_1 = SessionStore::Instance();
+    const bool listed = sessions_1.BatchOnlinePushTargets(ids, &targets);
     const auto ms =
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0)
             .count();

@@ -78,7 +78,8 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
     std::string transfer_id;
     if (cross) {
         const bool sess_rpc = GatewayAuthClients::Instance().ready();
-        const bool sess_local = SessionStore::Instance().Available();
+        ISessionStore &sessions_5 = SessionStore::Instance();
+        const bool sess_local = sessions_5.Available();
         if (!sess_rpc && !sess_local)
             return FailEnter(req, "session not ready for transfer", response_frame);
 
@@ -110,7 +111,8 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
             in.map_owner_epoch = epoch;
             in.gateway_instance_id = gw_id;
             SessionStore::TransferBeginOut out;
-            if (!SessionStore::Instance().BeginPlayerTransfer(in, &out) || !out.ok)
+            ISessionStore &sessions_4 = SessionStore::Instance();
+            if (!sessions_4.BeginPlayerTransfer(in, &out) || !out.ok)
                 return FailEnter(req, out.message.empty() ? "begin transfer failed" : out.message,
                                  response_frame, out.error_code);
             transfer_id = out.transfer_id;
@@ -261,7 +263,8 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
             cin.map_owner_epoch = epoch;
             cin.gateway_instance_id = gw_id;
             SessionStore::TransferCommitOut cout;
-            if (!SessionStore::Instance().CommitPlayerTransfer(cin, &cout) || !cout.ok) {
+            ISessionStore &sessions_3 = SessionStore::Instance();
+            if (!sessions_3.CommitPlayerTransfer(cin, &cout) || !cout.ok) {
                 AbortTransfer(sticky.player_id, sticky.fence_token, transfer_id, from_logic);
                 return FailEnter(req, cout.message.empty() ? "commit failed" : cout.message,
                                  response_frame);
@@ -282,6 +285,7 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
     } else {
         // 同 Owner：Gateway 写权威 Session 路由，避免 Logic 在 brpc yield 后二次 Update 踩 fence
         uint64_t new_rv = 0;
+        ISessionStore &sessions_2 = SessionStore::Instance();
         if (GatewayAuthClients::Instance().ready()) {
             sess::UpdatePlayerRouteRequest ureq;
             ureq.set_player_id(sticky.player_id);
@@ -298,9 +302,10 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
                                  response_frame);
             }
             new_rv = ursp.route_version();
-        } else if (SessionStore::Instance().Available()) {
+        } else if (sessions_2.Available()) {
             std::string uerr;
-            if (!SessionStore::Instance().UpdatePlayerRoute(sticky.player_id, sticky.fence_token,
+            ISessionStore &sessions_1 = SessionStore::Instance();
+            if (!sessions_1.UpdatePlayerRoute(sticky.player_id, sticky.fence_token,
                                                             target_logic, map_id, epoch, 0, gw_id,
                                                             "", &new_rv, &uerr)) {
                 return FailEnter(req, uerr.empty() ? "update route failed" : uerr, response_frame);

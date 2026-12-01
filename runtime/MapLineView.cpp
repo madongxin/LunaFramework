@@ -34,10 +34,12 @@ bool FillLines(uint32_t realm_id, uint64_t map_template_id,
     if (!out || map_template_id == 0)
         return false;
     out->Clear();
-    if (!PlacementStore::Instance().Available())
+    IPlacementStore &placement_5 = PlacementStore::Instance();
+    if (!placement_5.Available())
         return false;
     std::vector<MapLineInfo> rows;
-    if (!PlacementStore::Instance().ListLines(EffectiveRealm(realm_id), map_template_id, &rows))
+    IPlacementStore &placement_4 = PlacementStore::Instance();
+    if (!placement_4.ListLines(EffectiveRealm(realm_id), map_template_id, &rows))
         return false;
     for (const auto &r : rows)
         CopyLine(r, out->Add());
@@ -82,7 +84,8 @@ std::string PromEscape(const std::string &s) {
 }  // namespace
 
 std::string PrometheusText(const std::string &owner_only) {
-    if (!PlacementStore::Instance().Available())
+    IPlacementStore &placement_3 = PlacementStore::Instance();
+    if (!placement_3.Available())
         return "";
     std::ostringstream os;
     std::ostringstream count_os;
@@ -93,7 +96,8 @@ std::string PrometheusText(const std::string &owner_only) {
         if (e.policy.kind != SceneKind::Line)
             continue;
         std::vector<MapLineInfo> rows;
-        if (!PlacementStore::Instance().ListLines(1, e.map_template_id, &rows))
+        IPlacementStore &placement_2 = PlacementStore::Instance();
+        if (!placement_2.ListLines(1, e.map_template_id, &rows))
             continue;
         for (const auto &r : rows) {
             if (!owner_only.empty() && r.owner_logic_server_id != owner_only)
@@ -138,7 +142,8 @@ std::string PrometheusText(const std::string &owner_only) {
         if (e.policy.kind != SceneKind::Dungeon)
             continue;
         std::vector<MapDungeonInfo> rows;
-        if (!PlacementStore::Instance().ListDungeons(1, e.map_template_id, &rows))
+        IPlacementStore &placement_1 = PlacementStore::Instance();
+        if (!placement_1.ListDungeons(1, e.map_template_id, &rows))
             continue;
         for (const auto &r : rows) {
             if (!owner_only.empty() && r.owner_logic_server_id != owner_only)

@@ -62,7 +62,8 @@ int CountMailAssetRows(uint64_t mail_id) {
 
 std::string MailAttachmentState(uint64_t mail_id) {
     mail::MailInstanceRow row;
-    if (!MailStore::Instance().LoadMail(mail_id, &row))
+    IMailStore &mail_store_1 = MailStore::Instance();
+    if (!mail_store_1.LoadMail(mail_id, &row))
         return "";
     return row.attachment_state;
 }

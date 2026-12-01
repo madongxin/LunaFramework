@@ -200,6 +200,8 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
                 game/SessionStoreReconnect.cpp
                 game/SessionStoreKick.cpp
                 game/SessionStoreSweep.cpp
+                game/SessionStoreRoute.cpp
+                game/SessionStoreSocial.cpp
                 game/PlacementStore.cpp game/PushReplayStore.cpp
                 runtime/MapLineView.cpp
                 runtime/SecureRandom.cpp runtime/HealthyLogicSnapshot.cpp)
@@ -387,16 +389,33 @@ function(lunaserver_apply_target_options tgt)
   endif()
 endfunction()
 
-file(GLOB SESSION_LUA_FILES "${CMAKE_SOURCE_DIR}/game/lua/session/kLua*.lua")
-set(SESSION_LUA_EMBED "${CMAKE_BINARY_DIR}/generated/SessionStoreLuaEmbed.h")
-add_custom_command(
-  OUTPUT "${SESSION_LUA_EMBED}"
-  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/generated"
-  COMMAND python3 "${CMAKE_SOURCE_DIR}/scripts/embed_session_lua.py"
-          "${CMAKE_SOURCE_DIR}/game/lua/session" "${SESSION_LUA_EMBED}"
-  DEPENDS ${SESSION_LUA_FILES} "${CMAKE_SOURCE_DIR}/scripts/embed_session_lua.py"
-  VERBATIM)
-add_custom_target(session_lua_embed DEPENDS "${SESSION_LUA_EMBED}")
+set(_LUA_EMBED_SCRIPT "${CMAKE_SOURCE_DIR}/scripts/embed_session_lua.py")
+set(_LUA_EMBED_OUTS)
+foreach(_lua_spec
+    "session|SessionStoreLuaEmbed.h|SESSION_LUA_EMBED_LIST|kLua*.lua"
+    "placement|PlacementStoreLuaEmbed.h|PLACEMENT_LUA_EMBED_LIST|kLua*.lua"
+    "push|PushReplayLuaEmbed.h|PUSH_LUA_EMBED_LIST|*.lua"
+    "gateway|GatewayIdentityLuaEmbed.h|GATEWAY_LUA_EMBED_LIST|*.lua"
+    "auth|AuthTokenLuaEmbed.h|AUTH_LUA_EMBED_LIST|*.lua"
+    "session_fn|SessionFnLuaEmbed.h|SESSION_FN_LUA_EMBED_LIST|*.lua"
+    "session_sweep|SessionSweepLuaEmbed.h|SESSION_SWEEP_LUA_EMBED_LIST|*.lua")
+  string(REPLACE "|" ";" _lua_parts "${_lua_spec}")
+  list(GET _lua_parts 0 _lua_dir)
+  list(GET _lua_parts 1 _lua_out_name)
+  list(GET _lua_parts 2 _lua_macro)
+  list(GET _lua_parts 3 _lua_glob)
+  file(GLOB _lua_files "${CMAKE_SOURCE_DIR}/game/lua/${_lua_dir}/${_lua_glob}")
+  set(_lua_out "${CMAKE_BINARY_DIR}/generated/${_lua_out_name}")
+  add_custom_command(
+    OUTPUT "${_lua_out}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/generated"
+    COMMAND python3 "${_LUA_EMBED_SCRIPT}"
+            "${CMAKE_SOURCE_DIR}/game/lua/${_lua_dir}" "${_lua_out}" "${_lua_macro}"
+    DEPENDS ${_lua_files} "${_LUA_EMBED_SCRIPT}"
+    VERBATIM)
+  list(APPEND _LUA_EMBED_OUTS "${_lua_out}")
+endforeach()
+add_custom_target(session_lua_embed DEPENDS ${_LUA_EMBED_OUTS})
 
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)

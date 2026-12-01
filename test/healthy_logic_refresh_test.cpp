@@ -67,7 +67,8 @@ bool InitRedisPoolFromCnf() {
         else if (key == "password")
             password = val;
     }
-    return RedisPool::Instance().Init(host, port, password, 4);
+    IRedisPool &redis_pool_2 = RedisPool::Instance();
+    return redis_pool_2.Init(host, port, password, 4);
 }
 
 }  // namespace
@@ -78,13 +79,15 @@ int main() {
         std::printf("FAIL: Redis unavailable\n");
         return 1;
     }
-    if (!SessionStore::Instance().InitFromConfig()) {
+    ISessionStore &sessions_12 = SessionStore::Instance();
+    if (!sessions_12.InitFromConfig()) {
         std::printf("FAIL: SessionStore init\n");
         return 1;
     }
     const std::string prefix =
         "lunaserver:test:hl:" + std::to_string(static_cast<unsigned long long>(::getpid())) + ":";
-    if (!PlacementStore::Instance().InitFromSessionPrefix(prefix, 30)) {
+    IPlacementStore &placement_4 = PlacementStore::Instance();
+    if (!placement_4.InitFromSessionPrefix(prefix, 30)) {
         std::printf("FAIL: PlacementStore init\n");
         return 1;
     }
@@ -95,14 +98,17 @@ int main() {
     }
     HealthyLogicSnapshotStore::Instance().ResetForTest();
 
-    SessionStore::Instance().SetLogicInstanceIds({"gl-static"});
-    PlacementStore::Instance().SetLogicOwners({"gl-static"});
+    ISessionStore &sessions_11 = SessionStore::Instance();
+    sessions_11.SetLogicInstanceIds({"gl-static"});
+    IPlacementStore &placement_3 = PlacementStore::Instance();
+    placement_3.SetLogicOwners({"gl-static"});
 
     {
         auto boot = RefreshHealthyLogicOwners(false);
         Expect(boot.status == HealthyLogicRefreshStatus::kNotReady,
                "empty discover before first healthy keeps bootstrap");
-        const auto ids = SessionStore::Instance().LogicInstanceIds();
+        ISessionStore &sessions_10 = SessionStore::Instance();
+        const auto ids = sessions_10.LogicInstanceIds();
         bool found = false;
         for (const auto &id : ids)
             found = found || (id == "gl-static");
@@ -121,7 +127,8 @@ int main() {
     Expect(applied.status == HealthyLogicRefreshStatus::kApplied, "refresh applied");
     Expect(applied.instance_count >= 1, "refresh nonempty");
     {
-        const auto ids = SessionStore::Instance().LogicInstanceIds();
+        ISessionStore &sessions_9 = SessionStore::Instance();
+        const auto ids = sessions_9.LogicInstanceIds();
         bool found = false;
         for (const auto &id : ids)
             found = found || (id == "gl-hl-0");
@@ -137,7 +144,8 @@ int main() {
         game::LogoutReq lo;
         lo.set_player_id(pid);
         game::LogoutRsp lorsp;
-        SessionStore::Instance().Logout(lo, &lorsp);
+        ISessionStore &sessions_8 = SessionStore::Instance();
+        sessions_8.Logout(lo, &lorsp);
     };
     logout_pid(pid_a);
     logout_pid(pid_fresh);
@@ -149,16 +157,21 @@ int main() {
     ain.server_id = 1;
     ain.kick_other_device = true;
     AcquireSessionResult aout;
-    Expect(SessionStore::Instance().AcquireSession(ain, &aout) && aout.ok, "acquire with healthy");
+    ISessionStore &sessions_7 = SessionStore::Instance();
+    Expect(sessions_7.AcquireSession(ain, &aout) && aout.ok, "acquire with healthy");
     Expect(aout.gamelogic_instance_id == "gl-hl-0", "acquire routed to discovered");
 
-    const uint64_t fail_before = OpsMetrics::Instance().logic_discover_fail();
-    RedisPool::Instance().Shutdown();
+    IOpsMetrics &ops_2 = OpsMetrics::Instance();
+    const uint64_t fail_before = ops_2.logic_discover_fail();
+    IRedisPool &redis_pool_1 = RedisPool::Instance();
+    redis_pool_1.Shutdown();
     auto failed = RefreshHealthyLogicOwners(false);
     Expect(failed.status == HealthyLogicRefreshStatus::kDiscoverFailed, "discover fail status");
-    Expect(OpsMetrics::Instance().logic_discover_fail() > fail_before, "discover fail metric");
+    IOpsMetrics &ops_1 = OpsMetrics::Instance();
+    Expect(ops_1.logic_discover_fail() > fail_before, "discover fail metric");
     {
-        const auto ids = SessionStore::Instance().LogicInstanceIds();
+        ISessionStore &sessions_6 = SessionStore::Instance();
+        const auto ids = sessions_6.LogicInstanceIds();
         bool found = false;
         for (const auto &id : ids)
             found = found || (id == "gl-hl-0");
@@ -171,23 +184,28 @@ int main() {
     auto emptied = RefreshHealthyLogicOwners(false);
     Expect(emptied.status == HealthyLogicRefreshStatus::kApplied, "empty applied");
     Expect(emptied.instance_count == 0, "empty count");
-    Expect(SessionStore::Instance().LogicInstanceIds().empty(), "session cleared");
-    Expect(PlacementStore::Instance().PickHealthyOwner("").empty(), "placement cleared");
+    ISessionStore &sessions_5 = SessionStore::Instance();
+    Expect(sessions_5.LogicInstanceIds().empty(), "session cleared");
+    IPlacementStore &placement_2 = PlacementStore::Instance();
+    Expect(placement_2.PickHealthyOwner("").empty(), "placement cleared");
 
     AcquireSessionInput fresh_in = ain;
     fresh_in.player_id = pid_fresh;
     fresh_in.device_id = "dev-hl-fresh";
     AcquireSessionResult empty_out;
-    Expect(!SessionStore::Instance().AcquireSession(fresh_in, &empty_out) && !empty_out.ok,
+    ISessionStore &sessions_4 = SessionStore::Instance();
+    Expect(!sessions_4.AcquireSession(fresh_in, &empty_out) && !empty_out.ok,
            "login fail-closed");
     Expect(empty_out.error_code == "NO_HEALTHY_GAMELOGIC", "login error_code");
-    Expect(!SessionStore::Instance().IsPlayerOnline(pid_fresh), "no extra session");
+    ISessionStore &sessions_3 = SessionStore::Instance();
+    Expect(!sessions_3.IsPlayerOnline(pid_fresh), "no extra session");
 
     ResolveOrCreateInput pin;
     pin.realm_id = 1;
     pin.map_template_id = 400000ull + static_cast<uint64_t>(::getpid());
     ResolveOrCreateResult pout;
-    Expect(!PlacementStore::Instance().ResolveOrCreate(pin, &pout), "placement fail-closed");
+    IPlacementStore &placement_1 = PlacementStore::Instance();
+    Expect(!placement_1.ResolveOrCreate(pin, &pout), "placement fail-closed");
     Expect(pout.error_code == "NO_HEALTHY_GAMELOGIC", "placement error_code");
 
     IServiceRegistry::ServiceInstance b = a;
@@ -202,7 +220,8 @@ int main() {
     ain2.player_id = pid_b;
     ain2.device_id = "dev-hl-2";
     AcquireSessionResult aout2;
-    Expect(SessionStore::Instance().AcquireSession(ain2, &aout2) && aout2.ok, "acquire after recover");
+    ISessionStore &sessions_2 = SessionStore::Instance();
+    Expect(sessions_2.AcquireSession(ain2, &aout2) && aout2.ok, "acquire after recover");
 
     std::this_thread::sleep_for(std::chrono::seconds(2));
     auto expired = RefreshHealthyLogicOwners(false);
@@ -210,7 +229,8 @@ int main() {
     Expect(expired.instance_count == 0, "ttl expired empty");
     AcquireSessionResult aout3;
     ain2.device_id = "dev-hl-3";
-    Expect(!SessionStore::Instance().AcquireSession(ain2, &aout3) || !aout3.ok,
+    ISessionStore &sessions_1 = SessionStore::Instance();
+    Expect(!sessions_1.AcquireSession(ain2, &aout3) || !aout3.ok,
            "ttl expired fail-closed");
     Expect(aout3.error_code == "NO_HEALTHY_GAMELOGIC" || !aout3.ok, "ttl error");
 

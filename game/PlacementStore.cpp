@@ -109,7 +109,8 @@ bool PlacementStore::InitFromSessionPrefix(const std::string &key_prefix, int de
         key_prefix_ = key_prefix;
     if (default_lease_sec > 0)
         default_lease_sec_ = default_lease_sec;
-    available_ = RedisPool::Instance().ready();
+    IRedisPool &redis_pool_30 = RedisPool::Instance();
+    available_ = redis_pool_30.ready();
     if (available_)
         LOG_INFO << "PlacementStore ready prefix=" << key_prefix_
                  << " lease_sec=" << default_lease_sec_;
@@ -269,7 +270,8 @@ bool PlacementStore::ReservePublicSlot(const ResolveOrCreateInput &in, ResolveOr
         return false;
     }
     const std::string owner = CreateOwnerHint(in.preferred_owner);
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_29 = RedisPool::Instance();
+    auto lease = redis_pool_29.Acquire();
     if (!lease) {
         out->message = "redis pool exhausted";
         out->error_code = "POOL_EXHAUSTED";
@@ -324,7 +326,8 @@ bool PlacementStore::ReservePublicSlot(const ResolveOrCreateInput &in, ResolveOr
 bool PlacementStore::ConfirmSlot(uint64_t player_id, uint64_t map_instance_id) {
     if (!available_ || player_id == 0)
         return false;
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_28 = RedisPool::Instance();
+    auto lease = redis_pool_28.Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys{PresKey(player_id)};
@@ -344,7 +347,8 @@ bool PlacementStore::ConfirmSlot(uint64_t player_id, uint64_t map_instance_id) {
 bool PlacementStore::ReleaseByPlayer(uint64_t player_id) {
     if (!available_ || player_id == 0)
         return false;
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_27 = RedisPool::Instance();
+    auto lease = redis_pool_27.Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys{PresKey(player_id)};
@@ -367,7 +371,8 @@ bool PlacementStore::ReleaseByPlayer(uint64_t player_id) {
 bool PlacementStore::ResumeParked(uint64_t player_id) {
     if (!available_ || player_id == 0)
         return false;
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_26 = RedisPool::Instance();
+    auto lease = redis_pool_26.Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys{PresKey(player_id)};
@@ -430,7 +435,8 @@ return {'1', 'OK', inst}
 )LUA";
     int rounds = 0;
     do {
-        auto lease = RedisPool::Instance().Acquire();
+        IRedisPool &redis_pool_25 = RedisPool::Instance();
+        auto lease = redis_pool_25.Acquire();
         if (!lease)
             break;
         std::vector<std::string> reply;
@@ -440,7 +446,8 @@ return {'1', 'OK', inst}
         lease = RedisPool::Lease();
         for (size_t i = 1; i < reply.size() && inspected < cap && n < cap; ++i) {
             const std::string &occ_key = reply[i];
-            auto lease2 = RedisPool::Instance().Acquire();
+            IRedisPool &redis_pool_24 = RedisPool::Instance();
+            auto lease2 = redis_pool_24.Acquire();
             if (!lease2)
                 break;
             // 抽样，禁止 SMEMBERS 整条分线。在线玩家也计入 inspected，避免 600 人时扫完整集。
@@ -464,7 +471,8 @@ return {'1', 'OK', inst}
                         break;
                     continue;
                 }
-                auto lease3 = RedisPool::Instance().Acquire();
+                IRedisPool &redis_pool_23 = RedisPool::Instance();
+                auto lease3 = redis_pool_23.Acquire();
                 if (!lease3)
                     break;
                 std::vector<std::string> r2;
@@ -519,7 +527,8 @@ end
 return out
 )LUA";
     if (pending.empty()) {
-        auto lease = RedisPool::Instance().Acquire();
+        IRedisPool &redis_pool_22 = RedisPool::Instance();
+        auto lease = redis_pool_22.Acquire();
         if (!lease)
             return 0;
         std::vector<std::string> reply;
@@ -564,7 +573,8 @@ bool PlacementStore::SwitchLine(const SwitchLineInput &in, ResolveOrCreateResult
         out->error_code = "ERR_INVALID_ARGUMENT";
         return false;
     }
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_21 = RedisPool::Instance();
+    auto lease = redis_pool_21.Acquire();
     if (!lease) {
         out->message = "redis pool exhausted";
         out->error_code = "POOL_EXHAUSTED";
@@ -633,7 +643,8 @@ bool PlacementStore::EnqueueMap(const EnqueueMapInput &in, EnqueueMapResult *out
         out->error_code = "ERR_INVALID_ARGUMENT";
         return false;
     }
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_20 = RedisPool::Instance();
+    auto lease = redis_pool_20.Acquire();
     if (!lease) {
         out->message = "redis pool exhausted";
         out->error_code = "POOL_EXHAUSTED";
@@ -686,7 +697,8 @@ bool PlacementStore::Drain(uint64_t map_instance_id, const std::string &reason,
             *err = "invalid arg";
         return false;
     }
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_19 = RedisPool::Instance();
+    auto lease = redis_pool_19.Acquire();
     if (!lease) {
         if (err)
             *err = "pool exhausted";
@@ -723,7 +735,8 @@ bool PlacementStore::ListOccupants(uint64_t map_instance_id, std::vector<uint64_
     out->clear();
     if (!available_ || map_instance_id == 0)
         return false;
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_18 = RedisPool::Instance();
+    auto lease = redis_pool_18.Acquire();
     if (!lease)
         return false;
     std::vector<std::string> members;
@@ -743,7 +756,8 @@ bool PlacementStore::GetPlayerPresence(uint64_t player_id, uint64_t *map_instanc
     *map_instance_id = 0;
     if (!available_ || player_id == 0)
         return false;
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_17 = RedisPool::Instance();
+    auto lease = redis_pool_17.Acquire();
     if (!lease)
         return false;
     std::map<std::string, std::string> fields;
@@ -758,7 +772,8 @@ bool PlacementStore::GetPlayerPresence(uint64_t player_id, uint64_t *map_instanc
 uint32_t PlacementStore::Occupancy(uint64_t map_instance_id) {
     if (!available_ || map_instance_id == 0)
         return 0;
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_16 = RedisPool::Instance();
+    auto lease = redis_pool_16.Acquire();
     if (!lease)
         return 0;
     std::vector<std::string> keys{OccKey(map_instance_id)};
@@ -790,7 +805,8 @@ repeat
 until cursor == '0'
 return {tostring(total)}
 )LUA";
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_15 = RedisPool::Instance();
+    auto lease = redis_pool_15.Acquire();
     if (!lease)
         return 0;
     std::vector<std::string> reply;
@@ -834,7 +850,8 @@ bool PlacementStore::ReserveLine(const ResolveOrCreateInput &in, ResolveOrCreate
         return false;
     }
     const std::string owner = CreateOwnerHint(in.preferred_owner);
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_14 = RedisPool::Instance();
+    auto lease = redis_pool_14.Acquire();
     if (!lease) {
         out->message = "redis pool exhausted";
         out->error_code = "POOL_EXHAUSTED";
@@ -902,7 +919,8 @@ bool PlacementStore::ListLines(uint32_t realm_id, uint64_t map_template_id,
     if (!out || !available_ || map_template_id == 0)
         return false;
     out->clear();
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_13 = RedisPool::Instance();
+    auto lease = redis_pool_13.Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys{LinesKey(EffectiveRealmId(realm_id), map_template_id)};
@@ -937,7 +955,8 @@ bool PlacementStore::ListDungeons(uint32_t realm_id, uint64_t map_template_id,
     if (!out || !available_ || map_template_id == 0)
         return false;
     out->clear();
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_12 = RedisPool::Instance();
+    auto lease = redis_pool_12.Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys{DungeonsKey(EffectiveRealmId(realm_id), map_template_id)};
@@ -981,7 +1000,8 @@ bool PlacementStore::CreateDungeon(const CreateDungeonInput &in, CreateDungeonRe
         return false;
     }
     const std::string owner = CreateOwnerHint(in.preferred_owner);
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_11 = RedisPool::Instance();
+    auto lease = redis_pool_11.Acquire();
     if (!lease) {
         out->message = "redis pool exhausted";
         out->error_code = "POOL_EXHAUSTED";
@@ -1065,7 +1085,8 @@ bool PlacementStore::ReserveDungeonEnter(const ResolveOrCreateInput &in,
         out->error_code = "ERR_DUNGEON_CREATE_FORBIDDEN";
         return false;
     }
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_10 = RedisPool::Instance();
+    auto lease = redis_pool_10.Acquire();
     if (!lease) {
         out->message = "redis pool exhausted";
         out->error_code = "POOL_EXHAUSTED";
@@ -1114,7 +1135,8 @@ bool PlacementStore::CloseIdleInstances(int64_t now_unix, size_t limit,
                                         std::vector<uint64_t> *closed) {
     if (!available_)
         return false;
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_9 = RedisPool::Instance();
+    auto lease = redis_pool_9.Acquire();
     if (!lease)
         return false;
     const int64_t now = now_unix > 0 ? now_unix : NowUnixSec();
@@ -1177,7 +1199,8 @@ bool PlacementStore::ResolveOrCreate(const ResolveOrCreateInput &in, ResolveOrCr
     }
     const std::string owner = CreateOwnerHint(in.preferred_owner);
     const std::string healthy_csv = HealthyOwnersCsv();
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_8 = RedisPool::Instance();
+    auto lease = redis_pool_8.Acquire();
     if (!lease) {
         out->message = "redis pool exhausted";
         out->error_code = "POOL_EXHAUSTED";
@@ -1227,7 +1250,8 @@ bool PlacementStore::ResolveOrCreate(const ResolveOrCreateInput &in, ResolveOrCr
 bool PlacementStore::Get(uint64_t map_instance_id, PlacementRecord *out) {
     if (!available_ || !out || map_instance_id == 0)
         return false;
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_7 = RedisPool::Instance();
+    auto lease = redis_pool_7.Acquire();
     if (!lease)
         return false;
     std::map<std::string, std::string> fields;
@@ -1257,7 +1281,8 @@ bool PlacementStore::Migrate(uint64_t map_instance_id, const std::string &new_ow
             *err = "invalid arg";
         return false;
     }
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_6 = RedisPool::Instance();
+    auto lease = redis_pool_6.Acquire();
     if (!lease) {
         if (err)
             *err = "pool exhausted";
@@ -1297,7 +1322,8 @@ bool PlacementStore::MarkRecovering(uint64_t map_instance_id, const std::string 
     (void)reason;
     if (!available_ || map_instance_id == 0)
         return false;
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_5 = RedisPool::Instance();
+    auto lease = redis_pool_5.Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys{InstKey(map_instance_id)};
@@ -1321,7 +1347,8 @@ bool PlacementStore::Heartbeat(uint64_t map_instance_id, const std::string &owne
                                uint32_t lease_sec, int64_t *lease_until_out) {
     if (!available_ || map_instance_id == 0 || owner.empty())
         return false;
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_4 = RedisPool::Instance();
+    auto lease = redis_pool_4.Acquire();
     if (!lease)
         return false;
     const int ls = lease_sec > 0 ? static_cast<int>(lease_sec) : default_lease_sec_;
@@ -1345,7 +1372,8 @@ bool PlacementStore::ExpireLeaseToRecovering(uint64_t map_instance_id, Placement
             *err = "invalid";
         return false;
     }
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_3 = RedisPool::Instance();
+    auto lease = redis_pool_3.Acquire();
     if (!lease) {
         if (err)
             *err = "pool exhausted";
@@ -1377,7 +1405,8 @@ bool PlacementStore::ScanRecoveryCandidates(std::string *cursor, size_t count,
         return false;
     expired_ready->clear();
     recovering->clear();
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_2 = RedisPool::Instance();
+    auto lease = redis_pool_2.Acquire();
     if (!lease)
         return false;
     const std::string match = key_prefix_ + "map:inst:*";
@@ -1443,7 +1472,8 @@ void PlacementStore::AppendAudit(uint64_t map_instance_id, const std::string &ev
                                  const std::string &reason) {
     if (!available_)
         return;
-    auto lease = RedisPool::Instance().Acquire();
+    IRedisPool &redis_pool_1 = RedisPool::Instance();
+    auto lease = redis_pool_1.Acquire();
     if (!lease)
         return;
     std::ostringstream oss;

@@ -93,12 +93,17 @@ bool SessionBrpcServer::StartFromConfig() {
     if (!ParseSessionConfig(SessionCnf(), &addr, &idle, &logic_ids))
         LOG_WARN << "SessionBrpcServer: default listen, cannot parse " << SessionCnf();
     if (!logic_ids.empty()) {
-        PlacementStore::Instance().SetLogicOwners(logic_ids, false);
-        SessionStore::Instance().SetLogicInstanceIds(std::move(logic_ids), true);
+        IPlacementStore &placement_4 = PlacementStore::Instance();
+        placement_4.SetLogicOwners(logic_ids, false);
+        ISessionStore &sessions_6 = SessionStore::Instance();
+        sessions_6.SetLogicInstanceIds(std::move(logic_ids), true);
     }
     AuthTokenStore::Instance().InitFromConfig();
-    if (SessionStore::Instance().Available())
-        PlacementStore::Instance().InitFromSessionPrefix(SessionStore::Instance().key_prefix());
+    ISessionStore &sessions_5 = SessionStore::Instance();
+        IPlacementStore &placement_3 = PlacementStore::Instance();
+        ISessionStore &sessions_4 = SessionStore::Instance();
+    if (sessions_5.Available())
+        placement_3.InitFromSessionPrefix(sessions_4.key_prefix());
     return Start(addr, idle);
 }
 
@@ -112,11 +117,16 @@ bool SessionBrpcServer::Start(const std::string &listen_addr, int idle_timeout_s
         int idle_unused = 30;
         if (ParseSessionConfig(SessionCnf(), &addr_unused, &idle_unused, &logic_ids) &&
             !logic_ids.empty()) {
-            PlacementStore::Instance().SetLogicOwners(logic_ids, false);
-            SessionStore::Instance().SetLogicInstanceIds(logic_ids, true);
+            IPlacementStore &placement_2 = PlacementStore::Instance();
+            placement_2.SetLogicOwners(logic_ids, false);
+            ISessionStore &sessions_3 = SessionStore::Instance();
+            sessions_3.SetLogicInstanceIds(logic_ids, true);
         }
-        if (SessionStore::Instance().Available())
-            PlacementStore::Instance().InitFromSessionPrefix(SessionStore::Instance().key_prefix());
+        ISessionStore &sessions_2 = SessionStore::Instance();
+            IPlacementStore &placement_1 = PlacementStore::Instance();
+            ISessionStore &sessions_1 = SessionStore::Instance();
+        if (sessions_2.Available())
+            placement_1.InitFromSessionPrefix(sessions_1.key_prefix());
     }
     server_ = std::make_unique<brpc::Server>();
     service_ = std::make_unique<SessionServiceImpl>();
@@ -141,7 +151,8 @@ bool SessionBrpcServer::Start(const std::string &listen_addr, int idle_timeout_s
     }
     listen_addr_ = listen_addr;
     running_ = true;
-    OpsMetrics::Instance().SetBrpcWorkerThreads(bthread_getconcurrency());
+    IOpsMetrics &ops_1 = OpsMetrics::Instance();
+    ops_1.SetBrpcWorkerThreads(bthread_getconcurrency());
     LOG_INFO << "SessionBrpcServer(+Auth) listening on " << listen_addr_;
     return true;
 }
