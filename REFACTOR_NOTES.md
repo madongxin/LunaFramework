@@ -1649,12 +1649,12 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 接着只抽 LEAVE 补发的间隔。`LeaveRetryGapMs`、`ViewerLeaveBackoffMs`、`EnterRetryGapMs` 的函数体挪到 `MapRuntimeAoiPending.cpp`，和原来逐段相同。声明仍在 `MapRuntimeInternal.h`。这三份只做算术，自己不加锁。`RememberLeave`、`RetryPendingLeaves`、`RetryPendingEnters`、`NoteAoiWrite` 原来就在这个文件，没改。
 
-出口预算还没抽。
+接着只抽出口预算的每秒字节数。`EgressBudgetBytesPerSec` 和 `LegacyBudgetBytesPerSecWholeHost` 的函数体在 `AoiEgressBudget.cpp`，和原来逐段相同。声明仍在 `AoiMoveCoalesceLedger`。这两份只读环境配置并写原子缓存，不加锁。`Pick` 里按窗口扣字节的判定仍留在账本里。
 
-`leave_pending_audit_test` 退出码 0。`gateway` 又编过，退出码 0。全库 `::Instance(` 仍是 1387。
+`egress_enforce_test` 退出码 0。`gateway` 又编过，退出码 0。全库 `::Instance(` 仍是 1387。
 
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。`PlacementStore` 和其他仍嵌在函数里的 Lua 没有做语法检查。出口预算还没开始。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。`PlacementStore` 和其他仍嵌在函数里的 Lua 没有做语法检查。`Pick` 里的窗口扣减没有从账本里再拆出去。
 
-编译通过且 `gateway`、`leave_pending_audit_test` 退出码为 0。
+编译通过且 `gateway`、`egress_enforce_test` 退出码为 0。
