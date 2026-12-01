@@ -27,7 +27,7 @@
 
 `IGameLogic` 只列调用方用到的 21 个方法。`GetItemCount`、`GetAssetVersion`、`IsAssetDirty`、`RollbackItemReward` 和两参数的 `BuildFullStateSnapshot` 没有放进接口。`ForTest` 钩子仍只在具体类上。`GameLogic` 是 `final`。`Instance()` 仍是函数内静态对象。`GameService::HandleFrame` 通过 `IGameLogic&` 调用 `Handle`，对象仍是 `Instance()`。生产代码里 `GameLogic::Instance(` 前后都是 29 处。
 
-全库 `::Instance(` 口径仍是 1387。阶段 F 已搬 `SessionStore`，并抽了 `MapRuntime` 的呈现推进、LEAVE 补发和出口预算。
+全库生产代码里 `::Instance(` 仍是 1387。阶段 E 的七个对象，生产调用已经先拿到接口引用再调用，对象仍是 `Instance()`。阶段 F 的文件拆分和 Lua 外置也做完了这一轮约定的剩余项。
 
 ## 初始化
 

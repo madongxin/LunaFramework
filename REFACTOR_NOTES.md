@@ -1651,10 +1651,20 @@ probe rate_limited=0 move_events=2 walked_x=35.000
 
 接着只抽出口预算的每秒字节数。`EgressBudgetBytesPerSec` 和 `LegacyBudgetBytesPerSecWholeHost` 的函数体在 `AoiEgressBudget.cpp`，和原来逐段相同。声明仍在 `AoiMoveCoalesceLedger`。这两份只读环境配置并写原子缓存，不加锁。`Pick` 里按窗口扣字节的判定仍留在账本里。
 
-`egress_enforce_test` 退出码 0。`gateway` 又编过，退出码 0。全库 `::Instance(` 仍是 1387。
+接着把剩下的四项一起补上。
+
+`OpsMetrics`、`RedisPool`、`MailStore`、`SessionStore`、`PlacementStore`、`MapRuntime`、`GameLogic` 的生产调用，凡是接口上有的方法，都先拿到接口引用再调用。对象仍是 `Instance()`，构造顺序没改。不在接口上的方法仍直接调具体类。生产代码里 `::Instance(` 仍是 1387。
+
+`PlacementStoreLua.h` 的 18 段，以及 `PushReplayStore`、`GatewayIdentity`、`AuthTokenStore`、`SessionStore.cpp`、`SessionStoreSweep.cpp` 里的脚本，都迁到 `game/lua/` 下对应目录。构建时按原字节嵌入。`session_lua_embed_test` 退出码 0。`luac` 5.1.4 的 `-p` 对这 51 个 `.lua` 都通过。`PlacementStore.cpp` 和 `PlacementRecoveryScheduler.cpp` 里仍有脚本没迁。
+
+`Pick` 的窗口扣减抽成 `DecideMoveBudgetLimit`，算术和副作用顺序与原来相同。`egress_enforce_test` 退出码 0。
+
+`RestorePreviousSession`、`UpdatePlayerRoute`、`GetPlayerRoute` 在 `SessionStoreRoute.cpp`。配额、好友缓存和在线推送在 `SessionStoreSocial.cpp`。函数体和原来逐段相同。`session_store_test` 退出码 0。
+
+`gateway` 又编过，退出码 0。
 
 ### 没有做
 
-没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。前面几个对象的其余调用点还没改成注入。`PlacementStore` 和其他仍嵌在函数里的 Lua 没有做语法检查。`Pick` 里的窗口扣减没有从账本里再拆出去。
+没有压测，没有集群级端到端，没有故障演练，没有编 Release，没有灰度。没有 perf。没有五个角色的 SIGTERM 对照。`PlacementStore.cpp` 和 `PlacementRecoveryScheduler.cpp` 里的 Lua 没有迁，也没有做语法检查。
 
-编译通过且 `gateway`、`egress_enforce_test` 退出码为 0。
+编译通过且 `gateway`、`session_lua_embed_test`、`egress_enforce_test`、`session_store_test` 退出码为 0。
