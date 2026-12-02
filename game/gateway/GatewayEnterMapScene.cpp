@@ -33,6 +33,49 @@
 
 namespace gameproto {
 
+namespace {
+
+// 占住这个玩家的串行队列，再把同步编排丢进 RpcOffloadPool。
+// done 经 CompleteAsyncInFlight 回到玩家队列后才写连接。不要改成进图那种在 offload 上直接 done。
+struct SceneOffloadHolder {
+    SessionHandle sticky;
+    std::string payload;
+    uint64_t shard_key = 0;
+    GatewayEnterMapDone done;
+};
+
+template <typename Work>
+bool LaunchSceneOffloadThenSerialDone(const SessionHandle &sticky, const std::string &request_payload,
+                                      GatewayEnterMapDone done, Work work) {
+    if (!done)
+        return false;
+    const uint64_t shard_key = sticky.player_id;
+    PlayerSerialQueue::Instance().MarkAsyncInFlight(shard_key);
+    std::shared_ptr<SceneOffloadHolder> h = std::make_shared<SceneOffloadHolder>();
+    h->sticky = sticky;
+    h->payload = request_payload;
+    h->shard_key = shard_key;
+    h->done = std::move(done);
+    if (!RpcOffloadPool::Instance().TryPost([h, work]() {
+            std::string out;
+            SessionHandle route = h->sticky;
+            const bool ok = work(h->sticky, h->payload, &out, &route);
+            if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(
+                    h->shard_key,
+                    [h, ok, out = std::move(out), route = std::move(route)]() mutable {
+                        h->done(ok, std::move(out), std::move(route));
+                    })) {
+                (void)ok;
+            }
+        })) {
+        PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
+        return false;
+    }
+    return true;
+}
+
+}  // namespace
+
 // 只读分线列表。不改粘性路由。
 bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
                                      const std::string &request_payload,
@@ -102,43 +145,18 @@ bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
 bool BeginOrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
                                           const std::string &request_payload,
                                           GatewayEnterMapDone done) {
-    if (!done)
-        return false;
-    const uint64_t shard_key = sticky.player_id;
-    PlayerSerialQueue::Instance().MarkAsyncInFlight(shard_key);
-    struct Holder {
-        SessionHandle sticky;
-        std::string payload;
-        uint64_t shard_key = 0;
-        GatewayEnterMapDone done;
-    };
-    auto h = std::make_shared<Holder>();
-    h->sticky = sticky;
-    h->payload = request_payload;
-    h->shard_key = shard_key;
-    h->done = std::move(done);
-    if (!RpcOffloadPool::Instance().TryPost([h]() {
-            std::string out;
-            SessionHandle route = h->sticky;
-            const auto rpc_t0 = std::chrono::steady_clock::now();
-            const bool ok = OrchestrateGatewayQueryMapLines(h->sticky, h->payload, &out);
+    return LaunchSceneOffloadThenSerialDone(
+        sticky, request_payload, std::move(done),
+        [](const SessionHandle &who, const std::string &payload, std::string *out, SessionHandle *) {
+            const std::chrono::steady_clock::time_point rpc_t0 = std::chrono::steady_clock::now();
+            const bool ok = OrchestrateGatewayQueryMapLines(who, payload, out);
             NotePktStage("query_lines", "rpc",
                          std::chrono::duration_cast<std::chrono::milliseconds>(
                              std::chrono::steady_clock::now() - rpc_t0)
                              .count(),
-                         h->sticky.connection_id, h->sticky.player_id, 0, 0, 0);
-            if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(
-                    h->shard_key,
-                    [h, ok, out = std::move(out), route = std::move(route)]() mutable {
-                        h->done(ok, std::move(out), std::move(route));
-                    })) {
-                (void)ok;
-            }
-        })) {
-        PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
-        return false;
-    }
-    return true;
+                         who.connection_id, who.player_id, 0, 0, 0);
+            return ok;
+        });
 }
 
 // 向 Session 建副本并回实例号。不改粘性路由。真正进本仍走后续 enter_map。
@@ -248,37 +266,11 @@ bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
 bool BeginOrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
                                           const std::string &request_payload,
                                           GatewayEnterMapDone done) {
-    if (!done)
-        return false;
-    const uint64_t shard_key = sticky.player_id;
-    PlayerSerialQueue::Instance().MarkAsyncInFlight(shard_key);
-    struct Holder {
-        SessionHandle sticky;
-        std::string payload;
-        uint64_t shard_key = 0;
-        GatewayEnterMapDone done;
-    };
-    auto h = std::make_shared<Holder>();
-    h->sticky = sticky;
-    h->payload = request_payload;
-    h->shard_key = shard_key;
-    h->done = std::move(done);
-    if (!RpcOffloadPool::Instance().TryPost([h]() {
-            std::string out;
-            SessionHandle route = h->sticky;
-            const bool ok = OrchestrateGatewayCreateDungeon(h->sticky, h->payload, &out);
-            if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(
-                    h->shard_key,
-                    [h, ok, out = std::move(out), route = std::move(route)]() mutable {
-                        h->done(ok, std::move(out), std::move(route));
-                    })) {
-                (void)ok;
-            }
-        })) {
-        PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
-        return false;
-    }
-    return true;
+    return LaunchSceneOffloadThenSerialDone(
+        sticky, request_payload, std::move(done),
+        [](const SessionHandle &who, const std::string &payload, std::string *out, SessionHandle *) {
+            return OrchestrateGatewayCreateDungeon(who, payload, out);
+        });
 }
 
 // 换线成功后接着进目标图，route_out 带上新的 Logic 和地图。摘流在入站关卡拒绝。
@@ -474,37 +466,12 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
 bool BeginOrchestrateGatewaySwitchLine(const SessionHandle &sticky,
                                        const std::string &request_payload,
                                        GatewayEnterMapDone done) {
-    if (!done)
-        return false;
-    const uint64_t shard_key = sticky.player_id;
-    PlayerSerialQueue::Instance().MarkAsyncInFlight(shard_key);
-    struct Holder {
-        SessionHandle sticky;
-        std::string payload;
-        uint64_t shard_key = 0;
-        GatewayEnterMapDone done;
-    };
-    auto h = std::make_shared<Holder>();
-    h->sticky = sticky;
-    h->payload = request_payload;
-    h->shard_key = shard_key;
-    h->done = std::move(done);
-    if (!RpcOffloadPool::Instance().TryPost([h]() {
-            std::string out;
-            SessionHandle route = h->sticky;
-            const bool ok = OrchestrateGatewaySwitchLine(h->sticky, h->payload, &out, &route);
-            if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(
-                    h->shard_key,
-                    [h, ok, out = std::move(out), route = std::move(route)]() mutable {
-                        h->done(ok, std::move(out), std::move(route));
-                    })) {
-                (void)ok;
-            }
-        })) {
-        PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
-        return false;
-    }
-    return true;
+    return LaunchSceneOffloadThenSerialDone(
+        sticky, request_payload, std::move(done),
+        [](const SessionHandle &who, const std::string &payload, std::string *out,
+           SessionHandle *route) {
+            return OrchestrateGatewaySwitchLine(who, payload, out, route);
+        });
 }
 
 // 满员排队。不改粘性路由。
@@ -587,37 +554,11 @@ bool OrchestrateGatewayEnqueueMap(const SessionHandle &sticky, const std::string
 bool BeginOrchestrateGatewayEnqueueMap(const SessionHandle &sticky,
                                        const std::string &request_payload,
                                        GatewayEnterMapDone done) {
-    if (!done)
-        return false;
-    const uint64_t shard_key = sticky.player_id;
-    PlayerSerialQueue::Instance().MarkAsyncInFlight(shard_key);
-    struct Holder {
-        SessionHandle sticky;
-        std::string payload;
-        uint64_t shard_key = 0;
-        GatewayEnterMapDone done;
-    };
-    auto h = std::make_shared<Holder>();
-    h->sticky = sticky;
-    h->payload = request_payload;
-    h->shard_key = shard_key;
-    h->done = std::move(done);
-    if (!RpcOffloadPool::Instance().TryPost([h]() {
-            std::string out;
-            SessionHandle route = h->sticky;
-            const bool ok = OrchestrateGatewayEnqueueMap(h->sticky, h->payload, &out);
-            if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(
-                    h->shard_key,
-                    [h, ok, out = std::move(out), route = std::move(route)]() mutable {
-                        h->done(ok, std::move(out), std::move(route));
-                    })) {
-                (void)ok;
-            }
-        })) {
-        PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
-        return false;
-    }
-    return true;
+    return LaunchSceneOffloadThenSerialDone(
+        sticky, request_payload, std::move(done),
+        [](const SessionHandle &who, const std::string &payload, std::string *out, SessionHandle *) {
+            return OrchestrateGatewayEnqueueMap(who, payload, out);
+        });
 }
 
 // 按传送门解析目标并进图。成功时 route_out 换成目标图的路由。摘流在入站关卡拒绝。
@@ -855,37 +796,12 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
 bool BeginOrchestrateGatewayInteractPortal(const SessionHandle &sticky,
                                            const std::string &request_payload,
                                            GatewayEnterMapDone done) {
-    if (!done)
-        return false;
-    const uint64_t shard_key = sticky.player_id;
-    PlayerSerialQueue::Instance().MarkAsyncInFlight(shard_key);
-    struct Holder {
-        SessionHandle sticky;
-        std::string payload;
-        uint64_t shard_key = 0;
-        GatewayEnterMapDone done;
-    };
-    auto h = std::make_shared<Holder>();
-    h->sticky = sticky;
-    h->payload = request_payload;
-    h->shard_key = shard_key;
-    h->done = std::move(done);
-    if (!RpcOffloadPool::Instance().TryPost([h]() {
-            std::string out;
-            SessionHandle route = h->sticky;
-            const bool ok = OrchestrateGatewayInteractPortal(h->sticky, h->payload, &out, &route);
-            if (!PlayerSerialQueue::Instance().CompleteAsyncInFlight(
-                    h->shard_key,
-                    [h, ok, out = std::move(out), route = std::move(route)]() mutable {
-                        h->done(ok, std::move(out), std::move(route));
-                    })) {
-                (void)ok;
-            }
-        })) {
-        PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
-        return false;
-    }
-    return true;
+    return LaunchSceneOffloadThenSerialDone(
+        sticky, request_payload, std::move(done),
+        [](const SessionHandle &who, const std::string &payload, std::string *out,
+           SessionHandle *route) {
+            return OrchestrateGatewayInteractPortal(who, payload, out, route);
+        });
 }
 
 }  // namespace gameproto
