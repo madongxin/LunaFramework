@@ -1200,21 +1200,12 @@ void CompensateDisconnectedSession(const ConnBind &bind) {
             IOpsMetrics &ops_5 = OpsMetrics::Instance();
             ops_5.IncDisconnectAccepted();
         } else {
-            if (SessionRpcClient::Instance().ready()) {
-                SessionRpcClient::Instance().MarkDisconnectedAsync(bind.player_id, bind.token,
-                                                                   bind.generation);
-                IOpsMetrics &ops_4 = OpsMetrics::Instance();
-                ops_4.IncDisconnectRetried();
-                IOpsMetrics &ops_3 = OpsMetrics::Instance();
-                ops_3.IncDisconnectAccepted();
-                LOG_WARN << "disconnect queue full, rpc fallback player=" << bind.player_id;
-            } else {
-                IOpsMetrics &ops_2 = OpsMetrics::Instance();
-                ops_2.IncDisconnectDropped();
-                IOpsMetrics &ops_1 = OpsMetrics::Instance();
-                ops_1.IncDisconnectFailed();
-                LOG_WARN << "disconnect redis enqueue failed player=" << bind.player_id;
-            }
+            // 外层已经确认 SessionRpc 不可用，队列再满也只能记失败。
+            IOpsMetrics &ops_2 = OpsMetrics::Instance();
+            ops_2.IncDisconnectDropped();
+            IOpsMetrics &ops_1 = OpsMetrics::Instance();
+            ops_1.IncDisconnectFailed();
+            LOG_WARN << "disconnect redis enqueue failed player=" << bind.player_id;
         }
     }
 }
