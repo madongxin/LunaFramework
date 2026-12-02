@@ -1150,69 +1150,6 @@ void ScheduleIdleCheck(std::weak_ptr<TcpConnection> weak, uint64_t id) {
     conn->loop()->RunAfter(0.5, std::bind(OnIdleTimer, weak, id));
 }
 
-// 旧路径：从 Login/Reconnect 回包里拆 token 再 RememberBind。
-// 现行绑定发生在 HandleGatewayAuthPayload 的 finish 回调里。这个类型目前没有调用方，先留着。
-class BindingReplySink : public ReplySink {
-public:
-    BindingReplySink(std::shared_ptr<ReplySink> inner, uint64_t conn_id, uint64_t player_id,
-                     bool is_login_or_reconnect)
-        : inner_(std::move(inner))
-        , conn_id_(conn_id)
-        , player_id_(player_id)
-        , bindable_(is_login_or_reconnect) {}
-
-    void SendFrame(const std::string &response_frame) override {
-        if (bindable_ && player_id_ != 0) {
-            std::string buf = response_frame;
-            std::string payload;
-            if (gameproto::DecodeOneFrame(&buf, &payload) ==
-                gameproto::FrameDecodeResult::Complete) {
-                game::GameResponse rsp;
-                if (rsp.ParseFromString(payload) && rsp.ok()) {
-                    std::string token;
-                    std::string session_id;
-                    uint64_t generation = 0;
-                    if (rsp.has_login() && rsp.login().ok()) {
-                        token = rsp.login().token();
-                        session_id = rsp.login().session_id();
-                        generation = rsp.login().generation();
-                    } else if (rsp.has_reconnect() && rsp.reconnect().ok()) {
-                        token = rsp.reconnect().token();
-                        session_id = rsp.reconnect().session_id();
-                        generation = rsp.reconnect().generation();
-                    }
-                    if (!token.empty()) {
-                        RememberBind(conn_id_, player_id_, token, session_id, generation, inner_);
-                        ISessionStore &sessions_3 = SessionStore::Instance();
-                        if (SessionRpcClient::Instance().ready()) {
-                            SessionRpcClient::Instance().BindConnection(player_id_, token,
-                                                                        g_gateway_id, conn_id_);
-                        } else if (sessions_3.Available()) {
-                            ISessionStore &sessions_2 = SessionStore::Instance();
-                            sessions_2.BindConnection(player_id_, token, g_gateway_id,
-                                                                    conn_id_);
-                        }
-                        LOG_INFO << "Gateway bind conn#" << conn_id_ << " player_id=" << player_id_
-                                 << " generation=" << generation;
-                    }
-                }
-            }
-        }
-        if (inner_)
-            inner_->SendFrame(response_frame);
-    }
-
-    std::shared_ptr<TcpConnection> tcp_connection() const override {
-        return inner_ ? inner_->tcp_connection() : nullptr;
-    }
-
-private:
-    std::shared_ptr<ReplySink> inner_;
-    uint64_t conn_id_ = 0;
-    uint64_t player_id_ = 0;
-    bool bindable_ = false;
-};
-
 // connection_callback。可能在 accept 线程。
 // 摘流或建连限速不过就直接关掉。通过后登记 Guard 和 AuthFlow，并清掉这条 conn_id 上残留的权威 Logout 标记。
 // 空闲检查排到这条连接的 IO 线程。
