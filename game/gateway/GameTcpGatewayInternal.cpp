@@ -264,29 +264,56 @@ std::shared_ptr<MoveCoalesceSlot> FindMoveSlot(uint64_t conn_id) {
 
 void DiscardCoalescedAoiMoves(uint64_t conn_id) { EraseMoveSlot(conn_id); }
 
+void NoteControlBudget(uint64_t conn_id, AoiWriteFrame frame, int payload_bytes) {
+    std::shared_ptr<MoveCoalesceSlot> slot;
+    {
+        std::lock_guard<std::mutex> lk(g_move_slots_mu);
+        std::unordered_map<uint64_t, std::shared_ptr<MoveCoalesceSlot>>::iterator it =
+            g_move_slots.find(conn_id);
+        if (it == g_move_slots.end())
+            return;
+        slot = it->second;
+    }
+    if (!slot)
+        return;
+    std::lock_guard<std::mutex> lk(slot->mu);
+    slot->ledger.NoteControlWire(frame, payload_bytes, SteadyMs());
+}
+
 struct RegisterMoveDiscard {
     RegisterMoveDiscard() {
         ControlResponseOutbox::SetPendingMoveDiscard(&DiscardCoalescedAoiMoves);
-        AoiSetControlBudgetFn([](uint64_t conn_id, AoiWriteFrame frame, int payload_bytes) {
-            std::shared_ptr<MoveCoalesceSlot> slot;
-            {
-                std::lock_guard<std::mutex> lk(g_move_slots_mu);
-                auto it = g_move_slots.find(conn_id);
-                if (it == g_move_slots.end())
-                    return;
-                slot = it->second;
-            }
-            if (!slot)
-                return;
-            std::lock_guard<std::mutex> lk(slot->mu);
-            slot->ledger.NoteControlWire(frame, payload_bytes, SteadyMs());
-        });
+        AoiSetControlBudgetFn(&NoteControlBudget);
     }
 };
 RegisterMoveDiscard g_register_move_discard;
 
 void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
                    const std::weak_ptr<TcpConnection> &weak, uint64_t conn_id);
+void OnLatestMoveCommitted(std::weak_ptr<TcpConnection> weak,
+                           std::weak_ptr<MoveCoalesceSlot> wslot,
+                           std::vector<TcpConnection::LatestMoveAck> ents, bool committed,
+                           int bytes);
+
+// 把下一次合并发送排进这条连接的 EventLoop。delay_sec 为 0 表示下一轮立刻执行。
+void ScheduleFlushMove(EventLoop *loop, const std::shared_ptr<MoveCoalesceSlot> &slot,
+                       const std::weak_ptr<TcpConnection> &weak, uint64_t conn_id,
+                       double delay_sec) {
+    loop->RunAfter(delay_sec, std::bind(FlushMoveSlot, slot, weak, conn_id));
+}
+
+void QueueFlushMove(EventLoop *loop, const std::shared_ptr<MoveCoalesceSlot> &slot,
+                    const std::weak_ptr<TcpConnection> &weak, uint64_t conn_id) {
+    loop->QueueOneFunc(std::bind(FlushMoveSlot, slot, weak, conn_id));
+}
+
+void ReturnPickedMoves(const std::shared_ptr<MoveCoalesceSlot> &slot,
+                       const std::vector<AoiMoveStamp> &picked) {
+    std::lock_guard<std::mutex> lk(slot->mu);
+    slot->ledger.NoteReplaced(picked);
+    if (!slot->scheduled && !slot->by_entity.empty())
+        slot->scheduled = true;
+}
 
 void ApplyMoveCommit(const std::shared_ptr<MoveCoalesceSlot> &slot,
                      const std::shared_ptr<TcpConnection> &live,
@@ -341,7 +368,7 @@ void ApplyMoveCommit(const std::shared_ptr<MoveCoalesceSlot> &slot,
     if (!again || !live || !live->loop())
         return;
     std::weak_ptr<TcpConnection> weak = live;
-    live->loop()->RunAfter(0.0, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+    ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.0);
 }
 
 void HookMoveCommit(const std::shared_ptr<TcpConnection> &c,
@@ -351,14 +378,20 @@ void HookMoveCommit(const std::shared_ptr<TcpConnection> &c,
     slot->commit_hooked = true;
     std::weak_ptr<TcpConnection> weak = c;
     std::weak_ptr<MoveCoalesceSlot> wslot = slot;
-    c->set_latest_move_commit_callback(
-        [weak, wslot](std::vector<TcpConnection::LatestMoveAck> ents, bool committed, int bytes) {
-            auto live = weak.lock();
-            auto held = wslot.lock();
-            if (!held)
-                return;
-            ApplyMoveCommit(held, live, std::move(ents), committed, bytes);
-        });
+    c->set_latest_move_commit_callback(std::bind(OnLatestMoveCommitted, weak, wslot,
+                                                std::placeholders::_1, std::placeholders::_2,
+                                                std::placeholders::_3));
+}
+
+void OnLatestMoveCommitted(std::weak_ptr<TcpConnection> weak,
+                           std::weak_ptr<MoveCoalesceSlot> wslot,
+                           std::vector<TcpConnection::LatestMoveAck> ents, bool committed,
+                           int bytes) {
+    std::shared_ptr<TcpConnection> live = weak.lock();
+    std::shared_ptr<MoveCoalesceSlot> held = wslot.lock();
+    if (!held)
+        return;
+    ApplyMoveCommit(held, live, std::move(ents), committed, bytes);
 }
 
 void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
@@ -380,8 +413,7 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
             std::lock_guard<std::mutex> lk(slot->mu);
             slot->slow.NoteServerDeferred(SteadyMs());
         }
-        live->loop()->RunAfter(0.2,
-                               [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+        ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.2);
         return;
     }
     if (live->holding_latest_move()) {
@@ -405,20 +437,17 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
                 }
             }
             if (!swap) {
-                live->loop()->RunAfter(
-                    0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+                ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.2);
                 return;
             }
             live->ReleaseParkedMoveForSwap();
             if (live->holding_latest_move() || live->latest_move_awaiting_write()) {
-                live->loop()->RunAfter(
-                    0.2, [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+                ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.2);
                 return;
             }
         } else {
             // 队列已经降到 16KB。定时器负责写出，这里不能把还没进内核的帧丢掉。
-            live->loop()->RunAfter(0.2,
-                                   [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+            ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.2);
             return;
         }
     }
@@ -517,8 +546,8 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
         return;
     }
     if (wait_ms > 0) {
-        live->loop()->RunAfter(static_cast<double>(wait_ms) / 1000.0,
-                               [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+        ScheduleFlushMove(live->loop(), slot, weak, conn_id,
+                          static_cast<double>(wait_ms) / 1000.0);
         return;
     }
     if (delta.events_size() == 0) {
@@ -530,23 +559,15 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
                 slot->scheduled = true;
         }
         if (pending)
-            live->loop()->RunAfter(0.2,
-                                   [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+            ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.2);
         return;
     }
     const int event_n = delta.events_size();
-    auto give_back = [&]() {
-        std::lock_guard<std::mutex> lk(slot->mu);
-        slot->ledger.NoteReplaced(picked);
-        if (!slot->scheduled && !slot->by_entity.empty())
-            slot->scheduled = true;
-    };
     // 回包或可靠帧还在等发送时，这一帧不能进内核。人留在槽里，等待时间不重置。
     if (ReliableOutboxHub::Instance().Depth(conn_id) > 0 ||
         ControlResponseOutbox::Instance().BlocksMove(conn_id)) {
-        give_back();
-        live->loop()->RunAfter(0.2,
-                               [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+        ReturnPickedMoves(slot, picked);
+        ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.2);
         return;
     }
     // 还停在应用缓冲、定时器没接手的旧帧可以换成更新的位置。
@@ -560,10 +581,9 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
     std::string body;
     std::string frame;
     if (!notify.SerializeToString(&body) || !gameproto::EncodeFrame(body, &frame)) {
-        give_back();
+        ReturnPickedMoves(slot, picked);
         NoteMoveFlush(false, event_n);
-        live->loop()->RunAfter(0.2,
-                               [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+        ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.2);
         return;
     }
     std::vector<TcpConnection::LatestMoveAck> acks;
@@ -603,8 +623,7 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
                 slot->ledger.NoteReplaced(still);
         }
         NoteMovePendingEntities(event_n);
-        live->loop()->RunAfter(0.2,
-                               [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+        ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.2);
         return;
     }
     if (held) {
@@ -620,8 +639,7 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
             if (!slot->scheduled && !slot->by_entity.empty())
                 slot->scheduled = true;
         }
-        live->loop()->RunAfter(0.2,
-                               [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+        ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.2);
         return;
     }
     NoteMoveFlush(true, event_n);
@@ -637,8 +655,7 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
     }
     NoteMovePendingEntities(pending);
     if (leftover)
-        live->loop()->RunAfter(0.2,
-                               [slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+        ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.2);
 }
 
 // 纯移动帧被合并后返回 true。ENTER/LEAVE 或解析不了的帧返回 false，调用方照旧立刻发送。
@@ -704,19 +721,29 @@ bool OfferCoalescedMove(const std::shared_ptr<TcpConnection> &c, const std::stri
         return true;
     const uint64_t conn_id = c->id();
     std::weak_ptr<TcpConnection> weak = c;
-    c->loop()->QueueOneFunc([slot, weak, conn_id]() { FlushMoveSlot(slot, weak, conn_id); });
+    QueueFlushMove(c->loop(), slot, weak, conn_id);
     return true;
 }
 
 void EraseResyncId(MoveCoalesceSlot *slot, uint64_t id) {
     if (!slot)
         return;
-    auto &v = slot->resync;
-    v.erase(
-        std::remove_if(v.begin(), v.end(),
-                       [id](const game::AoiEvent &ev) { return ev.entity().player_id() == id; }),
-        v.end());
+    std::vector<game::AoiEvent> &events = slot->resync;
+    size_t keep = 0;
+    for (size_t i = 0; i < events.size(); ++i) {
+        if (events[i].entity().player_id() == id)
+            continue;
+        if (keep != i)
+            events[keep] = events[i];
+        ++keep;
+    }
+    events.resize(keep);
 }
+
+struct EraseThisResync {
+    MoveCoalesceSlot *slot = nullptr;
+    void operator()(uint64_t id) const { EraseResyncId(slot, id); }
+};
 
 /** 在连接的 EventLoop 上，ENTER/LEAVE 写出前清掉该实体的合并槽、账本和 resync，并立墓碑。 */
 void ForgetUrgentAoiFrame(const std::shared_ptr<TcpConnection> &live, const std::string &frame) {
@@ -749,10 +776,10 @@ void ForgetUrgentAoiFrame(const std::shared_ptr<TcpConnection> &live, const std:
         std::lock_guard<std::mutex> lk(slot->mu);
         const int64_t now = SteadyMs();
         for (const auto &el : els) {
-            ApplyUrgentAoi(
-                &slot->by_entity, &slot->ledger,
-                [&](uint64_t id) { EraseResyncId(slot.get(), id); }, &slot->books, el.first,
-                el.second, now);
+            EraseThisResync erase_resync;
+            erase_resync.slot = slot.get();
+            ApplyUrgentAoi(&slot->by_entity, &slot->ledger, erase_resync, &slot->books, el.first,
+                           el.second, now);
             if (el.first == 1)
                 AoiNoteTombstoneEnter(el.second);
             ids.push_back(el.second);
@@ -765,6 +792,209 @@ std::unordered_set<uint64_t>
     g_authoritative_logout;  // conn_id：主动 Logout 成功，断线不得 MarkDisconnected
 std::string g_gateway_id = "gw-0";
 std::atomic<bool> g_tcp_listening{false};
+
+// 必须在这条连接的 EventLoop 上调用。
+// 1 = 进了应用缓冲或当场 write。不是内核写完，也不是客户端已应用。
+// 0 = 队列满，帧没进去。-1 = 连接已经没了。
+int WriteFrameOnConn(const std::weak_ptr<TcpConnection> &weak_conn, const std::string &frame,
+                     bool urgent, uint64_t conn_id) {
+    std::shared_ptr<TcpConnection> live = weak_conn.lock();
+    if (!live || live->state() != TcpConnection::Connected) {
+        AoiNoteFrameWrite(conn_id, frame, false, AoiWriteFailReason::Closed, false);
+        return -1;
+    }
+    if (urgent)
+        ForgetUrgentAoiFrame(live, frame);
+    bool ok = false;
+    if (urgent && SendBufV2Enabled()) {
+        const TcpConnection::ControlSendResult rc =
+            live->TrySendControl(frame, true, AoiStripEntityIds(frame));
+        ok = rc == TcpConnection::WrittenDirect || rc == TcpConnection::Buffered;
+    } else {
+        if (urgent)
+            MakeRoomForControl(live.get());
+        ok = urgent ? live->TrySendUrgent(frame) : live->TrySend(frame);
+    }
+    // ENTER/LEAVE 发不出去时丢掉排队的移动包再试一次。不改这一帧的内容。
+    if (!ok && urgent) {
+        const size_t dropped = DropQueuedAoiMoveFrames(live.get());
+        bool retried = false;
+        if (dropped != 0 && SendBufV2Enabled()) {
+            const TcpConnection::ControlSendResult rc =
+                live->TrySendControl(frame, true, AoiStripEntityIds(frame));
+            retried = rc == TcpConnection::WrittenDirect || rc == TcpConnection::Buffered;
+        } else if (dropped != 0) {
+            retried = live->TrySendUrgent(frame);
+        }
+        if (retried) {
+            LOG_INFO << "Gateway dropped move frames for aoi conn#" << live->id()
+                     << " moves=" << dropped << " bytes=" << frame.size();
+            ok = true;
+        }
+    }
+    if (!ok) {
+        AoiNoteFrameWrite(live->id(), frame, false, AoiWriteFailReason::QueueFull, false);
+        return 0;
+    }
+    IOpsMetrics &ops_21 = OpsMetrics::Instance();
+    ops_21.AddGatewayTxBytes(frame.size());
+    IOpsMetrics &ops_20 = OpsMetrics::Instance();
+    ops_20.AddGatewayTxFrames(1);
+    AoiNoteFrameWrite(live->id(), frame, true, AoiWriteFailReason::QueueFull, false);
+    return 1;
+}
+
+struct QueuedFrameWrite {
+    std::weak_ptr<TcpConnection> weak_conn;
+    std::string frame;
+    bool urgent = false;
+    uint64_t conn_id = 0;
+    std::shared_ptr<bthread::CountdownEvent> done;
+    std::shared_ptr<std::atomic<int>> queued;
+    void operator()() {
+        queued->store(WriteFrameOnConn(weak_conn, frame, urgent, conn_id),
+                      std::memory_order_release);
+        done->signal();
+    }
+};
+
+// 推送路径用 TrySend：队列满丢帧，禁止背压关连接（否则 MarkDisconnected 雪崩）。
+// 调用方不在这条连接的 EventLoop 上时，最多等 200ms 看有没有写进应用缓冲。
+// 等的是入队结果，不是 TCP ACK。不能在连接自己的 EventLoop 上等，否则死锁。
+// 超时后不取消回调：序号已经写入回放，取消会在 TCP 仍存活时留下跳号。
+// 回调按入队顺序执行，后到的推送排在这一帧后面。
+int TrySendFrame(const std::weak_ptr<TcpConnection> &weak_conn, const std::string &frame,
+                 bool urgent) {
+    std::shared_ptr<TcpConnection> c = weak_conn.lock();
+    if (!c || !c->loop()) {
+        AoiNoteFrameWrite(0, frame, false, AoiWriteFailReason::Closed, false);
+        return -1;
+    }
+    const uint64_t conn_id = c->id();
+    if (c->loop()->IsInLoopThread())
+        return WriteFrameOnConn(weak_conn, frame, urgent, conn_id);
+    QueuedFrameWrite job;
+    job.weak_conn = weak_conn;
+    job.frame = frame;
+    job.urgent = urgent;
+    job.conn_id = conn_id;
+    job.done = std::make_shared<bthread::CountdownEvent>();
+    job.queued = std::make_shared<std::atomic<int>>(0);
+    c->loop()->QueueOneFunc(job);
+    if (job.done->timed_wait(butil::milliseconds_from_now(200)) != 0) {
+        IOpsMetrics &ops_19 = OpsMetrics::Instance();
+        ops_19.IncPushSendDeferred();
+        // 急送超时还没写进缓冲。返回 0，调用方继续把 LEAVE 留在差集里。
+        // 已经入队的回调仍会写；写失败时下一轮再发，重复的 LEAVE 可以再收一次。
+        if (urgent) {
+            AoiNoteFrameWrite(conn_id, frame, false, AoiWriteFailReason::TimedWait, false);
+            return 0;
+        }
+        return 1;
+    }
+    return job.queued->load(std::memory_order_acquire);
+}
+
+int SendCoalescedOrNow(const std::weak_ptr<TcpConnection> &weak_conn, const std::string &frame) {
+    std::shared_ptr<TcpConnection> c = weak_conn.lock();
+    if (!c || !c->loop())
+        return -1;
+    if (OfferCoalescedMove(c, frame))
+        return 1;
+    return TrySendFrame(weak_conn, frame, false);
+}
+
+int SendUrgentRaw(const std::weak_ptr<TcpConnection> &weak_conn, const std::string &frame) {
+    std::shared_ptr<TcpConnection> live = weak_conn.lock();
+    if (!live || live->state() != TcpConnection::Connected || !live->loop() ||
+        !live->loop()->IsInLoopThread())
+        return -1;
+    ForgetUrgentAoiFrame(live, frame);
+    // 回包队列不空时不能直接放弃。MOVE 可以等回包，ENTER/LEAVE 不行：
+    // 观察者名单已经删了，这一帧写不出去客户端就一直留着旧模型。
+    MakeRoomForControl(live.get());
+    // ENTER/LEAVE 走控制发送流，插在 MOVE 前面。32KB 的紧急水位会在回包已经占满缓冲时一直失败，
+    // 可靠队列不空又会禁止 AOI MOVE，位置更新就会停住。
+    const std::vector<uint64_t> strip = AoiStripEntityIds(frame);
+    TcpConnection::ControlSendResult rc = live->TrySendControl(frame, true, strip);
+    if (rc == TcpConnection::Blocked) {
+        const size_t dropped = DropQueuedAoiMoveFrames(live.get());
+        if (dropped != 0)
+            rc = live->TrySendControl(frame, true, strip);
+    }
+    if (rc == TcpConnection::WrittenDirect || rc == TcpConnection::Buffered) {
+        IOpsMetrics &ops_18 = OpsMetrics::Instance();
+        ops_18.AddGatewayTxBytes(frame.size());
+        IOpsMetrics &ops_17 = OpsMetrics::Instance();
+        ops_17.AddGatewayTxFrames(1);
+        return 1;
+    }
+    const int app = live->send_buf() ? live->send_buf()->readablebytes() : 0;
+    const int unsent = live->unsent_bytes();
+    const int pending = app + (unsent > 0 ? unsent : 0);
+    IOpsMetrics &ops_16 = OpsMetrics::Instance();
+    ops_16.NoteReliableSendFailBytes(static_cast<uint64_t>(pending > 0 ? pending : 0));
+    return rc == TcpConnection::Closed || live->state() != TcpConnection::Connected ? -1 : 0;
+}
+
+void OnBoundConnDrained(const std::weak_ptr<TcpConnection> &weak_conn, uint64_t conn_id) {
+    std::shared_ptr<TcpConnection> c = weak_conn.lock();
+    if (c) {
+        std::shared_ptr<MoveCoalesceSlot> slot = FindMoveSlot(conn_id);
+        if (slot) {
+            std::lock_guard<std::mutex> lk(slot->mu);
+            slot->slow.NoteAnyByteWritten(SteadyMs());
+        }
+    }
+    // 已进入发送流的控制帧不挡住队列里还没写进去的下一条。
+    // ENTER/LEAVE 跟在回包后面继续写，不能等回包队列清空。
+    ControlResponseOutbox::Instance().OnBufferDrained(conn_id);
+    ReliableOutboxHub::Instance().OnBufferDrained(conn_id);
+}
+
+void CloseBoundConn(const std::weak_ptr<TcpConnection> &weak_conn) {
+    std::shared_ptr<TcpConnection> c = weak_conn.lock();
+    if (!c)
+        return;
+    TcpReplySink live(c);
+    live.CloseConnection();
+}
+
+struct RunWhenConnAlive {
+    std::weak_ptr<TcpConnection> weak_conn;
+    std::function<void()> cb;
+    void operator()() {
+        std::shared_ptr<TcpConnection> live = weak_conn.lock();
+        if (!live)
+            return;
+        if (cb)
+            cb();
+    }
+};
+
+void RunAfterOnConn(const std::weak_ptr<TcpConnection> &weak_conn, double delay_sec,
+                    std::function<void()> cb) {
+    std::shared_ptr<TcpConnection> c = weak_conn.lock();
+    if (!c) {
+        if (cb)
+            cb();
+        return;
+    }
+    RunWhenConnAlive job;
+    job.weak_conn = weak_conn;
+    job.cb = std::move(cb);
+    c->loop()->RunAfter(delay_sec, job);
+}
+
+void QueueOnConn(const std::weak_ptr<TcpConnection> &weak_conn, std::function<void()> fn) {
+    std::shared_ptr<TcpConnection> c = weak_conn.lock();
+    if (!c || !c->loop()) {
+        if (fn)
+            fn();
+        return;
+    }
+    c->loop()->QueueOneFunc(std::move(fn));
+}
 
 void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token,
                   const std::string &session_id, uint64_t generation,
@@ -792,180 +1022,16 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
     }
     if (sink) {
         std::weak_ptr<TcpConnection> weak_conn = sink->tcp_connection();
-        auto make_try_send = [weak_conn](bool urgent) {
-            return [weak_conn, urgent](const std::string &frame) -> int {
-                auto c = weak_conn.lock();
-                if (!c || !c->loop()) {
-                    AoiNoteFrameWrite(0, frame, false, AoiWriteFailReason::Closed, false);
-                    return -1;
-                }
-                const uint64_t conn_id = c->id();
-                // 推送路径用 TrySend：队列满丢帧，禁止背压关连接（否则 MarkDisconnected 雪崩）。
-                // 1 = 进了应用缓冲或当场 write。不是内核写完，也不是客户端已应用。
-                auto do_send = [weak_conn, frame, urgent, conn_id]() -> int {
-                    auto live = weak_conn.lock();
-                    if (!live || live->state() != TcpConnection::Connected) {
-                        AoiNoteFrameWrite(conn_id, frame, false, AoiWriteFailReason::Closed, false);
-                        return -1;
-                    }
-                    if (urgent)
-                        ForgetUrgentAoiFrame(live, frame);
-                    bool ok = false;
-                    if (urgent && SendBufV2Enabled()) {
-                        const auto rc = live->TrySendControl(frame, true, AoiStripEntityIds(frame));
-                        ok = rc == TcpConnection::WrittenDirect || rc == TcpConnection::Buffered;
-                    } else {
-                        if (urgent)
-                            MakeRoomForControl(live.get());
-                        ok = urgent ? live->TrySendUrgent(frame) : live->TrySend(frame);
-                    }
-                    // ENTER/LEAVE 发不出去时丢掉排队的移动包再试一次。不改这一帧的内容。
-                    if (!ok && urgent) {
-                        const size_t dropped = DropQueuedAoiMoveFrames(live.get());
-                        bool retried = false;
-                        if (dropped != 0 && SendBufV2Enabled()) {
-                            const auto rc =
-                                live->TrySendControl(frame, true, AoiStripEntityIds(frame));
-                            retried =
-                                rc == TcpConnection::WrittenDirect || rc == TcpConnection::Buffered;
-                        } else if (dropped != 0) {
-                            retried = live->TrySendUrgent(frame);
-                        }
-                        if (retried) {
-                            LOG_INFO << "Gateway dropped move frames for aoi conn#" << live->id()
-                                     << " moves=" << dropped << " bytes=" << frame.size();
-                            ok = true;
-                        }
-                    }
-                    if (!ok) {
-                        AoiNoteFrameWrite(live->id(), frame, false, AoiWriteFailReason::QueueFull,
-                                          false);
-                        return 0;
-                    }
-                    IOpsMetrics &ops_21 = OpsMetrics::Instance();
-                    ops_21.AddGatewayTxBytes(frame.size());
-                    IOpsMetrics &ops_20 = OpsMetrics::Instance();
-                    ops_20.AddGatewayTxFrames(1);
-                    AoiNoteFrameWrite(live->id(), frame, true, AoiWriteFailReason::QueueFull,
-                                      false);
-                    return 1;
-                };
-                if (c->loop()->IsInLoopThread())
-                    return do_send();
-                // 等的是入队结果，不是 TCP ACK。不能在连接自己的 EventLoop 上等，否则死锁。
-                // 超时后不取消回调：序号已经写入回放，取消会在 TCP 仍存活时留下跳号。
-                // 回调按入队顺序执行，后到的推送排在这一帧后面。
-                auto done = std::make_shared<bthread::CountdownEvent>();
-                auto queued = std::make_shared<std::atomic<int>>(0);
-                c->loop()->QueueOneFunc([do_send, done, queued]() {
-                    queued->store(do_send(), std::memory_order_release);
-                    done->signal();
-                });
-                if (done->timed_wait(butil::milliseconds_from_now(200)) != 0) {
-                    IOpsMetrics &ops_19 = OpsMetrics::Instance();
-                    ops_19.IncPushSendDeferred();
-                    // 急送超时还没写进缓冲。返回 0，调用方继续把 LEAVE 留在差集里。
-                    // 已经入队的回调仍会写；写失败时下一轮再发，重复的 LEAVE 可以再收一次。
-                    if (urgent) {
-                        AoiNoteFrameWrite(conn_id, frame, false, AoiWriteFailReason::TimedWait,
-                                          false);
-                        return 0;
-                    }
-                    return 1;
-                }
-                return queued->load(std::memory_order_acquire);
-            };
-        };
-        auto send_move_now = make_try_send(false);
-        gb.send_frame = [weak_conn, send_move_now](const std::string &frame) -> int {
-            auto c = weak_conn.lock();
-            if (!c || !c->loop())
-                return -1;
-            if (OfferCoalescedMove(c, frame))
-                return 1;
-            return send_move_now(frame);
-        };
-        gb.send_frame_urgent = make_try_send(true);
-        gb.send_urgent_raw = [weak_conn](const std::string &frame) -> int {
-            auto live = weak_conn.lock();
-            if (!live || live->state() != TcpConnection::Connected || !live->loop() ||
-                !live->loop()->IsInLoopThread())
-                return -1;
-            ForgetUrgentAoiFrame(live, frame);
-            // 回包队列不空时不能直接放弃。MOVE 可以等回包，ENTER/LEAVE 不行：
-            // 观察者名单已经删了，这一帧写不出去客户端就一直留着旧模型。
-            MakeRoomForControl(live.get());
-            // ENTER/LEAVE 走控制发送流，插在 MOVE 前面。32KB 的紧急水位会在回包已经占满缓冲时一直失败，
-            // 可靠队列不空又会禁止 AOI MOVE，位置更新就会停住。
-            const auto strip = AoiStripEntityIds(frame);
-            auto rc = live->TrySendControl(frame, true, strip);
-            if (rc == TcpConnection::Blocked) {
-                const size_t dropped = DropQueuedAoiMoveFrames(live.get());
-                if (dropped != 0)
-                    rc = live->TrySendControl(frame, true, strip);
-            }
-            if (rc == TcpConnection::WrittenDirect || rc == TcpConnection::Buffered) {
-                IOpsMetrics &ops_18 = OpsMetrics::Instance();
-                ops_18.AddGatewayTxBytes(frame.size());
-                IOpsMetrics &ops_17 = OpsMetrics::Instance();
-                ops_17.AddGatewayTxFrames(1);
-                return 1;
-            }
-            const int app = live->send_buf() ? live->send_buf()->readablebytes() : 0;
-            const int unsent = live->unsent_bytes();
-            const int pending = app + (unsent > 0 ? unsent : 0);
-            IOpsMetrics &ops_16 = OpsMetrics::Instance();
-            ops_16.NoteReliableSendFailBytes(
-                static_cast<uint64_t>(pending > 0 ? pending : 0));
-            return rc == TcpConnection::Closed || live->state() != TcpConnection::Connected ? -1
-                                                                                            : 0;
-        };
-        if (auto live = weak_conn.lock()) {
-            live->set_drain_callback([weak_conn, conn_id]() {
-                auto c = weak_conn.lock();
-                if (c) {
-                    if (auto slot = FindMoveSlot(conn_id)) {
-                        std::lock_guard<std::mutex> lk(slot->mu);
-                        slot->slow.NoteAnyByteWritten(SteadyMs());
-                    }
-                }
-                // 已进入发送流的控制帧不挡住队列里还没写进去的下一条。
-                // ENTER/LEAVE 跟在回包后面继续写，不能等回包队列清空。
-                ControlResponseOutbox::Instance().OnBufferDrained(conn_id);
-                ReliableOutboxHub::Instance().OnBufferDrained(conn_id);
-            });
-        }
-        gb.close_conn = [weak_conn]() {
-            auto c = weak_conn.lock();
-            if (!c)
-                return;
-            TcpReplySink live(c);
-            live.CloseConnection();
-        };
-        gb.run_after = [weak_conn](double delay_sec, std::function<void()> cb) {
-            auto c = weak_conn.lock();
-            if (!c) {
-                if (cb)
-                    cb();
-                return;
-            }
-            c->loop()->RunAfter(delay_sec, [weak_conn, cb = std::move(cb)]() {
-                auto live = weak_conn.lock();
-                if (!live)
-                    return;
-                if (cb)
-                    cb();
-            });
-        };
-        gb.queue_on_loop = [weak_conn](std::function<void()> fn) {
-            auto c = weak_conn.lock();
-            if (!c || !c->loop()) {
-                if (fn)
-                    fn();
-                return;
-            }
-            c->loop()->QueueOneFunc(std::move(fn));
-        };
+        gb.send_frame = std::bind(SendCoalescedOrNow, weak_conn, std::placeholders::_1);
+        gb.send_frame_urgent = std::bind(TrySendFrame, weak_conn, std::placeholders::_1, true);
+        gb.send_urgent_raw = std::bind(SendUrgentRaw, weak_conn, std::placeholders::_1);
+        std::shared_ptr<TcpConnection> live = weak_conn.lock();
+        if (live)
+            live->set_drain_callback(std::bind(OnBoundConnDrained, weak_conn, conn_id));
+        gb.close_conn = std::bind(CloseBoundConn, weak_conn);
+        gb.run_after =
+            std::bind(RunAfterOnConn, weak_conn, std::placeholders::_1, std::placeholders::_2);
+        gb.queue_on_loop = std::bind(QueueOnConn, weak_conn, std::placeholders::_1);
     }
     GatewayConnRegistry::Instance().Remember(conn_id, std::move(gb));
     IOpsMetrics &ops_15 = OpsMetrics::Instance();
@@ -1012,54 +1078,55 @@ void SendPublicErr(const std::shared_ptr<ReplySink> &sink, uint64_t conn_id, uin
         sink->SendFrame(out);
 }
 
+void OnIdleTimer(std::weak_ptr<TcpConnection> weak, uint64_t id) {
+    IOpsMetrics &ops_12 = OpsMetrics::Instance();
+    IOpsMetrics &ops_11 = OpsMetrics::Instance();
+    std::shared_ptr<TcpConnection> c = weak.lock();
+    if (!c)
+        return;
+    const bool hello_ok = GatewayConnGuard::Instance().HelloOk(id);
+    uint32_t idle_ms = gameproto::IdleTimeoutMs();
+    if (!hello_ok && ClientHelloRequired())
+        idle_ms = gameproto::HelloDeadlineMs();
+    // 正式环境已绑定连接的空闲超时是 1 小时。没绑上玩家的重连套接字不能跟着留着，
+    // 否则 TCP 数会高于在线人数。20 秒够 Hello 和 Login，登录本身是几百毫秒。
+    bool bound = false;
+    {
+        std::lock_guard<std::mutex> lk(g_bind_mu);
+        std::unordered_map<uint64_t, ConnBind>::iterator bit = g_conn_bind.find(id);
+        bound = bit != g_conn_bind.end() && bit->second.player_id != 0;
+    }
+    if (!bound && GatewayConnGuard::Instance().ConnectedAgeMs(id) >= 20000) {
+        // 退潮/半连接预期路径：记指标即可，勿用 WARN 刷屏淹没真实异常。
+        ops_12.IncUnboundTimeout();
+        LOG_INFO << "Gateway unbound timeout conn#" << id << " hello_ok=" << hello_ok;
+        c->HandleClose();
+        return;
+    }
+    if (idle_ms < 200)
+        idle_ms = 200;
+    int unread = 0;
+    if (c->fd() >= 0)
+        ::ioctl(c->fd(), FIONREAD, &unread);
+    if (unread > 0 || (c->read_buf() && c->read_buf()->readablebytes() > 0)) {
+        GatewayConnGuard::Instance().NoteActivity(id, static_cast<size_t>(unread > 0 ? unread : 1));
+        ScheduleIdleCheck(weak, id);
+        return;
+    }
+    if (GatewayConnGuard::Instance().IdleExpired(id, idle_ms)) {
+        ops_11.IncIdleTimeout();
+        LOG_WARN << "Gateway idle timeout conn#" << id << " hello_ok=" << hello_ok;
+        c->HandleClose();
+        return;
+    }
+    ScheduleIdleCheck(weak, id);
+}
+
 void ScheduleIdleCheck(std::weak_ptr<TcpConnection> weak, uint64_t id) {
-    auto conn = weak.lock();
+    std::shared_ptr<TcpConnection> conn = weak.lock();
     if (!conn)
         return;
-    conn->loop()->RunAfter(0.5, [weak, id]() {
-        IOpsMetrics &ops_12 = OpsMetrics::Instance();
-        IOpsMetrics &ops_11 = OpsMetrics::Instance();
-        auto c = weak.lock();
-        if (!c)
-            return;
-        const bool hello_ok = GatewayConnGuard::Instance().HelloOk(id);
-        uint32_t idle_ms = gameproto::IdleTimeoutMs();
-        if (!hello_ok && ClientHelloRequired())
-            idle_ms = gameproto::HelloDeadlineMs();
-        // 正式环境已绑定连接的空闲超时是 1 小时。没绑上玩家的重连套接字不能跟着留着，
-        // 否则 TCP 数会高于在线人数。20 秒够 Hello 和 Login，登录本身是几百毫秒。
-        bool bound = false;
-        {
-            std::lock_guard<std::mutex> lk(g_bind_mu);
-            auto bit = g_conn_bind.find(id);
-            bound = bit != g_conn_bind.end() && bit->second.player_id != 0;
-        }
-        if (!bound && GatewayConnGuard::Instance().ConnectedAgeMs(id) >= 20000) {
-            // 退潮/半连接预期路径：记指标即可，勿用 WARN 刷屏淹没真实异常。
-            ops_12.IncUnboundTimeout();
-            LOG_INFO << "Gateway unbound timeout conn#" << id << " hello_ok=" << hello_ok;
-            c->HandleClose();
-            return;
-        }
-        if (idle_ms < 200)
-            idle_ms = 200;
-        int unread = 0;
-        if (c->fd() >= 0)
-            ::ioctl(c->fd(), FIONREAD, &unread);
-        if (unread > 0 || (c->read_buf() && c->read_buf()->readablebytes() > 0)) {
-            GatewayConnGuard::Instance().NoteActivity(id,
-                                                      static_cast<size_t>(unread > 0 ? unread : 1));
-            ScheduleIdleCheck(weak, id);
-            return;
-        }
-        if (GatewayConnGuard::Instance().IdleExpired(id, idle_ms)) {
-            ops_11.IncIdleTimeout();
-            LOG_WARN << "Gateway idle timeout conn#" << id << " hello_ok=" << hello_ok;
-            c->HandleClose();
-            return;
-        }
-        ScheduleIdleCheck(weak, id);
-    });
+    conn->loop()->RunAfter(0.5, std::bind(OnIdleTimer, weak, id));
 }
 
 class BindingReplySink : public ReplySink {
@@ -1145,8 +1212,14 @@ void OnGatewayTcpConnected(const std::shared_ptr<TcpConnection> &c) {
     (void)ConsumeAuthoritativeLogout(c->id());
     std::weak_ptr<TcpConnection> weak = c;
     const uint64_t id = c->id();
-    c->loop()->QueueOneFunc([weak, id]() { ScheduleIdleCheck(weak, id); });
+    // 空闲检查要在这条连接的 IO 线程上跑。accept 线程先把任务放进队列。
+    c->loop()->QueueOneFunc(std::bind(ScheduleIdleCheck, weak, id));
 }
+
+class DiscardFlushReply : public ReplySink {
+public:
+    void SendFrame(const std::string &) override {}
+};
 
 void OnGatewayTcpDisconnected(const std::shared_ptr<TcpConnection> &c) {
     IOpsMetrics &ops_7 = OpsMetrics::Instance();
@@ -1229,15 +1302,11 @@ void OnGatewayTcpDisconnected(const std::shared_ptr<TcpConnection> &c) {
         game::GameRequest flush_req;
         flush_req.set_seq(0);
         flush_req.set_session_token(bind.token);
-        auto *fb = flush_req.mutable_flush_bag();
+        game::FlushBagReq *fb = flush_req.mutable_flush_bag();
         fb->set_player_id(bind.player_id);
         fb->set_reason("disconnect");
         std::string payload;
         if (flush_req.SerializeToString(&payload)) {
-            class DropSink : public ReplySink {
-            public:
-                void SendFrame(const std::string &) override {}
-            };
             SessionHandle h;
             h.player_id = bind.player_id;
             h.connection_id = c->id();
@@ -1257,7 +1326,7 @@ void OnGatewayTcpDisconnected(const std::shared_ptr<TcpConnection> &c) {
             // 无 sticky 时跳过 flush，避免 BrpcTransport missing sticky 刷屏。
             if (!h.gamelogic_instance_id.empty()) {
                 GameRequestTransport::Get().PostPlayerRequest(h, std::move(payload),
-                                                              std::make_shared<DropSink>());
+                                                              std::make_shared<DiscardFlushReply>());
             }
         }
     }

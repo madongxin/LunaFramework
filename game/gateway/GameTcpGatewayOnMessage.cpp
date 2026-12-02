@@ -1,6 +1,14 @@
 /**
  * @file GameTcpGatewayOnMessage.cpp
- * @brief GameTcpGateway::OnMessage（原样搬迁）
+ * @brief Gateway 入站帧：一次读事件拆成多帧，再按固定顺序分流。
+ *
+ * 读路径在这条连接的 EventLoop 上：
+ *   Channel 可读 → TcpConnection::HandleMessage → GameTcpGateway::OnMessage。
+ *
+ * OnMessage 只做四件事：记耗时、按回包队列暂停/恢复读、拆帧、逐帧调用 DispatchOneFrame。
+ * 一帧的关卡顺序写在 DispatchOneFrame 里。Hello / 心跳在 Gateway 上直接应答；
+ * Login / Register / Reconnect / Logout 由本机编排，不转发给 GameLogic；
+ * 已绑定的地图命令走 EnterMap 等编排；其余放行的业务帧交给 GameRequestTransport。
  */
 
 #include "GameTcpGateway.h"
@@ -84,6 +92,11 @@ using namespace game_tcp_gateway_internal;
 
 namespace {
 
+// ---------------------------------------------------------------------------
+// 分类。只给指标和日志用，不决定能不能转发。
+// ---------------------------------------------------------------------------
+
+// 一帧里可能有多个 body。这里按握手、会话、地图、移动的优先级取一个名字。
 const char *ClassifyPktKind(const game::GameRequest &peek) {
     if (peek.has_client_hello())
         return "hello";
@@ -110,6 +123,12 @@ const char *ClassifyPktKind(const game::GameRequest &peek) {
     return "other";
 }
 
+// ---------------------------------------------------------------------------
+// 读背压。回包堆在控制队列里时先停读，避免一边读一边把发送缓冲撑满。
+// ---------------------------------------------------------------------------
+
+// 高水位关掉 EPOLLIN。降到低水位，或者暂停已超过 ReadPauseMaxMs，再打开。
+// 暂停期间的时间记入空闲额度，避免客户端因为我们停读而被空闲超时关掉。
 void ApplyReadBackpressure(const std::shared_ptr<TcpConnection> &conn) {
     if (!ReadBackpressureEnabled())
         return;
@@ -128,6 +147,13 @@ void ApplyReadBackpressure(const std::shared_ptr<TcpConnection> &conn) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// 握手。这两类帧在 Gateway 上应答，不进登录编排，也不转发 GameLogic。
+// ---------------------------------------------------------------------------
+
+// 校验协议版本、schema、客户端版本，再附上当前地图清单。
+// 成功才把这条连接标成 HelloOk。正式环境里，Login/Register/Reconnect/心跳都要等这个标记。
+// 地图清单在校验之后覆盖写回：失败的 Hello 也带上地图，方便客户端提示升级或换图。
 void HandleClientHelloFrame(const std::shared_ptr<TcpConnection> &conn,
                             const std::shared_ptr<ReplySink> &tcp_sink,
                             const game::GameRequest &peek) {
@@ -183,6 +209,8 @@ void HandleClientHelloFrame(const std::shared_ptr<TcpConnection> &conn,
         tcp_sink->SendFrame(out);
 }
 
+// 心跳不进业务队列。写不进发送缓冲时 SubmitControlOnLoop 放进有序控制队列，连接保持打开。
+// 返回值：>0 已经写进缓冲，0 在队列里等，<0 帧没编出来或连接已关。
 void HandleHeartbeatFrame(const std::shared_ptr<TcpConnection> &conn,
                           const std::shared_ptr<ReplySink> &tcp_sink, const game::GameRequest &peek,
                           bool bound, std::chrono::steady_clock::time_point handler_t0) {
@@ -241,6 +269,13 @@ void HandleHeartbeatFrame(const std::shared_ptr<TcpConnection> &conn,
 using BoundMapBeginFn = std::function<bool(const SessionHandle &, const std::string &,
                                            std::function<void(bool, std::string, SessionHandle)>)>;
 
+// ---------------------------------------------------------------------------
+// 已绑定之后的地图命令。排队失败也在这里回 Overloaded，调用方不再转发。
+// ---------------------------------------------------------------------------
+
+// reject_if_draining：摘流时拒绝进图、切线和传送门，避免把人送进正在下线的 Gateway。
+// apply_route_on_ok：编排成功后把粘性 gamelogic / 地图 / epoch / route_version 写回连接表。
+// 返回 true 表示这帧已经由地图编排接管（含拒绝）。
 bool BeginBoundMapOrchestration(const std::shared_ptr<TcpConnection> &conn,
                                 const std::shared_ptr<ReplySink> &tcp_sink,
                                 const SessionHandle &handle, const std::string &payload,
@@ -276,6 +311,11 @@ bool BeginBoundMapOrchestration(const std::shared_ptr<TcpConnection> &conn,
     return true;
 }
 
+// ---------------------------------------------------------------------------
+// 推送确认。只接受当前绑定的 session / fence / generation，旧 Session 的 ACK 不能裁新回放。
+// ---------------------------------------------------------------------------
+
+// 返回 false 表示这帧不是 PushAck，调用方继续往下走。是 PushAck 时无论成功失败都返回 true。
 bool HandlePushAckFrame(const std::shared_ptr<TcpConnection> &conn,
                         const std::shared_ptr<ReplySink> &tcp_sink,
                         const GatewayConnRegistry::Bind &sticky, const std::string &frame,
@@ -369,7 +409,15 @@ bool HandlePushAckFrame(const std::shared_ptr<TcpConnection> &conn,
     return true;
 }
 
-// Auth-owned payloads (login/register/reconnect/logout). Returns true if handled.
+// ---------------------------------------------------------------------------
+// 登录、注册、重连、登出。这些帧由 Gateway 编排：Auth → Session → BindPlayer。
+// 不把密码或会话帧转发给 GameLogic。
+// ---------------------------------------------------------------------------
+
+// 摘流时只拒绝新的 Login/Register；Reconnect/Logout 继续，方便把人迁走或下线。
+// Login/Reconnect 先占 LoginAdmission，再占这条连接上的 AuthFlow，同一条连接同时只跑一个。
+// 回调回来时用 flow_gen 确认还是这一轮：连接已经换人就补偿 Session，不再 Bind，也不把回包写出去。
+// Register/Logout 不占这两个槽。队列没投递出去时，占过的槽在这里释放。
 bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
                               const std::shared_ptr<ReplySink> &tcp_sink, bool bound,
                               const GatewayConnRegistry::Bind &sticky, const std::string &frame,
@@ -517,6 +565,7 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
                 finish(ok, std::move(out), std::move(route), false, true, false);
             });
     } else {
+        // 剩下的是 Logout。同一玩家串行执行。这条连接已经权威下线时不再打 Session，直接回 already offline。
         started = PlayerSerialQueue::Instance().TryPost(shard_key, [gw, conn_id, payload, sink]() {
             std::string out;
             gameproto::GatewayLogoutResult lr;
@@ -559,6 +608,9 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
     return true;
 }
 
+// 已绑定连接上的地图命令。没对上这些 body 时返回 false，调用方再转发给 GameLogic。
+// 进图、切线、传送门在 Gateway 摘流时直接拒绝，并在成功后更新粘性路由。
+// 排队、建副本、查分线不因摘流拒绝，也不改粘性路由。
 bool TryHandleBoundMapCommands(const std::shared_ptr<TcpConnection> &conn,
                                const std::shared_ptr<ReplySink> &tcp_sink,
                                const SessionHandle &handle, const game::GameRequest &peek,
@@ -615,7 +667,17 @@ bool TryHandleBoundMapCommands(const std::shared_ptr<TcpConnection> &conn,
     return false;
 }
 
-// 拆帧 / 排序 / 每唤醒帧上限。失败（坏帧或溢出）时已关连，返回 false。
+// rank 小的先处理。相等时 stable_sort 保留读到的先后。
+bool InboundFrameEarlier(const InboundFrame &a, const InboundFrame &b) { return a.rank < b.rank; }
+
+// ---------------------------------------------------------------------------
+// 拆帧。坏长度或读缓冲超过上限时已经 HandleClose，调用方不要再处理本轮。
+// ---------------------------------------------------------------------------
+
+// DecodeInboundFrames 最多扫 256 个完整帧；半包留在 read_buf。
+// 排序键：0 = Hello/心跳，1 = 登录类，2 = 其它。stable_sort 保证同一档仍按到达顺序。
+// 本轮真正分发的帧数是 FramesPerWake（默认 64）。多出来的完整帧重新编码，
+// 放回缓冲最前面，排在还没凑齐的半包之前，下一轮先处理它们。
 bool DecodeAndCapInboundFrames(const std::shared_ptr<TcpConnection> &conn, Buffer *rb,
                                std::vector<InboundFrame> *frames, size_t *out_frame_count) {
     const size_t nread = static_cast<size_t>(rb->readablebytes());
@@ -636,16 +698,13 @@ bool DecodeAndCapInboundFrames(const std::shared_ptr<TcpConnection> &conn, Buffe
         return false;
     }
     (void)parses;
-        IOpsMetrics &ops_3 = OpsMetrics::Instance();
+    IOpsMetrics &ops_3 = OpsMetrics::Instance();
     for (size_t i = 0; i < frames->size(); ++i)
         ops_3.AddGatewayRxFrames(1);
     if (offset > 0)
         rb->Retrieve(static_cast<int>(offset));
-    if (frames->size() > 1) {
-        std::stable_sort(
-            frames->begin(), frames->end(),
-            [](const InboundFrame &a, const InboundFrame &b) { return a.rank < b.rank; });
-    }
+    if (frames->size() > 1)
+        std::stable_sort(frames->begin(), frames->end(), InboundFrameEarlier);
     if (static_cast<size_t>(rb->readablebytes()) > conn->max_read_buf_bytes()) {
         LOG_WARN << "GameTcpGateway stream overflow conn#" << conn->id();
         rb->RetrieveAll();
@@ -674,18 +733,215 @@ bool DecodeAndCapInboundFrames(const std::shared_ptr<TcpConnection> &conn, Buffe
     }
     return true;
 }
+
+// 函数结束时记下这一帧在 Gateway 上花了多久。慢帧和抽样帧同时记下发送缓冲。
+struct HandlerSpan {
+    const char *kind = "other";
+    uint64_t conn_id = 0;
+    uint64_t player = 0;
+    uint64_t seq = 0;
+    TcpConnection *live = nullptr;
+    bool sample = false;
+    std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
+    ~HandlerSpan() {
+        if (!live)
+            return;
+        const std::chrono::milliseconds::rep ms =
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - t0)
+                .count();
+        int app = 0;
+        int unsent = 0;
+        if (ms >= 50 || sample) {
+            app = live->send_buf() ? live->send_buf()->readablebytes() : 0;
+            unsent = live->unsent_bytes();
+            NoteSendPending(app, unsent);
+        }
+        NotePktStage(kind, "handler", ms, conn_id, player, seq, app, unsent);
+    }
+};
+
+// Next：这一帧已经处理完，本轮继续看下一帧。
+// StopWake：这一帧把连接关掉了，本轮后面的帧不再处理。
+enum class FrameStep { Next, StopWake };
+
+// 一帧的关卡。顺序不能换：限速和长度在解析业务之前；Hello 在登录之前；
+// 未绑定的业务帧在鉴权编排之前拒绝；鉴权帧不进入命令策略和 GameLogic。
+FrameStep DispatchOneFrame(const std::shared_ptr<TcpConnection> &conn, InboundFrame &item) {
+    const std::string &frame = item.payload;
+    std::shared_ptr<TcpReplySink> tcp_sink = std::make_shared<TcpReplySink>(conn);
+    GatewayConnRegistry::Bind sticky;
+    const bool bound = GatewayConnRegistry::Instance().FindByConnection(conn->id(), &sticky);
+
+    // 1. 帧速率。超限先丢这一帧，仍看后面的帧。连续超限满 10 秒则按慢连接关掉，本轮停止。
+    const std::string frame_lim = GatewayConnGuard::Instance().CheckFrameRate(conn->id(), frame.size());
+    if (!frame_lim.empty()) {
+        ServerStats::gateway_rate_drop_frames.fetch_add(1, std::memory_order_relaxed);
+        if (GatewayConnGuard::Instance().AllowRateError(conn->id()))
+            SendPublicErr(tcp_sink, conn->id(), 0, gameproto::kErrRateLimited, "frame rate limited");
+        if (GatewayConnGuard::Instance().RateLimitedTooLong(conn->id(), 10000)) {
+            ServerStats::gateway_rate_close.fetch_add(1, std::memory_order_relaxed);
+            conn->CloseForSlowClient("frame_rate");
+            return FrameStep::StopWake;
+        }
+        return FrameStep::Next;
+    }
+
+    // 2. 读背压打开且 RPC 线程池饱和时，业务帧（rank > 1）先回 busy，留给下一轮。
+    //    Hello、心跳、登录类的 rank 是 0 或 1，不在这里跳过。
+    const size_t cap = static_cast<size_t>(bound ? FrameCapLogin() : FrameCapPreLogin());
+    if (ReadBackpressureEnabled() && item.rank > 1 && RpcOffloadPool::Instance().Saturated()) {
+        ServerStats::gateway_busy_replies.fetch_add(1, std::memory_order_relaxed);
+        if (GatewayConnGuard::Instance().AllowRateError(conn->id()))
+            SendPublicErr(tcp_sink, conn->id(), 0, gameproto::kErrOverloaded, "busy");
+        return FrameStep::Next;
+    }
+
+    // 3. 帧长。未绑定 16KiB，已绑定 64KiB。全量快照和进图允许超过这个上限。
+    const bool wide = item.ok && (item.req.has_world_snapshot() || item.req.has_enter_map());
+    if (!wide && frame.size() > cap) {
+        LOG_WARN << "GameTcpGateway frame too large conn#" << conn->id() << " bytes=" << frame.size();
+        conn->CloseForSlowClient("frame_too_large");
+        return FrameStep::StopWake;
+    }
+    GatewayConnGuard::Instance().NoteActivity(conn->id(), frame.size());
+
+    // 4. 长度合法但 protobuf 解不出来：回错误并关掉连接。后面的帧不再看。
+    game::GameRequest peek = item.req;
+    if (!item.ok) {
+        IOpsMetrics &ops_2 = OpsMetrics::Instance();
+        ops_2.IncIllegalFrame();
+        SendPublicErr(tcp_sink, conn->id(), 0, gameproto::kErrInvalidArgument, "invalid protobuf");
+        LOG_WARN << "GameTcpGateway illegal protobuf conn#" << conn->id();
+        conn->HandleClose();
+        return FrameStep::StopWake;
+    }
+
+    const char *pkt_kind = ClassifyPktKind(peek);
+    HandlerSpan handler_span;
+    handler_span.kind = pkt_kind;
+    handler_span.conn_id = conn->id();
+    handler_span.player = bound ? sticky.player_id : 0;
+    handler_span.seq = peek.seq();
+    handler_span.live = conn.get();
+    ReplyStage::Inc(pkt_kind, ReplyStage::RequestReceived);
+    if (peek.seq() != 0)
+        ReplyStage::NoteRequest(conn->id(), peek.seq(), pkt_kind);
+    handler_span.sample = peek.has_heartbeat() || peek.has_reconnect() || peek.has_login() ||
+                          peek.has_enter_map() || peek.has_query_map_lines() ||
+                          peek.has_world_snapshot() || peek.has_friend_list();
+
+    // 5. Hello。Gateway 自己回 ServerHello，不要求这条连接已经 HelloOk。
+    if (peek.has_client_hello()) {
+        HandleClientHelloFrame(conn, tcp_sink, peek);
+        return FrameStep::Next;
+    }
+
+    // 6. 心跳。正式环境没完成 Hello 时在 HandleHeartbeatFrame 里拒绝。
+    if (peek.has_heartbeat()) {
+        HandleHeartbeatFrame(conn, tcp_sink, peek, bound, handler_span.t0);
+        return FrameStep::Next;
+    }
+
+    // 7. 正式环境要求先 Hello，才接受 Login / Register / Reconnect。
+    if (ClientHelloRequired() && !GatewayConnGuard::Instance().HelloOk(conn->id()) &&
+        (peek.has_login() || peek.has_register_() || peek.has_reconnect())) {
+        SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrUnauthenticated,
+                      "hello required");
+        return FrameStep::Next;
+    }
+
+    // 8. 还没绑定玩家。只放行白名单（Hello/心跳/登录类）和 Gateway 自己的鉴权帧。
+    if (!bound && !gameproto::IsPreAuthWhitelistPayload(frame) &&
+        !gameproto::IsGatewayOwnedAuthPayload(frame)) {
+        SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrUnauthenticated,
+                      "unauthenticated");
+        return FrameStep::Next;
+    }
+
+    // 9. Login / Register / Reconnect / Logout。投到玩家串行队列，不转发 GameLogic。
+    if (gameproto::IsGatewayOwnedAuthPayload(frame)) {
+        HandleGatewayAuthPayload(conn, tcp_sink, bound, sticky, frame, pkt_kind);
+        return FrameStep::Next;
+    }
+
+    // 10. 公网命令表。Formal 下 GrantItem、MailDeliver 关闭；表里没有的 body 默认拒绝。
+    {
+        std::string cerr;
+        if (!gameproto::AllowClientTcpPayload(frame, bound, FormalModeEnabled(), &cerr)) {
+            IOpsMetrics &ops_1 = OpsMetrics::Instance();
+            ops_1.IncCommandForbidden();
+            SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrCommandForbidden,
+                          cerr.empty() ? "command forbidden" : cerr.c_str());
+            return FrameStep::Next;
+        }
+    }
+
+    // 11. 聊天和按名字查人另有自己的速率，超限只丢这一帧。
+    if (peek.has_chat_send()) {
+        const std::string chat_lim = GatewayConnGuard::Instance().CheckChatRate(conn->id());
+        if (!chat_lim.empty()) {
+            SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrRateLimited,
+                          "chat rate limited");
+            return FrameStep::Next;
+        }
+    }
+    if (peek.has_get_player_brief() && !peek.get_player_brief().player_name().empty()) {
+        const std::string nlim = GatewayConnGuard::Instance().CheckNameQueryRate(conn->id());
+        if (!nlim.empty()) {
+            SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrRateLimited,
+                          "name query rate limited");
+            return FrameStep::Next;
+        }
+    }
+
+    // 12. 组装转发用的会话。已绑定的身份以连接表为准，不用客户端自己填的 player_id 和路由。
+    SessionHandle handle;
+    handle.connection_id = conn->id();
+    if (bound) {
+        handle.player_id = sticky.player_id;
+        handle.session_id = sticky.session_id;
+        handle.fence_token = sticky.token;
+        handle.generation = sticky.generation;
+        handle.gamelogic_instance_id = sticky.gamelogic_instance_id;
+        handle.map_instance_id = sticky.map_instance_id;
+        handle.owner_epoch = sticky.map_owner_epoch;
+        handle.route_version = sticky.route_version;
+    } else {
+        // 能走到这里的未绑定帧只剩注册白名单。player_id 从请求里取，后面没有粘性路由。
+        handle.player_id = gameproto::ExtractPlayerIdFromRequestPayload(frame);
+    }
+
+    // 13. 已绑定：PushAck 裁剪回放；进图、切线、传送门、副本、排队、查分线走地图编排。
+    if (bound) {
+        if (HandlePushAckFrame(conn, tcp_sink, sticky, frame, handler_span.t0))
+            return FrameStep::Next;
+        game::GameRequest bound_peek;
+        if (bound_peek.ParseFromString(frame) &&
+            TryHandleBoundMapCommands(conn, tcp_sink, handle, bound_peek, frame, pkt_kind))
+            return FrameStep::Next;
+    }
+
+    // 14. 其余业务帧交给 GameLogic。移动、聊天、邮件都从这里出去。
+    ReplyStage::Inc(pkt_kind, ReplyStage::LogicDispatchStarted);
+    GameRequestTransport::Get().PostPlayerRequest(handle, std::move(frame), std::move(tcp_sink));
+    return FrameStep::Next;
+}
+
 }  // namespace
 
-/** 流式拆帧：预鉴权/登录编排或投递串行队列；坏帧关连。 */
+// 一次读事件。坏帧和读缓冲溢出在拆帧时已经关连接。
+// StopWake 只出现在帧速率持续超限、单帧过大、protobuf 非法这三处，本轮剩余帧留到连接关闭流程里丢掉。
 void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
-    const auto msg_t0 = std::chrono::steady_clock::now();
+    const std::chrono::steady_clock::time_point msg_t0 = std::chrono::steady_clock::now();
     struct MsgWatch {
         std::chrono::steady_clock::time_point t0;
         size_t frames = 0;
         ~MsgWatch() {
-            const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
-                                std::chrono::steady_clock::now() - t0)
-                                .count();
+            const std::chrono::microseconds::rep us =
+                std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::steady_clock::now() - t0)
+                    .count();
             ServerStats::gateway_onmessage_us.fetch_add(static_cast<uint64_t>(us > 0 ? us : 0),
                                                         std::memory_order_relaxed);
             ServerStats::gateway_onmessage_n.fetch_add(1, std::memory_order_relaxed);
@@ -694,6 +950,7 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
             BatchFramesSamples().Add(static_cast<int64_t>(frames));
         }
     } msg_watch{msg_t0, 0};
+
     Buffer *rb = conn->read_buf();
     if (!rb || rb->readablebytes() <= 0)
         return;
@@ -705,178 +962,8 @@ void GameTcpGateway::OnMessage(const std::shared_ptr<TcpConnection> &conn) {
         return;
     msg_watch.frames = decoded_frames;
 
-    for (auto &item : frames) {
-        const std::string &frame = item.payload;
-        auto tcp_sink = std::make_shared<TcpReplySink>(conn);
-        GatewayConnRegistry::Bind sticky;
-        const bool bound = GatewayConnRegistry::Instance().FindByConnection(conn->id(), &sticky);
-
-        const std::string frame_lim =
-            GatewayConnGuard::Instance().CheckFrameRate(conn->id(), frame.size());
-        if (!frame_lim.empty()) {
-            ServerStats::gateway_rate_drop_frames.fetch_add(1, std::memory_order_relaxed);
-            if (GatewayConnGuard::Instance().AllowRateError(conn->id()))
-                SendPublicErr(tcp_sink, conn->id(), 0, gameproto::kErrRateLimited,
-                              "frame rate limited");
-            if (GatewayConnGuard::Instance().RateLimitedTooLong(conn->id(), 10000)) {
-                ServerStats::gateway_rate_close.fetch_add(1, std::memory_order_relaxed);
-                conn->CloseForSlowClient("frame_rate");
-                return;
-            }
-            continue;
-        }
-        const size_t cap = static_cast<size_t>(bound ? FrameCapLogin() : FrameCapPreLogin());
-        if (ReadBackpressureEnabled() && item.rank > 1 && RpcOffloadPool::Instance().Saturated()) {
-            ServerStats::gateway_busy_replies.fetch_add(1, std::memory_order_relaxed);
-            if (GatewayConnGuard::Instance().AllowRateError(conn->id()))
-                SendPublicErr(tcp_sink, conn->id(), 0, gameproto::kErrOverloaded, "busy");
-            continue;
-        }
-        const bool wide = item.ok && (item.req.has_world_snapshot() || item.req.has_enter_map());
-        if (!wide && frame.size() > cap) {
-            LOG_WARN << "GameTcpGateway frame too large conn#" << conn->id()
-                     << " bytes=" << frame.size();
-            conn->CloseForSlowClient("frame_too_large");
+    for (InboundFrame &item : frames) {
+        if (DispatchOneFrame(conn, item) == FrameStep::StopWake)
             return;
-        }
-        GatewayConnGuard::Instance().NoteActivity(conn->id(), frame.size());
-
-        game::GameRequest peek = item.req;
-        if (!item.ok) {
-            IOpsMetrics &ops_2 = OpsMetrics::Instance();
-            ops_2.IncIllegalFrame();
-            SendPublicErr(tcp_sink, conn->id(), 0, gameproto::kErrInvalidArgument,
-                          "invalid protobuf");
-            LOG_WARN << "GameTcpGateway illegal protobuf conn#" << conn->id();
-            conn->HandleClose();
-            return;
-        }
-
-        const char *pkt_kind = ClassifyPktKind(peek);
-        struct HandlerSpan {
-            const char *kind = "other";
-            uint64_t conn_id = 0;
-            uint64_t player = 0;
-            uint64_t seq = 0;
-            TcpConnection *live = nullptr;
-            bool sample = false;
-            std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
-            ~HandlerSpan() {
-                if (!live)
-                    return;
-                const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                    std::chrono::steady_clock::now() - t0)
-                                    .count();
-                int app = 0;
-                int unsent = 0;
-                if (ms >= 50 || sample) {
-                    app = live->send_buf() ? live->send_buf()->readablebytes() : 0;
-                    unsent = live->unsent_bytes();
-                    NoteSendPending(app, unsent);
-                }
-                NotePktStage(kind, "handler", ms, conn_id, player, seq, app, unsent);
-            }
-        } handler_span;
-        handler_span.kind = pkt_kind;
-        handler_span.conn_id = conn->id();
-        handler_span.player = bound ? sticky.player_id : 0;
-        handler_span.seq = peek.seq();
-        handler_span.live = conn.get();
-        ReplyStage::Inc(pkt_kind, ReplyStage::RequestReceived);
-        if (peek.seq() != 0)
-            ReplyStage::NoteRequest(conn->id(), peek.seq(), pkt_kind);
-        handler_span.sample = peek.has_heartbeat() || peek.has_reconnect() || peek.has_login() ||
-                              peek.has_enter_map() || peek.has_query_map_lines() ||
-                              peek.has_world_snapshot() || peek.has_friend_list();
-
-        if (peek.has_client_hello()) {
-            HandleClientHelloFrame(conn, tcp_sink, peek);
-            continue;
-        }
-
-        if (peek.has_heartbeat()) {
-            HandleHeartbeatFrame(conn, tcp_sink, peek, bound, handler_span.t0);
-            continue;
-        }
-
-        if (ClientHelloRequired() && !GatewayConnGuard::Instance().HelloOk(conn->id()) &&
-            (peek.has_login() || peek.has_register_() || peek.has_reconnect())) {
-            SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrUnauthenticated,
-                          "hello required");
-            continue;
-        }
-
-        // 登录前白名单；未绑定业务命令 fail-closed
-        if (!bound && !gameproto::IsPreAuthWhitelistPayload(frame) &&
-            !gameproto::IsGatewayOwnedAuthPayload(frame)) {
-            SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrUnauthenticated,
-                          "unauthenticated");
-            continue;
-        }
-
-        // Login / Logout / Reconnect：投递到 PlayerSerialQueue，避免阻塞 Reactor
-        if (gameproto::IsGatewayOwnedAuthPayload(frame)) {
-            HandleGatewayAuthPayload(conn, tcp_sink, bound, sticky, frame, pkt_kind);
-            continue;
-        }
-
-        // 公网命令策略：Formal 封闭 GrantItem/MailDeliver；未登记 body 默认拒绝
-        {
-            std::string cerr;
-            if (!gameproto::AllowClientTcpPayload(frame, bound, FormalModeEnabled(), &cerr)) {
-                IOpsMetrics &ops_1 = OpsMetrics::Instance();
-                ops_1.IncCommandForbidden();
-                SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrCommandForbidden,
-                              cerr.empty() ? "command forbidden" : cerr.c_str());
-                continue;
-            }
-        }
-
-        if (peek.has_chat_send()) {
-            const std::string chat_lim = GatewayConnGuard::Instance().CheckChatRate(conn->id());
-            if (!chat_lim.empty()) {
-                SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrRateLimited,
-                              "chat rate limited");
-                continue;
-            }
-        }
-        if (peek.has_get_player_brief() && !peek.get_player_brief().player_name().empty()) {
-            const std::string nlim = GatewayConnGuard::Instance().CheckNameQueryRate(conn->id());
-            if (!nlim.empty()) {
-                SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrRateLimited,
-                              "name query rate limited");
-                continue;
-            }
-        }
-
-        SessionHandle handle;
-        handle.connection_id = conn->id();
-        if (bound) {
-            // 覆盖客户端身份：不信任自报 player_id / route
-            handle.player_id = sticky.player_id;
-            handle.session_id = sticky.session_id;
-            handle.fence_token = sticky.token;
-            handle.generation = sticky.generation;
-            handle.gamelogic_instance_id = sticky.gamelogic_instance_id;
-            handle.map_instance_id = sticky.map_instance_id;
-            handle.owner_epoch = sticky.map_owner_epoch;
-            handle.route_version = sticky.route_version;
-        } else {
-            // 仅 Register 等白名单可到此（尚未绑定）
-            handle.player_id = gameproto::ExtractPlayerIdFromRequestPayload(frame);
-        }
-
-        if (bound) {
-            if (HandlePushAckFrame(conn, tcp_sink, sticky, frame, handler_span.t0))
-                continue;
-            game::GameRequest bound_peek;
-            if (bound_peek.ParseFromString(frame) &&
-                TryHandleBoundMapCommands(conn, tcp_sink, handle, bound_peek, frame, pkt_kind))
-                continue;
-        }
-
-        ReplyStage::Inc(pkt_kind, ReplyStage::LogicDispatchStarted);
-        GameRequestTransport::Get().PostPlayerRequest(handle, std::move(frame),
-                                                      std::move(tcp_sink));
     }
 }
