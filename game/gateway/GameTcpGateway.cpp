@@ -6,78 +6,24 @@
 #include "GameTcpGateway.h"
 #include "GameTcpGatewayInternal.h"
 
-#include "AoiEvidence.h"
-#include "BotLoginWave.h"
 #include "AoiMoveCoalesceLedger.h"
-#include "AoiOutboundOrder.h"
-#include "AoiStrip.h"
-#include "InboundFrameBatch.h"
-#include "MoveSendConfig.h"
-#include "SendBufV2.h"
-#include "SlowClientPolicy.h"
-#include "AoiPublishQueue.h"
-#include "Buffer.h"
-#include "RecentSamples.h"
-#include "ServerStats.h"
-#include "CommandPolicy.h"
-#include "ControlResponseOutbox.h"
+#include "BotLoginWave.h"
 #include "EventLoop.h"
-#include "FormalMode.h"
-#include "GameRequestPlayerId.h"
-#include "GameRequestTransport.h"
-#include "GatewayAuthFlow.h"
-#include "GatewayAuthPolicy.h"
-#include "GatewayConnGuard.h"
-#include "GatewayConnRegistry.h"
 #include "GatewayDisconnectAsync.h"
 #include "GatewayIdentity.h"
-#include "GatewayLoginRoute.h"
 #include "HealthProbe.h"
 #include "InProcessTransport.h"
 #include "Logging.h"
-#include "PacketTiming.h"
-#include "LoginAdmission.h"
-#include "MapCatalog.h"
-#include "OpsMetrics.h"
-#include "PlayerSerialQueue.h"
-#include "ProtocolHandshake.h"
-#include "ProtoFraming.h"
-#include "PublicError.h"
-#include "ReliableOutbox.h"
-#include "ReplySink.h"
-#include "ReplyStage.h"
-
-#include <sys/ioctl.h>
+#include "MoveSendConfig.h"
+#include "NetIoEnvConfig.h"
 #include "RpcOffloadPool.h"
-#include "SceneKind.h"
-#include "ServiceHealth.h"
-#include "SessionHandle.h"
 #include "TcpConnection.h"
-#include "TcpReplySink.h"
 #include "TcpServer.h"
-#include "game.pb.h"
+
 #include <atomic>
-#include <bthread/countdown_event.h>
-#include <butil/time.h>
-
-#include "PushReplayStore.h"
-#include "SessionStore.h"
-#include "GatewayAuthClients.h"
-#include "GatewayEnterMapOrchestrator.h"
-#include "GatewayLoginOrchestrator.h"
-#include "GatewayLogoutPolicy.h"
-#include "SessionRpcClient.h"
-
-#include <algorithm>
 #include <chrono>
-#include <cstdlib>
-#include <functional>
 #include <memory>
-#include <mutex>
 #include <thread>
-#include <unordered_map>
-#include <unordered_set>
-#include <vector>
 
 using namespace game_tcp_gateway_internal;
 
