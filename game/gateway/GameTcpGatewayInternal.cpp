@@ -1247,6 +1247,76 @@ public:
     void SendFrame(const std::string &) override {}
 };
 
+// Session 已确认离线之前的断线补偿。RPC 可用就异步 MarkDisconnected；
+// 否则只把本地 Redis 补偿入队，禁止在这条 IO 线程上同步访问 Redis。
+void CompensateDisconnectedSession(const ConnBind &bind) {
+    ISessionStore &sessions_1 = SessionStore::Instance();
+    if (SessionRpcClient::Instance().ready()) {
+        SessionRpcClient::Instance().MarkDisconnectedAsync(bind.player_id, bind.token,
+                                                           bind.generation);
+        IOpsMetrics &ops_6 = OpsMetrics::Instance();
+        ops_6.IncDisconnectAccepted();
+    } else if (sessions_1.Available()) {
+        // 本地 Redis 兜底：后台队列，禁止在 Reactor 同步访问 Redis
+        if (GatewayDisconnectAsync::Instance().EnqueueMarkDisconnected(
+                bind.player_id, bind.token, bind.generation)) {
+            IOpsMetrics &ops_5 = OpsMetrics::Instance();
+            ops_5.IncDisconnectAccepted();
+        } else {
+            if (SessionRpcClient::Instance().ready()) {
+                SessionRpcClient::Instance().MarkDisconnectedAsync(bind.player_id, bind.token,
+                                                                   bind.generation);
+                IOpsMetrics &ops_4 = OpsMetrics::Instance();
+                ops_4.IncDisconnectRetried();
+                IOpsMetrics &ops_3 = OpsMetrics::Instance();
+                ops_3.IncDisconnectAccepted();
+                LOG_WARN << "disconnect queue full, rpc fallback player=" << bind.player_id;
+            } else {
+                IOpsMetrics &ops_2 = OpsMetrics::Instance();
+                ops_2.IncDisconnectDropped();
+                IOpsMetrics &ops_1 = OpsMetrics::Instance();
+                ops_1.IncDisconnectFailed();
+                LOG_WARN << "disconnect redis enqueue failed player=" << bind.player_id;
+            }
+        }
+    }
+}
+
+// 有粘性 Logic 才投 FlushBag。回包丢弃。没有 sticky 时不投，避免 BrpcTransport missing sticky 刷屏。
+void PostDisconnectFlushBag(const ConnBind &bind, uint64_t conn_id, bool has_reg,
+                            const GatewayConnRegistry::Bind &reg) {
+    game::GameRequest flush_req;
+    flush_req.set_seq(0);
+    flush_req.set_session_token(bind.token);
+    game::FlushBagReq *fb = flush_req.mutable_flush_bag();
+    fb->set_player_id(bind.player_id);
+    fb->set_reason("disconnect");
+    std::string payload;
+    if (flush_req.SerializeToString(&payload)) {
+        SessionHandle h;
+        h.player_id = bind.player_id;
+        h.connection_id = conn_id;
+        h.generation = bind.generation;
+        h.session_id = bind.session_id;
+        h.fence_token = bind.token;
+        if (has_reg) {
+            h.gamelogic_instance_id = reg.gamelogic_instance_id;
+            h.map_instance_id = reg.map_instance_id;
+            h.owner_epoch = reg.map_owner_epoch;
+            h.route_version = reg.route_version;
+            if (h.session_id.empty())
+                h.session_id = reg.session_id;
+            if (h.fence_token.empty())
+                h.fence_token = reg.token;
+        }
+        // 无 sticky 时跳过 flush，避免 BrpcTransport missing sticky 刷屏。
+        if (!h.gamelogic_instance_id.empty()) {
+            GameRequestTransport::Get().PostPlayerRequest(h, std::move(payload),
+                                                          std::make_shared<DiscardFlushReply>());
+        }
+    }
+}
+
 // disconnect_callback，在这条连接的 IO 线程。
 // 先摘 AuthFlow 和 Guard。锁里只拷出 ConnBind，ForgetBind 必须在锁外。
 // 被顶号的旧连接、以及权威 Logout 之后，都不再 MarkDisconnected。本地 Redis 补偿只入队。
@@ -1288,36 +1358,7 @@ void OnGatewayTcpDisconnected(const std::shared_ptr<TcpConnection> &c) {
     }
 
     if (bind.player_id != 0) {
-        ISessionStore &sessions_1 = SessionStore::Instance();
-        if (SessionRpcClient::Instance().ready()) {
-            SessionRpcClient::Instance().MarkDisconnectedAsync(bind.player_id, bind.token,
-                                                               bind.generation);
-            IOpsMetrics &ops_6 = OpsMetrics::Instance();
-            ops_6.IncDisconnectAccepted();
-        } else if (sessions_1.Available()) {
-            // 本地 Redis 兜底：后台队列，禁止在 Reactor 同步访问 Redis
-            if (GatewayDisconnectAsync::Instance().EnqueueMarkDisconnected(
-                    bind.player_id, bind.token, bind.generation)) {
-                IOpsMetrics &ops_5 = OpsMetrics::Instance();
-                ops_5.IncDisconnectAccepted();
-            } else {
-                if (SessionRpcClient::Instance().ready()) {
-                    SessionRpcClient::Instance().MarkDisconnectedAsync(bind.player_id, bind.token,
-                                                                       bind.generation);
-                    IOpsMetrics &ops_4 = OpsMetrics::Instance();
-                    ops_4.IncDisconnectRetried();
-                    IOpsMetrics &ops_3 = OpsMetrics::Instance();
-                    ops_3.IncDisconnectAccepted();
-                    LOG_WARN << "disconnect queue full, rpc fallback player=" << bind.player_id;
-                } else {
-                    IOpsMetrics &ops_2 = OpsMetrics::Instance();
-                    ops_2.IncDisconnectDropped();
-                    IOpsMetrics &ops_1 = OpsMetrics::Instance();
-                    ops_1.IncDisconnectFailed();
-                    LOG_WARN << "disconnect redis enqueue failed player=" << bind.player_id;
-                }
-            }
-        }
+        CompensateDisconnectedSession(bind);
         if (has_reg && !reg.gamelogic_instance_id.empty() &&
             GatewayAuthClients::Instance().ready()) {
             glrpc::UnbindPlayerRequest ureq;
@@ -1328,36 +1369,7 @@ void OnGatewayTcpDisconnected(const std::shared_ptr<TcpConnection> &c) {
             ureq.set_reason("tcp_disconnect");
             GatewayAuthClients::Instance().UnbindPlayerAsync(reg.gamelogic_instance_id, ureq);
         }
-        game::GameRequest flush_req;
-        flush_req.set_seq(0);
-        flush_req.set_session_token(bind.token);
-        game::FlushBagReq *fb = flush_req.mutable_flush_bag();
-        fb->set_player_id(bind.player_id);
-        fb->set_reason("disconnect");
-        std::string payload;
-        if (flush_req.SerializeToString(&payload)) {
-            SessionHandle h;
-            h.player_id = bind.player_id;
-            h.connection_id = c->id();
-            h.generation = bind.generation;
-            h.session_id = bind.session_id;
-            h.fence_token = bind.token;
-            if (has_reg) {
-                h.gamelogic_instance_id = reg.gamelogic_instance_id;
-                h.map_instance_id = reg.map_instance_id;
-                h.owner_epoch = reg.map_owner_epoch;
-                h.route_version = reg.route_version;
-                if (h.session_id.empty())
-                    h.session_id = reg.session_id;
-                if (h.fence_token.empty())
-                    h.fence_token = reg.token;
-            }
-            // 无 sticky 时跳过 flush，避免 BrpcTransport missing sticky 刷屏。
-            if (!h.gamelogic_instance_id.empty()) {
-                GameRequestTransport::Get().PostPlayerRequest(h, std::move(payload),
-                                                              std::make_shared<DiscardFlushReply>());
-            }
-        }
+        PostDisconnectFlushBag(bind, c->id(), has_reg, reg);
     }
     LOG_INFO << "Gateway disconnect conn#" << c->id() << " player_id=" << bind.player_id
              << " generation=" << bind.generation;
