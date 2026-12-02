@@ -1,6 +1,9 @@
 /**
  * @file GameTcpGatewayInternal.cpp
- * @brief GameTcpGateway 内部辅助与连接态（原匿名命名空间原样搬迁）
+ * @brief Gateway 连接回调、本机绑定、移动合并写出和断线补偿。
+ *
+ * 绑定表有两套：g_conn_bind 给断线时的 MarkDisconnected；
+ * GatewayConnRegistry 给推送、顶号和粘性路由。写出必须回到该连接的 EventLoop。
  */
 
 #include "GameTcpGatewayInternal.h"
@@ -82,7 +85,7 @@
 namespace game_tcp_gateway_internal {
 
 std::mutex g_bind_mu;
-std::unordered_map<uint64_t, ConnBind> g_conn_bind;  // connection_id -> bind
+std::unordered_map<uint64_t, ConnBind> g_conn_bind;  // 断线补偿用。推送和粘性路由不读这张表
 
 // 一条连接上的移动推送只留每个实体的最新位置，并且最多每 200ms 写出一帧。
 // 否则 100 人挤在同一视野时，每次移动都会往这条连接的事件循环里排一个发送回调，
@@ -315,6 +318,8 @@ void ReturnPickedMoves(const std::shared_ptr<MoveCoalesceSlot> &slot,
         slot->scheduled = true;
 }
 
+// 写回调在这条连接的 EventLoop 上进来。slot->mu 里改账本和待发集合，锁外再排下一次 flush。
+// committed：字节已经离开应用缓冲。frame_bytes < 0：停放帧被换掉。其余：没写进内核，人退回候选集。
 void ApplyMoveCommit(const std::shared_ptr<MoveCoalesceSlot> &slot,
                      const std::shared_ptr<TcpConnection> &live,
                      std::vector<TcpConnection::LatestMoveAck> ents, bool committed,
@@ -371,6 +376,7 @@ void ApplyMoveCommit(const std::shared_ptr<MoveCoalesceSlot> &slot,
     ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.0);
 }
 
+// 每条连接只挂一次。回调拿 weak_ptr：连接或槽先没了就不再改账本。
 void HookMoveCommit(const std::shared_ptr<TcpConnection> &c,
                     const std::shared_ptr<MoveCoalesceSlot> &slot) {
     if (!c || !slot || slot->commit_hooked)
@@ -394,6 +400,8 @@ void OnLatestMoveCommitted(std::weak_ptr<TcpConnection> weak,
     ApplyMoveCommit(held, live, std::move(ents), committed, bytes);
 }
 
+// 必须在这条连接的 EventLoop 上跑。挑人和改账本在 slot->mu 里，write 在锁外。
+// 连接已经不在就清槽，避免断线后还往死连接上排定时器。
 void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
                    const std::weak_ptr<TcpConnection> &weak, uint64_t conn_id) {
     auto live = weak.lock();
@@ -895,6 +903,7 @@ int TrySendFrame(const std::weak_ptr<TcpConnection> &weak_conn, const std::strin
     return job.queued->load(std::memory_order_acquire);
 }
 
+// Registry 的 send_frame。纯 MOVE 进合并槽；解析不了或不是纯移动的帧立刻 TrySend。
 int SendCoalescedOrNow(const std::weak_ptr<TcpConnection> &weak_conn, const std::string &frame) {
     std::shared_ptr<TcpConnection> c = weak_conn.lock();
     if (!c || !c->loop())
@@ -904,6 +913,7 @@ int SendCoalescedOrNow(const std::weak_ptr<TcpConnection> &weak_conn, const std:
     return TrySendFrame(weak_conn, frame, false);
 }
 
+// Registry 的 send_urgent_raw。调用方必须已经在这条连接的 EventLoop 上。
 int SendUrgentRaw(const std::weak_ptr<TcpConnection> &weak_conn, const std::string &frame) {
     std::shared_ptr<TcpConnection> live = weak_conn.lock();
     if (!live || live->state() != TcpConnection::Connected || !live->loop() ||
@@ -937,6 +947,7 @@ int SendUrgentRaw(const std::weak_ptr<TcpConnection> &weak_conn, const std::stri
     return rc == TcpConnection::Closed || live->state() != TcpConnection::Connected ? -1 : 0;
 }
 
+// 这条连接的 drain 回调。控制帧和可靠帧继续写下一条，不必等回包队列先清空。
 void OnBoundConnDrained(const std::weak_ptr<TcpConnection> &weak_conn, uint64_t conn_id) {
     std::shared_ptr<TcpConnection> c = weak_conn.lock();
     if (c) {
@@ -952,6 +963,7 @@ void OnBoundConnDrained(const std::weak_ptr<TcpConnection> &weak_conn, uint64_t 
     ReliableOutboxHub::Instance().OnBufferDrained(conn_id);
 }
 
+// Registry 的 close_conn。顶号时用来关旧连接，关闭动作回到这条连接自己的路径。
 void CloseBoundConn(const std::weak_ptr<TcpConnection> &weak_conn) {
     std::shared_ptr<TcpConnection> c = weak_conn.lock();
     if (!c)
@@ -972,6 +984,7 @@ struct RunWhenConnAlive {
     }
 };
 
+// Registry 的 run_after。连接还在就排进它的 EventLoop；已经没了就在调用线程执行，避免任务悬空。
 void RunAfterOnConn(const std::weak_ptr<TcpConnection> &weak_conn, double delay_sec,
                     std::function<void()> cb) {
     std::shared_ptr<TcpConnection> c = weak_conn.lock();
@@ -986,6 +999,7 @@ void RunAfterOnConn(const std::weak_ptr<TcpConnection> &weak_conn, double delay_
     c->loop()->RunAfter(delay_sec, job);
 }
 
+// Registry 的 queue_on_loop。把任务投回这条连接的 EventLoop；连接或 loop 不在时在调用线程执行。
 void QueueOnConn(const std::weak_ptr<TcpConnection> &weak_conn, std::function<void()> fn) {
     std::shared_ptr<TcpConnection> c = weak_conn.lock();
     if (!c || !c->loop()) {
@@ -996,6 +1010,9 @@ void QueueOnConn(const std::weak_ptr<TcpConnection> &weak_conn, std::function<vo
     c->loop()->QueueOneFunc(std::move(fn));
 }
 
+// 登录或重连成功后同时写两套表，并给 Registry 挂上这条连接的 send/close 回调。
+// g_conn_bind 只留断线补偿要的身份。Registry 留给推送、顶号和粘性路由。
+// 自己锁 g_bind_mu。调用方不要在已经拿着这把锁时再进来。
 void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token,
                   const std::string &session_id, uint64_t generation,
                   std::shared_ptr<ReplySink> sink, const gameproto::GatewayLoginRoute *route) {
@@ -1038,6 +1055,8 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
     ops_15.SetOnlinePlayers(GatewayConnRegistry::Instance().BoundPlayerCount());
 }
 
+// 两套表一起摘，并清可靠队列、控制回包队列和移动合并槽。
+// 自己会再锁 g_bind_mu。断线路径必须先放开这把锁再调用，否则和非递归锁自锁。
 void ForgetBind(uint64_t conn_id) {
     std::lock_guard<std::mutex> lk(g_bind_mu);
     g_conn_bind.erase(conn_id);
@@ -1049,6 +1068,8 @@ void ForgetBind(uint64_t conn_id) {
     ops_14.SetOnlinePlayers(GatewayConnRegistry::Instance().BoundPlayerCount());
 }
 
+// Logout 确认 Session 已离线后调用。先记下 conn_id，再摘两套表。
+// 随后的断线回调用这个标记跳过 MarkDisconnected，避免把刚登出的 Session 写回 DISCONNECTED。
 void MarkAuthoritativeLogout(uint64_t conn_id) {
     std::lock_guard<std::mutex> lk(g_bind_mu);
     g_authoritative_logout.insert(conn_id);
@@ -1129,6 +1150,8 @@ void ScheduleIdleCheck(std::weak_ptr<TcpConnection> weak, uint64_t id) {
     conn->loop()->RunAfter(0.5, std::bind(OnIdleTimer, weak, id));
 }
 
+// 旧路径：从 Login/Reconnect 回包里拆 token 再 RememberBind。
+// 现行绑定发生在 HandleGatewayAuthPayload 的 finish 回调里。这个类型目前没有调用方，先留着。
 class BindingReplySink : public ReplySink {
 public:
     BindingReplySink(std::shared_ptr<ReplySink> inner, uint64_t conn_id, uint64_t player_id,
@@ -1190,6 +1213,9 @@ private:
     bool bindable_ = false;
 };
 
+// connection_callback。可能在 accept 线程。
+// 摘流或建连限速不过就直接关掉。通过后登记 Guard 和 AuthFlow，并清掉这条 conn_id 上残留的权威 Logout 标记。
+// 空闲检查排到这条连接的 IO 线程。
 void OnGatewayTcpConnected(const std::shared_ptr<TcpConnection> &c) {
     IOpsMetrics &ops_10 = OpsMetrics::Instance();
     ops_10.IncTcpConnect();
@@ -1221,6 +1247,9 @@ public:
     void SendFrame(const std::string &) override {}
 };
 
+// disconnect_callback，在这条连接的 IO 线程。
+// 先摘 AuthFlow 和 Guard。锁里只拷出 ConnBind，ForgetBind 必须在锁外。
+// 被顶号的旧连接、以及权威 Logout 之后，都不再 MarkDisconnected。本地 Redis 补偿只入队。
 void OnGatewayTcpDisconnected(const std::shared_ptr<TcpConnection> &c) {
     IOpsMetrics &ops_7 = OpsMetrics::Instance();
     ops_7.IncTcpDisconnect();

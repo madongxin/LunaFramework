@@ -2,7 +2,10 @@
 
 /**
  * @file GameTcpGatewayInternal.h
- * @brief GameTcpGateway 各 .cpp 共享的连接绑定 / MOVE 合并 / 回包辅助（原匿名命名空间）。
+ * @brief GameTcpGateway 各 .cpp 共享的连接回调、本机绑定、移动合并和断线辅助。
+ *
+ * g_conn_bind 只给断线补偿留 player/token/session/generation。
+ * 推送、顶号和粘性路由在 GatewayConnRegistry。RememberBind 同时写这两套表。
  */
 
 #include "GatewayLoginRoute.h"

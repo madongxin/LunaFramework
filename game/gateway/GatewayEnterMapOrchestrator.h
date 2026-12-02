@@ -24,6 +24,10 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
 using GatewayEnterMapDone =
     std::function<void(bool ok, std::string response_frame, SessionHandle route)>;
 
+/**
+ * offload 上跑 OrchestrateGatewayEnterMap。done 在同一线程调用，回包不进玩家队列。
+ * 受理失败表示没排上 offload。
+ */
 bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky,
                                      const std::string &request_payload, GatewayEnterMapDone done);
 

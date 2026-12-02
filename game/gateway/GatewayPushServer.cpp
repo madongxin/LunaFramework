@@ -1,6 +1,6 @@
 /**
  * @file GatewayPushServer.cpp
- * @brief GatewayPushServer 实现
+ * @brief PushBatch / Kick 的服务端实现。两个 RPC 都在 brpc 线程，不在玩家 IO 线程上写 socket。
  */
 #include "GatewayPushServer.h"
 
@@ -24,6 +24,8 @@
 
 namespace {
 
+// 可靠帧且调用方没带序号时在这里现编。回放存储可用就写入 PushReplayStore，否则落本进程缓存。
+// 不可靠帧或已经有序号的帧沿用原值，不另编。
 uint64_t SeqAfterSessionMatch(const ::gwpush::PushMessage &m) {
     if (!m.reliable() || m.server_seq() != 0)
         return m.server_seq();
@@ -45,6 +47,8 @@ uint64_t SeqAfterSessionMatch(const ::gwpush::PushMessage &m) {
 
 }  // namespace
 
+// brpc 线程。gateway_instance_id 对不上就整批 GATEWAY_MISMATCH。
+// 按 session_id 查本机连接，Admit 过了再分 MOVE 合并、ENTER/LEAVE 急送或可靠队列。
 void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *controller,
                                        const ::gwpush::PushBatchRequest *request,
                                        ::gwpush::PushBatchResponse *response,
@@ -184,6 +188,8 @@ void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *contro
     response->set_message("ok");
 }
 
+// brpc 线程。先组 session_replaced，再按 player/session/generation 关匹配的旧连接。
+// generation 对不上就不关正在登录的那条。
 void GatewayPushServiceImpl::KickConnection(::google::protobuf::RpcController *controller,
                                             const ::gwpush::KickConnectionRequest *request,
                                             ::gwpush::KickConnectionResponse *response,

@@ -1,10 +1,9 @@
 /**
  * @file GatewayEnterMapScene.cpp
- * @brief 分线、副本、换线、排队与传送门编排。从 GatewayEnterMapOrchestrator.cpp 原样搬迁。
- */
-/**
- * @file GatewayEnterMapOrchestrator.cpp
- * @brief GatewayEnterMapOrchestrator 实现
+ * @brief 查分线、建副本、切线、排队、传送门。
+ *
+ * 同步函数在 RpcOffloadPool 上跑。除进图以外，这些命令的回包回调经玩家队列再写连接。
+ * 是否拒绝摘流、是否改粘性路由，由入站的 BeginBoundMapOrchestration 决定，不在这些函数里再判一次。
  */
 #include "GatewayEnterMapOrchestrator.h"
 
@@ -34,6 +33,7 @@
 
 namespace gameproto {
 
+// 只读分线列表。不改粘性路由。
 bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
                                      const std::string &request_payload,
                                      std::string *response_frame) {
@@ -98,6 +98,7 @@ bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
     return rsp.SerializeToString(&raw) && EncodeFrame(raw, response_frame);
 }
 
+// offload 上查分线。回包回调经玩家队列再写连接。
 bool BeginOrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
                                           const std::string &request_payload,
                                           GatewayEnterMapDone done) {
@@ -140,6 +141,7 @@ bool BeginOrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
     return true;
 }
 
+// 向 Session 建副本并回实例号。不改粘性路由。真正进本仍走后续 enter_map。
 bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
                                      const std::string &request_payload,
                                      std::string *response_frame) {
@@ -242,6 +244,7 @@ bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
     return rsp.SerializeToString(&raw) && EncodeFrame(raw, response_frame);
 }
 
+// offload 上建副本。回包回调经玩家队列。摘流不在这里拒绝。
 bool BeginOrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
                                           const std::string &request_payload,
                                           GatewayEnterMapDone done) {
@@ -278,6 +281,7 @@ bool BeginOrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
     return true;
 }
 
+// 换线成功后接着进目标图，route_out 带上新的 Logic 和地图。摘流在入站关卡拒绝。
 bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string &request_payload,
                                   std::string *response_frame, SessionHandle *route_out) {
     if (route_out)
@@ -466,6 +470,7 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
                 entered ? gameproto::kErrInternal : gameproto::kErrDependencyUnavailable);
 }
 
+// offload 上切线。回包回调经玩家队列，成功后的 route 由调用方写回粘性路由。
 bool BeginOrchestrateGatewaySwitchLine(const SessionHandle &sticky,
                                        const std::string &request_payload,
                                        GatewayEnterMapDone done) {
@@ -502,6 +507,7 @@ bool BeginOrchestrateGatewaySwitchLine(const SessionHandle &sticky,
     return true;
 }
 
+// 满员排队。不改粘性路由。
 bool OrchestrateGatewayEnqueueMap(const SessionHandle &sticky, const std::string &request_payload,
                                   std::string *response_frame) {
     game::GameRequest req;
@@ -577,6 +583,7 @@ bool OrchestrateGatewayEnqueueMap(const SessionHandle &sticky, const std::string
     return rsp.SerializeToString(&raw) && EncodeFrame(raw, response_frame);
 }
 
+// offload 上排队。回包回调经玩家队列。摘流不在这里拒绝。
 bool BeginOrchestrateGatewayEnqueueMap(const SessionHandle &sticky,
                                        const std::string &request_payload,
                                        GatewayEnterMapDone done) {
@@ -613,6 +620,7 @@ bool BeginOrchestrateGatewayEnqueueMap(const SessionHandle &sticky,
     return true;
 }
 
+// 按传送门解析目标并进图。成功时 route_out 换成目标图的路由。摘流在入站关卡拒绝。
 bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
                                       const std::string &request_payload,
                                       std::string *response_frame, SessionHandle *route_out) {
@@ -843,6 +851,7 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
                 entered ? gameproto::kErrInternal : gameproto::kErrDependencyUnavailable);
 }
 
+// offload 上跑传送门。回包回调经玩家队列，成功后的 route 由调用方写回粘性路由。
 bool BeginOrchestrateGatewayInteractPortal(const SessionHandle &sticky,
                                            const std::string &request_payload,
                                            GatewayEnterMapDone done) {

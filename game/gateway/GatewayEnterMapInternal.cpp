@@ -61,6 +61,7 @@ bool FailEnter(const game::GameRequest &req, const std::string &msg, std::string
     return false;
 }
 
+// 分线地图带上 soft/hard cap 和最大分线数。副本只带容量，不按分线扩。目录里没有这张图就不填这些字段。
 void ApplyEnterMapScenePolicy(const game::EnterMapReq &e, sess::ResolveOrCreateMapRequest *req,
                               ResolveOrCreateInput *in) {
     MapScenePolicy pol;
@@ -96,6 +97,7 @@ void ApplyEnterMapScenePolicy(const game::EnterMapReq &e, sess::ResolveOrCreateM
     }
 }
 
+// 向 Session 要 Owner、map、epoch。RECOVERING、CLOSED、FROZEN、DRAINING、MIGRATING 的 Placement 不把人送进去。
 bool ResolveTarget(const game::EnterMapReq &e, uint64_t player_id, std::string *owner,
                    uint64_t *map_id, uint64_t *epoch, uint64_t *placement_rv, std::string *err,
                    std::string *err_code) {

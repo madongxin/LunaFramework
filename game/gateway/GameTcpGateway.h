@@ -6,14 +6,18 @@
  *
  * 接收链路（自底向上）：
  *   Acceptor accept → TcpServer 绑子 EventLoop → epoll 可读
- *   → TcpConnection::HandleMessage → OnMessage 追加流式缓冲
- *   → ProtoFraming 拆帧 → 按 player 投递串行队列
- *   → GameService::HandleFrame / 登录编排 → ReplySink 回投 IO 线程 Send
+ *   → TcpConnection::HandleMessage 把字节追加进 read_buf
+ *   → OnMessage 拆帧并按关卡分发
+ *   Hello/心跳在 Gateway 上直接应答。
+ *   Login/Register/Reconnect/Logout 走本机编排，不把密码和会话帧转给 GameLogic。
+ *   已绑定的进图、切线、传送门等走进图编排。
+ *   其余业务经 GameRequestTransport 转给 GameLogic，回包再回到这条连接的 IO 线程。
  *
  * 协议：4 字节大端长度 + GameRequest/GameResponse（见 ProtoFraming）。
  * 独立 std::thread（StartInBackground），与 HTTP 主 EventLoop 分离；
- * IO 线程不跑 GameLogic；Login/Reconnect 绑 conn↔player；
- * 断线 MarkDisconnected（宽限重连）；StopAccepting/RequestQuit 配合 SIGTERM 摘流。
+ * IO 线程不跑 GameLogic，也不在这条线程上同步登录或进图 RPC。
+ * Login/Reconnect 成功后绑 conn↔player；断线 MarkDisconnected（宽限重连，不是 Logout）。
+ * StopAccepting/RequestQuit 配合 SIGTERM 摘流。
  */
 
 #include <atomic>
@@ -51,8 +55,9 @@ private:
     /** 线程入口：建 EventLoop + TcpServer，注册 OnMessage/关闭回调后 Loop。 */
     void Run();
     /**
-     * TcpServer message_callback：粘包拆帧、预鉴权/登录编排或业务转发、回包。
-     * 不得在此同步跑重 GameLogic；已登录帧投递串行队列。
+     * TcpServer message_callback，跑在这条连接的 IO 线程。
+     * 拆帧后按关卡分流：握手本机应答，鉴权走本机编排，业务经 GameRequestTransport 转发。
+     * 不得在此同步跑 Auth、Session、进图或 GameLogic RPC。
      */
     void OnMessage(const std::shared_ptr<TcpConnection> &conn);
 

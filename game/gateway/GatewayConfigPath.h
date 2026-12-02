@@ -2,7 +2,9 @@
 
 /**
  * @file GatewayConfigPath.h
- * @brief Gateway 相关 *.cnf 路径解析辅助
+ * @brief 启动时读取 config/gateway.cnf。
+ *
+ * 只给 Gateway 进程起来时解析地址和超时。改文件不会热更新已经建好的 Channel。
  */
 #include "LunaServerPaths.h"
 

@@ -2,9 +2,10 @@
 
 /**
  * @file GatewayAuthClients.h
- * @brief Gateway 持有的 Auth/Session brpc 客户端集合
+ * @brief Gateway 持有的 Auth/Session/GameLogic Channel 快照。
  *
- * 登录编排经本集合发 RPC；Channel 由 BrpcChannelManager 管理。
+ * Init 造一份新快照再整份替换。CurrentSnapshot 无锁读到某一版，RPC 期间不要假设下一读还是同一份。
+ * 空地址或 Init 失败保留上一份，避免把已经可用的 Channel 清掉。
  */
 #include "RpcChannelSnapshot.h"
 #include "auth.pb.h"

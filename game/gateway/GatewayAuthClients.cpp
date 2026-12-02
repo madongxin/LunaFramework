@@ -1,6 +1,6 @@
 /**
  * @file GatewayAuthClients.cpp
- * @brief GatewayAuthClients 实现
+ * @brief Auth/Session/GameLogic 的 Channel 快照。读者无锁取某一版，Init 用整份替换发布新版。
  */
 #include "GatewayAuthClients.h"
 
@@ -21,6 +21,7 @@ GatewayAuthClients &GatewayAuthClients::Instance() {
     return g;
 }
 
+// 整份替换。旧快照还被读者拿着时不会拆掉里面的 Channel。
 void GatewayAuthClients::Publish(std::shared_ptr<RpcChannelSnapshot> next) {
     if (!next)
         return;
@@ -29,6 +30,7 @@ void GatewayAuthClients::Publish(std::shared_ptr<RpcChannelSnapshot> next) {
                                std::memory_order_release);
 }
 
+// acquire 读到某一版完整快照。
 std::shared_ptr<const RpcChannelSnapshot> GatewayAuthClients::CurrentSnapshot() const {
     return std::atomic_load_explicit(&snap_, std::memory_order_acquire);
 }
@@ -43,6 +45,7 @@ size_t GatewayAuthClients::session_peer_count() const {
     return s ? s->session_peer_count : 0;
 }
 
+// 空地址直接留下一版。真正建 Channel 的是下面的重载，失败同样不替换。
 bool GatewayAuthClients::InitAuthSession(const std::string &session_addr_or_csv, int timeout_ms) {
     std::vector<std::string> addrs;
     if (session_addr_or_csv.rfind("list://", 0) == 0) {

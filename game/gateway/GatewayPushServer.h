@@ -2,9 +2,10 @@
 
 /**
  * @file GatewayPushServer.h
- * @brief Gateway 侧 Push brpc Server：接收 Logic 的 PushBatch
+ * @brief Gateway 进程内的 Push brpc 服务，收 GameLogic 的 PushBatch 和 KickConnection。
  *
- * 口默认可内网；经 PushAdmit 校验 fence 后写入连接发送路径。
+ * 这两个 RPC 跑在 brpc 线程。按 session 查本机连接，Admit 之后才写发送路径。
+ * 真正 write 必须回到该连接的 EventLoop。
  */
 #include "gateway_push.pb.h"
 

@@ -859,7 +859,7 @@ FrameStep DispatchOneFrame(const std::shared_ptr<TcpConnection> &conn, InboundFr
         return FrameStep::Next;
     }
 
-    // 9. Login / Register / Reconnect / Logout。投到玩家串行队列，不转发 GameLogic。
+    // 9. Login / Register / Reconnect 走 RpcOffloadPool；只有 Logout 走 PlayerSerialQueue。都不转发 GameLogic。
     if (gameproto::IsGatewayOwnedAuthPayload(frame)) {
         HandleGatewayAuthPayload(conn, tcp_sink, bound, sticky, frame, pkt_kind);
         return FrameStep::Next;

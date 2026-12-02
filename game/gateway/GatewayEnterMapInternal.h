@@ -2,9 +2,9 @@
 
 /**
  * @file GatewayEnterMapInternal.h
- * @brief 进图编排各 .cpp 共用的原匿名命名空间辅助函数。
+ * @brief 进图编排各 .cpp 共用的辅助函数。
  *
- * 仅供 runtime/brpc/GatewayEnterMap*.cpp 包含。
+ * 本目录的 GatewayEnterMapOrchestrator.cpp 和 GatewayEnterMapScene.cpp 一起用。
  */
 
 #include "GatewayEnterMapOrchestrator.h"

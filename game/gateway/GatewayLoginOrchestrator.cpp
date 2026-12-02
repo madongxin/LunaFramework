@@ -1,6 +1,9 @@
 /**
  * @file GatewayLoginOrchestrator.cpp
- * @brief GatewayLoginOrchestrator 实现
+ * @brief 登录、注册、重连、登出的编排。
+ *
+ * 同步函数会阻塞调用线程。Begin* 丢进 RpcOffloadPool，回包由 done 直接写连接，不再进玩家队列。
+ * RollbackAcquiredSession 拆掉半套登录；CompensateGatewaySession 只是宽限断线；CompensateLogout 才是真登出。
  */
 #include "GatewayLoginOrchestrator.h"
 #include "GatewayLogoutPolicy.h"
@@ -38,6 +41,7 @@ static bool EncodeResponse(game::GameResponse &rsp, std::string *frame, uint64_t
     return EncodeFrame(body, frame);
 }
 
+// 登录半成品没有上一份 Session 可恢复时，把刚 Acquire 的会话真登出。不留宽限，也不是客户端 Logout。
 static void CompensateLogout(uint64_t player_id, const std::string &session_id,
                              const std::string &fence) {
     sess::LogoutRequest req;
@@ -59,6 +63,7 @@ static void CompensateLogout(uint64_t player_id, const std::string &session_id,
     }
 }
 
+// Bind 成功但连接或 flow 已经换人。只 MarkDisconnected，留宽限重连，不走 Logout。
 void CompensateGatewaySession(uint64_t player_id, const std::string &session_id,
                               const std::string &fence_token, uint64_t generation) {
     sess::MarkDisconnectedRequest req;
@@ -123,6 +128,7 @@ void FillRestorePreviousRequest(uint64_t player_id, const sess::AcquireSessionRe
     rreq->set_operation_id(operation_id);
 }
 
+// Acquire 之后没能 Bind：有上一份 Session 就恢复它；没有就 CompensateLogout 掉这次新建的会话。
 void RollbackAcquiredSession(uint64_t player_id, const sess::AcquireSessionResponse &srsp,
                              const std::string &operation_id, bool log_bind_fail) {
     if (!srsp.previous_session_id().empty()) {
@@ -505,6 +511,8 @@ bool LogoutSession(uint64_t player_id, const std::string &session_id, const std:
 
 }  // namespace
 
+// 阻塞调用线程。Auth 失败不建 Session。没有 Logic 或 Bind 失败都 RollbackAcquiredSession。
+// 同连接再次登录先改到新 session，再通知旧会话。这里只写出路由，RememberBind 由调用方做。
 bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t connection_id,
                              const std::string &request_payload, std::string *response_frame,
                              GatewayLoginRoute *route_out) {
@@ -595,6 +603,7 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
     return EncodeResponse(rsp, response_frame, connection_id);
 }
 
+// 只打 Auth.Register。不 AcquireSession，也不 RememberBind。
 bool OrchestrateGatewayRegister(const std::string &request_payload, std::string *response_frame) {
     game::GameRequest req;
     game::GameResponse rsp;
@@ -633,6 +642,8 @@ bool OrchestrateGatewayRegister(const std::string &request_payload, std::string 
     return EncodeResponse(rsp, response_frame);
 }
 
+// Prepare 失败直接回错。没有 Logic 或 Bind 失败时丢掉这次候选。Commit 失败先 Unbind。
+// 成功写出路由和可靠补发。本地绑定仍由调用方 RememberBind。
 bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_t connection_id,
                                  const std::string &request_payload, std::string *response_frame,
                                  GatewayLoginRoute *route_out) {
@@ -745,6 +756,8 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
     return EncodeResponse(rsp, response_frame);
 }
 
+// 身份以连接表为准。先 Unbind Logic，再 Session Logout。
+// 编码成功不等于 Session 已离线；clear_bind 只在 LogoutAuthoritativeOk 时为真。
 bool OrchestrateGatewayLogout(const std::string &gateway_instance_id, uint64_t connection_id,
                               const std::string &request_payload, std::string *response_frame,
                               GatewayLogoutResult *result) {
@@ -820,6 +833,8 @@ bool OrchestrateGatewayLogout(const std::string &gateway_instance_id, uint64_t c
 
 namespace {
 
+// 先占住这个玩家的串行队列名额，避免 Logout 和这次登录叠在一起。RPC 在 RpcOffloadPool。
+// 投递失败就清掉 in-flight。回包不进这条队列。
 template <typename Fn> bool LaunchRpcOffload(uint64_t shard_key, Fn fn) {
     PlayerSerialQueue::Instance().MarkAsyncInFlight(shard_key);
     auto heap = std::make_shared<Fn>(std::move(fn));
@@ -832,6 +847,7 @@ template <typename Fn> bool LaunchRpcOffload(uint64_t shard_key, Fn fn) {
 
 }  // namespace
 
+// 受理成功只表示已经丢进 offload。done 在 offload 线程调用，由调用方把帧写回连接。
 bool BeginOrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t connection_id,
                                   const std::string &request_payload, uint64_t shard_key,
                                   GatewayAuthDone done) {
@@ -862,6 +878,7 @@ bool BeginOrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64
     });
 }
 
+// 不占 Login/Reconnect 的 flow 槽。offload 上跑注册，done 在同一线程调用。
 bool BeginOrchestrateGatewayRegister(const std::string &request_payload, uint64_t shard_key,
                                      GatewayAuthDone done) {
     if (!done)
@@ -881,6 +898,7 @@ bool BeginOrchestrateGatewayRegister(const std::string &request_payload, uint64_
                             });
 }
 
+// 与登录相同：offload 上跑同步重连，done 直接回调，不进玩家队列。
 bool BeginOrchestrateGatewayReconnect(const std::string &gateway_instance_id,
                                       uint64_t connection_id, const std::string &request_payload,
                                       uint64_t shard_key, GatewayAuthDone done) {

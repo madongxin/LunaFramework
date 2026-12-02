@@ -1,6 +1,8 @@
 /**
  * @file GatewayEnterMapOrchestrator.cpp
- * @brief GatewayEnterMapOrchestrator 实现
+ * @brief 进图编排。同步函数在 offload 线程调用；Begin 只负责把任务丢进 RpcOffloadPool。
+ *
+ * 成功后的粘性路由由调用方 ApplyRoute。摘流拒绝发生在入站关卡，不在这里。
  */
 #include "GatewayEnterMapOrchestrator.h"
 
@@ -30,6 +32,9 @@
 
 namespace gameproto {
 
+// 在 offload 线程调用。ResolveTarget 向 Session 要 Owner。
+// 同 Owner 直接 Dispatch；跨 Owner 走 Transfer，失败中止这次迁移。
+// 成功把新路由写进 route_out。失败不改调用方手里原来的粘性路由。
 bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &request_payload,
                                 std::string *response_frame, SessionHandle *route_out) {
     if (route_out)
@@ -415,6 +420,7 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
     return true;
 }
 
+// 占住这个玩家的串行队列名额，RPC 和 done 都在 offload 上。回包不进玩家队列。
 bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky,
                                      const std::string &request_payload, GatewayEnterMapDone done) {
     if (!done)

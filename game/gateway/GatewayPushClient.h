@@ -2,9 +2,9 @@
 
 /**
  * @file GatewayPushClient.h
- * @brief 指向单 Gateway 的 PushBatch 客户端
+ * @brief 按 gateway_instance_id 把 PushBatch 打到对应 Gateway。
  *
- * 按 instance_id 选 Channel；失败记 OpsMetrics，可靠帧进回放。
+ * 实现放在本目录，也会链进 GameLogic 进程，不是只给 Gateway 进程用。
  */
 #include "RpcChannelSnapshot.h"
 #include "gateway_push.pb.h"
