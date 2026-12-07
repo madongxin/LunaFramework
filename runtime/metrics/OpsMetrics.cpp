@@ -394,10 +394,6 @@ void OpsMetrics::AppendPrometheusAoiPush(std::ostringstream &os) const {
         os << "# HELP " << name << " " << help << "\n# TYPE " << name << " counter\n"
            << name << " " << v << "\n\n";
     };
-    auto gauge = [&](const char *name, const char *help, int64_t v) {
-        os << "# HELP " << name << " " << help << "\n# TYPE " << name << " gauge\n"
-           << name << " " << v << "\n\n";
-    };
     if (ServerStats::aoi_cap_evict.load(std::memory_order_relaxed) > 0)
         ctr("lunaserver_aoi_cap_evict_total",
             "Times a visible entity was evicted by the interest cap. Unit: events.",

@@ -81,10 +81,6 @@ bool ParseConfig(const std::string &path, std::string *host, int *port, std::str
 
 using namespace session_store_lua;
 
-uint64_t ParseU64(const std::string &s) {
-    return static_cast<uint64_t>(std::strtoull(s.c_str(), nullptr, 10));
-}
-
 int64_t ParseI64(const std::string &s) {
     return static_cast<int64_t>(std::strtoll(s.c_str(), nullptr, 10));
 }

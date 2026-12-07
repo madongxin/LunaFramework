@@ -21,17 +21,8 @@
 
 namespace {
 
-int64_t NowUnixSec() {
-    using namespace std::chrono;
-    return duration_cast<seconds>(system_clock::now().time_since_epoch()).count();
-}
-
 uint64_t ParseU64(const std::string &s) {
     return static_cast<uint64_t>(std::strtoull(s.c_str(), nullptr, 10));
-}
-
-int64_t ParseI64(const std::string &s) {
-    return static_cast<int64_t>(std::strtoll(s.c_str(), nullptr, 10));
 }
 
 using namespace session_store_lua;
