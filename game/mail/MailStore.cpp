@@ -21,17 +21,6 @@ namespace {
 
 std::mutex g_mu;
 
-std::string SqlEscape(const std::string &s) {
-    std::string out;
-    out.reserve(s.size() + 8);
-    for (char c : s) {
-        if (c == '\\' || c == '\'')
-            out.push_back('\\');
-        out.push_back(c);
-    }
-    return out;
-}
-
 int64_t CellI64(MYSQL_ROW row, unsigned idx) {
     if (!row || !row[idx])
         return 0;
@@ -206,21 +195,21 @@ bool MailStore::InsertMail(Connection *conn, const mail::MailInstanceRow &row, u
         << "title_snapshot,body_snapshot,read_state,read_at,visible_state,has_attachment,"
         << "attachment_state,is_favorite,sent_at,expire_at,deleted_at,row_version,"
         << "created_at,updated_at) VALUES ("
-        << "'" << SqlEscape(row.owner_scope) << "'," << row.receiver_id << ","
-        << "'" << SqlEscape(row.sender_type) << "'," << row.sender_id << ","
-        << "'" << SqlEscape(row.source_system) << "','" << SqlEscape(row.business_key) << "',"
-        << "'" << SqlEscape(row.template_id) << "'," << row.template_version << ","
-        << "'" << SqlEscape(row.category) << "'," << row.priority << ","
-        << "'" << SqlEscape(row.sender_name_snapshot) << "',"
-        << "'" << SqlEscape(row.title_snapshot) << "',"
-        << "'" << SqlEscape(row.body_snapshot) << "',"
-        << "'" << SqlEscape(row.read_state) << "',";
+        << "'" << conn->EscapeSql(row.owner_scope) << "'," << row.receiver_id << ","
+        << "'" << conn->EscapeSql(row.sender_type) << "'," << row.sender_id << ","
+        << "'" << conn->EscapeSql(row.source_system) << "','" << conn->EscapeSql(row.business_key) << "',"
+        << "'" << conn->EscapeSql(row.template_id) << "'," << row.template_version << ","
+        << "'" << conn->EscapeSql(row.category) << "'," << row.priority << ","
+        << "'" << conn->EscapeSql(row.sender_name_snapshot) << "',"
+        << "'" << conn->EscapeSql(row.title_snapshot) << "',"
+        << "'" << conn->EscapeSql(row.body_snapshot) << "',"
+        << "'" << conn->EscapeSql(row.read_state) << "',";
     if (row.read_at > 0)
         sql << row.read_at;
     else
         sql << "NULL";
-    sql << ",'" << SqlEscape(row.visible_state) << "'," << (row.has_attachment ? 1 : 0) << ","
-        << "'" << SqlEscape(row.attachment_state) << "'," << (row.is_favorite ? 1 : 0) << ","
+    sql << ",'" << conn->EscapeSql(row.visible_state) << "'," << (row.has_attachment ? 1 : 0) << ","
+        << "'" << conn->EscapeSql(row.attachment_state) << "'," << (row.is_favorite ? 1 : 0) << ","
         << row.sent_at << "," << row.expire_at << ",";
     if (row.deleted_at > 0)
         sql << row.deleted_at;
@@ -256,10 +245,10 @@ bool MailStore::InsertAttachment(Connection *conn, const mail::MailAttachmentRow
     std::ostringstream sql;
     sql << "INSERT INTO mail_attachment (mail_id,slot_index,asset_type,asset_id,count,bind_type,"
         << "payload,claim_state,asset_transaction_id,claimed_at,created_at,updated_at) VALUES ("
-        << row.mail_id << "," << row.slot_index << ",'" << SqlEscape(row.asset_type) << "',"
-        << row.asset_id << "," << row.count << ",'" << SqlEscape(row.bind_type) << "','"
-        << SqlEscape(row.payload) << "','" << SqlEscape(row.claim_state) << "','"
-        << SqlEscape(row.asset_transaction_id) << "',";
+        << row.mail_id << "," << row.slot_index << ",'" << conn->EscapeSql(row.asset_type) << "',"
+        << row.asset_id << "," << row.count << ",'" << conn->EscapeSql(row.bind_type) << "','"
+        << conn->EscapeSql(row.payload) << "','" << conn->EscapeSql(row.claim_state) << "','"
+        << conn->EscapeSql(row.asset_transaction_id) << "',";
     if (row.claimed_at > 0)
         sql << row.claimed_at;
     else
@@ -441,13 +430,13 @@ bool MailStore::UpdateMailRow(Connection *conn, const mail::MailInstanceRow &row
     if (!conn)
         return false;
     std::ostringstream sql;
-    sql << "UPDATE mail_instance SET read_state='" << SqlEscape(row.read_state) << "',";
+    sql << "UPDATE mail_instance SET read_state='" << conn->EscapeSql(row.read_state) << "',";
     if (row.read_at > 0)
         sql << "read_at=" << row.read_at << ",";
     else
         sql << "read_at=NULL,";
-    sql << "visible_state='" << SqlEscape(row.visible_state) << "',"
-        << "attachment_state='" << SqlEscape(row.attachment_state) << "',"
+    sql << "visible_state='" << conn->EscapeSql(row.visible_state) << "',"
+        << "attachment_state='" << conn->EscapeSql(row.attachment_state) << "',"
         << "is_favorite=" << (row.is_favorite ? 1 : 0) << ",";
     if (row.deleted_at > 0)
         sql << "deleted_at=" << row.deleted_at << ",";
@@ -464,7 +453,7 @@ bool MailStore::UpdateAttachmentsClaimed(Connection *conn, uint64_t mail_id,
         return false;
     std::ostringstream sql;
     sql << "UPDATE mail_attachment SET claim_state='CLAIMED',asset_transaction_id='"
-        << SqlEscape(asset_tx_id) << "',claimed_at=" << claimed_at << ",updated_at=" << claimed_at
+        << conn->EscapeSql(asset_tx_id) << "',claimed_at=" << claimed_at << ",updated_at=" << claimed_at
         << " WHERE mail_id=" << mail_id;
     return conn->update(sql.str());
 }
@@ -474,7 +463,7 @@ bool MailStore::UpdateAttachmentsClaimState(Connection *conn, uint64_t mail_id,
     if (!conn)
         return false;
     std::ostringstream sql;
-    sql << "UPDATE mail_attachment SET claim_state='" << SqlEscape(claim_state)
+    sql << "UPDATE mail_attachment SET claim_state='" << conn->EscapeSql(claim_state)
         << "',updated_at=UNIX_TIMESTAMP() WHERE mail_id=" << mail_id;
     return conn->update(sql.str());
 }
@@ -489,7 +478,7 @@ MailLookup MailStore::FindByBusinessKey(const std::string &source_system,
         return MailLookup::kError;
     std::ostringstream sql;
     sql << "SELECT " << kMailSelectCols << " FROM mail_instance WHERE source_system='"
-        << SqlEscape(source_system) << "' AND business_key='" << SqlEscape(business_key)
+        << conn->EscapeSql(source_system) << "' AND business_key='" << conn->EscapeSql(business_key)
         << "' AND receiver_id=" << receiver_id << " LIMIT 1";
     MYSQL_RES *res = conn->query(sql.str());
     if (!res)
@@ -616,7 +605,7 @@ MailLookup MailStore::FindOpByIdempotency(const std::string &key, MailOpLogRow *
     sql << "SELECT operation_id,mail_id,actor_id,operation_type,idempotency_key,before_state,"
         << "after_state,result_code,trace_id,created_at FROM mail_operation_log WHERE "
            "idempotency_key='"
-        << SqlEscape(key) << "' LIMIT 1";
+        << conn->EscapeSql(key) << "' LIMIT 1";
     MYSQL_RES *res = conn->query(sql.str());
     if (!res)
         return MailLookup::kError;
@@ -645,10 +634,10 @@ bool MailStore::InsertOpLog(Connection *conn, const MailOpLogRow &row) {
     std::ostringstream sql;
     sql << "INSERT INTO mail_operation_log (mail_id,actor_id,operation_type,idempotency_key,"
         << "before_state,after_state,result_code,trace_id,created_at) VALUES (" << row.mail_id
-        << "," << row.actor_id << ",'" << SqlEscape(row.operation_type) << "','"
-        << SqlEscape(row.idempotency_key) << "','" << SqlEscape(row.before_state) << "','"
-        << SqlEscape(row.after_state) << "','" << SqlEscape(row.result_code) << "','"
-        << SqlEscape(row.trace_id) << "'," << row.created_at << ")";
+        << "," << row.actor_id << ",'" << conn->EscapeSql(row.operation_type) << "','"
+        << conn->EscapeSql(row.idempotency_key) << "','" << conn->EscapeSql(row.before_state) << "','"
+        << conn->EscapeSql(row.after_state) << "','" << conn->EscapeSql(row.result_code) << "','"
+        << conn->EscapeSql(row.trace_id) << "'," << row.created_at << ")";
     return conn->update(sql.str());
 }
 
@@ -761,7 +750,7 @@ bool MailStore::ListMails(uint64_t receiver_id, const MailListFilter &filter,
     sql << "SELECT " << kMailSelectCols << " FROM mail_instance WHERE receiver_id=" << receiver_id
         << " AND visible_state='ACTIVE'";
     if (!filter.category.empty())
-        sql << " AND category='" << SqlEscape(filter.category) << "'";
+        sql << " AND category='" << conn->EscapeSql(filter.category) << "'";
     if (filter.only_unread)
         sql << " AND read_state='UNREAD'";
     if (filter.only_has_attachment)
@@ -775,8 +764,8 @@ bool MailStore::ListMails(uint64_t receiver_id, const MailListFilter &filter,
         sql << " AND expire_at>UNIX_TIMESTAMP() AND expire_at<=UNIX_TIMESTAMP()+259200";
     }
     if (!filter.keyword.empty())
-        sql << " AND (title_snapshot LIKE '%" << SqlEscape(filter.keyword)
-            << "%' OR body_snapshot LIKE '%" << SqlEscape(filter.keyword) << "%')";
+        sql << " AND (title_snapshot LIKE '%" << conn->EscapeSql(filter.keyword)
+            << "%' OR body_snapshot LIKE '%" << conn->EscapeSql(filter.keyword) << "%')";
 
     int cp = 0, cu = 0, cr = 0;
     int64_t cs = 0;

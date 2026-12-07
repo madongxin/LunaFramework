@@ -18,17 +18,6 @@ namespace {
 
 std::mutex g_mu;
 
-std::string SqlEscape(const std::string &s) {
-    std::string o;
-    o.reserve(s.size() + 8);
-    for (char c : s) {
-        if (c == '\'' || c == '\\')
-            o.push_back('\\');
-        o.push_back(c);
-    }
-    return o;
-}
-
 }  // namespace
 
 GameDbOutbox &GameDbOutbox::Instance() {
@@ -78,10 +67,10 @@ bool GameDbOutbox::InsertOnConnection(Connection *conn, const std::string &event
         return false;
     std::ostringstream sql;
     sql << "INSERT INTO gamedb_outbox (event_type,aggregate_type,aggregate_id,idempotency_key,"
-        << "payload,created_at,published_at) VALUES ('" << SqlEscape(event_type) << "','"
-        << SqlEscape(aggregate_type) << "','" << SqlEscape(aggregate_id) << "','"
-        << SqlEscape(idempotency_key) << "','" << SqlEscape(payload) << "'," << created_at
-        << ",NULL)";
+        << "payload,created_at,published_at) VALUES ('" << conn->EscapeSql(event_type) << "','"
+        << conn->EscapeSql(aggregate_type) << "','" << conn->EscapeSql(aggregate_id) << "','"
+        << conn->EscapeSql(idempotency_key) << "','" << conn->EscapeSql(payload) << "',"
+        << created_at << ",NULL)";
     return conn->update(sql.str());
 }
 
@@ -206,7 +195,7 @@ int GameDbOutbox::CountByIdempotency(const std::string &idempotency_key) {
         return -1;
     std::ostringstream sql;
     sql << "SELECT COUNT(*) FROM gamedb_outbox WHERE idempotency_key='"
-        << SqlEscape(idempotency_key) << "'";
+        << conn->EscapeSql(idempotency_key) << "'";
     MYSQL_RES *res = conn->query(sql.str());
     if (!res)
         return -1;

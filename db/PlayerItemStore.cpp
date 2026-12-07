@@ -32,18 +32,6 @@ struct MysqlResGuard {
     MysqlResGuard &operator=(const MysqlResGuard &) = delete;
 };
 
-/** 转义 SQL 字符串中的 \ 和 '，防止拼接注入 */
-std::string SqlEscape(const std::string &s) {
-    std::string out;
-    out.reserve(s.size() + 8);
-    for (char c : s) {
-        if (c == '\\' || c == '\'')
-            out.push_back('\\');
-        out.push_back(c);
-    }
-    return out;
-}
-
 }  // namespace
 
 PlayerItemStore &PlayerItemStore::Instance() {
@@ -101,8 +89,8 @@ bool PlayerItemStore::Insert(uint64_t player_id, uint64_t item_id, uint32_t coun
     sql << "INSERT INTO player_item (player_id,item_id,count,extra_data";
     if (expire_time_sec > 0)
         sql << ",expire_time";
-    sql << ") VALUES (" << player_id << "," << item_id << "," << count << ",'" << SqlEscape(extra)
-        << "'";
+    sql << ") VALUES (" << player_id << "," << item_id << "," << count << ",'"
+        << conn->EscapeSql(extra) << "'";
     if (expire_time_sec > 0)
         sql << ",FROM_UNIXTIME(" << expire_time_sec << ")";
     sql << ")";
@@ -134,8 +122,8 @@ bool PlayerItemStore::InsertOnConnection(Connection *conn, uint64_t player_id, u
     sql << "INSERT INTO player_item (player_id,item_id,count,extra_data";
     if (expire_time_sec > 0)
         sql << ",expire_time";
-    sql << ") VALUES (" << player_id << "," << item_id << "," << count << ",'" << SqlEscape(extra)
-        << "'";
+    sql << ") VALUES (" << player_id << "," << item_id << "," << count << ",'"
+        << conn->EscapeSql(extra) << "'";
     if (expire_time_sec > 0)
         sql << ",FROM_UNIXTIME(" << expire_time_sec << ")";
     sql << ")";

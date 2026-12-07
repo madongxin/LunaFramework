@@ -113,7 +113,7 @@ private:
     void recycleConnectionTask();
 
     /** 新建一条 Connection 并入队；失败则 delete，不增加 _connectionCnt */
-    void addConnection();
+    bool addConnection();
 
     // ---- 来自 mysql.cnf 的连接参数 ----
     std::string _ip;

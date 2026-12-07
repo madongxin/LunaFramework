@@ -18,6 +18,7 @@
 #include <cstring>
 #include <functional>
 #include <thread>
+#include <vector>
 #include "DbEnvConfig.h"
 
 namespace {
@@ -109,51 +110,79 @@ ConnectionPool::ConnectionPool() {
 ConnectionPool::~ConnectionPool() { Stop(); }
 
 void ConnectionPool::Stop() {
-    stop_.store(true, std::memory_order_release);
+    {
+        std::lock_guard<std::mutex> lock(_queueMutex);
+        stop_.store(true, std::memory_order_release);
+    }
     cv.notify_all();
     if (producer_.joinable())
         producer_.join();
     if (recycler_.joinable())
         recycler_.join();
-    std::lock_guard<std::mutex> lock(_queueMutex);
-    while (!_connectionQue.empty()) {
-        delete _connectionQue.front();
-        _connectionQue.pop();
+    std::vector<Connection *> to_delete;
+    {
+        std::lock_guard<std::mutex> lock(_queueMutex);
+        to_delete.reserve(_connectionQue.size());
+        while (!_connectionQue.empty()) {
+            to_delete.push_back(_connectionQue.front());
+            _connectionQue.pop();
+        }
+        _connectionCnt.store(0, std::memory_order_release);
+        initialized_ = false;
     }
-    _connectionCnt.store(0);
-    initialized_ = false;
+    for (Connection *c : to_delete)
+        delete c;
 }
 
-void ConnectionPool::addConnection() {
+bool ConnectionPool::addConnection() {
     // 连接放进裸指针队列，失败路径和析构都是 delete。不改成 unique_ptr，避免和队列所有权两套。
     Connection *conn = new Connection();
     if (!conn->connect(_ip, _port, _username, _password, _dbname)) {
         delete conn;
         LOG_ERROR << "addConnection: connect failed";
-        return;
+        return false;
     }
-    std::lock_guard<std::mutex> lock(_queueMutex);
-    conn->refreshAliveTime();  // 入队时刻起算空闲时间
-    _connectionQue.push(conn);
-    _connectionCnt.fetch_add(1);
+    bool discard = false;
+    {
+        std::lock_guard<std::mutex> lock(_queueMutex);
+        if (stop_.load(std::memory_order_acquire)) {
+            discard = true;
+        } else {
+            conn->refreshAliveTime();  // 入队时刻起算空闲时间
+            _connectionQue.push(conn);
+            _connectionCnt.fetch_add(1, std::memory_order_acq_rel);
+        }
+    }
+    if (discard) {
+        delete conn;
+        return false;
+    }
+    return true;
 }
 
 void ConnectionPool::produceConnectionTask() {
-    // 策略：仅当「空闲队列为空」时扩容，有空闲则复用、不主动建连
+    // 策略：仅当「空闲队列为空且未达 _maxSize」时扩容，避免满池时自旋与惊群。
     for (;;) {
         std::unique_lock<std::mutex> lock(_queueMutex);
         cv.wait(lock, [this]() {
-            return stop_.load(std::memory_order_acquire) || _connectionQue.empty();
+            return stop_.load(std::memory_order_acquire) ||
+                   (_connectionQue.empty() &&
+                    _connectionCnt.load(std::memory_order_acquire) < _maxSize);
         });
         if (stop_.load(std::memory_order_acquire))
             return;
-        if (_connectionCnt.load() < _maxSize) {
-            // addConnection 内部再次加锁，故先 unlock，避免自死锁
-            lock.unlock();
-            addConnection();
+        // addConnection 内部再次加锁，故先 unlock，避免自死锁
+        lock.unlock();
+        const bool ok = addConnection();
+        if (ok) {
+            cv.notify_all();
+            continue;
         }
-        // 唤醒 getConnection 等待者（无论是否扩成功）
-        cv.notify_all();
+        // MySQL 瞬断时做可中断退避，避免无间隔空转打爆建连日志与 CPU
+        lock.lock();
+        if (cv.wait_for(lock, std::chrono::milliseconds(200),
+                        [this]() { return stop_.load(std::memory_order_acquire); }))
+            return;
     }
 }
 
@@ -167,20 +196,29 @@ void ConnectionPool::recycleConnectionTask() {
                             [this]() { return stop_.load(std::memory_order_acquire); }))
                 return;
         }
-        std::unique_lock<std::mutex> lock(_queueMutex);
-        if (stop_.load(std::memory_order_acquire))
-            return;
-        while (_connectionCnt.load() > _initSize && !_connectionQue.empty()) {
-            Connection *conn = _connectionQue.front();
-            if (conn->getAlieTime() >= max_idle_ms) {
-                _connectionQue.pop();
-                _connectionCnt.fetch_sub(1);
-                delete conn;  // ~Connection → mysql_close
-            } else {
-                // 队首都未超时，后面更新；结束本轮
-                break;
+        std::vector<Connection *> expired;
+        {
+            std::lock_guard<std::mutex> lock(_queueMutex);
+            if (stop_.load(std::memory_order_acquire))
+                return;
+            while (_connectionCnt.load(std::memory_order_acquire) > _initSize &&
+                   !_connectionQue.empty()) {
+                Connection *conn = _connectionQue.front();
+                if (conn->getAlieTime() >= max_idle_ms) {
+                    _connectionQue.pop();
+                    _connectionCnt.fetch_sub(1, std::memory_order_acq_rel);
+                    expired.push_back(conn);
+                } else {
+                    // 队首都未超时，后面更新；结束本轮
+                    break;
+                }
             }
         }
+        // 放锁后再执行 mysql_close，避免对端僵死阻塞整个连接池
+        for (Connection *conn : expired)
+            delete conn;
+        if (!expired.empty())
+            cv.notify_all();
     }
 }
 
@@ -223,17 +261,28 @@ std::shared_ptr<Connection> ConnectionPool::getConnection() {
     ServerStats::mysql_pool_in_use.store(
         _connectionCnt.load() - static_cast<int>(_connectionQue.size()), std::memory_order_relaxed);
 
-    // 自定义 deleter：不 delete，而是还回空闲队列（RAII 借还）
+    // 自定义 deleter：池未停时还回空闲队列，已停则直接释放
     std::shared_ptr<Connection> connptr(raw, [this](Connection *conn) {
-        std::lock_guard<std::mutex> locker(_queueMutex);
-        conn->refreshAliveTime();
-        _connectionQue.push(conn);
-        ServerStats::mysql_pool_idle.store(static_cast<int64_t>(_connectionQue.size()),
-                                           std::memory_order_relaxed);
-        ServerStats::mysql_pool_in_use.store(_connectionCnt.load() -
-                                                 static_cast<int>(_connectionQue.size()),
-                                             std::memory_order_relaxed);
-        cv.notify_all();  // 唤醒等待借连接的线程，以及生产者（若队列曾空）
+        bool destroy = false;
+        {
+            std::lock_guard<std::mutex> locker(_queueMutex);
+            if (stop_.load(std::memory_order_acquire)) {
+                destroy = true;
+            } else {
+                conn->refreshAliveTime();
+                _connectionQue.push(conn);
+                ServerStats::mysql_pool_idle.store(static_cast<int64_t>(_connectionQue.size()),
+                                                   std::memory_order_relaxed);
+                ServerStats::mysql_pool_in_use.store(
+                    _connectionCnt.load() - static_cast<int>(_connectionQue.size()),
+                    std::memory_order_relaxed);
+            }
+        }
+        if (destroy) {
+            delete conn;
+            return;
+        }
+        cv.notify_all();  // 唤醒等待借连接的线程
     });
 
     // 队列可能因此变空，通知生产者考虑扩容
