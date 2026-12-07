@@ -344,10 +344,8 @@ void ApplyMoveCommit(const std::shared_ptr<MoveCoalesceSlot> &slot,
             slot->ledger.NoteKernelWrite(stamps, now, frame_bytes);
             slot->slow.NoteMoveWritten(now);
             if (frame_bytes > 0) {
-                IOpsMetrics &ops_24 = OpsMetrics::Instance();
-                ops_24.AddGatewayTxBytes(static_cast<uint64_t>(frame_bytes));
-                IOpsMetrics &ops_23 = OpsMetrics::Instance();
-                ops_23.AddGatewayTxFrames(1);
+                OpsMetrics::Instance().AddGatewayTxBytes(static_cast<uint64_t>(frame_bytes));
+                OpsMetrics::Instance().AddGatewayTxFrames(1);
             }
             for (const auto &e : ents) {
                 auto it = slot->by_entity.find(e.entity_id);
@@ -522,9 +520,8 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
             wait_ms = 200;
         } else {
             int64_t conns = GatewayConnRegistry::Instance().BoundPlayerCount();
-                IOpsMetrics &ops_22 = OpsMetrics::Instance();
             if (conns < 1)
-                conns = ops_22.gateway_tcp_connections();
+                conns = OpsMetrics::Instance().gateway_tcp_connections();
             if (conns < 1)
                 conns = 1;
             const int per = std::max(1, AoiMoveCoalesceLedger::EgressBudgetBytesPerSec() /
@@ -844,10 +841,8 @@ int WriteFrameOnConn(const std::weak_ptr<TcpConnection> &weak_conn, const std::s
         AoiNoteFrameWrite(live->id(), frame, false, AoiWriteFailReason::QueueFull, false);
         return 0;
     }
-    IOpsMetrics &ops_21 = OpsMetrics::Instance();
-    ops_21.AddGatewayTxBytes(frame.size());
-    IOpsMetrics &ops_20 = OpsMetrics::Instance();
-    ops_20.AddGatewayTxFrames(1);
+    OpsMetrics::Instance().AddGatewayTxBytes(frame.size());
+    OpsMetrics::Instance().AddGatewayTxFrames(1);
     AoiNoteFrameWrite(live->id(), frame, true, AoiWriteFailReason::QueueFull, false);
     return 1;
 }
@@ -890,8 +885,7 @@ int TrySendFrame(const std::weak_ptr<TcpConnection> &weak_conn, const std::strin
     job.queued = std::make_shared<std::atomic<int>>(0);
     c->loop()->QueueOneFunc(job);
     if (job.done->timed_wait(butil::milliseconds_from_now(200)) != 0) {
-        IOpsMetrics &ops_19 = OpsMetrics::Instance();
-        ops_19.IncPushSendDeferred();
+        OpsMetrics::Instance().IncPushSendDeferred();
         // 急送超时还没写进缓冲。返回 0，调用方继续把 LEAVE 留在差集里。
         // 已经入队的回调仍会写；写失败时下一轮再发，重复的 LEAVE 可以再收一次。
         if (urgent) {
@@ -933,17 +927,14 @@ int SendUrgentRaw(const std::weak_ptr<TcpConnection> &weak_conn, const std::stri
             rc = live->TrySendControl(frame, true, strip);
     }
     if (rc == TcpConnection::WrittenDirect || rc == TcpConnection::Buffered) {
-        IOpsMetrics &ops_18 = OpsMetrics::Instance();
-        ops_18.AddGatewayTxBytes(frame.size());
-        IOpsMetrics &ops_17 = OpsMetrics::Instance();
-        ops_17.AddGatewayTxFrames(1);
+        OpsMetrics::Instance().AddGatewayTxBytes(frame.size());
+        OpsMetrics::Instance().AddGatewayTxFrames(1);
         return 1;
     }
     const int app = live->send_buf() ? live->send_buf()->readablebytes() : 0;
     const int unsent = live->unsent_bytes();
     const int pending = app + (unsent > 0 ? unsent : 0);
-    IOpsMetrics &ops_16 = OpsMetrics::Instance();
-    ops_16.NoteReliableSendFailBytes(static_cast<uint64_t>(pending > 0 ? pending : 0));
+    OpsMetrics::Instance().NoteReliableSendFailBytes(static_cast<uint64_t>(pending > 0 ? pending : 0));
     return rc == TcpConnection::Closed || live->state() != TcpConnection::Connected ? -1 : 0;
 }
 
@@ -1051,8 +1042,7 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
         gb.queue_on_loop = std::bind(QueueOnConn, weak_conn, std::placeholders::_1);
     }
     GatewayConnRegistry::Instance().Remember(conn_id, std::move(gb));
-    IOpsMetrics &ops_15 = OpsMetrics::Instance();
-    ops_15.SetOnlinePlayers(GatewayConnRegistry::Instance().BoundPlayerCount());
+    OpsMetrics::Instance().SetOnlinePlayers(GatewayConnRegistry::Instance().BoundPlayerCount());
 }
 
 // 两套表一起摘，并清可靠队列、控制回包队列和移动合并槽。
@@ -1064,8 +1054,7 @@ void ForgetBind(uint64_t conn_id) {
     ReliableOutboxHub::Instance().Forget(conn_id);
     ControlResponseOutbox::Instance().Forget(conn_id);
     EraseMoveSlot(conn_id);
-    IOpsMetrics &ops_14 = OpsMetrics::Instance();
-    ops_14.SetOnlinePlayers(GatewayConnRegistry::Instance().BoundPlayerCount());
+    OpsMetrics::Instance().SetOnlinePlayers(GatewayConnRegistry::Instance().BoundPlayerCount());
 }
 
 // Logout 确认 Session 已离线后调用。先记下 conn_id，再摘两套表。
@@ -1078,8 +1067,7 @@ void MarkAuthoritativeLogout(uint64_t conn_id) {
     ReliableOutboxHub::Instance().Forget(conn_id);
     ControlResponseOutbox::Instance().Forget(conn_id);
     EraseMoveSlot(conn_id);
-    IOpsMetrics &ops_13 = OpsMetrics::Instance();
-    ops_13.SetOnlinePlayers(GatewayConnRegistry::Instance().BoundPlayerCount());
+    OpsMetrics::Instance().SetOnlinePlayers(GatewayConnRegistry::Instance().BoundPlayerCount());
 }
 
 bool ConsumeAuthoritativeLogout(uint64_t conn_id) {
@@ -1100,8 +1088,6 @@ void SendPublicErr(const std::shared_ptr<ReplySink> &sink, uint64_t conn_id, uin
 }
 
 void OnIdleTimer(std::weak_ptr<TcpConnection> weak, uint64_t id) {
-    IOpsMetrics &ops_12 = OpsMetrics::Instance();
-    IOpsMetrics &ops_11 = OpsMetrics::Instance();
     std::shared_ptr<TcpConnection> c = weak.lock();
     if (!c)
         return;
@@ -1119,7 +1105,7 @@ void OnIdleTimer(std::weak_ptr<TcpConnection> weak, uint64_t id) {
     }
     if (!bound && GatewayConnGuard::Instance().ConnectedAgeMs(id) >= 20000) {
         // 退潮/半连接预期路径：记指标即可，勿用 WARN 刷屏淹没真实异常。
-        ops_12.IncUnboundTimeout();
+        OpsMetrics::Instance().IncUnboundTimeout();
         LOG_INFO << "Gateway unbound timeout conn#" << id << " hello_ok=" << hello_ok;
         c->HandleClose();
         return;
@@ -1135,7 +1121,7 @@ void OnIdleTimer(std::weak_ptr<TcpConnection> weak, uint64_t id) {
         return;
     }
     if (GatewayConnGuard::Instance().IdleExpired(id, idle_ms)) {
-        ops_11.IncIdleTimeout();
+        OpsMetrics::Instance().IncIdleTimeout();
         LOG_WARN << "Gateway idle timeout conn#" << id << " hello_ok=" << hello_ok;
         c->HandleClose();
         return;
@@ -1154,24 +1140,22 @@ void ScheduleIdleCheck(std::weak_ptr<TcpConnection> weak, uint64_t id) {
 // 摘流或建连限速不过就直接关掉。通过后登记 Guard 和 AuthFlow，并清掉这条 conn_id 上残留的权威 Logout 标记。
 // 空闲检查排到这条连接的 IO 线程。
 void OnGatewayTcpConnected(const std::shared_ptr<TcpConnection> &c) {
-    IOpsMetrics &ops_10 = OpsMetrics::Instance();
-    ops_10.IncTcpConnect();
+    OpsMetrics::Instance().IncTcpConnect();
     if (ServiceHealth::Instance().draining()) {
-        IOpsMetrics &ops_9 = OpsMetrics::Instance();
-        ops_9.IncDrainReject();
+        OpsMetrics::Instance().IncDrainReject();
         c->HandleClose();
         return;
     }
     const std::string lim = GatewayConnGuard::Instance().CheckConnectRate(c->fd());
     if (!lim.empty()) {
-        IOpsMetrics &ops_8 = OpsMetrics::Instance();
-        ops_8.IncConnRateLimited();
+        OpsMetrics::Instance().IncConnRateLimited();
         LOG_WARN << "Gateway connect rate-limited conn#" << c->id();
         c->HandleClose();
         return;
     }
     GatewayConnGuard::Instance().OnConnected(c->id(), c->fd());
     GatewayAuthFlow::Instance().OnConnected(c->id());
+    c->set_move_frame_stripper(&RewriteAoiFrameDroppingEntities);
     (void)ConsumeAuthoritativeLogout(c->id());
     std::weak_ptr<TcpConnection> weak = c;
     const uint64_t id = c->id();
@@ -1187,24 +1171,19 @@ public:
 // Session 已确认离线之前的断线补偿。RPC 可用就异步 MarkDisconnected；
 // 否则只把本地 Redis 补偿入队，禁止在这条 IO 线程上同步访问 Redis。
 void CompensateDisconnectedSession(const ConnBind &bind) {
-    ISessionStore &sessions_1 = SessionStore::Instance();
     if (SessionRpcClient::Instance().ready()) {
         SessionRpcClient::Instance().MarkDisconnectedAsync(bind.player_id, bind.token,
                                                            bind.generation);
-        IOpsMetrics &ops_6 = OpsMetrics::Instance();
-        ops_6.IncDisconnectAccepted();
-    } else if (sessions_1.Available()) {
+        OpsMetrics::Instance().IncDisconnectAccepted();
+    } else if (SessionStore::Instance().Available()) {
         // 本地 Redis 兜底：后台队列，禁止在 Reactor 同步访问 Redis
         if (GatewayDisconnectAsync::Instance().EnqueueMarkDisconnected(
                 bind.player_id, bind.token, bind.generation)) {
-            IOpsMetrics &ops_5 = OpsMetrics::Instance();
-            ops_5.IncDisconnectAccepted();
+            OpsMetrics::Instance().IncDisconnectAccepted();
         } else {
             // 外层已经确认 SessionRpc 不可用，队列再满也只能记失败。
-            IOpsMetrics &ops_2 = OpsMetrics::Instance();
-            ops_2.IncDisconnectDropped();
-            IOpsMetrics &ops_1 = OpsMetrics::Instance();
-            ops_1.IncDisconnectFailed();
+            OpsMetrics::Instance().IncDisconnectDropped();
+            OpsMetrics::Instance().IncDisconnectFailed();
             LOG_WARN << "disconnect redis enqueue failed player=" << bind.player_id;
         }
     }
@@ -1249,8 +1228,7 @@ void PostDisconnectFlushBag(const ConnBind &bind, uint64_t conn_id, bool has_reg
 // 先摘 AuthFlow 和 Guard。锁里只拷出 ConnBind，ForgetBind 必须在锁外。
 // 被顶号的旧连接、以及权威 Logout 之后，都不再 MarkDisconnected。本地 Redis 补偿只入队。
 void OnGatewayTcpDisconnected(const std::shared_ptr<TcpConnection> &c) {
-    IOpsMetrics &ops_7 = OpsMetrics::Instance();
-    ops_7.IncTcpDisconnect();
+    OpsMetrics::Instance().IncTcpDisconnect();
     GatewayAuthFlow::Instance().OnDisconnected(c->id());
     GatewayConnGuard::Instance().OnDisconnected(c->id());
     ConnBind bind;

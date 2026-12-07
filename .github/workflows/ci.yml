@@ -1,6 +1,6 @@
 name: ci
-# PR 快速门禁：lowlevel（无 brpc）
-# push main：full（install_deps --build-brpc + 缓存）
+# PR 快速门禁：lowlevel（含 brpc 缓存 + 单元 ctest）
+# push main：full（完整 Debug/Release + 隔离集成测试 + sanitizer）
 on:
   push:
     branches: [main, master]
@@ -27,16 +27,54 @@ jobs:
       - name: deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ cmake protobuf-compiler libprotobuf-dev \
+          sudo apt-get install -y g++ cmake make pkg-config curl git \
+            protobuf-compiler libprotobuf-dev \
             libssl-dev libjsoncpp-dev libhiredis-dev libmysqlclient-dev \
             libgflags-dev libleveldb-dev zlib1g-dev shellcheck
-      - name: check_deps lowlevel
-        run: ./scripts/check_deps.sh --lowlevel
+      - name: cache lunaserver-deps (brpc)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/lunaserver-deps
+            .deps
+          key: lunaserver-brpc-1.9.0-${{ runner.os }}-v1
+          restore-keys: |
+            lunaserver-brpc-1.9.0-${{ runner.os }}-
+      - name: install brpc if missing
+        run: |
+          export LUNASERVER_DEPS_PREFIX="${HOME}/.local/lunaserver-deps"
+          export LUNASERVER_JOBS="${LUNASERVER_JOBS:-2}"
+          need=0
+          if [[ ! -f /usr/local/include/brpc/server.h && ! -f "${LUNASERVER_DEPS_PREFIX}/include/brpc/server.h" ]]; then
+            need=1
+          elif [[ ! -f "${LUNASERVER_DEPS_PREFIX}/lib/libbrpc.a" && ! -f "${LUNASERVER_DEPS_PREFIX}/lib64/libbrpc.a" && ! -f /usr/local/lib/libbrpc.a && ! -f /usr/local/lib64/libbrpc.a ]]; then
+            need=1
+          fi
+          if [[ "$need" -eq 1 ]]; then
+            ./scripts/install_deps.sh --build-brpc
+          fi
+          if [[ ! -f /usr/local/include/brpc/server.h && ! -f "${LUNASERVER_DEPS_PREFIX}/include/brpc/server.h" ]]; then
+            echo "ERROR: brpc install failed"; exit 1
+          fi
+          if [[ -w /usr/local/include && ! -f /usr/local/include/brpc/server.h && -d "${LUNASERVER_DEPS_PREFIX}/include/brpc" ]]; then
+            sudo ln -sfn "${LUNASERVER_DEPS_PREFIX}/include/brpc" /usr/local/include/brpc
+            sudo ln -sfn ${LUNASERVER_DEPS_PREFIX}/lib/libbrpc* /usr/local/lib/ 2>/dev/null || true
+            sudo ln -sfn ${LUNASERVER_DEPS_PREFIX}/lib64/libbrpc* /usr/local/lib/ 2>/dev/null || true
+          fi
+          echo "LUNASERVER_DEPS_PREFIX=${LUNASERVER_DEPS_PREFIX}" >> "$GITHUB_ENV"
+          echo "CMAKE_PREFIX_PATH=${LUNASERVER_DEPS_PREFIX}" >> "$GITHUB_ENV"
+          echo "CPATH=${LUNASERVER_DEPS_PREFIX}/include" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=${LUNASERVER_DEPS_PREFIX}/lib:${LUNASERVER_DEPS_PREFIX}/lib64" >> "$GITHUB_ENV"
+      - name: check_deps full
+        run: ./scripts/check_deps.sh --full
       - name: bootstrap config
         run: ./scripts/bootstrap_local_config.sh
-      - name: build Debug lowlevel
-        run: ./scripts/build.sh Debug --lowlevel
-      - name: test lowlevel
+      - name: build Debug
+        run: ./scripts/build.sh Debug
+      - name: test unit (ctest)
+        run: |
+          cd build && ctest -L unit --output-on-failure
+      - name: test lowlevel smoke
         run: ./scripts/test.sh lowlevel
       - name: git show --check HEAD
         run: |
@@ -233,9 +271,30 @@ jobs:
       - name: deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ cmake protobuf-compiler libprotobuf-dev \
+          sudo apt-get install -y g++ cmake make pkg-config curl git \
+            protobuf-compiler libprotobuf-dev \
             libssl-dev libjsoncpp-dev libhiredis-dev libmysqlclient-dev \
             libgflags-dev libleveldb-dev zlib1g-dev
+      - name: cache lunaserver-deps (brpc)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/lunaserver-deps
+            .deps
+          key: lunaserver-brpc-1.9.0-${{ runner.os }}-v1
+          restore-keys: |
+            lunaserver-brpc-1.9.0-${{ runner.os }}-
+      - name: install brpc if missing
+        run: |
+          export LUNASERVER_DEPS_PREFIX="${HOME}/.local/lunaserver-deps"
+          export LUNASERVER_JOBS="${LUNASERVER_JOBS:-2}"
+          if [[ ! -f /usr/local/include/brpc/server.h && ! -f "${LUNASERVER_DEPS_PREFIX}/include/brpc/server.h" ]]; then
+            ./scripts/install_deps.sh --build-brpc
+          fi
+          echo "LUNASERVER_DEPS_PREFIX=${LUNASERVER_DEPS_PREFIX}" >> "$GITHUB_ENV"
+          echo "CMAKE_PREFIX_PATH=${LUNASERVER_DEPS_PREFIX}" >> "$GITHUB_ENV"
+          echo "CPATH=${LUNASERVER_DEPS_PREFIX}/include" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=${LUNASERVER_DEPS_PREFIX}/lib:${LUNASERVER_DEPS_PREFIX}/lib64" >> "$GITHUB_ENV"
       - name: asan reactor and gateway
         run: ./scripts/test_sanitizers.sh asan
 
@@ -247,8 +306,29 @@ jobs:
       - name: deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ cmake protobuf-compiler libprotobuf-dev \
+          sudo apt-get install -y g++ cmake make pkg-config curl git \
+            protobuf-compiler libprotobuf-dev \
             libssl-dev libjsoncpp-dev libhiredis-dev libmysqlclient-dev \
             libgflags-dev libleveldb-dev zlib1g-dev
+      - name: cache lunaserver-deps (brpc)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/lunaserver-deps
+            .deps
+          key: lunaserver-brpc-1.9.0-${{ runner.os }}-v1
+          restore-keys: |
+            lunaserver-brpc-1.9.0-${{ runner.os }}-
+      - name: install brpc if missing
+        run: |
+          export LUNASERVER_DEPS_PREFIX="${HOME}/.local/lunaserver-deps"
+          export LUNASERVER_JOBS="${LUNASERVER_JOBS:-2}"
+          if [[ ! -f /usr/local/include/brpc/server.h && ! -f "${LUNASERVER_DEPS_PREFIX}/include/brpc/server.h" ]]; then
+            ./scripts/install_deps.sh --build-brpc
+          fi
+          echo "LUNASERVER_DEPS_PREFIX=${LUNASERVER_DEPS_PREFIX}" >> "$GITHUB_ENV"
+          echo "CMAKE_PREFIX_PATH=${LUNASERVER_DEPS_PREFIX}" >> "$GITHUB_ENV"
+          echo "CPATH=${LUNASERVER_DEPS_PREFIX}/include" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=${LUNASERVER_DEPS_PREFIX}/lib:${LUNASERVER_DEPS_PREFIX}/lib64" >> "$GITHUB_ENV"
       - name: tsan reactor and gateway
         run: ./scripts/test_sanitizers.sh tsan

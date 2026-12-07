@@ -16,7 +16,6 @@
 #include "ServerStats.h"
 #include "TimeStamp.h"
 #include "Logging.h"
-#include "AoiStrip.h"
 #include <sys/sendfile.h>
 #include <algorithm>
 #include <unordered_set>
@@ -31,7 +30,6 @@
 #include <netinet/tcp.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
-#include <sys/sendfile.h>
 #include <sys/uio.h>
 #include <arpa/inet.h>
 #include "NetIoEnvConfig.h"
@@ -440,14 +438,14 @@ TcpConnection::TrySendControl(const char *msg, int len, bool over_cap,
         return Closed;
     if (SendBufV2Enabled()) {
         InstallSendBufV2Callback();
-        if (!strip_entities.empty() && !MoveBytesAlreadyEntered()) {
+        if (move_frame_stripper_ && !strip_entities.empty() && !MoveBytesAlreadyEntered()) {
             auto piece = send_v2_.DetachMove();
             if (!piece.frame.empty()) {
                 std::string rewritten;
                 bool empty = false;
                 int removed = 0;
-                if (RewriteAoiFrameDroppingEntities(piece.frame, strip_entities, &rewritten, &empty,
-                                                    &removed) &&
+                if (move_frame_stripper_(piece.frame, strip_entities, &rewritten, &empty,
+                                         &removed) &&
                     removed > 0) {
                     std::unordered_set<uint64_t> drop(strip_entities.begin(), strip_entities.end());
                     std::vector<SendBufV2::Stamp> kept;

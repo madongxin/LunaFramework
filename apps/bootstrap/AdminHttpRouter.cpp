@@ -62,9 +62,10 @@ bool AdminHandleAuthRoutes(const HttpRequest &request, HttpResponse *response, b
             SendPlain(response, "admin disabled", HttpResponse::HttpStatusCode::k403Forbidden);
             return true;
         }
+#if defined(LUNASERVER_ENABLE_FIXED_ADMIN_PASSWORDS) && LUNASERVER_ENABLE_FIXED_ADMIN_PASSWORDS
         const std::string user = UrlParam(request, "username");
         const std::string pass = UrlParam(request, "password");
-        // 仅调试环境使用，受 LUNASERVER_ENABLE_ADMIN / LUNASERVER_ENABLE_ASAN_CRASH 控制。
+        // 仅显式编译开启 LUNASERVER_ENABLE_FIXED_ADMIN_PASSWORDS=ON 时允许（仅调试环境使用）。
         if (user == "demo" && pass == "demo") {
             const std::string sid = NewGmSessionId();
             response->AddHeader("Set-Cookie", "gm_sid=" + sid + "; Path=/");
@@ -82,6 +83,10 @@ bool AdminHandleAuthRoutes(const HttpRequest &request, HttpResponse *response, b
         } else {
             SendPlain(response, "login failed", HttpResponse::HttpStatusCode::k403Forbidden);
         }
+#else
+        SendPlain(response, "fixed admin login disabled",
+                  HttpResponse::HttpStatusCode::k403Forbidden);
+#endif
         return true;
     }
 
@@ -94,7 +99,11 @@ bool AdminHandleAuthRoutes(const HttpRequest &request, HttpResponse *response, b
         if (!GmSessionValid(sid)) {
             Json::Value e;
             e["error"] = "gm_session_invalid";
+#if defined(LUNASERVER_ENABLE_FIXED_ADMIN_PASSWORDS) && LUNASERVER_ENABLE_FIXED_ADMIN_PASSWORDS
             e["hint"] = "POST /login with username=demo password=demo";
+#else
+            e["hint"] = "fixed admin passwords disabled at build time";
+#endif
             SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
             return true;
         }

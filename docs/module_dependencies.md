@@ -20,10 +20,8 @@
 - `db` → `game` 4（`MailStore.h`、`MailTypes.h`、`SessionStore.h`、`GatewayConfigPath.h`）
 - `db` → `generated` 4、`runtime` → `generated` 17、`game` → `generated` 47
 - `db` → `config` 4、`db` → `metrics` 2、`db` → `protocol` 1
-- `tcp` → `aoi` 1（`AoiStrip.h`）
 - `tcp` → `config` 2（`MoveSendConfig.h`、`NetIoEnvConfig.h`）
 - `tcp` → `transport` 2（`SendBufV2.h`、`ParkProbe.h`）
-- `base` → `metrics` 1（`base/PrometheusMetrics.cpp` 的 `OpsMetrics.h`）
 - `runtime` → `tcp` 1
 - `http` → `config` 2、`http` → `auth` 1
 - `log` → `timer` 3（`TimeStamp.h`）
@@ -31,13 +29,13 @@
 - `timer` → `tcp` 2
 - `base` → `tcp` 1
 
-`scripts/check_include_direction.py` 按上面的口径解析。目标方向写在脚本的 `ALLOW` 里：`game` 可以依赖 `runtime`，`runtime` 不得新增对 `game` 的依赖，`tcp` 只允许 `base` / `log` / `timer`，`base` 只允许 `log`。`ALLOW` 之外、当前已经存在的头文件在 `GRANDFATHER`。名单内的引用只打印，退出码仍是 0。名单外的新反向边退出码是 1。`tcp` 再 include 其它 `Aoi*.h` 也会失败。`AoiStrip.h` 是唯一留下的例外。
+`scripts/check_include_direction.py` 按上面的口径解析。目标方向写在脚本的 `ALLOW` 里：`game` 可以依赖 `runtime`，`runtime` 不得新增对 `game` 的依赖，`tcp` 只允许 `base` / `log` / `timer`，`base` 只允许 `log`。`ALLOW` 之外、当前已经存在的头文件在 `GRANDFATHER`。名单内的引用只打印，退出码仍是 0。名单外的新反向边退出码是 1。`tcp` 已禁止包含任何 `Aoi*.h`，`base` 已禁止包含 `OpsMetrics.h` / `MapInstanceRegistry.h` / `MapLineView.h`。
 
 单独写明的头文件：
 
-- `tcp` → `AoiStrip.h`：祖父，目标模块是 `aoi`，需先确认。发送路径仍调用 `RewriteAoiFrameDroppingEntities`，没有改。`tcp` 再包含其它 `Aoi*.h` 会失败。
+- `tcp` 不再包含 `AoiStrip.h`：Gateway 在 `OnGatewayTcpConnected` 通过 `TcpConnection::set_move_frame_stripper` 注入裁剪回调，发送路径语义不变，`tcp` 现禁止包含任何 `Aoi*.h`。
 - `tcp` 不再包含 `HttpContext.h`。解析状态由 `HttpServer` 按连接保存。游戏 TCP 连接不再构造 `HttpContext`。
-- `base` → `MapInstanceRegistry.h`、`MapLineView.h`：禁止。`/metrics` 仍输出原来的分线指标；过滤规则在 `MapLineView::PrometheusTextForThisProcess()`，`BuildPrometheusMetricsText()` 只拼接调用方传入的文本。`OpsMetrics.h` 仍在祖父名单里。`ProcessEnvConfig.h` 不再被 `base` 包含。
+- `base` → `MapInstanceRegistry.h`、`MapLineView.h`、`OpsMetrics.h`：全部禁止。`PrometheusMetrics.{h,cpp}` 已迁至 `runtime/metrics/`，`/metrics` 仍输出原有进程与分线指标。`ProcessEnvConfig.h` 不再被 `base` 包含。
 - `GatewayConfigPath.h` 记在 `db` → `game` 和 `runtime` → `game`。`GatewayPushClient.h` 搬到 `game/gateway/` 之后，`runtime/brpc/SessionServiceImpl.cpp`、`runtime/brpc/GameLogicPush.cpp` 和 `runtime/map/MapLineSync.cpp` 仍包含它，分别记在 `runtime` → `game` 和 `map` → `game`。没有新增 include 行。
 
 CI 的 lowlevel 任务在 checkout 之后运行 `python3 scripts/check_include_direction.py`。

@@ -133,6 +133,15 @@ public:
     bool TrySendLatestMove(const std::string &msg, const std::vector<LatestMoveAck> &acks);
     void set_latest_move_commit_callback(
         std::function<void(std::vector<LatestMoveAck>, bool committed, int frame_bytes)> cb);
+    /**
+     * 可选的待发送移动帧实体裁剪回调（由上层业务如 Gateway 注入，避免 tcp 层反向依赖 AOI 协议）。
+     * 返回 true 且 *removed > 0 时，用 *rewritten 替换或丢弃（*empty=true）尚未进入内核的停放帧。
+     */
+    using MoveFrameStripper = std::function<bool(const std::string &frame,
+                                                 const std::vector<uint64_t> &drop_ids,
+                                                 std::string *rewritten, bool *empty,
+                                                 int *removed)>;
+    void set_move_frame_stripper(MoveFrameStripper cb) { move_frame_stripper_ = std::move(cb); }
     /** 停放帧被换掉时丢掉应用缓冲里还没进内核的这一帧，并通知槽。不记失败次数。 */
     void ReleaseParkedMoveForSwap();
     /** 丢掉应用缓冲里还没进内核的位置帧并通知槽。已经进内核的半帧不能截断。 */
@@ -234,6 +243,7 @@ private:
     int move_commit_bytes_ = 0;
     std::function<void(std::vector<LatestMoveAck>, bool committed, int frame_bytes)>
         move_commit_cb_;
+    MoveFrameStripper move_frame_stripper_;
 
     std::function<void(const std::shared_ptr<TcpConnection> &)> on_close_;
     std::function<void(const std::shared_ptr<TcpConnection> &)> on_message_;

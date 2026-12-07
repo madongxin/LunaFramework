@@ -14,7 +14,7 @@ case "$MODE" in
     exec "$ROOT/scripts/test_integration.sh"
     ;;
   lowlevel)
-    # 不依赖 brpc 的低层 target（需先 ENABLE_BRPC=OFF 构建）
+    # 轻量冒烟子集（需先完成 ./scripts/build.sh Debug 构建）
     BIN="${ROOT}/build/test"
     fail=0
     for name in reactor_unit_test password_hash_test push_replay_cache_test; do

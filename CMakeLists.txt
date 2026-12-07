@@ -46,6 +46,8 @@ option(ENABLE_GAME_PROTOBUF "Game TCP gateway (protobuf)" ON)
 option(ENABLE_REDIS "Game session store (hiredis)" ON)
 option(ENABLE_ROCKSDB "Local RocksDB KV store (protobuf values)" OFF)
 option(ENABLE_BRPC "baidu brpc (Auth/Session/Logic/Push/GameDB)" ON)
+option(LUNASERVER_ENABLE_FIXED_ADMIN_PASSWORDS
+  "Allow hardcoded demo/asan admin /login passwords (dev/debug only)" OFF)
 if(NOT ENABLE_MYSQL OR NOT ENABLE_GAME_PROTOBUF OR NOT ENABLE_REDIS OR NOT ENABLE_BRPC)
   message(FATAL_ERROR
     "ENABLE_MYSQL/GAME_PROTOBUF/REDIS/BRPC must all be ON "
@@ -366,15 +368,19 @@ set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
     apps/bootstrap/GameTcpStart.cpp
     apps/bootstrap/GracefulShutdown.cpp
     runtime/health/ServiceHealth.cpp runtime/auth/PasswordHash.cpp
-    game/gateway/GatewayIdentity.cpp game/gateway/GatewayAuthFlow.cpp runtime/metrics/OpsMetrics.cpp
+    game/gateway/GatewayIdentity.cpp game/gateway/GatewayAuthFlow.cpp
+    runtime/metrics/OpsMetrics.cpp runtime/metrics/PrometheusMetrics.cpp
     runtime/health/HealthDeps.cpp runtime/health/HealthProbe.cpp runtime/transport/RpcOffloadPool.cpp)
 set(LUNASERVER_COMMON_SRCS
   ${SRC_LIST1} ${SRC_LIST2} ${SRC_LIST3} ${SRC_LIST4} ${SRC_LIST5}
   ${SRC_DB} ${SRC_GAME} ${SRC_REDIS} ${SRC_ROCKSDB} ${SRC_BRPC} ${SRC_BOOTSTRAP})
 
 function(lunaserver_apply_target_options tgt)
-  target_include_directories(${tgt} PRIVATE ${OPENSSL_INCLUDE_DIR})
+  target_include_directories(${tgt} PRIVATE ${OPENSSL_INCLUDE_DIR} ${JSONCPP_INCLUDE_DIRS})
   target_link_libraries(${tgt} ${CMAKE_THREAD_LIBS_INIT} ${JSONCPP_LIBRARIES} ${OPENSSL_CRYPTO_LIB})
+  if(LUNASERVER_ENABLE_FIXED_ADMIN_PASSWORDS)
+    target_compile_definitions(${tgt} PRIVATE LUNASERVER_ENABLE_FIXED_ADMIN_PASSWORDS=1)
+  endif()
   if(ENABLE_MYSQL)
     target_compile_definitions(${tgt} PRIVATE WEBSERVER_ENABLE_MYSQL)
     target_include_directories(${tgt} PRIVATE ${MYSQL_INCLUDE_DIR})
@@ -505,6 +511,14 @@ function(lunaserver_add_test name srcs libs)
   endif()
 endfunction()
 
+# 复用静态库 lunaserver_core 的测试目标：生产源码只编译一次，避免测试重复编译与漏链。
+function(lunaserver_add_core_test name)
+  add_executable(${name} "${CMAKE_SOURCE_DIR}/test/${name}.cpp")
+  target_link_libraries(${name} lunaserver_core)
+  lunaserver_apply_target_options(${name})
+  target_compile_options(${name} PRIVATE -faligned-new)
+endfunction()
+
 add_subdirectory(test)
 
 enable_testing()
@@ -540,8 +554,7 @@ set(_luna_integration_tests
   session_grace_cas_test
   session_store_test
   metrics_name_snapshot_test)
-set(_luna_known_failures
-  map_runtime_aoi_test)
+set(_luna_known_failures)
 set(_lunaserver_target_dirs "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/test")
 foreach(_dir ${_lunaserver_target_dirs})
 get_property(_lunaserver_targets DIRECTORY "${_dir}" PROPERTY BUILDSYSTEM_TARGETS)

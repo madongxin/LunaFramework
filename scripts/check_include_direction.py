@@ -59,10 +59,8 @@ ALLOW = {
 for _part in RUNTIME_PARTS:
     ALLOW[_part] = {"runtime", _part} | set(RUNTIME_PARTS) | _LOWER
 # (源模块, 目标模块, 头文件名)。只减不增：新的 basename 不算在内。
-# tcp 的 AoiStrip.h 仍在发送路径里，需先确认，本阶段不改。
-# base 不再包含 MapInstanceRegistry.h / MapLineView.h。这两份在 banned() 里直接失败。
+# tcp 已通过回调注入解耦 AoiStrip.h；base 已迁出 PrometheusMetrics 并禁止反向依赖 metrics/map。
 GRANDFATHER = {
-    ("base", "metrics", "OpsMetrics.h"),
     ("base", "tcp", "EventLoop.h"),
     ("db", "game", "GatewayConfigPath.h"),
     ("db", "game", "MailStore.h"),
@@ -89,7 +87,6 @@ GRANDFATHER = {
     ("health", "game", "PlacementStore.h"),
     ("health", "game", "SessionStore.h"),
     ("health", "game", "GatewayAuthClients.h"),
-    ("tcp", "aoi", "AoiStrip.h"),
     ("runtime", "game", "CommandSpec.h"),
     ("runtime", "game", "GameLogic.h"),
     ("runtime", "game", "GameService.h"),
@@ -174,10 +171,10 @@ def dest_module(include, index):
 
 
 def banned(src, base):
-    if src == "base" and base in ("MapInstanceRegistry.h", "MapLineView.h"):
+    if src == "base" and base in ("MapInstanceRegistry.h", "MapLineView.h", "OpsMetrics.h"):
         return True
-    # AoiStrip.h 在祖父名单里，是 tcp 唯一可以碰到的 Aoi 头。
-    if src == "tcp" and base.startswith("Aoi") and base.endswith(".h") and base != "AoiStrip.h":
+    # tcp 禁止直接包含任何 Aoi*.h（已由回调注入解耦）。
+    if src == "tcp" and base.startswith("Aoi") and base.endswith(".h"):
         return True
     return False
 
@@ -239,10 +236,9 @@ def main():
     print("grandfather_edges")
     for (src, dst) in sorted(grandfather_hits):
         print("  %s -> %s %d" % (src, dst, grandfather_hits[(src, dst)]))
-    print("grandfather_headers")
-    print("  tcp AoiStrip.h 需先确认，发送路径未改")
-    print("  base MapInstanceRegistry.h 禁止")
-    print("  base MapLineView.h 禁止")
+    print("banned_headers")
+    print("  tcp Aoi*.h 禁止（已通过回调注入解耦）")
+    print("  base MapInstanceRegistry.h / MapLineView.h / OpsMetrics.h 禁止")
     print("unresolved_includes %d" % sum(unresolved.values()))
     print("new_disallowed_includes %d" % len(violations))
     for item in violations:
