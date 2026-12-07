@@ -60,6 +60,7 @@ set(_LUNASERVER_CORE_TESTS
   metrics_name_snapshot_test
   service_health_test
   formal_mysql_boundary_test
+  formal_failpoint_gate_test
   detach_join_test
 
   # Reactor / TCP / 队列 / 发送策略
