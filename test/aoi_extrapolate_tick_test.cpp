@@ -183,7 +183,6 @@ void TestC1cSteadyWithMidIntervalEmits() {
     float rec_vx = speed;
     int64_t rec_ms = 0;
     int64_t last_present_ms = 0;
-    bool has = false;
     int emits = 0;
     int drifted_emits = 0;
     for (int i = 0; i < ticks; ++i) {
@@ -196,7 +195,6 @@ void TestC1cSteadyWithMidIntervalEmits() {
         rec_x = pos;
         rec_vx = speed;
         last_present_ms = t_emit;
-        has = true;
         ++emits;
 
         // Present at t1 with vx integration from last_present
