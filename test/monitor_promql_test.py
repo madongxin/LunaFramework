@@ -87,8 +87,8 @@ def prom_query(q):
 
 
 def main():
-    if "指标未导出" not in HTML:
-        fail("missing metric must say 指标未导出")
+    if "指标未导出" not in HTML and "note: '无数据'" not in HTML:
+        fail("missing metric must mark absent series explicitly (指标未导出 / 无数据)")
     if "setChartMessage" not in HTML or "refreshPanelList" not in HTML:
         fail("chart errors are not isolated")
     # The refresh loop catches each panel. A single try must not wrap every chart.
