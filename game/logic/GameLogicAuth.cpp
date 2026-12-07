@@ -229,11 +229,9 @@ bool GameLogic::RequireSessionToken(const game::GameRequest &req, uint64_t playe
         RememberTokenCache(player_id, req.session_token());
         return true;
     }
-    ISessionStore &sessions_6 = SessionStore::Instance();
-    if (!sessions_6.Available())
+    if (!SessionStore::Instance().Available())
         return true;
-    ISessionStore &sessions_5 = SessionStore::Instance();
-    if (!sessions_5.ValidateToken(player_id, req.session_token(), &err)) {
+    if (!SessionStore::Instance().ValidateToken(player_id, req.session_token(), &err)) {
         const std::string why = err.empty() ? "session invalid" : err;
         rsp->set_ok(false);
         rsp->set_message(why);
@@ -435,8 +433,7 @@ bool GameLogic::HandleReconnect(const game::ReconnectReq &req, game::GameRespons
             body->set_message("session rpc failed");
         }
     } else {
-        ISessionStore &sessions_4 = SessionStore::Instance();
-        sessions_4.Reconnect(req, body);
+        SessionStore::Instance().Reconnect(req, body);
     }
     rsp->set_ok(body->ok());
     rsp->set_message(body->message());
@@ -449,8 +446,7 @@ bool GameLogic::HandleReconnect(const game::ReconnectReq &req, game::GameRespons
 bool GameLogic::HandleValidateSession(const game::ValidateSessionReq &req,
                                       game::GameResponse *rsp) {
     auto *body = rsp->mutable_validate_session();
-    ISessionStore &sessions_3 = SessionStore::Instance();
-    sessions_3.Validate(req, body);
+    SessionStore::Instance().Validate(req, body);
     rsp->set_ok(body->ok());
     rsp->set_message(body->message());
     return body->ok();
@@ -458,8 +454,7 @@ bool GameLogic::HandleValidateSession(const game::ValidateSessionReq &req,
 
 bool GameLogic::HandleCheckOnline(const game::CheckOnlineReq &req, game::GameResponse *rsp) {
     auto *body = rsp->mutable_check_online();
-    ISessionStore &sessions_2 = SessionStore::Instance();
-    sessions_2.CheckOnline(req, body);
+    SessionStore::Instance().CheckOnline(req, body);
     rsp->set_ok(body->ok());
     rsp->set_message(body->message());
     return body->ok();
@@ -473,8 +468,7 @@ bool GameLogic::HandleLogout(const game::LogoutReq &req, game::GameResponse *rsp
             body->set_message("session rpc failed");
         }
     } else {
-        ISessionStore &sessions_1 = SessionStore::Instance();
-        sessions_1.Logout(req, body);
+        SessionStore::Instance().Logout(req, body);
     }
     rsp->set_ok(body->ok());
     rsp->set_message(body->message());
@@ -482,11 +476,9 @@ bool GameLogic::HandleLogout(const game::LogoutReq &req, game::GameResponse *rsp
         InvalidateSessionTokenCache(req.player_id());
         PlayerItemPersistQueue::Instance().MarkOffline(req.player_id());
         AoiPushBatch pushes;
-        IMapRuntime &map_runtime_1 = MapRuntime::Instance();
-        map_runtime_1.LeaveAll(req.player_id(), &pushes);
+        MapRuntime::Instance().LeaveAll(req.player_id(), &pushes);
         MapInstanceRegistry::Instance().RemovePlayerFromAll(req.player_id());
-        IPlacementStore &placement_1 = PlacementStore::Instance();
-        placement_1.ReleaseByPlayer(req.player_id());
+        PlacementStore::Instance().ReleaseByPlayer(req.player_id());
         EmitAoi(pushes);
         FlushLastSafe(req.player_id(), "logout");
         std::lock_guard<std::mutex> lk(mu_);

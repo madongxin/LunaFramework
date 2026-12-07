@@ -36,8 +36,7 @@ private:
 };
 
 bool Install(int fast_n, int slow_n) {
-    IRedisPool &redis_pool_15 = RedisPool::Instance();
-    redis_pool_15.Shutdown();
+    RedisPool::Instance().Shutdown();
     std::vector<std::unique_ptr<RedisClient>> clients;
     for (int i = 0; i < fast_n; ++i)
         clients.push_back(std::unique_ptr<RedisClient>(new FakeRedisClient(false)));
@@ -58,13 +57,12 @@ int TestConnectDoesNotSerialize() {
     std::vector<std::thread> threads;
     threads.reserve(kThreads);
     for (int i = 0; i < kThreads; ++i) {
-            IRedisPool &redis_pool_14 = RedisPool::Instance();
         threads.emplace_back([&]() {
             ready.fetch_add(1);
             while (ready.load() < kThreads)
                 std::this_thread::yield();
             const auto t0 = std::chrono::steady_clock::now();
-            auto lease = redis_pool_14.Acquire(2000);
+            auto lease = RedisPool::Instance().Acquire(2000);
             const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                                 std::chrono::steady_clock::now() - t0)
                                 .count();
@@ -77,8 +75,7 @@ int TestConnectDoesNotSerialize() {
     }
     for (auto &th : threads)
         th.join();
-    IRedisPool &redis_pool_13 = RedisPool::Instance();
-    redis_pool_13.Shutdown();
+    RedisPool::Instance().Shutdown();
     if (ok.load() != kThreads) {
         std::printf("FAIL ok=%d\n", ok.load());
         return 1;
@@ -97,18 +94,16 @@ int TestShutdownDuringConnect() {
         return 1;
     }
     std::atomic<bool> started{false};
-        IRedisPool &redis_pool_12 = RedisPool::Instance();
     std::thread acq([&]() {
         started.store(true);
-        auto lease = redis_pool_12.Acquire(3000);
+        auto lease = RedisPool::Instance().Acquire(3000);
         lease = RedisPool::Lease();
     });
     while (!started.load())
         std::this_thread::yield();
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
     const auto t0 = std::chrono::steady_clock::now();
-    IRedisPool &redis_pool_11 = RedisPool::Instance();
-    redis_pool_11.Shutdown(std::chrono::milliseconds(3000));
+    RedisPool::Instance().Shutdown(std::chrono::milliseconds(3000));
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                         std::chrono::steady_clock::now() - t0)
                         .count();
@@ -117,8 +112,7 @@ int TestShutdownDuringConnect() {
         std::printf("FAIL shutdown waited out the deadline ms=%ld\n", static_cast<long>(ms));
         return 1;
     }
-    IRedisPool &redis_pool_10 = RedisPool::Instance();
-    auto denied = redis_pool_10.Acquire(50);
+    auto denied = RedisPool::Instance().Acquire(50);
     if (denied) {
         std::printf("FAIL acquire after shutdown\n");
         return 1;
@@ -132,21 +126,17 @@ int TestOldGenerationDoesNotReturn() {
         std::printf("FAIL install gen\n");
         return 1;
     }
-    IRedisPool &redis_pool_9 = RedisPool::Instance();
-    const uint64_t gen1 = redis_pool_9.generation();
-    IRedisPool &redis_pool_8 = RedisPool::Instance();
-    auto old = redis_pool_8.Acquire(1000);
+    const uint64_t gen1 = RedisPool::Instance().generation();
+    auto old = RedisPool::Instance().Acquire(1000);
     if (!old) {
         std::printf("FAIL old acquire\n");
         return 1;
     }
     std::thread stopper([]() {
-        IRedisPool &redis_pool_7 = RedisPool::Instance();
-        redis_pool_7.Shutdown(std::chrono::milliseconds(2000));
+        RedisPool::Instance().Shutdown(std::chrono::milliseconds(2000));
     });
     const auto wait_until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-    IRedisPool &redis_pool_6 = RedisPool::Instance();
-    while (redis_pool_6.ready() && std::chrono::steady_clock::now() < wait_until)
+    while (RedisPool::Instance().ready() && std::chrono::steady_clock::now() < wait_until)
         std::this_thread::yield();
     std::vector<std::unique_ptr<RedisClient>> fresh;
     fresh.push_back(std::unique_ptr<RedisClient>(new FakeRedisClient(false)));
@@ -157,8 +147,7 @@ int TestOldGenerationDoesNotReturn() {
         stopper.join();
         return 1;
     }
-    IRedisPool &redis_pool_5 = RedisPool::Instance();
-    const uint64_t gen2 = redis_pool_5.generation();
+    const uint64_t gen2 = RedisPool::Instance().generation();
     old = RedisPool::Lease();
     stopper.join();
     if (!(gen2 > gen1)) {
@@ -167,18 +156,15 @@ int TestOldGenerationDoesNotReturn() {
                     static_cast<unsigned long long>(gen2));
         return 1;
     }
-    IRedisPool &redis_pool_4 = RedisPool::Instance();
-    auto a = redis_pool_4.Acquire(500);
-    IRedisPool &redis_pool_3 = RedisPool::Instance();
-    auto b = redis_pool_3.Acquire(500);
+    auto a = RedisPool::Instance().Acquire(500);
+    auto b = RedisPool::Instance().Acquire(500);
     if (!a || !b) {
         std::printf("FAIL new pool exhausted by old lease\n");
         return 1;
     }
     a = RedisPool::Lease();
     b = RedisPool::Lease();
-    IRedisPool &redis_pool_2 = RedisPool::Instance();
-    redis_pool_2.Shutdown();
+    RedisPool::Instance().Shutdown();
     std::printf("generation_isolated %llu -> %llu\n",
                 static_cast<unsigned long long>(gen1),
                 static_cast<unsigned long long>(gen2));
@@ -189,8 +175,7 @@ int TestOldGenerationDoesNotReturn() {
 
 int main() {
     Logger::setLogLevel(Logger::ERROR);
-    IRedisPool &redis_pool_1 = RedisPool::Instance();
-    redis_pool_1.Shutdown();
+    RedisPool::Instance().Shutdown();
     if (int rc = TestConnectDoesNotSerialize())
         return rc;
     if (int rc = TestShutdownDuringConnect())

@@ -81,8 +81,7 @@ bool BeginCrossOwnerTransfer(const SessionHandle &sticky, const game::GameReques
     in.map_owner_epoch = epoch;
     in.gateway_instance_id = gw_id;
     SessionStore::TransferBeginOut out;
-    ISessionStore &sessions_4 = SessionStore::Instance();
-    if (!sessions_4.BeginPlayerTransfer(in, &out) || !out.ok)
+    if (!SessionStore::Instance().BeginPlayerTransfer(in, &out) || !out.ok)
         return FailEnter(req, out.message.empty() ? "begin transfer failed" : out.message,
                          response_frame, out.error_code);
     *transfer_id = out.transfer_id;
@@ -238,8 +237,7 @@ bool CommitCrossOwnerTransfer(const SessionHandle &sticky, const game::GameReque
     cin.map_owner_epoch = epoch;
     cin.gateway_instance_id = gw_id;
     SessionStore::TransferCommitOut cout;
-    ISessionStore &sessions_3 = SessionStore::Instance();
-    if (!sessions_3.CommitPlayerTransfer(cin, &cout) || !cout.ok) {
+    if (!SessionStore::Instance().CommitPlayerTransfer(cin, &cout) || !cout.ok) {
         AbortTransfer(sticky.player_id, sticky.fence_token, transfer_id, from_logic);
         return FailEnter(req, cout.message.empty() ? "commit failed" : cout.message, response_frame);
     }
@@ -259,7 +257,6 @@ bool UpdateSameOwnerRoute(const SessionHandle &sticky, const game::GameRequest &
                           const std::string &target_logic, uint64_t map_id, uint64_t epoch,
                           const std::string &gw_id) {
     uint64_t new_rv = 0;
-    ISessionStore &sessions_2 = SessionStore::Instance();
     if (GatewayAuthClients::Instance().ready()) {
         sess::UpdatePlayerRouteRequest ureq;
         ureq.set_player_id(sticky.player_id);
@@ -275,10 +272,9 @@ bool UpdateSameOwnerRoute(const SessionHandle &sticky, const game::GameRequest &
                              response_frame);
         }
         new_rv = ursp.route_version();
-    } else if (sessions_2.Available()) {
+    } else if (SessionStore::Instance().Available()) {
         std::string uerr;
-        ISessionStore &sessions_1 = SessionStore::Instance();
-        if (!sessions_1.UpdatePlayerRoute(sticky.player_id, sticky.fence_token, target_logic, map_id,
+        if (!SessionStore::Instance().UpdatePlayerRoute(sticky.player_id, sticky.fence_token, target_logic, map_id,
                                           epoch, 0, gw_id, "", &new_rv, &uerr)) {
             return FailEnter(req, uerr.empty() ? "update route failed" : uerr, response_frame);
         }
@@ -445,8 +441,7 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
     std::string transfer_id;
     if (cross) {
         const bool sess_rpc = GatewayAuthClients::Instance().ready();
-        ISessionStore &sessions_5 = SessionStore::Instance();
-        const bool sess_local = sessions_5.Available();
+        const bool sess_local = SessionStore::Instance().Available();
         glrpc::ExportPlayerSnapshotResponse xrsp;
         if (!BeginCrossOwnerTransfer(sticky, req, response_frame, from_logic, target_logic, map_id,
                                      epoch, gw_id, sess_rpc, sess_local, &transfer_id))

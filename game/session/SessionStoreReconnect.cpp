@@ -95,8 +95,7 @@ bool SessionStore::ReconnectSession(const ReconnectSessionInput &in, AcquireSess
             out->error_code = "RNG_FAILED";
             return false;
         }
-        IRedisPool &redis_pool_4 = RedisPool::Instance();
-        auto lease = redis_pool_4.Acquire();
+        auto lease = RedisPool::Instance().Acquire();
         if (!lease) {
             out->message = "redis pool exhausted";
             out->error_code = "POOL_EXHAUSTED";
@@ -206,8 +205,7 @@ bool SessionStore::PrepareReconnect(const ReconnectSessionInput &in, AcquireSess
         out->error_code = "RNG_FAILED";
         return false;
     }
-    IRedisPool &redis_pool_3 = RedisPool::Instance();
-    auto lease = redis_pool_3.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         out->message = "redis pool exhausted";
         out->error_code = "POOL_EXHAUSTED";
@@ -262,8 +260,7 @@ bool SessionStore::CommitReconnect(uint64_t player_id, const std::string &operat
         out->error_code = "INVALID_ARG";
         return false;
     }
-    IRedisPool &redis_pool_2 = RedisPool::Instance();
-    auto lease = redis_pool_2.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         out->message = "redis pool exhausted";
         out->error_code = "POOL_EXHAUSTED";
@@ -313,8 +310,7 @@ bool SessionStore::AbortReconnect(uint64_t player_id, const std::string &operati
     (void)player_id;
     if (!available_ || operation_id.empty())
         return false;
-    IRedisPool &redis_pool_1 = RedisPool::Instance();
-    auto lease = redis_pool_1.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys{ReconnectPendingKey(operation_id)};

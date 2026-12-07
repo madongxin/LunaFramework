@@ -55,8 +55,7 @@ int64_t ParseI64(const std::string &s) {
 bool SessionStore::LoadSession(uint64_t player_id, SessionRecord *out) {
     if (!out || !available_)
         return false;
-    IRedisPool &redis_pool_5 = RedisPool::Instance();
-    auto lease = redis_pool_5.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::map<std::string, std::string> fields;
@@ -154,8 +153,7 @@ bool SessionStore::AcquireSessionUnlocked(const AcquireSessionInput &in,
     if (ttl > long_ttl_sec_)
         ttl = long_ttl_sec_;
 
-    IRedisPool &redis_pool_4 = RedisPool::Instance();
-    auto lease = redis_pool_4.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         out->message = "redis pool exhausted";
         out->error_code = "POOL_EXHAUSTED";
@@ -317,8 +315,7 @@ bool SessionStore::BindConnection(uint64_t player_id, const std::string &token,
     if (!available_ || player_id == 0 || token.empty())
         return false;
     {
-        IRedisPool &redis_pool_3 = RedisPool::Instance();
-        auto lease = redis_pool_3.Acquire();
+        auto lease = RedisPool::Instance().Acquire();
         if (!lease)
             return false;
         std::vector<std::string> keys{SessionKey(player_id)};
@@ -341,8 +338,7 @@ bool SessionStore::MarkDisconnected(uint64_t player_id, const std::string &token
                                     uint64_t generation) {
     if (!available_ || player_id == 0)
         return false;
-    IRedisPool &redis_pool_2 = RedisPool::Instance();
-    auto lease = redis_pool_2.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     char pres_key[96];
@@ -425,8 +421,7 @@ bool SessionStore::Logout(const game::LogoutReq &req, game::LogoutRsp *rsp) {
         rsp->set_message("redis unavailable");
         return false;
     }
-    IRedisPool &redis_pool_1 = RedisPool::Instance();
-    auto lease = redis_pool_1.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         rsp->set_ok(false);
         rsp->set_message("redis pool exhausted");
@@ -449,8 +444,7 @@ bool SessionStore::Logout(const game::LogoutReq &req, game::LogoutRsp *rsp) {
     rsp->set_message(reply.size() > 1 && reply[1] == "ALREADY_OFFLINE" ? "already offline"
                                                                        : "logout ok");
     lease = RedisPool::Lease();
-    IPlacementStore &placement_1 = PlacementStore::Instance();
-    placement_1.ReleaseByPlayer(req.player_id());
+    PlacementStore::Instance().ReleaseByPlayer(req.player_id());
     UntrackOnline(req.player_id());
     ClearGraceIndex(req.player_id());
     if (friend_presence_fn_)

@@ -276,8 +276,13 @@ bool MoveTo(MapRuntime &rt, uint64_t map, uint64_t id, float x, float z, uint64_
            MapMoveReject::Ok;
 }
 
-bool GlideUntilLeave(MapRuntime &rt, uint64_t id, Outbound *out, Client *client, FeedOpt *opt) {
+bool GlideUntilLeave(MapRuntime &rt, uint64_t id, Outbound *out, Client *client, FeedOpt *opt,
+                     int64_t *clock_ms = nullptr) {
     for (int i = 0; i < 90; ++i) {
+        if (clock_ms) {
+            *clock_ms += 200;
+            MapRuntime::SetNowMsForTest(*clock_ms);
+        }
         std::vector<AoiPushBatch> more;
         rt.AdvancePresented(&more);
         const int before = opt->watched_leaves;
@@ -403,18 +408,24 @@ bool RunSeed(uint32_t seed) {
     }
 
     AoiPushBatch pushes;
+    int64_t clock = now;
+    MapRuntime::SetNowMsForTest(clock);
     if (!MoveTo(rt, 1, 2, 86.f, 82.f, &seq, &now, &pushes, &err)) {
         std::printf("FAIL seed=%u step=park move\n", seed);
         return false;
     }
+    clock = now;
+    MapRuntime::SetNowMsForTest(clock);
     Feed(rt, pushes, kObs, &out, &client, 80.f, 80.f, &opt);
     if (!MoveTo(rt, 1, 2, 150.f, 80.f, &seq, &now, &pushes, &err)) {
         std::printf("FAIL seed=%u step=far move\n", seed);
         return false;
     }
+    clock = now;
+    MapRuntime::SetNowMsForTest(clock);
     Feed(rt, pushes, kObs, &out, &client, 80.f, 80.f, &opt);
     opt.watch = 2;
-    if (!GlideUntilLeave(rt, 2, &out, &client, &opt)) {
+    if (!GlideUntilLeave(rt, 2, &out, &client, &opt, &clock)) {
         std::printf("FAIL seed=%u no LEAVE for entity 2\n", seed);
         return false;
     }
@@ -452,19 +463,19 @@ bool RunSeed(uint32_t seed) {
     opt.drop_leave.insert(4);
     opt.watch = 4;
     opt.watched_leaves = 0;
-    MapRuntime::SetNowMsForTest(100000);
+    clock = 100000;
+    MapRuntime::SetNowMsForTest(clock);
     if (!MoveTo(rt, 1, 4, 20.f, 20.f, &seq, &now, &pushes, &err)) {
         std::printf("FAIL seed=%u step=entity 4 move\n", seed);
         return false;
     }
     Feed(rt, pushes, kObs, &out, &client, 80.f, 80.f, &opt);
-    if (!GlideUntilLeave(rt, 4, &out, &client, &opt)) {
+    if (!GlideUntilLeave(rt, 4, &out, &client, &opt, &clock)) {
         std::printf("FAIL seed=%u no LEAVE for entity 4\n", seed);
         return false;
     }
     int quiet = 0;
     const int64_t gaps[] = {1000, 2000, 4000, 5000, 5000, 5000, 8000};
-    int64_t clock = 100000;
     for (int64_t gap : gaps) {
         clock += gap;
         MapRuntime::SetNowMsForTest(clock);
@@ -552,7 +563,8 @@ bool RunExpiry() {
     rt.ClearForTest();
     rt.SetViewRadiusCells(kEnterCells);
     rt.SetMaxVisible(kCap);
-    MapRuntime::SetNowMsForTest(300000);
+    int64_t clock = 300000;
+    MapRuntime::SetNowMsForTest(clock);
     Outbound out;
     Client client;
     FeedOpt opt;
@@ -575,13 +587,13 @@ bool RunExpiry() {
     if (!MoveTo(rt, 1, 2, 150.f, 80.f, &seq, &now, &pushes, &err))
         return false;
     Feed(rt, pushes, kObs, &out, &client, 80.f, 80.f, &opt);
-    if (!GlideUntilLeave(rt, 2, &out, &client, &opt)) {
+    if (!GlideUntilLeave(rt, 2, &out, &client, &opt, &clock)) {
         std::printf("FAIL expiry never left\n");
         return false;
     }
     const int leaves = opt.watched_leaves;
     const uint64_t before = ServerStats::aoi_leave_retry_expired.load(std::memory_order_relaxed);
-    MapRuntime::SetNowMsForTest(300000 + 600000);
+    MapRuntime::SetNowMsForTest(clock + 600000);
     std::vector<AoiPushBatch> more;
     rt.AdvancePresented(&more);
     FeedAll(rt, more, kObs, &out, &client, 80.f, 80.f, &opt);

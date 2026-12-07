@@ -16,8 +16,7 @@
 namespace {
 
 bool EnsurePool() {
-    IRedisPool &redis_pool_7 = RedisPool::Instance();
-    if (redis_pool_7.ready())
+    if (RedisPool::Instance().ready())
         return true;
     std::string host = "127.0.0.1";
     int port = 6379;
@@ -50,8 +49,7 @@ bool EnsurePool() {
                 password = val;
         }
     }
-    IRedisPool &redis_pool_6 = RedisPool::Instance();
-    return redis_pool_6.Init(host, port, password, 4);
+    return RedisPool::Instance().Init(host, port, password, 4);
 }
 
 }  // namespace
@@ -92,8 +90,7 @@ bool RedisServiceRegistry::RegisterInstance(const ServiceInstance &inst, int ttl
     }
     if (inst.service.empty() || inst.instance_id.empty())
         return false;
-    IRedisPool &redis_pool_5 = RedisPool::Instance();
-    auto lease = redis_pool_5.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::map<std::string, std::string> fields;
@@ -122,8 +119,7 @@ bool RedisServiceRegistry::UnregisterInstance(const std::string &service,
                                               const std::string &instance_id) {
     if (!ready_ && !InitFromRedisConfig())
         return false;
-    IRedisPool &redis_pool_4 = RedisPool::Instance();
-    auto lease = redis_pool_4.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::vector<std::string> out;
@@ -137,8 +133,7 @@ bool RedisServiceRegistry::SetInstanceStatus(const std::string &service,
                                              const std::string &status) {
     if (!ready_ && !InitFromRedisConfig())
         return false;
-    IRedisPool &redis_pool_3 = RedisPool::Instance();
-    auto lease = redis_pool_3.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::map<std::string, std::string> fields{{"status", status}};
@@ -151,8 +146,7 @@ bool RedisServiceRegistry::Discover(const std::string &service, std::vector<Serv
     out->clear();
     if (!ready_ && !InitFromRedisConfig())
         return false;
-    IRedisPool &redis_pool_2 = RedisPool::Instance();
-    auto lease = redis_pool_2.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::vector<std::string> ids;
@@ -209,8 +203,7 @@ bool RedisServiceRegistry::RenewInstance(const std::string &service, const std::
         return false;
     if (!ready_ && !InitFromRedisConfig())
         return false;
-    IRedisPool &redis_pool_1 = RedisPool::Instance();
-    auto lease = redis_pool_1.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     return lease->Expire(InstanceKey(service, instance_id), ttl_sec);

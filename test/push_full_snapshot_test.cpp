@@ -52,8 +52,7 @@ bool InitRedis() {
         else if (key == "password")
             password = val;
     }
-    IRedisPool &redis_pool_1 = RedisPool::Instance();
-    return redis_pool_1.Init(host, port, password, 4);
+    return RedisPool::Instance().Init(host, port, password, 4);
 }
 
 int Fail(const char *m) {

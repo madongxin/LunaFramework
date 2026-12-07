@@ -31,8 +31,7 @@ bool HandleFrame(const std::string &request_payload, std::string *response_frame
         if (meta->player_id != 0) {
             const TrustedPlayerIdResult tr = ApplyTrustedPlayerId(&req, meta->player_id);
             if (tr == TrustedPlayerIdResult::Mismatch) {
-                IOpsMetrics &ops_1 = OpsMetrics::Instance();
-                ops_1.IncIdentityMismatch();
+                OpsMetrics::Instance().IncIdentityMismatch();
                 LOG_WARN << "GameService: trusted player_id mismatch trusted=" << meta->player_id
                          << " body=" << static_cast<int>(req.body_case());
                 game::GameResponse rsp;

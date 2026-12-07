@@ -696,8 +696,7 @@ bool BrpcGameDbRepository::ApplyAssetMutation(uint64_t player_id,
             // 未知结果：先查幂等记录再决定是否换节点重试
             if (FillMutationFromQuery(player_id, idempotency_key, mutation_type, out)) {
                 if (out->unknown_result) {
-                    IOpsMetrics &ops_3 = OpsMetrics::Instance();
-                    ops_3.IncGamedbUnknownResult();
+                    OpsMetrics::Instance().IncGamedbUnknownResult();
                     return false;
                 }
                 return out->ok;
@@ -715,8 +714,7 @@ bool BrpcGameDbRepository::ApplyAssetMutation(uint64_t player_id,
 
     if (saw_rpc_fail && FillMutationFromQuery(player_id, idempotency_key, mutation_type, out)) {
         if (out->unknown_result) {
-            IOpsMetrics &ops_2 = OpsMetrics::Instance();
-            ops_2.IncGamedbUnknownResult();
+            OpsMetrics::Instance().IncGamedbUnknownResult();
             return false;
         }
         return out->ok;
@@ -725,9 +723,8 @@ bool BrpcGameDbRepository::ApplyAssetMutation(uint64_t player_id,
     out->unknown_result = saw_rpc_fail;
     out->error_code = saw_rpc_fail ? "UNKNOWN_RESULT" : "GAMEDB_UNAVAILABLE";
     out->message = saw_rpc_fail ? last_rpc_err : "gamedb unavailable";
-        IOpsMetrics &ops_1 = OpsMetrics::Instance();
     if (saw_rpc_fail)
-        ops_1.IncGamedbUnknownResult();
+        OpsMetrics::Instance().IncGamedbUnknownResult();
     return false;
 }
 

@@ -63,8 +63,7 @@ bool PushReplayStore::InitFromSessionPrefix(const std::string &key_prefix, size_
         cap_ = cap;
     if (ttl_sec > 0)
         ttl_sec_ = ttl_sec;
-    IRedisPool &redis_pool_9 = RedisPool::Instance();
-    available_ = redis_pool_9.ready();
+    available_ = RedisPool::Instance().ready();
     if (available_)
         LOG_INFO << "PushReplayStore ready prefix=" << key_prefix_ << " cap=" << cap_
                  << " ttl_sec=" << ttl_sec_;
@@ -89,8 +88,7 @@ uint64_t PushReplayStore::AppendReliable(uint64_t player_id, const std::string &
                                          const std::string &payload) {
     if (!available_ || player_id == 0 || session_id.empty())
         return 0;
-    IRedisPool &redis_pool_8 = RedisPool::Instance();
-    auto lease = redis_pool_8.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return 0;
     std::vector<std::string> keys{SeqKey(player_id, session_id), ListKey(player_id, session_id)};
@@ -105,8 +103,7 @@ uint64_t PushReplayStore::AppendReliable(uint64_t player_id, const std::string &
 uint64_t PushReplayStore::ReserveSeq(uint64_t player_id, const std::string &session_id) {
     if (!available_ || player_id == 0 || session_id.empty())
         return 0;
-    IRedisPool &redis_pool_7 = RedisPool::Instance();
-    auto lease = redis_pool_7.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return 0;
     std::vector<std::string> keys{SeqKey(player_id, session_id)};
@@ -122,8 +119,7 @@ bool PushReplayStore::AppendReserved(uint64_t player_id, const std::string &sess
                                      const std::string &payload) {
     if (!available_ || player_id == 0 || session_id.empty() || reserved_seq == 0)
         return false;
-    IRedisPool &redis_pool_6 = RedisPool::Instance();
-    auto lease = redis_pool_6.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys{SeqKey(player_id, session_id), ListKey(player_id, session_id)};
@@ -146,8 +142,7 @@ bool PushReplayStore::ReplayAfter(uint64_t player_id, const std::string &session
         *need_snapshot = false;
     if (!available_ || player_id == 0 || session_id.empty())
         return false;
-    IRedisPool &redis_pool_5 = RedisPool::Instance();
-    auto lease = redis_pool_5.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys{ListKey(player_id, session_id), SeqKey(player_id, session_id)};
@@ -177,8 +172,7 @@ PushReplayStore::AckResult PushReplayStore::Ack(uint64_t player_id, const std::s
         r.error_code = "ERR_ACK_INVALID";
         return r;
     }
-    IRedisPool &redis_pool_4 = RedisPool::Instance();
-    auto lease = redis_pool_4.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         r.status = AckStatus::Unavailable;
         r.error_code = "ERR_ACK_UNAVAILABLE";
@@ -220,8 +214,7 @@ bool PushReplayStore::CommitSnapshot(uint64_t player_id, const std::string &sess
                                      uint64_t baseline) {
     if (!available_ || player_id == 0 || session_id.empty() || baseline == 0)
         return false;
-    IRedisPool &redis_pool_3 = RedisPool::Instance();
-    auto lease = redis_pool_3.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys{ListKey(player_id, session_id), MetaKey(player_id, session_id),
@@ -236,8 +229,7 @@ bool PushReplayStore::CommitSnapshot(uint64_t player_id, const std::string &sess
 uint64_t PushReplayStore::CurrentSeq(uint64_t player_id, const std::string &session_id) {
     if (!available_ || player_id == 0 || session_id.empty())
         return 0;
-    IRedisPool &redis_pool_2 = RedisPool::Instance();
-    auto lease = redis_pool_2.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return 0;
     std::vector<std::string> keys{SeqKey(player_id, session_id)};
@@ -251,8 +243,7 @@ uint64_t PushReplayStore::CurrentSeq(uint64_t player_id, const std::string &sess
 bool PushReplayStore::InvalidateSession(uint64_t player_id, const std::string &session_id) {
     if (!available_ || player_id == 0 || session_id.empty())
         return false;
-    IRedisPool &redis_pool_1 = RedisPool::Instance();
-    auto lease = redis_pool_1.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     const char *lua = kPushInvalidateSessionLua;

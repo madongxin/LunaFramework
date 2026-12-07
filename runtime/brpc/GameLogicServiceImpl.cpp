@@ -281,8 +281,7 @@ void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *
             response->set_ok(false);
             response->set_error_code("ERR_OVERLOADED");
             response->set_message("map mailbox overloaded");
-            IOpsMetrics &ops_3 = OpsMetrics::Instance();
-            ops_3.IncMoveOverloaded();
+            OpsMetrics::Instance().IncMoveOverloaded();
             return;
         }
         // std::condition_variable 会占死 brpc 的 pthread，后面的 Move 都进不来。
@@ -300,9 +299,8 @@ void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *
             response->set_ok(false);
             response->set_error_code("ERR_OVERLOADED");
             response->set_message("map mailbox overloaded");
-                IOpsMetrics &ops_2 = OpsMetrics::Instance();
             if (request.message_type() == "move")
-                ops_2.IncMoveOverloaded();
+                OpsMetrics::Instance().IncMoveOverloaded();
             return;
         }
         ev->wait();
@@ -310,9 +308,8 @@ void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *
             response->set_ok(false);
             response->set_error_code("ERR_OVERLOADED");
             response->set_message("map mailbox dropped");
-                IOpsMetrics &ops_1 = OpsMetrics::Instance();
             if (request.message_type() == "move")
-                ops_1.IncMoveOverloaded();
+                OpsMetrics::Instance().IncMoveOverloaded();
             return;
         }
     } else {
@@ -329,8 +326,7 @@ void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *
     if (request.message_type() == "enter_map") {
         // EnterMap 确认后重新开序号窗口，避免登录阶段或上一局的 seq 把首个 Move 判成过期。
         ResetClientSeqWindow(request.player_id());
-        IMapRuntime &map_runtime_9 = MapRuntime::Instance();
-        map_runtime_9.ResetClientSeq(request.player_id());
+        MapRuntime::Instance().ResetClientSeq(request.player_id());
         return;
     }
     CommitClientSeq(request.player_id(), request.client_seq(), out_frame);
@@ -418,8 +414,7 @@ void GameLogicServiceImpl::BindPlayer(::google::protobuf::RpcController *control
             response->set_message("prepare idempotent");
             response->set_bag_item_kinds(0);
             game::PlayerAttributes attrs;
-            IGameLogic &game_logic_14 = GameLogic::Instance();
-            if (game_logic_14.GetPlayerAttributes(player_id, &attrs)) {
+            if (GameLogic::Instance().GetPlayerAttributes(player_id, &attrs)) {
                 std::string pb;
                 if (attrs.SerializeToString(&pb))
                     response->set_profile_pb(pb);
@@ -436,15 +431,12 @@ void GameLogicServiceImpl::BindPlayer(::google::protobuf::RpcController *control
         AoiPushBatch pushes;
         MapEntity self;
         std::vector<MapEntity> snap;
-        IMapRuntime &map_runtime_8 = MapRuntime::Instance();
-        bool on_map = map_runtime_8.Reconnect(player_id, bp.gateway_instance_id,
+        bool on_map = MapRuntime::Instance().Reconnect(player_id, bp.gateway_instance_id,
                                                        bp.session_id, &self, &snap, &pushes);
-            IGameLogic &game_logic_13 = GameLogic::Instance();
         if (on_map)
-            game_logic_13.EmitAoi(pushes);
-            IMapRuntime &map_runtime_7 = MapRuntime::Instance();
+            GameLogic::Instance().EmitAoi(pushes);
         if (!on_map && bp.map_instance_id != 0 &&
-            map_runtime_7.HasPlayer(bp.map_instance_id, player_id))
+            MapRuntime::Instance().HasPlayer(bp.map_instance_id, player_id))
             on_map = true;
         response->set_on_map(on_map);
         response->set_map_instance_id(bp.map_instance_id);
@@ -455,15 +447,10 @@ void GameLogicServiceImpl::BindPlayer(::google::protobuf::RpcController *control
     auto *closure = done;
     const auto req_copy = *request;
     if (!PlayerSerialQueue::Instance().TryPost(player_id, [player_id, req_copy, rsp, closure]() {
-            IGameLogic &game_logic_12 = GameLogic::Instance();
-            IMapRuntime &map_runtime_6 = MapRuntime::Instance();
-            IGameLogic &game_logic_11 = GameLogic::Instance();
-            IMapRuntime &map_runtime_5 = MapRuntime::Instance();
-            IPlacementStore &placement_2 = PlacementStore::Instance();
             brpc::ClosureGuard g(closure);
             std::string load_err;
             game::PlayerAttributes attrs;
-            if (!game_logic_12.BindAuthenticatedPlayer(player_id, &load_err, &attrs)) {
+            if (!GameLogic::Instance().BindAuthenticatedPlayer(player_id, &load_err, &attrs)) {
                 {
                     std::lock_guard<std::mutex> lk(g_bound_mu);
                     g_bound.erase(player_id);
@@ -486,18 +473,18 @@ void GameLogicServiceImpl::BindPlayer(::google::protobuf::RpcController *control
             MapEntity self;
             std::vector<MapEntity> snap;
             bool on_map =
-                map_runtime_6.Reconnect(player_id, req_copy.gateway_instance_id(),
+                MapRuntime::Instance().Reconnect(player_id, req_copy.gateway_instance_id(),
                                                  req_copy.session_id(), &self, &snap, &pushes);
             if (on_map)
-                game_logic_11.EmitAoi(pushes);
+                GameLogic::Instance().EmitAoi(pushes);
             if (!on_map && req_copy.map_instance_id() != 0 &&
-                map_runtime_5.HasPlayer(req_copy.map_instance_id(), player_id))
+                MapRuntime::Instance().HasPlayer(req_copy.map_instance_id(), player_id))
                 on_map = true;
             rsp->set_on_map(on_map);
             rsp->set_map_instance_id(req_copy.map_instance_id());
             // 仅在真正回到地图时 Resume；on_map=false 时保持 parked，避免幽灵占 softcap。
             if (on_map && req_copy.map_instance_id() != 0)
-                placement_2.ResumeParked(player_id);
+                PlacementStore::Instance().ResumeParked(player_id);
             LOG_INFO << "BindPlayer ok player_id=" << player_id
                      << " session=" << req_copy.session_id() << " gen=" << req_copy.generation()
                      << " gw=" << req_copy.gateway_instance_id() << " on_map=" << on_map;
@@ -648,8 +635,7 @@ void GameLogicServiceImpl::UnbindPlayer(::google::protobuf::RpcController *contr
         }
         // 未绑定：幂等成功，仍走 LeaveAll 清残留 AOI。
     }
-    IGameLogic &game_logic_10 = GameLogic::Instance();
-    game_logic_10.InvalidateSessionTokenCache(request->player_id());
+    GameLogic::Instance().InvalidateSessionTokenCache(request->player_id());
     // 串行队列上收尾，避免与在途 Dispatch 竞态
     const uint64_t pid = request->player_id();
     const std::string reason = request->reason().empty() ? "unbind" : request->reason();
@@ -663,13 +649,6 @@ void GameLogicServiceImpl::UnbindPlayer(::google::protobuf::RpcController *contr
     if (!PlayerSerialQueue::Instance().TryPost(
             pid,
             [pid, reason, expect_sid, expect_fence, expect_gen, rsp, closure]() {
-                IMapRuntime &map_runtime_4 = MapRuntime::Instance();
-                IMapRuntime &map_runtime_3 = MapRuntime::Instance();
-                IMapRuntime &map_runtime_2 = MapRuntime::Instance();
-                IPlacementStore &placement_1 = PlacementStore::Instance();
-                IGameLogic &game_logic_9 = GameLogic::Instance();
-                IGameLogic &game_logic_8 = GameLogic::Instance();
-                IGameLogic &game_logic_7 = GameLogic::Instance();
                 brpc::ClosureGuard g(closure);
                 {
                     std::lock_guard<std::mutex> lk(g_bound_mu);
@@ -698,18 +677,18 @@ void GameLogicServiceImpl::UnbindPlayer(::google::protobuf::RpcController *contr
                 }
                 AoiPushBatch pushes;
                 if (reason == "tcp_disconnect") {
-                    map_runtime_4.Disconnect(pid, &pushes);
+                    MapRuntime::Instance().Disconnect(pid, &pushes);
                 } else if (reason == "transfer_finalize") {
-                    map_runtime_3.LeaveAll(pid, &pushes);
+                    MapRuntime::Instance().LeaveAll(pid, &pushes);
                     MapInstanceRegistry::Instance().RemovePlayerFromAll(pid);
                 } else {
-                    map_runtime_2.LeaveAll(pid, &pushes);
+                    MapRuntime::Instance().LeaveAll(pid, &pushes);
                     MapInstanceRegistry::Instance().RemovePlayerFromAll(pid);
-                    placement_1.ReleaseByPlayer(pid);
+                    PlacementStore::Instance().ReleaseByPlayer(pid);
                 }
-                game_logic_9.EmitAoi(pushes);
-                game_logic_8.FlushLastSafe(pid, reason.c_str());
-                game_logic_7.FlushBag(pid, reason);
+                GameLogic::Instance().EmitAoi(pushes);
+                GameLogic::Instance().FlushLastSafe(pid, reason.c_str());
+                GameLogic::Instance().FlushBag(pid, reason);
                 rsp->set_ok(true);
                 rsp->set_message("unbound");
             },
@@ -746,7 +725,6 @@ void GameLogicServiceImpl::FreezePlayer(::google::protobuf::RpcController *contr
     auto *rsp = response;
     auto *closure = done;
     if (!PlayerSerialQueue::Instance().TryPost(pid, [pid, transfer_id, rsp, closure]() {
-            IGameLogic &game_logic_6 = GameLogic::Instance();
             brpc::ClosureGuard g(closure);
             std::lock_guard<std::mutex> lk(g_bound_mu);
             auto it = g_bound.find(pid);
@@ -765,7 +743,7 @@ void GameLogicServiceImpl::FreezePlayer(::google::protobuf::RpcController *contr
             it->second.frozen = true;
             if (!transfer_id.empty())
                 it->second.transfer_id = transfer_id;
-            game_logic_6.SetAoiHold(pid, true);
+            GameLogic::Instance().SetAoiHold(pid, true);
             rsp->set_ok(true);
             rsp->set_message("frozen");
             LOG_INFO << "FreezePlayer ok player_id=" << pid << " transfer=" << transfer_id;
@@ -802,8 +780,6 @@ void GameLogicServiceImpl::ExportPlayerSnapshot(::google::protobuf::RpcControlle
     auto *rsp = response;
     auto *closure = done;
     if (!PlayerSerialQueue::Instance().TryPost(pid, [req_copy, rsp, closure]() {
-            IGameLogic &game_logic_5 = GameLogic::Instance();
-            IGameLogic &game_logic_4 = GameLogic::Instance();
             brpc::ClosureGuard g(closure);
             BoundPlayer bp;
             {
@@ -828,7 +804,7 @@ void GameLogicServiceImpl::ExportPlayerSnapshot(::google::protobuf::RpcControlle
             std::map<uint32_t, uint32_t> bag;
             std::map<uint32_t, int64_t> cds;
             uint64_t asset_ver = 0;
-            if (!game_logic_5.ExportRuntimeState(req_copy.player_id(), &bag, &cds,
+            if (!GameLogic::Instance().ExportRuntimeState(req_copy.player_id(), &bag, &cds,
                                                           &asset_ver)) {
                 rsp->set_ok(false);
                 rsp->set_error_code("EXPORT_FAILED");
@@ -865,7 +841,7 @@ void GameLogicServiceImpl::ExportPlayerSnapshot(::google::protobuf::RpcControlle
             }
             snap->set_checksum(ChecksumRuntimeState(*st));
             game::FullStateSnapshotRsp pub;
-            if (game_logic_4.BuildFullStateSnapshot(req_copy.player_id(), 0, &pub) &&
+            if (GameLogic::Instance().BuildFullStateSnapshot(req_copy.player_id(), 0, &pub) &&
                 pub.ok()) {
                 std::string bytes;
                 if (pub.SerializeToString(&bytes))
@@ -902,10 +878,6 @@ void GameLogicServiceImpl::ImportPlayerSnapshot(::google::protobuf::RpcControlle
     auto *rsp = response;
     auto *closure = done;
     if (!PlayerSerialQueue::Instance().TryPost(pid, [req_copy, rsp, closure]() {
-            IGameLogic &game_logic_3 = GameLogic::Instance();
-            IGameLogic &game_logic_2 = GameLogic::Instance();
-            IMapRuntime &map_runtime_1 = MapRuntime::Instance();
-            IGameLogic &game_logic_1 = GameLogic::Instance();
             brpc::ClosureGuard g(closure);
             const auto &snap = req_copy.snapshot();
             if (!snap.target_gamelogic_id().empty() &&
@@ -936,7 +908,7 @@ void GameLogicServiceImpl::ImportPlayerSnapshot(::google::protobuf::RpcControlle
                     rsp->set_ok(true);
                     rsp->set_already_applied(true);
                     rsp->set_message("import idempotent");
-                    game_logic_3.SetAoiHold(snap.player_id(), false);
+                    GameLogic::Instance().SetAoiHold(snap.player_id(), false);
                     return;
                 }
             }
@@ -946,7 +918,7 @@ void GameLogicServiceImpl::ImportPlayerSnapshot(::google::protobuf::RpcControlle
                 bag[e.item_id()] = e.count();
             for (const auto &e : snap.state().skill_cds())
                 cds[e.skill_id()] = e.cd_until_ms();
-            if (!game_logic_2.ImportRuntimeState(snap.player_id(), bag, cds,
+            if (!GameLogic::Instance().ImportRuntimeState(snap.player_id(), bag, cds,
                                                           snap.state().asset_version())) {
                 rsp->set_ok(false);
                 rsp->set_error_code("IMPORT_FAILED");
@@ -974,8 +946,8 @@ void GameLogicServiceImpl::ImportPlayerSnapshot(::google::protobuf::RpcControlle
             }
             const bool reconnect_snap = snap.transfer_id().find("reconnect") != std::string::npos;
             if (reconnect_snap)
-                map_runtime_1.ResetClientSeq(snap.player_id());
-            game_logic_1.SetAoiHold(snap.player_id(), false);
+                MapRuntime::Instance().ResetClientSeq(snap.player_id());
+            GameLogic::Instance().SetAoiHold(snap.player_id(), false);
             rsp->set_ok(true);
             rsp->set_already_applied(false);
             rsp->set_message("imported");

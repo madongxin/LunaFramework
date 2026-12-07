@@ -46,8 +46,7 @@ bool SessionStore::RestorePreviousSession(uint64_t player_id, const std::string 
             *err = "invalid restore args";
         return false;
     }
-    IRedisPool &redis_pool_3 = RedisPool::Instance();
-    auto lease = redis_pool_3.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         if (err)
             *err = "POOL_EXHAUSTED";
@@ -99,8 +98,7 @@ bool SessionStore::UpdatePlayerRoute(uint64_t player_id, const std::string &fenc
             *err = "invalid arg";
         return false;
     }
-    IRedisPool &redis_pool_2 = RedisPool::Instance();
-    auto lease = redis_pool_2.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         if (err)
             *err = "pool exhausted";
@@ -148,8 +146,7 @@ bool SessionStore::GetPlayerRoute(uint64_t player_id, const std::string &fence_t
             *err = "fence mismatch";
         return false;
     }
-    IRedisPool &redis_pool_1 = RedisPool::Instance();
-    auto lease = redis_pool_1.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (lease) {
         std::map<std::string, std::string> fields;
         if (lease->HGetAll(SessionKey(player_id), &fields)) {

@@ -50,8 +50,7 @@ void OnChanged(uint32_t realm_id, uint64_t map_template_id) {
 
 }  // namespace
 
-IPlacementStore &placement_3 = PlacementStore::Instance();
-void Install() { placement_3.SetLineStatusHook(&OnChanged); }
+void Install() { PlacementStore::Instance().SetLineStatusHook(&OnChanged); }
 
 void NotifyTemplate(uint32_t realm_id, uint64_t map_template_id) {
     if (map_template_id == 0)
@@ -71,8 +70,7 @@ void NotifyTemplate(uint32_t realm_id, uint64_t map_template_id) {
     }
 
     std::vector<MapLineInfo> rows;
-    IPlacementStore &placement_2 = PlacementStore::Instance();
-    if (!placement_2.ListLines(realm, map_template_id, &rows))
+    if (!PlacementStore::Instance().ListLines(realm, map_template_id, &rows))
         return;
 
     game::GameResponse inner;
@@ -93,8 +91,7 @@ void NotifyTemplate(uint32_t realm_id, uint64_t map_template_id) {
     all_pids.reserve(256);
     for (const auto &row : rows) {
         std::vector<uint64_t> pids;
-        IPlacementStore &placement_1 = PlacementStore::Instance();
-        if (!placement_1.ListOccupants(row.map_instance_id, &pids) || pids.empty())
+        if (!PlacementStore::Instance().ListOccupants(row.map_instance_id, &pids) || pids.empty())
             continue;
         all_pids.insert(all_pids.end(), pids.begin(), pids.end());
     }
@@ -102,8 +99,7 @@ void NotifyTemplate(uint32_t realm_id, uint64_t map_template_id) {
         return;
 
     std::vector<SessionStore::OnlinePushTarget> targets;
-    ISessionStore &sessions_1 = SessionStore::Instance();
-    if (!sessions_1.BatchOnlinePushTargets(all_pids, &targets) || targets.empty())
+    if (!SessionStore::Instance().BatchOnlinePushTargets(all_pids, &targets) || targets.empty())
         return;
 
     std::map<std::string, gwpush::PushBatchRequest> batches;

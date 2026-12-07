@@ -66,8 +66,7 @@ bool DeliverPayloadMatches(const mail::MailInstanceRow &existing, const mail::De
         return false;
     }
     std::vector<mail::MailAttachmentRow> stored;
-    IMailStore &mail_store_2 = MailStore::Instance();
-    if (!mail_store_2.LoadAttachments(existing.mail_id, &stored)) {
+    if (!MailStore::Instance().LoadAttachments(existing.mail_id, &stored)) {
         if (error)
             *error = "load attachments failed";
         return false;
@@ -150,9 +149,8 @@ bool FillDetailReceipt(uint64_t player_id, const mail::MailInstanceRow &row,
     auto *receipt = detail->mutable_receipt();
     if (row.attachment_state == "CLAIMED") {
         MailClaimReceiptData data;
-            IMailStore &mail_store_1 = MailStore::Instance();
         const MailLookup src =
-            mail_store_1.FindOriginalClaimReceipt(row.mail_id, player_id, &data);
+            MailStore::Instance().FindOriginalClaimReceipt(row.mail_id, player_id, &data);
         if (src == MailLookup::kError)
             return false;
         const bool verifiable = src == MailLookup::kHit && data.verifiable;

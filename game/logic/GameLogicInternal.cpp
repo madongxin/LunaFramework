@@ -56,7 +56,6 @@
 #include <algorithm>
 #include <atomic>
 #include <memory>
-#include <memory>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -66,7 +65,6 @@
 #include <thread>
 #include <sstream>
 #include <unordered_map>
-#include <unordered_set>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -87,13 +85,10 @@ bool FetchAuthorityPlacement(uint64_t map_instance_id, PlacementRecord *out, std
             *err = "ERR_INVALID_MAP";
         return false;
     }
-    IPlacementStore &placement_2 = PlacementStore::Instance();
-        IPlacementStore &placement_1 = PlacementStore::Instance();
-    if (placement_2.Available() &&
-        placement_1.Get(map_instance_id, out)) {
+    if (PlacementStore::Instance().Available() &&
+        PlacementStore::Instance().Get(map_instance_id, out)) {
         if (out->state == PlacementState::Closed) {
-            IMapRuntime &map_runtime_3 = MapRuntime::Instance();
-            map_runtime_3.Unload(map_instance_id);
+            MapRuntime::Instance().Unload(map_instance_id);
             if (err)
                 *err = IsDungeonKind(out->kind) ? "ERR_DUNGEON_NOT_FOUND" : "ERR_MAP_NOT_READY";
             return false;
@@ -116,8 +111,7 @@ bool FetchAuthorityPlacement(uint64_t map_instance_id, PlacementRecord *out, std
             out->lease_until = p.lease_until();
             out->kind = p.kind();
             if (out->state == PlacementState::Closed) {
-                IMapRuntime &map_runtime_2 = MapRuntime::Instance();
-                map_runtime_2.Unload(map_instance_id);
+                MapRuntime::Instance().Unload(map_instance_id);
                 if (err)
                     *err = IsDungeonKind(out->kind) ? "ERR_DUNGEON_NOT_FOUND" : "ERR_MAP_NOT_READY";
                 return false;
@@ -186,11 +180,26 @@ struct AoiLane {
     std::condition_variable cv;
     std::deque<AoiPushBatch> q;
     std::thread worker;
+    std::atomic<bool> stop{false};
+
+    ~AoiLane() {
+        if (!worker.joinable())
+            return;
+        {
+            std::lock_guard<std::mutex> lk(mu);
+            stop.store(true, std::memory_order_release);
+            // 进程静态析构兜底：丢弃未发批次避免在退出期访问已析构单例，再回收线程。
+            q.clear();
+        }
+        cv.notify_all();
+        worker.join();
+    }
 };
-std::vector<std::unique_ptr<AoiLane>> g_aoi_lanes;
-std::once_flag g_aoi_start_once;
+// 声明在 g_aoi_lanes 之前，确保静态析构时先收回线程再销毁原子标志与计数。
 std::atomic<bool> g_aoi_stop{false};
 std::atomic<int64_t> g_aoi_queued{0};
+std::once_flag g_aoi_start_once;
+std::vector<std::unique_ptr<AoiLane>> g_aoi_lanes;
 constexpr size_t kAoiQueueCap = 64;
 constexpr int64_t kAoiLaneHoldMs = 150;
 
@@ -265,12 +274,15 @@ void AoiLaneMain(AoiLane *lane) {
         std::vector<AoiPushBatch> taken;
         {
             std::unique_lock<std::mutex> lk(lane->mu);
-            lane->cv.wait(
-                lk, [&] { return g_aoi_stop.load(std::memory_order_relaxed) || !lane->q.empty(); });
+            lane->cv.wait(lk, [&] {
+                return lane->stop.load(std::memory_order_acquire) ||
+                       g_aoi_stop.load(std::memory_order_acquire) || !lane->q.empty();
+            });
             if (lane->q.empty())
                 return;
             const int64_t queued_at = lane->q.front().enqueued_ms;
-            const bool stop = g_aoi_stop.load(std::memory_order_relaxed);
+            const bool stop = lane->stop.load(std::memory_order_acquire) ||
+                              g_aoi_stop.load(std::memory_order_acquire);
             bool reliable = false;
             for (const auto &b : lane->q) {
                 if (!AoiBatchIsMoveOnly(b)) {
@@ -282,7 +294,8 @@ void AoiLaneMain(AoiLane *lane) {
                 const auto ready = std::chrono::steady_clock::time_point(
                     std::chrono::milliseconds(queued_at + kAoiLaneHoldMs));
                 lane->cv.wait_until(lk, ready, [&] {
-                    if (g_aoi_stop.load(std::memory_order_relaxed) || lane->q.empty())
+                    if (lane->stop.load(std::memory_order_acquire) ||
+                        g_aoi_stop.load(std::memory_order_acquire) || lane->q.empty())
                         return true;
                     for (const auto &b : lane->q) {
                         if (!AoiBatchIsMoveOnly(b))
@@ -301,18 +314,13 @@ void AoiLaneMain(AoiLane *lane) {
                 lane->q.pop_front();
             }
             g_aoi_queued.fetch_sub(static_cast<int64_t>(taken.size()), std::memory_order_relaxed);
-            IOpsMetrics &ops_8 = OpsMetrics::Instance();
-            ops_8.SetAoiPushBacklog(g_aoi_queued.load(std::memory_order_relaxed));
-            IOpsMetrics &ops_7 = OpsMetrics::Instance();
-            ops_7.SetAoiWorkerInflight(static_cast<int64_t>(taken.size()));
-            IOpsMetrics &ops_6 = OpsMetrics::Instance();
-            ops_6.SetAoiBatchOldestAgeMs(oldest);
+            OpsMetrics::Instance().SetAoiPushBacklog(g_aoi_queued.load(std::memory_order_relaxed));
+            OpsMetrics::Instance().SetAoiWorkerInflight(static_cast<int64_t>(taken.size()));
+            OpsMetrics::Instance().SetAoiBatchOldestAgeMs(oldest);
         }
         PublishTaken(std::move(taken));
-        IOpsMetrics &ops_5 = OpsMetrics::Instance();
-        ops_5.SetAoiWorkerInflight(0);
-        IOpsMetrics &ops_4 = OpsMetrics::Instance();
-        ops_4.SetAoiBatchOldestAgeMs(0);
+        OpsMetrics::Instance().SetAoiWorkerInflight(0);
+        OpsMetrics::Instance().SetAoiBatchOldestAgeMs(0);
     }
 }
 
@@ -326,8 +334,7 @@ void EnsureAoiWorker() {
             g_aoi_lanes.push_back(std::make_unique<AoiLane>());
         for (auto &lane : g_aoi_lanes)
             lane->worker = std::thread(AoiLaneMain, lane.get());
-        IOpsMetrics &ops_3 = OpsMetrics::Instance();
-        ops_3.SetAoiWorkerThreads(static_cast<int64_t>(g_aoi_lanes.size()));
+        OpsMetrics::Instance().SetAoiWorkerThreads(static_cast<int64_t>(g_aoi_lanes.size()));
     });
 }
 
@@ -348,22 +355,25 @@ void EnqueueAoi(AoiPushBatch batch) {
         const size_t before = lane->q.size();
         lane->q.push_back(std::move(batch));
         const size_t shed = ShedAoiMoveBatches(&lane->q, kAoiQueueCap);
-            IOpsMetrics &ops_2 = OpsMetrics::Instance();
         if (shed != 0)
-            ops_2.AddAoiMoveShed(static_cast<uint64_t>(shed));
+            OpsMetrics::Instance().AddAoiMoveShed(static_cast<uint64_t>(shed));
         const size_t after = lane->q.size();
         g_aoi_queued.fetch_add(static_cast<int64_t>(after) - static_cast<int64_t>(before),
                                std::memory_order_relaxed);
-        IOpsMetrics &ops_1 = OpsMetrics::Instance();
-        ops_1.SetAoiPushBacklog(g_aoi_queued.load(std::memory_order_relaxed));
+        OpsMetrics::Instance().SetAoiPushBacklog(g_aoi_queued.load(std::memory_order_relaxed));
     }
     lane->cv.notify_one();
 }
 
 void StopAoiWorker() {
     g_aoi_stop.store(true, std::memory_order_release);
-    for (auto &lane : g_aoi_lanes)
+    for (auto &lane : g_aoi_lanes) {
+        {
+            std::lock_guard<std::mutex> lk(lane->mu);
+            lane->stop.store(true, std::memory_order_release);
+        }
         lane->cv.notify_all();
+    }
     for (auto &lane : g_aoi_lanes) {
         if (lane->worker.joinable())
             lane->worker.join();
@@ -455,8 +465,7 @@ void PublishAoiBatch(const AoiPushBatch &batch) {
             auto it = written.find(note.viewer);
             if (it != written.end())
                 ok = it->second;
-            IMapRuntime &map_runtime_1 = MapRuntime::Instance();
-            map_runtime_1.NoteAoiWrite(note.viewer, note.subject, note.op, ok,
+            MapRuntime::Instance().NoteAoiWrite(note.viewer, note.subject, note.op, ok,
                                                 note.version);
         }
     }

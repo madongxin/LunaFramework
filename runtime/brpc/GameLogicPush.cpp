@@ -46,11 +46,9 @@ bool ResolveItem(GatewayPushItem *item) {
 }
 
 void NoteReject(int reason) {
-    IOpsMetrics &ops_6 = OpsMetrics::Instance();
-    ops_6.IncPushRejected();
-        IOpsMetrics &ops_5 = OpsMetrics::Instance();
+    OpsMetrics::Instance().IncPushRejected();
     if (reason > 0)
-        ops_5.IncReliablePushReject(reason);
+        OpsMetrics::Instance().IncReliablePushReject(reason);
 }
 
 void LogRejectSample(uint64_t player_id, int reason, uint64_t seq, int send_code) {
@@ -133,8 +131,7 @@ bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t
         const auto push_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                                  std::chrono::steady_clock::now() - push_t0)
                                  .count();
-        IOpsMetrics &ops_4 = OpsMetrics::Instance();
-        ops_4.NotePushBatch(push_ms);
+        OpsMetrics::Instance().NotePushBatch(push_ms);
         if (!pushed || !rsp.ok()) {
             const int reason = rsp.results_size() > 0
                                    ? static_cast<int>(rsp.results(0).reason())
@@ -154,8 +151,7 @@ bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t
                 const auto &item = bucket[static_cast<size_t>(i)];
                 const int reason = static_cast<int>(row.reason());
                 if (row.queued()) {
-                    IOpsMetrics &ops_3 = OpsMetrics::Instance();
-                    ops_3.IncPushAccepted();
+                    OpsMetrics::Instance().IncPushAccepted();
                     GatewayPushItem stored = item;
                     stored.server_seq = row.server_seq();
                     if (item.reliable)
@@ -180,13 +176,11 @@ bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t
         } else if (rsp.rejected() > 0) {
             for (uint32_t i = 0; i < rsp.rejected(); ++i)
                 NoteReject(static_cast<int>(PushAdmitReason::SendFailed));
-                IOpsMetrics &ops_2 = OpsMetrics::Instance();
             for (uint32_t i = 0; i < rsp.accepted(); ++i)
-                ops_2.IncPushAccepted();
+                OpsMetrics::Instance().IncPushAccepted();
         } else {
-                IOpsMetrics &ops_1 = OpsMetrics::Instance();
             for (uint32_t i = 0; i < rsp.accepted(); ++i)
-                ops_1.IncPushAccepted();
+                OpsMetrics::Instance().IncPushAccepted();
         }
         if (rsp.rejected() > 0) {
             LOG_INFO << "PushBatch rejected=" << rsp.rejected() << " accepted=" << rsp.accepted()

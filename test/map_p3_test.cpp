@@ -53,8 +53,7 @@ bool InitRedisPoolFromCnf() {
         else if (key == "password")
             password = val;
     }
-    IRedisPool &redis_pool_2 = RedisPool::Instance();
-    return redis_pool_2.Init(host, port, password, 8);
+    return RedisPool::Instance().Init(host, port, password, 8);
 }
 
 ResolveOrCreateInput LineIn(uint64_t tpl, uint64_t player, uint32_t line_no = 0,
@@ -84,25 +83,20 @@ int main() {
     }
     const std::string prefix =
         "lunaserver:test:map_p3:" + std::to_string(static_cast<unsigned long long>(::getpid())) + ":";
-    IPlacementStore &placement_25 = PlacementStore::Instance();
-    if (!placement_25.InitFromSessionPrefix(prefix))
+    if (!PlacementStore::Instance().InitFromSessionPrefix(prefix))
         return Fail("PlacementStore init");
-    IPlacementStore &placement_24 = PlacementStore::Instance();
-    placement_24.SetLogicOwners({"gl-0", "gl-1"});
+    PlacementStore::Instance().SetLogicOwners({"gl-0", "gl-1"});
 
     const uint64_t tpl = 2101000ULL + static_cast<uint64_t>(::getpid() % 100000);
 
     ResolveOrCreateResult a, b, c;
-    IPlacementStore &placement_23 = PlacementStore::Instance();
-    if (!placement_23.ResolveOrCreate(LineIn(tpl, 81001), &a) || !a.ok)
+    if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl, 81001), &a) || !a.ok)
         return Fail("line1 p1");
-    IPlacementStore &placement_22 = PlacementStore::Instance();
-    if (!placement_22.ResolveOrCreate(LineIn(tpl, 81002), &b) || !b.ok)
+    if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl, 81002), &b) || !b.ok)
         return Fail("line1 p2");
     if (b.placement.line_no != a.placement.line_no)
         return Fail("same first line");
-    IPlacementStore &placement_21 = PlacementStore::Instance();
-    if (!placement_21.ResolveOrCreate(LineIn(tpl, 81003), &c) || !c.ok)
+    if (!PlacementStore::Instance().ResolveOrCreate(LineIn(tpl, 81003), &c) || !c.ok)
         return Fail("auto new line");
     if (c.placement.line_no == a.placement.line_no)
         return Fail("p3 must be new line");
@@ -116,25 +110,21 @@ int main() {
     sw.hard_cap = 2;
     sw.operation_id = "switch-full";
     ResolveOrCreateResult swf;
-    IPlacementStore &placement_20 = PlacementStore::Instance();
-    if (placement_20.SwitchLine(sw, &swf) || swf.ok)
+    if (PlacementStore::Instance().SwitchLine(sw, &swf) || swf.ok)
         return Fail("switch onto full line should fail");
     if (swf.error_code != "ERR_MAP_LINE_FULL")
         return Fail("switch full code");
 
-    IPlacementStore &placement_19 = PlacementStore::Instance();
-    placement_19.ReleaseByPlayer(81002);
+    PlacementStore::Instance().ReleaseByPlayer(81002);
     sw.operation_id = "switch-ok";
     ResolveOrCreateResult swo;
-    IPlacementStore &placement_18 = PlacementStore::Instance();
-    if (!placement_18.SwitchLine(sw, &swo) || !swo.ok)
+    if (!PlacementStore::Instance().SwitchLine(sw, &swo) || !swo.ok)
         return Fail("switch after slot free");
     if (swo.placement.line_no != a.placement.line_no)
         return Fail("switch target line");
     if (swo.placement.map_instance_id != a.placement.map_instance_id)
         return Fail("switch target instance");
-    IPlacementStore &placement_17 = PlacementStore::Instance();
-    if (placement_17.Occupancy(c.placement.map_instance_id) != 0)
+    if (PlacementStore::Instance().Occupancy(c.placement.map_instance_id) != 0)
         return Fail("old line occupancy");
 
     EnqueueMapInput eq;
@@ -144,16 +134,14 @@ int main() {
     eq.line_no = a.placement.line_no;
     eq.hard_cap = 2;
     EnqueueMapResult eqr;
-    IPlacementStore &placement_16 = PlacementStore::Instance();
-    if (!placement_16.EnqueueMap(eq, &eqr) || !eqr.ok)
+    if (!PlacementStore::Instance().EnqueueMap(eq, &eqr) || !eqr.ok)
         return Fail("enqueue");
     if (eqr.queue_token.empty() || eqr.queue_position != 1)
         return Fail("enqueue token/pos");
     EnqueueMapInput poll = eq;
     poll.queue_token = eqr.queue_token;
     EnqueueMapResult polr;
-    IPlacementStore &placement_15 = PlacementStore::Instance();
-    if (!placement_15.EnqueueMap(poll, &polr) || !polr.ok)
+    if (!PlacementStore::Instance().EnqueueMap(poll, &polr) || !polr.ok)
         return Fail("poll queue");
     if (polr.queue_token != eqr.queue_token)
         return Fail("poll token");
@@ -162,40 +150,34 @@ int main() {
     redeem.queue_token = eqr.queue_token;
     redeem.operation_id = "redeem-not-ready";
     ResolveOrCreateResult rnr;
-    IPlacementStore &placement_14 = PlacementStore::Instance();
-    if (placement_14.ResolveOrCreate(redeem, &rnr) || rnr.ok)
+    if (PlacementStore::Instance().ResolveOrCreate(redeem, &rnr) || rnr.ok)
         return Fail("redeem while full");
     if (rnr.error_code != "ERR_QUEUE_NOT_READY" && rnr.error_code != "ERR_MAP_LINE_FULL")
         return Fail("redeem blocked code");
 
-    IPlacementStore &placement_13 = PlacementStore::Instance();
-    placement_13.ReleaseByPlayer(81001);
+    PlacementStore::Instance().ReleaseByPlayer(81001);
     redeem.operation_id = "redeem-ok";
     ResolveOrCreateResult rok;
-    IPlacementStore &placement_12 = PlacementStore::Instance();
-    if (!placement_12.ResolveOrCreate(redeem, &rok) || !rok.ok)
+    if (!PlacementStore::Instance().ResolveOrCreate(redeem, &rok) || !rok.ok)
         return Fail("redeem after free");
     if (rok.placement.map_instance_id != a.placement.map_instance_id)
         return Fail("redeem instance");
 
     PlacementRecord drained;
     std::string derr;
-    IPlacementStore &placement_11 = PlacementStore::Instance();
-    if (!placement_11.Drain(a.placement.map_instance_id, "test", &drained, &derr))
+    if (!PlacementStore::Instance().Drain(a.placement.map_instance_id, "test", &drained, &derr))
         return Fail("drain");
     if (drained.state != PlacementState::Draining)
         return Fail("drain state");
     ResolveOrCreateInput join_drain = LineIn(tpl, 81005, a.placement.line_no);
     join_drain.operation_id = "join-drain";
     ResolveOrCreateResult jd;
-    IPlacementStore &placement_10 = PlacementStore::Instance();
-    if (placement_10.ResolveOrCreate(join_drain, &jd) || jd.ok)
+    if (PlacementStore::Instance().ResolveOrCreate(join_drain, &jd) || jd.ok)
         return Fail("join draining should fail");
 
     PlacementRecord migrated;
     std::string merr;
-    IPlacementStore &placement_9 = PlacementStore::Instance();
-    if (!placement_9.Migrate(a.placement.map_instance_id, "gl-1", 0, "mig-p3",
+    if (!PlacementStore::Instance().Migrate(a.placement.map_instance_id, "gl-1", 0, "mig-p3",
                                             &migrated, &merr))
         return Fail("migrate after drain");
     if (migrated.owner_logic_server_id != "gl-1")
@@ -204,8 +186,7 @@ int main() {
         return Fail("migrate epoch");
 
     std::vector<uint64_t> occ;
-    IPlacementStore &placement_8 = PlacementStore::Instance();
-    if (!placement_8.ListOccupants(a.placement.map_instance_id, &occ))
+    if (!PlacementStore::Instance().ListOccupants(a.placement.map_instance_id, &occ))
         return Fail("list occupants");
     if (occ.empty())
         return Fail("occupants after migrate");
@@ -220,11 +201,9 @@ int main() {
         auto in2 = LineIn(tpl_sw, 88002);
         in2.soft_cap = 1;
         in2.hard_cap = 2;
-        IPlacementStore &placement_7 = PlacementStore::Instance();
-        if (!placement_7.ResolveOrCreate(in1, &p1) || !p1.ok)
+        if (!PlacementStore::Instance().ResolveOrCreate(in1, &p1) || !p1.ok)
             return Fail("sw realm p1");
-        IPlacementStore &placement_6 = PlacementStore::Instance();
-        if (!placement_6.ResolveOrCreate(in2, &p2) || !p2.ok)
+        if (!PlacementStore::Instance().ResolveOrCreate(in2, &p2) || !p2.ok)
             return Fail("sw realm p2");
         if (p2.placement.line_no == p1.placement.line_no)
             return Fail("sw realm need two lines");
@@ -237,8 +216,7 @@ int main() {
         sw0.hard_cap = 2;
         sw0.operation_id = "switch-realm0";
         ResolveOrCreateResult sw0o;
-        IPlacementStore &placement_5 = PlacementStore::Instance();
-        if (!placement_5.SwitchLine(sw0, &sw0o) || !sw0o.ok)
+        if (!PlacementStore::Instance().SwitchLine(sw0, &sw0o) || !sw0o.ok)
             return Fail("switch realm_id=0");
         if (sw0o.placement.line_no != p1.placement.line_no)
             return Fail("switch realm0 target");
@@ -251,16 +229,12 @@ int main() {
         auto lb = LineIn(tpl_lease, 88102);
         lb.soft_cap = 1;
         lb.hard_cap = 2;
-        IPlacementStore &placement_4 = PlacementStore::Instance();
-        if (!placement_4.ResolveOrCreate(la, &a) || !a.ok)
+        if (!PlacementStore::Instance().ResolveOrCreate(la, &a) || !a.ok)
             return Fail("sw lease p1");
-        IPlacementStore &placement_3 = PlacementStore::Instance();
-        if (!placement_3.ResolveOrCreate(lb, &b) || !b.ok)
+        if (!PlacementStore::Instance().ResolveOrCreate(lb, &b) || !b.ok)
             return Fail("sw lease p2");
-        IPlacementStore &placement_2 = PlacementStore::Instance();
-        placement_2.ReleaseByPlayer(88101);
-        IRedisPool &redis_pool_1 = RedisPool::Instance();
-        auto rlease = redis_pool_1.Acquire();
+        PlacementStore::Instance().ReleaseByPlayer(88101);
+        auto rlease = RedisPool::Instance().Acquire();
         if (!rlease)
             return Fail("sw lease redis");
         const std::string key = prefix + "map:inst:" + std::to_string(a.placement.map_instance_id);
@@ -277,8 +251,7 @@ int main() {
         swl.hard_cap = 2;
         swl.operation_id = "switch-expired-lease";
         ResolveOrCreateResult swo;
-        IPlacementStore &placement_1 = PlacementStore::Instance();
-        if (!placement_1.SwitchLine(swl, &swo) || !swo.ok)
+        if (!PlacementStore::Instance().SwitchLine(swl, &swo) || !swo.ok)
             return Fail("switch onto expired lease line");
         if (swo.placement.line_no != a.placement.line_no)
             return Fail("switch expired target line");

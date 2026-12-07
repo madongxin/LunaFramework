@@ -146,14 +146,12 @@ bool GatewayIdentity::ClaimOrFail(std::string *err) {
             *err = "gateway_instance_id not resolved";
         return false;
     }
-    IRedisPool &redis_pool_4 = RedisPool::Instance();
-    if (!redis_pool_4.ready()) {
+    if (!RedisPool::Instance().ready()) {
         LOG_WARN << "GatewayIdentity: Redis unavailable; skip duplicate claim for " << id_;
         return true;
     }
     const std::string key = ClaimKey();
-    IRedisPool &redis_pool_3 = RedisPool::Instance();
-    auto lease = redis_pool_3.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         if (FormalModeEnabled()) {
             if (err)
@@ -181,12 +179,10 @@ bool GatewayIdentity::ClaimOrFail(std::string *err) {
 bool GatewayIdentity::RenewClaim() {
     if (id_.empty())
         return false;
-    IRedisPool &redis_pool_2 = RedisPool::Instance();
-    if (!redis_pool_2.ready())
+    if (!RedisPool::Instance().ready())
         return false;
     const std::string key = ClaimKey();
-    IRedisPool &redis_pool_1 = RedisPool::Instance();
-    auto lease = redis_pool_1.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     // 刷新 TTL；仅当 value 仍是本实例时续租，避免覆盖他人 claim。

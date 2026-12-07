@@ -13,8 +13,7 @@
 
 std::string AoiVisibleJson() {
     std::vector<std::pair<uint64_t, std::vector<uint64_t>>> rows;
-    IMapRuntime &map_runtime_1 = MapRuntime::Instance();
-    map_runtime_1.CopyVisibleSets(&rows);
+    MapRuntime::Instance().CopyVisibleSets(&rows);
     std::string out = "{\"viewers\":[";
     for (size_t i = 0; i < rows.size(); ++i) {
         if (i)

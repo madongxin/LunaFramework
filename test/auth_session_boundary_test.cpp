@@ -30,8 +30,7 @@ int main() {
         req.mutable_login()->set_player_id(1);
         req.mutable_login()->set_device_id("x");
         game::GameResponse rsp;
-        IGameLogic &game_logic_2 = GameLogic::Instance();
-        Expect(!game_logic_2.Handle(req, &rsp), "GameLogic rejects Login");
+        Expect(!GameLogic::Instance().Handle(req, &rsp), "GameLogic rejects Login");
         Expect(!rsp.ok(), "rsp not ok");
         Expect(rsp.login().message().find("Gateway") != std::string::npos ||
                    rsp.message().find("orchestrat") != std::string::npos || !rsp.ok(),
@@ -136,8 +135,7 @@ int main() {
         req.mutable_enter_map()->set_realm_id(1);
         req.mutable_enter_map()->set_map_template_id(42);
         game::GameResponse rsp;
-        IGameLogic &game_logic_1 = GameLogic::Instance();
-        Expect(!game_logic_1.Handle(req, &rsp),
+        Expect(!GameLogic::Instance().Handle(req, &rsp),
                "formal EnterMap without Placement rejected");
         ::unsetenv("LUNASERVER_FORMAL");
         MapInstanceRegistry::Instance().ClearForTest();

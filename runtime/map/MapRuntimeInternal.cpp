@@ -59,8 +59,7 @@ void LogMoveTrace(const char *step, const MapEntity &e, float from_x, float from
              << " watchers=" << watchers;
 }
 
-IMapRuntime &map_runtime_2 = MapRuntime::Instance();
-int64_t MapEntityCountForMetrics() { return map_runtime_2.TotalEntityCount(); }
+int64_t MapEntityCountForMetrics() { return MapRuntime::Instance().TotalEntityCount(); }
 
 std::mutex g_rate_mu;
 std::vector<int64_t> g_move_intervals_ms;
@@ -79,8 +78,7 @@ void SampleAoiMotion(int64_t *moving, int64_t *stationary, std::vector<int64_t> 
         *moving = 0;
     if (stationary)
         *stationary = 0;
-    IMapRuntime &map_runtime_1 = MapRuntime::Instance();
-    map_runtime_1.CopyMotionCounts(moving, stationary);
+    MapRuntime::Instance().CopyMotionCounts(moving, stationary);
     if (!intervals_ms)
         return;
     std::lock_guard<std::mutex> lk(g_rate_mu);

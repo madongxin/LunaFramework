@@ -19,10 +19,8 @@
 namespace {
 
 void ApplyIds(const std::vector<std::string> &ids) {
-    ISessionStore &sessions_1 = SessionStore::Instance();
-    sessions_1.SetLogicInstanceIds(ids, false);
-    IPlacementStore &placement_1 = PlacementStore::Instance();
-    placement_1.SetLogicOwners(ids, false);
+    SessionStore::Instance().SetLogicInstanceIds(ids, false);
+    PlacementStore::Instance().SetLogicOwners(ids, false);
 }
 
 }  // namespace
@@ -31,15 +29,13 @@ HealthyLogicRefreshResult RefreshHealthyLogicOwners(bool update_static_addrs) {
     HealthyLogicRefreshResult r;
     if (!RedisServiceRegistry::Get().ready()) {
         r.status = HealthyLogicRefreshStatus::kNotReady;
-        IOpsMetrics &ops_6 = OpsMetrics::Instance();
-        ops_6.IncLogicDiscoverNotReady();
+        OpsMetrics::Instance().IncLogicDiscoverNotReady();
         return r;
     }
     std::vector<IServiceRegistry::ServiceInstance> insts;
     if (!RedisServiceRegistry::Get().Discover("gamelogic", &insts)) {
         r.status = HealthyLogicRefreshStatus::kDiscoverFailed;
-        IOpsMetrics &ops_5 = OpsMetrics::Instance();
-        ops_5.IncLogicDiscoverFail();
+        OpsMetrics::Instance().IncLogicDiscoverFail();
         LOG_ERROR << "HealthyLogicOwners: Discover failed (keep snapshot)";
         return r;
     }
@@ -66,8 +62,7 @@ HealthyLogicRefreshResult RefreshHealthyLogicOwners(bool update_static_addrs) {
         auto cur_same = HealthyLogicSnapshotStore::Instance().Current();
         if (cur_same && cur_same->state == HealthyLogicSnapshot::State::kActive &&
             cur_same->instance_ids == ids) {
-            IOpsMetrics &ops_4 = OpsMetrics::Instance();
-            ops_4.IncLogicDiscoverOk();
+            OpsMetrics::Instance().IncLogicDiscoverOk();
             if (update_static_addrs)
                 StaticServiceRegistry::Get().SetStaticAddrs("gamelogic", static_addrs, static_ids);
             return r;
@@ -84,8 +79,7 @@ HealthyLogicRefreshResult RefreshHealthyLogicOwners(bool update_static_addrs) {
                                     cur->state != HealthyLogicSnapshot::State::kActive &&
                                     cur->state != HealthyLogicSnapshot::State::kEmpty;
         if (!seen_active && have_bootstrap) {
-            IOpsMetrics &ops_3 = OpsMetrics::Instance();
-            ops_3.IncLogicDiscoverNotReady();
+            OpsMetrics::Instance().IncLogicDiscoverNotReady();
             r.status = HealthyLogicRefreshStatus::kNotReady;
             LOG_WARN << "HealthyLogicOwners: Discover empty before first healthy set; "
                         "keep bootstrap snapshot";
@@ -95,8 +89,7 @@ HealthyLogicRefreshResult RefreshHealthyLogicOwners(bool update_static_addrs) {
         snap->instance_ids.clear();
         HealthyLogicSnapshotStore::Instance().Publish(snap);
         ApplyIds({});
-        IOpsMetrics &ops_2 = OpsMetrics::Instance();
-        ops_2.IncLogicDiscoverEmpty();
+        OpsMetrics::Instance().IncLogicDiscoverEmpty();
         LOG_WARN << "HealthyLogicOwners: Discover empty -> fail-closed "
                     "(NO_HEALTHY_GAMELOGIC)";
         return r;
@@ -108,8 +101,7 @@ HealthyLogicRefreshResult RefreshHealthyLogicOwners(bool update_static_addrs) {
         return r;
     }
     ApplyIds(ids);
-    IOpsMetrics &ops_1 = OpsMetrics::Instance();
-    ops_1.IncLogicDiscoverOk();
+    OpsMetrics::Instance().IncLogicDiscoverOk();
     LOG_INFO << "HealthyLogicOwners: replaced count=" << ids.size()
              << " version=" << HealthyLogicSnapshotStore::Instance().version();
     if (update_static_addrs)

@@ -109,8 +109,11 @@ int main() {
     Expect(CountOp(pushes, 1, 2) == 1, "p1 got MOVE");
 
     // 进入半径 1，外圈再多 1 格。x=35 是 cell 3，已经走出外圈。
+    // 冻结测试时钟与 Move 的时间戳对齐，避免真实 steady_clock 与假时间戳 4000 差值过大一步钳到终点。
+    int64_t sim_now = 4000;
+    MapRuntime::SetNowMsForTest(sim_now);
     pushes = {};
-    Expect(rt.Move(1, 2, 35, 0, 2, 0, 2, 4000, &conf, &pushes, &err) == MapMoveReject::Ok,
+    Expect(rt.Move(1, 2, 35, 0, 2, 0, 2, sim_now, &conf, &pushes, &err) == MapMoveReject::Ok,
            "p2 leave view");
     Expect(CountOp(pushes, 1, 3) == 0, "long step does not leave before the body walks out");
     Expect(std::fabs(conf.x - 35.f) < 0.05f, "authority is the destination");
@@ -118,11 +121,11 @@ int main() {
     Expect(std::fabs(conf.vx - 10.f) < 0.2f, "long step walks at move_speed");
     const auto limited_before = ServerStats::aoi_move_rate_limited.load();
     const auto events_before = ServerStats::aoi_move_events.load();
-    const auto probe_t0 = std::chrono::steady_clock::now();
     std::printf("probe before present aoi_x=%.3f x=%.3f vx=%.3f client_ms=4000\n", conf.aoi_x,
                 conf.x, conf.vx);
     for (int step = 0; step < 40 && CountOp(pushes, 1, 3) == 0; ++step) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        sim_now += 200;
+        MapRuntime::SetNowMsForTest(sim_now);
         const auto n0 = pushes.events.size();
         std::vector<AoiPushBatch> more;
         rt.AdvancePresented(&more);
@@ -130,9 +133,7 @@ int main() {
             for (const auto &ev : b.events)
                 pushes.events.push_back(ev);
         }
-        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                 std::chrono::steady_clock::now() - probe_t0)
-                                 .count();
+        const int64_t elapsed = sim_now - 4000;
         for (size_t i = n0; i < pushes.events.size(); ++i) {
             const auto &ev = pushes.events[i];
             if (ev.recipient_id != 1 || ev.snapshot.player_id != 2)
@@ -154,6 +155,7 @@ int main() {
                 static_cast<unsigned long long>(ServerStats::aoi_move_events.load() - events_before),
                 walked_x);
     Expect(walked_x > 14.f && walked_x < 35.f, "AOI position walks toward the destination");
+    MapRuntime::SetNowMsForTest(0);
 
     // 跨地图隔离
     pushes = {};

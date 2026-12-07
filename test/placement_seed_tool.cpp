@@ -14,8 +14,7 @@
 
 namespace {
 
-ISessionStore &sessions_2 = SessionStore::Instance();
-bool InitRedis() { return sessions_2.InitFromConfig(); }
+bool InitRedis() { return SessionStore::Instance().InitFromConfig(); }
 
 }  // namespace
 
@@ -28,9 +27,7 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "redis init failed\n");
         return 3;
     }
-    IPlacementStore &placement_3 = PlacementStore::Instance();
-    ISessionStore &sessions_1 = SessionStore::Instance();
-    placement_3.InitFromSessionPrefix(sessions_1.key_prefix());
+    PlacementStore::Instance().InitFromSessionPrefix(SessionStore::Instance().key_prefix());
     // SEED_OWNERS=gl-0,gl-1 可排除 DRAINING 实例；默认含 gl-2 便于扩容演练
     {
         std::vector<std::string> owners{"gl-0", "gl-1", "gl-2"};
@@ -50,8 +47,7 @@ int main(int argc, char **argv) {
         }
         if (owners.empty())
             owners = {"gl-0", "gl-1"};
-        IPlacementStore &placement_2 = PlacementStore::Instance();
-        placement_2.SetLogicOwners(std::move(owners));
+        PlacementStore::Instance().SetLogicOwners(std::move(owners));
     }
 
     ResolveOrCreateInput in;
@@ -60,8 +56,7 @@ int main(int argc, char **argv) {
     in.realm_id = argc >= 4 ? static_cast<uint32_t>(std::atoi(argv[3])) : 1;
     in.force_new = true;
     ResolveOrCreateResult out;
-    IPlacementStore &placement_1 = PlacementStore::Instance();
-    if (!placement_1.ResolveOrCreate(in, &out) || !out.ok) {
+    if (!PlacementStore::Instance().ResolveOrCreate(in, &out) || !out.ok) {
         std::fprintf(stderr, "seed failed: %s\n", out.message.c_str());
         return 4;
     }

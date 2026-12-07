@@ -44,14 +44,14 @@ int64_t NowMs() {
     return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
 }
 
-int CountMailAssetRows(uint64_t mail_id) {
+int CountMailClaimOkOps(uint64_t mail_id) {
     auto conn = ConnectionPool::getconnectionPool()->getConnection();
     if (!conn)
         return -1;
     std::ostringstream sql;
-    // player_item.extra_data 为 JSON 列，用 JSON_EXTRACT 统计该邮件入账行数
-    sql << "SELECT COUNT(*) FROM player_item WHERE JSON_EXTRACT(extra_data,'$.mail_id')="
-        << mail_id;
+    // 正式邮件领取写 player_asset_bag + mail_operation_log（同一 MySQL 事务）
+    sql << "SELECT COUNT(*) FROM mail_operation_log WHERE mail_id=" << mail_id
+        << " AND operation_type='CLAIM' AND result_code='OK'";
     MYSQL_RES *res = conn->query(sql.str());
     if (!res)
         return -1;
@@ -61,10 +61,25 @@ int CountMailAssetRows(uint64_t mail_id) {
     return n;
 }
 
+uint32_t QueryAssetBagCount(uint64_t player_id, uint32_t item_id) {
+    auto conn = ConnectionPool::getconnectionPool()->getConnection();
+    if (!conn)
+        return 0;
+    std::ostringstream sql;
+    sql << "SELECT count FROM player_asset_bag WHERE player_id=" << player_id
+        << " AND item_id=" << item_id;
+    MYSQL_RES *res = conn->query(sql.str());
+    if (!res)
+        return 0;
+    MYSQL_ROW row = mysql_fetch_row(res);
+    const uint32_t n = row && row[0] ? static_cast<uint32_t>(std::strtoul(row[0], nullptr, 10)) : 0;
+    mysql_free_result(res);
+    return n;
+}
+
 std::string MailAttachmentState(uint64_t mail_id) {
     mail::MailInstanceRow row;
-    IMailStore &mail_store_1 = MailStore::Instance();
-    if (!mail_store_1.LoadMail(mail_id, &row))
+    if (!MailStore::Instance().LoadMail(mail_id, &row))
         return "";
     return row.attachment_state;
 }
@@ -112,8 +127,10 @@ int main() {
     if (mail_id == 0)
         return 1;
 
+    EXPECT_TRUE(GameLogic::Instance().EnsureAssetsSynced(player_id));
     const uint32_t bag_before = GameLogic::Instance().GetItemCount(player_id, item_id);
-    const int db_before = CountMailAssetRows(mail_id);
+    const uint32_t db_bag_before = QueryAssetBagCount(player_id, item_id);
+    const int db_before = CountMailClaimOkOps(mail_id);
     EXPECT_TRUE(db_before == 0);
 
     // ---------- A: 10 线程同一 idempotency_key ----------
@@ -142,13 +159,16 @@ int main() {
             t.join();
 
         EXPECT_TRUE(MailAttachmentState(mail_id) == "CLAIMED");
-        const int db_after = CountMailAssetRows(mail_id);
+        const int db_after = CountMailClaimOkOps(mail_id);
         EXPECT_TRUE(db_after == 1);
+        const uint32_t db_bag_after = QueryAssetBagCount(player_id, item_id);
+        EXPECT_TRUE(db_bag_after == db_bag_before + 3);
         const uint32_t bag_after = GameLogic::Instance().GetItemCount(player_id, item_id);
         EXPECT_TRUE(bag_after == bag_before + 3);
         EXPECT_TRUE(ok_n.load() >= 1);
-        std::printf("case A same-idem: okish=%d already=%d db_rows=%d bag=%u->%u\n", ok_n.load(),
-                    already_n.load(), db_after, bag_before, bag_after);
+        std::printf("case A same-idem: okish=%d already=%d ok_ops=%d db_bag=%u->%u bag=%u->%u\n",
+                    ok_n.load(), already_n.load(), db_after, db_bag_before, db_bag_after,
+                    bag_before, bag_after);
     }
 
     // ---------- B: 新邮件 + 10 个不同 idempotency_key ----------
@@ -161,6 +181,7 @@ int main() {
         EXPECT_TRUE(mail2 > 0);
 
         const uint32_t bag0 = GameLogic::Instance().GetItemCount(player_id, item_id);
+        const uint32_t db_bag0 = QueryAssetBagCount(player_id, item_id);
         std::atomic<int> success_ok{0};
         std::atomic<int> already{0};
         std::vector<std::thread> ths;
@@ -185,12 +206,13 @@ int main() {
             t.join();
 
         EXPECT_TRUE(MailAttachmentState(mail2) == "CLAIMED");
-        EXPECT_TRUE(CountMailAssetRows(mail2) == 1);
+        EXPECT_TRUE(CountMailClaimOkOps(mail2) == 1);
+        EXPECT_TRUE(QueryAssetBagCount(player_id, item_id) == db_bag0 + 3);
         EXPECT_TRUE(success_ok.load() == 1);
         const uint32_t bag1 = GameLogic::Instance().GetItemCount(player_id, item_id);
         EXPECT_TRUE(bag1 == bag0 + 3);
-        std::printf("case B diff-idem: ok=%d already/in_progress=%d db_rows=%d bag=%u->%u\n",
-                    success_ok.load(), already.load(), CountMailAssetRows(mail2), bag0, bag1);
+        std::printf("case B diff-idem: ok=%d already/in_progress=%d ok_ops=%d bag=%u->%u\n",
+                    success_ok.load(), already.load(), CountMailClaimOkOps(mail2), bag0, bag1);
     }
 
     // ---------- C: 越权领取 ----------
@@ -209,7 +231,7 @@ int main() {
         MailService::Instance().HandleMailClaim(req, &rsp);
         EXPECT_TRUE(rsp.mail_claim().result().error_code() == mail::err::kPermissionDenied);
         EXPECT_TRUE(MailAttachmentState(mail3) == "UNCLAIMED");
-        EXPECT_TRUE(CountMailAssetRows(mail3) == 0);
+        EXPECT_TRUE(CountMailClaimOkOps(mail3) == 0);
         std::printf("case C deny: code=%s\n", rsp.mail_claim().result().error_code().c_str());
     }
 

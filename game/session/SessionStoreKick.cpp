@@ -65,8 +65,7 @@ bool SessionStore::Kick(uint64_t player_id, const std::string &reason, KickResul
         r->message = "RNG_FAILED";
         return false;
     }
-    IRedisPool &redis_pool_4 = RedisPool::Instance();
-    auto lease = redis_pool_4.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         r->error_code = "POOL_EXHAUSTED";
         r->message = "POOL_EXHAUSTED";
@@ -115,8 +114,7 @@ bool SessionStore::BeginPlayerTransfer(const TransferBeginIn &in, TransferBeginO
         out->error_code = "INVALID_ARG";
         return false;
     }
-    IRedisPool &redis_pool_3 = RedisPool::Instance();
-    auto lease = redis_pool_3.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         out->message = "pool exhausted";
         out->error_code = "POOL";
@@ -164,8 +162,7 @@ bool SessionStore::CommitPlayerTransfer(const TransferCommitIn &in, TransferComm
         out->error_code = "INVALID_ARG";
         return false;
     }
-    IRedisPool &redis_pool_2 = RedisPool::Instance();
-    auto lease = redis_pool_2.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         out->message = "pool exhausted";
         out->error_code = "POOL";
@@ -208,8 +205,7 @@ bool SessionStore::AbortPlayerTransfer(uint64_t player_id, const std::string &fe
             *err = "invalid arg";
         return false;
     }
-    IRedisPool &redis_pool_1 = RedisPool::Instance();
-    auto lease = redis_pool_1.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         if (err)
             *err = "pool exhausted";

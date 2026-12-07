@@ -68,8 +68,7 @@ void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *contro
             auto *row = response->add_results();
             row->set_player_id(m.player_id());
             row->set_reason(gwpush::GATEWAY_MISMATCH);
-            IOpsMetrics &ops_3 = OpsMetrics::Instance();
-            ops_3.IncReliablePushReject(
+            OpsMetrics::Instance().IncReliablePushReject(
                 static_cast<int>(PushAdmitReason::GatewayMismatch));
         }
         response->set_ok(false);
@@ -179,8 +178,7 @@ void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *contro
             continue;
         }
         ++rejected;
-        IOpsMetrics &ops_2 = OpsMetrics::Instance();
-        ops_2.IncReliablePushReject(static_cast<int>(decision.reason));
+        OpsMetrics::Instance().IncReliablePushReject(static_cast<int>(decision.reason));
     }
     response->set_ok(true);
     response->set_accepted(accepted);
@@ -253,8 +251,7 @@ bool GatewayPushServer::Start(const std::string &listen_addr, int idle_timeout_s
     }
     listen_addr_ = listen_addr;
     running_ = true;
-    IOpsMetrics &ops_1 = OpsMetrics::Instance();
-    ops_1.SetBrpcWorkerThreads(bthread_getconcurrency());
+    OpsMetrics::Instance().SetBrpcWorkerThreads(bthread_getconcurrency());
     LOG_INFO << "GatewayPushServer listening on " << listen_addr_ << " gw=" << gateway_instance_id_;
     return true;
 }

@@ -99,13 +99,11 @@ bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
     sreq.set_map_template_id(q.map_template_id());
     sess::QueryMapLinesResponse srsp;
     bool ok = false;
-    IPlacementStore &placement_16 = PlacementStore::Instance();
     if (GatewayAuthClients::Instance().ready()) {
         ok = GatewayAuthClients::Instance().QueryMapLines(sreq, &srsp) && srsp.ok();
-    } else if (placement_16.Available()) {
+    } else if (PlacementStore::Instance().Available()) {
         std::vector<MapLineInfo> rows;
-        IPlacementStore &placement_15 = PlacementStore::Instance();
-        ok = placement_15.ListLines(MapLineView::EffectiveRealm(q.realm_id()),
+        ok = PlacementStore::Instance().ListLines(MapLineView::EffectiveRealm(q.realm_id()),
                                                   q.map_template_id(), &rows);
         srsp.set_ok(ok);
         srsp.set_message(ok ? "ok" : "list failed");
@@ -195,10 +193,9 @@ bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
     }
     sess::CreateDungeonResponse srsp;
     bool ok = false;
-    IPlacementStore &placement_14 = PlacementStore::Instance();
     if (GatewayAuthClients::Instance().ready()) {
         ok = GatewayAuthClients::Instance().CreateDungeon(sreq, &srsp) && srsp.ok();
-    } else if (placement_14.Available()) {
+    } else if (PlacementStore::Instance().Available()) {
         CreateDungeonInput in;
         in.realm_id = sreq.realm_id();
         in.map_template_id = sreq.map_template_id();
@@ -211,8 +208,7 @@ bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
         for (int i = 0; i < sreq.member_player_ids_size(); ++i)
             in.member_player_ids.push_back(sreq.member_player_ids(i));
         CreateDungeonResult result;
-        IPlacementStore &placement_13 = PlacementStore::Instance();
-        ok = placement_13.CreateDungeon(in, &result) && result.ok;
+        ok = PlacementStore::Instance().CreateDungeon(in, &result) && result.ok;
         srsp.set_ok(ok);
         srsp.set_message(ok ? "ok" : result.message);
         srsp.set_error_code(result.error_code);
@@ -322,10 +318,9 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
     }
     sess::SwitchLineResponse srsp;
     bool ok = false;
-    IPlacementStore &placement_12 = PlacementStore::Instance();
     if (GatewayAuthClients::Instance().ready()) {
         ok = GatewayAuthClients::Instance().SwitchLine(sreq, &srsp) && srsp.ok();
-    } else if (placement_12.Available()) {
+    } else if (PlacementStore::Instance().Available()) {
         SwitchLineInput in;
         in.realm_id = sreq.realm_id();
         in.map_template_id = sreq.map_template_id();
@@ -335,8 +330,7 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
         in.soft_cap = sreq.soft_cap();
         in.hard_cap = sreq.hard_cap();
         ResolveOrCreateResult result;
-        IPlacementStore &placement_11 = PlacementStore::Instance();
-        ok = placement_11.SwitchLine(in, &result) && result.ok;
+        ok = PlacementStore::Instance().SwitchLine(in, &result) && result.ok;
         srsp.set_ok(ok);
         srsp.set_message(ok ? "ok" : result.message);
         srsp.set_error_code(result.error_code);
@@ -441,10 +435,8 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
             LOG_WARN << "SwitchLine enter fail player=" << sreq.player_id()
                      << " line=" << sw.line_no() << " entered=" << entered
                      << " code=" << out.error_code() << " msg=" << out.message();
-            IPlacementStore &placement_10 = PlacementStore::Instance();
-                IPlacementStore &placement_9 = PlacementStore::Instance();
-            if (placement_10.Available())
-                placement_9.ReleaseByPlayer(sreq.player_id());
+            if (PlacementStore::Instance().Available())
+                PlacementStore::Instance().ReleaseByPlayer(sreq.player_id());
         }
         gameproto::PromotePublicError(&out, 0);
         std::string raw;
@@ -454,10 +446,8 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
     LOG_WARN << "SwitchLine enter undecodable player=" << sreq.player_id()
              << " line=" << sw.line_no() << " entered=" << entered
              << " frame_len=" << enter_frame.size();
-    IPlacementStore &placement_8 = PlacementStore::Instance();
-        IPlacementStore &placement_7 = PlacementStore::Instance();
-    if (placement_8.Available())
-        placement_7.ReleaseByPlayer(sreq.player_id());
+    if (PlacementStore::Instance().Available())
+        PlacementStore::Instance().ReleaseByPlayer(sreq.player_id());
     return fail("switch_line enter failed",
                 entered ? gameproto::kErrInternal : gameproto::kErrDependencyUnavailable);
 }
@@ -501,10 +491,9 @@ bool OrchestrateGatewayEnqueueMap(const SessionHandle &sticky, const std::string
         sreq.set_hard_cap(pol.hard_cap);
     sess::EnqueueMapResponse srsp;
     bool ok = false;
-    IPlacementStore &placement_6 = PlacementStore::Instance();
     if (GatewayAuthClients::Instance().ready()) {
         ok = GatewayAuthClients::Instance().EnqueueMap(sreq, &srsp) && srsp.ok();
-    } else if (placement_6.Available()) {
+    } else if (PlacementStore::Instance().Available()) {
         EnqueueMapInput in;
         in.realm_id = sreq.realm_id();
         in.map_template_id = sreq.map_template_id();
@@ -513,8 +502,7 @@ bool OrchestrateGatewayEnqueueMap(const SessionHandle &sticky, const std::string
         in.queue_token = sreq.queue_token();
         in.hard_cap = sreq.hard_cap();
         EnqueueMapResult result;
-        IPlacementStore &placement_5 = PlacementStore::Instance();
-        ok = placement_5.EnqueueMap(in, &result) && result.ok;
+        ok = PlacementStore::Instance().EnqueueMap(in, &result) && result.ok;
         srsp.set_ok(ok);
         srsp.set_message(ok ? "ok" : result.message);
         srsp.set_error_code(result.error_code);
@@ -665,10 +653,9 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
         sreq.set_empty_close_delay(pol.empty_close_delay);
         sess::CreateDungeonResponse srsp;
         bool cok = false;
-        IPlacementStore &placement_4 = PlacementStore::Instance();
         if (GatewayAuthClients::Instance().ready()) {
             cok = GatewayAuthClients::Instance().CreateDungeon(sreq, &srsp) && srsp.ok();
-        } else if (placement_4.Available()) {
+        } else if (PlacementStore::Instance().Available()) {
             CreateDungeonInput in;
             in.realm_id = sreq.realm_id();
             in.map_template_id = sreq.map_template_id();
@@ -680,8 +667,7 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
             in.empty_close_delay = sreq.empty_close_delay();
             in.member_player_ids.push_back(sticky.player_id);
             CreateDungeonResult result;
-            IPlacementStore &placement_3 = PlacementStore::Instance();
-            cok = placement_3.CreateDungeon(in, &result) && result.ok;
+            cok = PlacementStore::Instance().CreateDungeon(in, &result) && result.ok;
             srsp.set_ok(cok);
             srsp.set_message(cok ? "ok" : result.message);
             srsp.set_error_code(result.error_code);
@@ -703,10 +689,8 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
             return fail("create dungeon missing instance", gameproto::kErrInternal);
     }
 
-    IPlacementStore &placement_2 = PlacementStore::Instance();
-        IPlacementStore &placement_1 = PlacementStore::Instance();
-    if (placement_2.Available())
-        placement_1.ReleaseByPlayer(sticky.player_id);
+    if (PlacementStore::Instance().Available())
+        PlacementStore::Instance().ReleaseByPlayer(sticky.player_id);
 
     game::GameRequest enter;
     enter.set_seq(req.seq());

@@ -50,8 +50,7 @@ bool InitRedis() {
         else if (key == "password")
             password = val;
     }
-    IRedisPool &redis_pool_1 = RedisPool::Instance();
-    return redis_pool_1.Init(host, port, password, 4);
+    return RedisPool::Instance().Init(host, port, password, 4);
 }
 
 int Fail(const char *m) {
@@ -72,11 +71,9 @@ int main() {
     const std::string prefix =
         TestRedisPrefix() + "placerecovertest:" +
         std::to_string(static_cast<long long>(::getpid())) + ":";
-    IPlacementStore &placement_7 = PlacementStore::Instance();
-    if (!placement_7.InitFromSessionPrefix(prefix, 2))
+    if (!PlacementStore::Instance().InitFromSessionPrefix(prefix, 2))
         return Fail("init");
-    IPlacementStore &placement_6 = PlacementStore::Instance();
-    placement_6.SetLogicOwners({"gl-0", "gl-1"});
+    PlacementStore::Instance().SetLogicOwners({"gl-0", "gl-1"});
     PlacementRecoveryScheduler::Instance().SetKeyPrefix(prefix);
     PlacementRecoveryScheduler::Instance().SetInstanceId(
         std::string("placement-recovery-test-") + std::to_string(static_cast<long long>(::getpid())));
@@ -88,8 +85,7 @@ int main() {
     in.force_new = true;
     in.preferred_owner = "gl-0";
     ResolveOrCreateResult out;
-    IPlacementStore &placement_5 = PlacementStore::Instance();
-    if (!placement_5.ResolveOrCreate(in, &out) || !out.ok)
+    if (!PlacementStore::Instance().ResolveOrCreate(in, &out) || !out.ok)
         return Fail("create");
     const uint64_t mid = out.placement.map_instance_id;
     const uint64_t epoch = out.placement.owner_epoch;
@@ -98,8 +94,7 @@ int main() {
     std::this_thread::sleep_for(std::chrono::seconds(3));
     {
         PlacementRecord cur;
-        IPlacementStore &placement_4 = PlacementStore::Instance();
-        if (!placement_4.Get(mid, &cur))
+        if (!PlacementStore::Instance().Get(mid, &cur))
             return Fail("get after sleep");
         if (cur.lease_until > 0) {
             const int64_t now =
@@ -111,8 +106,7 @@ int main() {
         }
         PlacementRecord after;
         std::string err;
-        IPlacementStore &placement_3 = PlacementStore::Instance();
-        if (!placement_3.ExpireLeaseToRecovering(mid, &after, &err))
+        if (!PlacementStore::Instance().ExpireLeaseToRecovering(mid, &after, &err))
             return Fail(("expire: " + err).c_str());
         if (after.state != PlacementState::Recovering)
             return Fail("not recovering after expire");
@@ -124,8 +118,7 @@ int main() {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
     while (std::chrono::steady_clock::now() < deadline) {
         PlacementRecoveryScheduler::Instance().Tick();
-        IPlacementStore &placement_2 = PlacementStore::Instance();
-        if (placement_2.Get(mid, &rec) && rec.state == PlacementState::Ready &&
+        if (PlacementStore::Instance().Get(mid, &rec) && rec.state == PlacementState::Ready &&
             !rec.owner_logic_server_id.empty() && rec.owner_logic_server_id != old_owner &&
             rec.owner_epoch > epoch) {
             switched = true;
@@ -134,8 +127,7 @@ int main() {
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
     if (!switched) {
-        IPlacementStore &placement_1 = PlacementStore::Instance();
-        (void)placement_1.Get(mid, &rec);
+        (void)PlacementStore::Instance().Get(mid, &rec);
         std::printf("FAIL owner not switched away from old (owner=%s epoch=%llu state=%d "
                     "leader_skip=%llu)\n",
                     rec.owner_logic_server_id.c_str(), (unsigned long long)rec.owner_epoch,

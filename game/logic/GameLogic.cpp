@@ -88,9 +88,8 @@ void GameLogic::SweepDisconnected() {
     int grace_sec = 45;
     SessionGraceSecFromEnv(&grace_sec);
     AoiPushBatch pushes;
-        IMapRuntime &map_runtime_2 = MapRuntime::Instance();
     const size_t n =
-        map_runtime_2.ExpireDisconnected(static_cast<int64_t>(grace_sec) * 1000, &pushes);
+        MapRuntime::Instance().ExpireDisconnected(static_cast<int64_t>(grace_sec) * 1000, &pushes);
     if (!pushes.events.empty())
         EmitAoi(pushes);
     if (n > 0)
@@ -122,8 +121,7 @@ bool GameLogic::Handle(const game::GameRequest &req, game::GameResponse *rsp) {
     auto mail_session = [&](uint64_t player_id) -> bool {
         if (!MailDevSkipSession()) {
             if (!SessionRpcClient::Instance().ready()) {
-                ISessionStore &sessions_1 = SessionStore::Instance();
-                if (!sessions_1.Available()) {
+                if (!SessionStore::Instance().Available()) {
                     rsp->set_ok(false);
                     rsp->set_message("session unavailable");
                     return false;
@@ -235,9 +233,8 @@ bool GameLogic::Handle(const game::GameRequest &req, game::GameResponse *rsp) {
     case game::GameRequest::kWorldSnapshot:
         if (!token_ok) {
             // 会话已断开、人还在这张图上：客户端会先拉全量快照，不要再回 ERR_INTERNAL。
-                IMapRuntime &map_runtime_1 = MapRuntime::Instance();
             const bool still_on_map =
-                map_runtime_1.PlayerMap(req.world_snapshot().player_id()) != 0;
+                MapRuntime::Instance().PlayerMap(req.world_snapshot().player_id()) != 0;
             if (!(still_on_map && rsp->error_code() == gameproto::kErrFenceStale))
                 return false;
             const uint64_t seq = req.seq();

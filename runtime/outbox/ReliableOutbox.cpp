@@ -47,8 +47,7 @@ std::shared_ptr<Box> Find(uint64_t conn_id) {
 }
 
 void NotePeak(size_t depth) {
-    IOpsMetrics &ops_6 = OpsMetrics::Instance();
-    ops_6.NoteReliableOutboxDepth(static_cast<int64_t>(depth));
+    OpsMetrics::Instance().NoteReliableOutboxDepth(static_cast<int64_t>(depth));
 }
 
 }  // namespace
@@ -110,9 +109,8 @@ int ReliableOutboxHub::Drain(uint64_t conn_id) {
             box->blocked = true;
             box->flushing = false;
             box->inside = false;
-                IOpsMetrics &ops_5 = OpsMetrics::Instance();
             if (first_fail)
-                ops_5.IncReliableReplayPending(code < 0 ? "closed"
+                OpsMetrics::Instance().IncReliableReplayPending(code < 0 ? "closed"
                                                                          : "buffer_full");
             if (!saw_first)
                 first = code < 0 ? -1 : 0;
@@ -131,9 +129,8 @@ int ReliableOutboxHub::Drain(uint64_t conn_id) {
             }
             return first;
         }
-            IOpsMetrics &ops_4 = OpsMetrics::Instance();
         if (item.failed)
-            ops_4.IncReliableResend();
+            OpsMetrics::Instance().IncReliableResend();
         box->q.Pop();
         box->blocked = false;
         NotePeak(box->q.q.size());
@@ -158,10 +155,8 @@ int ReliableOutboxHub::Accept(Order &order, uint64_t seq, std::string frame) {
     if (added == ReliableSendQueue::Add::Overflow) {
         LOG_WARN << "reliable outbox overflow conn#" << order.conn_id
                  << " depth=" << order.q->q.size() << " bytes=" << order.q->bytes << " seq=" << seq;
-        IOpsMetrics &ops_3 = OpsMetrics::Instance();
-        ops_3.IncReliableReplayPending("overflow");
-        IOpsMetrics &ops_2 = OpsMetrics::Instance();
-        ops_2.IncReliableOutboxOverflow();
+        OpsMetrics::Instance().IncReliableReplayPending("overflow");
+        OpsMetrics::Instance().IncReliableOutboxOverflow();
         if (order.closed)
             *order.closed = true;
         const uint64_t conn_id = order.conn_id;
@@ -199,8 +194,7 @@ int ReliableOutboxHub::Accept(Order &order, uint64_t seq, std::string frame) {
             done->signal();
         });
         if (done->timed_wait(butil::milliseconds_from_now(200)) != 0) {
-            IOpsMetrics &ops_1 = OpsMetrics::Instance();
-            ops_1.IncPushSendDeferred();
+            OpsMetrics::Instance().IncPushSendDeferred();
             code = 1;
         } else {
             code = *stored;

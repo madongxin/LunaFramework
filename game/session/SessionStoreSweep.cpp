@@ -39,8 +39,7 @@ size_t SessionStore::ExpireDueDisconnected(size_t limit) {
     size_t n = limit > 0 ? limit : 100;
     if (n > 100)
         n = 100;
-    IRedisPool &redis_pool_4 = RedisPool::Instance();
-    auto lease = redis_pool_4.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return 0;
     std::vector<std::string> ids;
@@ -56,8 +55,7 @@ size_t SessionStore::ExpireDueDisconnected(size_t limit) {
             continue;
         SessionRecord rec;
         if (!LoadSession(pid, &rec)) {
-            IPlacementStore &placement_6 = PlacementStore::Instance();
-            placement_6.ReleaseByPlayer(pid);
+            PlacementStore::Instance().ReleaseByPlayer(pid);
             ClearGraceIndex(pid);
             if (friend_presence_fn_)
                 friend_presence_fn_(pid, false);
@@ -82,8 +80,7 @@ size_t SessionStore::ExpireDueTransfers(size_t limit) {
     size_t n = limit > 0 ? limit : 100;
     if (n > 100)
         n = 100;
-    IRedisPool &redis_pool_3 = RedisPool::Instance();
-    auto lease = redis_pool_3.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return 0;
     const char *lua = kSweepExpireTransferLua;
@@ -103,11 +100,9 @@ size_t SessionStore::ExpireDueTransfers(size_t limit) {
 }
 
 size_t SessionStore::ReclaimOrphanMapReservations(size_t limit) {
-    IPlacementStore &placement_5 = PlacementStore::Instance();
-    if (!available_ || !placement_5.Available())
+    if (!available_ || !PlacementStore::Instance().Available())
         return 0;
-    IPlacementStore &placement_4 = PlacementStore::Instance();
-    return placement_4.ReclaimStaleReservations(
+    return PlacementStore::Instance().ReclaimStaleReservations(
         [this](uint64_t player_id) {
             SessionRecord rec;
             if (!LoadSession(player_id, &rec))
@@ -116,8 +111,7 @@ size_t SessionStore::ReclaimOrphanMapReservations(size_t limit) {
                 return true;
             if (rec.state != SessionState::Online)
                 return false;
-            IRedisPool &redis_pool_2 = RedisPool::Instance();
-            auto lease = redis_pool_2.Acquire();
+            auto lease = RedisPool::Instance().Acquire();
             if (!lease)
                 return false;
             std::vector<std::string> reply;
@@ -131,11 +125,9 @@ size_t SessionStore::ReclaimOrphanMapReservations(size_t limit) {
 }
 
 size_t SessionStore::ReconcileGhostMapOccupancy(size_t limit) {
-    IPlacementStore &placement_3 = PlacementStore::Instance();
-    if (!available_ || !placement_3.Available())
+    if (!available_ || !PlacementStore::Instance().Available())
         return 0;
-    IPlacementStore &placement_2 = PlacementStore::Instance();
-    return placement_2.ReconcileGhostOccupancy(
+    return PlacementStore::Instance().ReconcileGhostOccupancy(
         [this](uint64_t player_id) {
             SessionRecord rec;
             if (!LoadSession(player_id, &rec))
@@ -151,8 +143,7 @@ size_t SessionStore::ExpireOnlineMissingGatewayClaim(size_t limit) {
     size_t n = limit > 0 ? limit : 64;
     if (n > 64)
         n = 64;
-    IRedisPool &redis_pool_1 = RedisPool::Instance();
-    auto lease = redis_pool_1.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return 0;
     // 一次只抽一页。旧实现 SMEMBERS 后对每个在线玩家各打一次 Redis，
@@ -170,8 +161,7 @@ size_t SessionStore::ExpireOnlineMissingGatewayClaim(size_t limit) {
         const uint64_t pid = ParseU64(reply[i]);
         if (pid == 0)
             continue;
-        IPlacementStore &placement_1 = PlacementStore::Instance();
-        placement_1.ReleaseByPlayer(pid);
+        PlacementStore::Instance().ReleaseByPlayer(pid);
         if (friend_presence_fn_)
             friend_presence_fn_(pid, false);
         ++expired;

@@ -67,22 +67,18 @@ int main() {
     b.player_name = "b";
     b.x = 3;
     b.z = 3;
-    IMapRuntime &map_runtime_3 = MapRuntime::Instance();
-    Expect(map_runtime_3.Enter(77, data, a, &self, &snap, &pushes, &err), "enter a");
-    IMapRuntime &map_runtime_2 = MapRuntime::Instance();
-    Expect(map_runtime_2.Enter(77, data, b, &self, &snap, &pushes, &err), "enter b");
+    Expect(MapRuntime::Instance().Enter(77, data, a, &self, &snap, &pushes, &err), "enter a");
+    Expect(MapRuntime::Instance().Enter(77, data, b, &self, &snap, &pushes, &err), "enter b");
 
     game::FullStateSnapshotRsp fs;
-    IGameLogic &game_logic_4 = GameLogic::Instance();
-    Expect(game_logic_4.BuildFullStateSnapshot(1, 42, &fs) && fs.ok(), "snapshot ok");
+    Expect(GameLogic::Instance().BuildFullStateSnapshot(1, 42, &fs) && fs.ok(), "snapshot ok");
     Expect(fs.baseline_server_seq() == 42, "baseline");
     Expect(fs.has_self() && fs.self().player_id() == 1, "self");
     Expect(fs.aoi_entities_size() >= 1, "aoi");
     Expect(fs.recovery_reason() == "INSTANCE_LIVE", "live");
     Expect(fs.map_instance_id() == 77, "map id");
     game::FullStateSnapshotRsp missing;
-    IGameLogic &game_logic_3 = GameLogic::Instance();
-    Expect(!game_logic_3.BuildFullStateSnapshot(99, 0, &missing) && !missing.ok(),
+    Expect(!GameLogic::Instance().BuildFullStateSnapshot(99, 0, &missing) && !missing.ok(),
            "unknown player is not an empty snapshot");
     Expect(missing.aoi_entities_size() == 0, "unknown player has no entities");
     Expect(missing.error_code() == "ERR_AOI_RESYNC_REQUIRED", "unknown player asks for resync");
@@ -90,13 +86,11 @@ int main() {
         MapEntity extra = a;
         extra.player_id = id;
         extra.player_name = "n";
-        IMapRuntime &map_runtime_1 = MapRuntime::Instance();
-        Expect(map_runtime_1.Enter(77, data, extra, &self, &snap, &pushes, &err),
+        Expect(MapRuntime::Instance().Enter(77, data, extra, &self, &snap, &pushes, &err),
                "enter neighbor");
     }
     game::FullStateSnapshotRsp dense;
-    IGameLogic &game_logic_2 = GameLogic::Instance();
-    Expect(game_logic_2.BuildFullStateSnapshot(1, 42, &dense) && dense.ok(),
+    Expect(GameLogic::Instance().BuildFullStateSnapshot(1, 42, &dense) && dense.ok(),
            "129 neighbors still snapshot");
     Expect(dense.aoi_entities_size() >= 129, "snapshot keeps more than 128 entities");
     Expect(dense.error_code() != "ERR_SNAPSHOT_TOO_LARGE", "dense view is not too large");
@@ -113,8 +107,7 @@ int main() {
     Expect(!rsp.ok(), "illegal move rejected");
 
     game::FullStateSnapshotRsp fs2;
-    IGameLogic &game_logic_1 = GameLogic::Instance();
-    Expect(game_logic_1.BuildFullStateSnapshot(1, 42, &fs2) && fs2.ok(), "snap after reject");
+    Expect(GameLogic::Instance().BuildFullStateSnapshot(1, 42, &fs2) && fs2.ok(), "snap after reject");
     Expect(std::abs(fs2.self().position().x() - 2.f) < 0.01f, "pos unchanged");
 
     GameLogic::Instance().SetLifeStateForTest(1, 0, "DEAD");

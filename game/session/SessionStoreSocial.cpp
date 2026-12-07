@@ -116,8 +116,7 @@ bool ListIdSet(RedisClient *lease, const std::string &key, std::vector<uint64_t>
 bool SessionStore::ConsumeKeyedQuota(const std::string &key, int limit, int window_sec) {
     if (!available_ || key.empty() || limit <= 0)
         return false;
-    IRedisPool &redis_pool_14 = RedisPool::Instance();
-    auto lease = redis_pool_14.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     static const char *kLua =
@@ -154,8 +153,7 @@ bool SessionStore::ReplaceFriendIdCache(uint64_t player_id,
                                         const std::vector<uint64_t> &friend_ids) {
     if (!available_ || player_id == 0)
         return false;
-    IRedisPool &redis_pool_13 = RedisPool::Instance();
-    auto lease = redis_pool_13.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     const std::string key = key_prefix_ + "friend:ids:" + std::to_string(player_id);
@@ -188,8 +186,7 @@ bool SessionStore::ReplaceFriendIdCache(uint64_t player_id,
 void SessionStore::AddFriendIdCache(uint64_t player_id, uint64_t friend_id) {
     if (!available_ || player_id == 0 || friend_id == 0)
         return;
-    IRedisPool &redis_pool_12 = RedisPool::Instance();
-    auto lease = redis_pool_12.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return;
     const std::string key = key_prefix_ + "friend:ids:" + std::to_string(player_id);
@@ -203,8 +200,7 @@ void SessionStore::AddFriendIdCache(uint64_t player_id, uint64_t friend_id) {
 void SessionStore::RemoveFriendIdCache(uint64_t player_id, uint64_t friend_id) {
     if (!available_ || player_id == 0 || friend_id == 0)
         return;
-    IRedisPool &redis_pool_11 = RedisPool::Instance();
-    auto lease = redis_pool_11.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return;
     const std::string key = key_prefix_ + "friend:ids:" + std::to_string(player_id);
@@ -223,8 +219,7 @@ void SessionStore::RemoveFriendIdCache(uint64_t player_id, uint64_t friend_id) {
 void SessionStore::RememberLastSeen(uint64_t player_id, int64_t unix_sec) {
     if (!available_ || player_id == 0 || unix_sec <= 0)
         return;
-    IRedisPool &redis_pool_10 = RedisPool::Instance();
-    auto lease = redis_pool_10.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return;
     static const char *kLua = "redis.call('SETEX', KEYS[1], ARGV[1], ARGV[2]) return 1";
@@ -240,8 +235,7 @@ bool SessionStore::BatchLastSeen(const std::vector<uint64_t> &player_ids,
     out->assign(player_ids.size(), 0);
     if (!available_ || player_ids.empty())
         return true;
-    IRedisPool &redis_pool_9 = RedisPool::Instance();
-    auto lease = redis_pool_9.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys;
@@ -264,8 +258,7 @@ bool SessionStore::ListFriendIdsFromCache(uint64_t player_id, std::vector<uint64
     if (!out || !available_ || player_id == 0)
         return false;
     out->clear();
-    IRedisPool &redis_pool_8 = RedisPool::Instance();
-    auto lease = redis_pool_8.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     const std::string key = key_prefix_ + "friend:ids:" + std::to_string(player_id);
@@ -285,8 +278,7 @@ bool SessionStore::ListFriendIdsFromCache(uint64_t player_id, std::vector<uint64
 bool SessionStore::ListBlockedIdsFromCache(uint64_t player_id, std::vector<uint64_t> *out) {
     if (!out || !available_ || player_id == 0)
         return false;
-    IRedisPool &redis_pool_7 = RedisPool::Instance();
-    auto lease = redis_pool_7.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     return ListIdSet(lease.get(), key_prefix_ + "friend:block:" + std::to_string(player_id), out);
@@ -295,8 +287,7 @@ bool SessionStore::ListBlockedIdsFromCache(uint64_t player_id, std::vector<uint6
 bool SessionStore::ReplaceBlockCache(uint64_t player_id, const std::vector<uint64_t> &blocked_ids) {
     if (!available_ || player_id == 0)
         return false;
-    IRedisPool &redis_pool_6 = RedisPool::Instance();
-    auto lease = redis_pool_6.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     return ReplaceIdSet(lease.get(), key_prefix_ + "friend:block:" + std::to_string(player_id),
@@ -306,8 +297,7 @@ bool SessionStore::ReplaceBlockCache(uint64_t player_id, const std::vector<uint6
 void SessionStore::InvalidateBlockCache(uint64_t player_id) {
     if (!available_ || player_id == 0)
         return;
-    IRedisPool &redis_pool_5 = RedisPool::Instance();
-    auto lease = redis_pool_5.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return;
     lease->Del(key_prefix_ + "friend:block:" + std::to_string(player_id));
@@ -322,8 +312,7 @@ bool SessionStore::BatchOnlinePushTargets(const std::vector<uint64_t> &player_id
         return false;
     if (player_ids.empty())
         return true;
-    IRedisPool &redis_pool_4 = RedisPool::Instance();
-    auto lease = redis_pool_4.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys;
@@ -375,8 +364,7 @@ bool SessionStore::BatchQueryPublicPresence(const std::vector<uint64_t> &player_
     keys.reserve(player_ids.size());
     for (uint64_t id : player_ids)
         keys.push_back(SessionKey(id));
-    IRedisPool &redis_pool_3 = RedisPool::Instance();
-    auto lease = redis_pool_3.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::vector<std::map<std::string, std::string>> hashes;
@@ -433,8 +421,7 @@ bool SessionStore::ConsumeNameQueryQuota(uint64_t player_id, int limit, int wind
 uint64_t SessionStore::NextWorldChatMessageId() {
     if (!available_)
         return 0;
-    IRedisPool &redis_pool_2 = RedisPool::Instance();
-    auto lease = redis_pool_2.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return 0;
     int64_t n = 0;
@@ -523,8 +510,7 @@ bool SessionStore::ListOnlinePushTargets(std::vector<OnlinePushTarget> *out, siz
         return false;
     std::vector<std::string> members;
     {
-        IRedisPool &redis_pool_1 = RedisPool::Instance();
-        auto lease = redis_pool_1.Acquire();
+        auto lease = RedisPool::Instance().Acquire();
         if (!lease)
             return false;
         if (!lease->SMembers(OnlineSetKey(), &members))

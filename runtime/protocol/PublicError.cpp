@@ -226,8 +226,7 @@ void FillPublicError(game::GameResponse *rsp, const char *error_code, const char
     rsp->set_server_time_ms(PublicNowMs());
     if (rsp->trace_id().empty())
         rsp->set_trace_id(NewTraceId(conn_id, seq));
-    IOpsMetrics &ops_2 = OpsMetrics::Instance();
-    ops_2.IncErrorCode(code);
+    OpsMetrics::Instance().IncErrorCode(code);
 }
 
 void PromotePublicError(game::GameResponse *rsp, uint64_t conn_id) {
@@ -281,8 +280,7 @@ void PromotePublicError(game::GameResponse *rsp, uint64_t conn_id) {
         rsp->set_message(SanitizePublicMessage(rsp->message().empty() ? code : rsp->message()));
     // Unity 读 EnterMapRsp.error_code；必须和信封一致，否则仍会把 NOT_FOUND 当缺线重试。
     SetInnerStringField(rsp, "error_code", code);
-    IOpsMetrics &ops_1 = OpsMetrics::Instance();
-    ops_1.IncErrorCode(code);
+    OpsMetrics::Instance().IncErrorCode(code);
 }
 
 bool EncodePublicErrorFrame(const char *error_code, const char *safe_message, uint64_t seq,

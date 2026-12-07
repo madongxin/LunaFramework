@@ -106,8 +106,7 @@ bool GameDbBrpcServer::Start(const std::string &listen_addr, int idle_timeout_se
         return false;
     }
     listen_addr_ = listen_addr;
-    IOpsMetrics &ops_1 = OpsMetrics::Instance();
-    ops_1.SetBrpcWorkerThreads(bthread_getconcurrency());
+    OpsMetrics::Instance().SetBrpcWorkerThreads(bthread_getconcurrency());
     running_ = true;
     LOG_INFO << "GameDbBrpcServer listening on " << listen_addr_;
     return true;

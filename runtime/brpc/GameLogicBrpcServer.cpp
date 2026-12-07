@@ -111,10 +111,8 @@ void GameLogicBrpcServer::LoadMapRuntimeFromConfig() {
     MapCatalog::Instance().SetPublicMapCapacity(capacity);
     MapCatalog::Instance().SetAoiViewRadiusCells(aoi_radius);
     MapCatalog::Instance().SetMapTickHz(tick_hz);
-    IMapRuntime &map_runtime_1 = MapRuntime::Instance();
-    map_runtime_1.SetViewRadiusCells(aoi_radius);
-    IPlacementStore &placement_1 = PlacementStore::Instance();
-    placement_1.SetPublicMapCapacity(capacity);
+    MapRuntime::Instance().SetViewRadiusCells(aoi_radius);
+    PlacementStore::Instance().SetPublicMapCapacity(capacity);
     std::string merr;
     if (!MapCatalog::Instance().EnsureDefault(&merr))
         LOG_WARN << "MapCatalog load failed: " << merr;
@@ -196,8 +194,7 @@ bool GameLogicBrpcServer::Start(const std::string &listen_addr, int idle_timeout
     }
     listen_addr_ = listen_addr;
     running_ = true;
-    IOpsMetrics &ops_1 = OpsMetrics::Instance();
-    ops_1.SetBrpcWorkerThreads(bthread_getconcurrency());
+    OpsMetrics::Instance().SetBrpcWorkerThreads(bthread_getconcurrency());
     LOG_INFO << "GameLogicBrpcServer listening on " << listen_addr_
              << " (GameLogicForward + GameLogicService)";
     return true;

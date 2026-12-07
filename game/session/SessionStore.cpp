@@ -152,8 +152,7 @@ bool SessionStore::InitFromConfig() {
             key_prefix.push_back(':');
         key_prefix_ = key_prefix;
     }
-    IRedisPool &redis_pool_14 = RedisPool::Instance();
-    if (!redis_pool_14.Init(host, port, password, pool_size_)) {
+    if (!RedisPool::Instance().Init(host, port, password, pool_size_)) {
         LOG_ERROR << "SessionStore: RedisPool init failed " << host << ":" << port;
         available_ = false;
         return false;
@@ -270,8 +269,7 @@ bool SessionStore::LoadOperationResult(const std::string &operation_id, SessionO
                                        std::string *op_kind, AcquireSessionResult *out) {
     if (!available_ || operation_id.empty() || !status)
         return false;
-    IRedisPool &redis_pool_13 = RedisPool::Instance();
-    auto lease = redis_pool_13.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::map<std::string, std::string> ignore;
@@ -311,8 +309,7 @@ SessionStore::OpBegin SessionStore::BeginOperation(const std::string &operation_
                                                    std::string *op_kind_out, std::string *err) {
     if (operation_id.empty())
         return OpBegin::Execute;
-    IRedisPool &redis_pool_12 = RedisPool::Instance();
-    auto lease = redis_pool_12.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         if (err)
             *err = "redis pool exhausted";
@@ -346,8 +343,7 @@ bool SessionStore::CompleteOperation(const std::string &operation_id, const std:
                                      const AcquireSessionResult &result) {
     if (operation_id.empty() || !result.ok)
         return AbortOperation(operation_id);
-    IRedisPool &redis_pool_11 = RedisPool::Instance();
-    auto lease = redis_pool_11.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys{OpKey(operation_id)};
@@ -359,8 +355,7 @@ bool SessionStore::CompleteOperation(const std::string &operation_id, const std:
 bool SessionStore::AbortOperation(const std::string &operation_id) {
     if (operation_id.empty())
         return true;
-    IRedisPool &redis_pool_10 = RedisPool::Instance();
-    auto lease = redis_pool_10.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys{OpKey(operation_id)};
@@ -377,8 +372,7 @@ bool SessionStore::GetSessionOperation(const std::string &operation_id, SessionO
         return true;
     // 重连候选键带 TTL。键还在说明 Prepare 未过期，结果尚未 Commit，返回 Pending。
     // 键被 EXPIRE 删掉之后返回 NotFound，调用方按 Abort 处理。
-    IRedisPool &redis_pool_9 = RedisPool::Instance();
-    auto lease = redis_pool_9.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::vector<std::string> reply;
@@ -401,8 +395,7 @@ bool SessionStore::ExpireIfGraceElapsed(uint64_t player_id, SessionRecord *rec) 
         return false;
     if (grace_after_load_hook_)
         grace_after_load_hook_();
-    IRedisPool &redis_pool_8 = RedisPool::Instance();
-    auto lease = redis_pool_8.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         LOG_WARN << "SessionStore: grace CAS redis unavailable player_id=" << player_id;
         return false;
@@ -421,8 +414,7 @@ bool SessionStore::ExpireIfGraceElapsed(uint64_t player_id, SessionRecord *rec) 
     if (code == "EXPIRED_AND_DELETED") {
         rec->state = SessionState::Offline;
         lease = RedisPool::Lease();
-        IPlacementStore &placement_1 = PlacementStore::Instance();
-        placement_1.ReleaseByPlayer(player_id);
+        PlacementStore::Instance().ReleaseByPlayer(player_id);
         UntrackOnline(player_id);
         ClearGraceIndex(player_id);
         LOG_INFO << "SessionStore: grace elapsed player_id=" << player_id << " -> OFFLINE";
@@ -491,8 +483,7 @@ std::vector<std::string> SessionStore::LogicInstanceIds() const {
 bool SessionStore::InvalidateOperation(const std::string &operation_id) {
     if (!available_ || operation_id.empty())
         return false;
-    IRedisPool &redis_pool_7 = RedisPool::Instance();
-    auto lease = redis_pool_7.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
     std::vector<std::string> keys{OpKey(operation_id)};
@@ -583,8 +574,7 @@ int64_t SessionStore::OnlinePlayerCount() {
         if (last_reconcile_ms != 0 && now_ms - last_reconcile_ms < 2000)
             return cached;
     }
-    IRedisPool &redis_pool_6 = RedisPool::Instance();
-    auto lease = redis_pool_6.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return 0;
     int64_t scard = 0;
@@ -595,8 +585,7 @@ int64_t SessionStore::OnlinePlayerCount() {
     // 低频轻量对账：最多扫 64 个成员，避免 metrics 路径 O(N) Redis。
     static const char *kLua = kSessionOnlineReconcileLua;
     {
-        IRedisPool &redis_pool_5 = RedisPool::Instance();
-        auto lease2 = redis_pool_5.Acquire();
+        auto lease2 = RedisPool::Instance().Acquire();
         if (lease2) {
             std::vector<std::string> reply;
             if (lease2->Eval(kLua, {OnlineSetKey()}, {key_prefix_, "64"}, &reply) &&
@@ -618,8 +607,7 @@ int64_t SessionStore::OnlinePlayerCount() {
 void SessionStore::TrackOnline(uint64_t player_id) {
     if (!available_ || player_id == 0)
         return;
-    IRedisPool &redis_pool_4 = RedisPool::Instance();
-    auto lease = redis_pool_4.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return;
     (void)lease->SAdd(OnlineSetKey(), std::to_string(player_id));
@@ -634,8 +622,7 @@ std::string SessionStore::TransferDeadlineKey() const { return key_prefix_ + "tr
 void SessionStore::IndexGraceDeadline(uint64_t player_id, int64_t deadline_unix) {
     if (!available_ || player_id == 0)
         return;
-    IRedisPool &redis_pool_3 = RedisPool::Instance();
-    auto lease = redis_pool_3.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return;
     std::vector<std::string> out;
@@ -647,8 +634,7 @@ void SessionStore::IndexGraceDeadline(uint64_t player_id, int64_t deadline_unix)
 void SessionStore::ClearGraceIndex(uint64_t player_id) {
     if (!available_ || player_id == 0)
         return;
-    IRedisPool &redis_pool_2 = RedisPool::Instance();
-    auto lease = redis_pool_2.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return;
     std::vector<std::string> out;
@@ -665,8 +651,7 @@ void SessionStore::ClearGraceIndex(uint64_t player_id) {
 void SessionStore::UntrackOnline(uint64_t player_id) {
     if (!available_ || player_id == 0)
         return;
-    IRedisPool &redis_pool_1 = RedisPool::Instance();
-    auto lease = redis_pool_1.Acquire();
+    auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return;
     (void)lease->SRem(OnlineSetKey(), std::to_string(player_id));

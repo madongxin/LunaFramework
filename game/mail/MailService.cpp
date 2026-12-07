@@ -92,40 +92,34 @@ bool MailService::TouchExpireIfNeeded(mail::MailInstanceRow *row, int64_t now) {
         return false;
     if (!mail::CanTransitVisible(mail::VisibleState::kActive, mail::VisibleState::kExpired))
         return false;
-    IMailStore &mail_store_21 = MailStore::Instance();
-    auto conn = mail_store_21.GetConnection();
+    auto conn = MailStore::Instance().GetConnection();
     if (!conn)
         return false;
     row->visible_state = "EXPIRED";
     row->updated_at = now;
     row->row_version += 1;
-    IMailStore &mail_store_20 = MailStore::Instance();
-    return mail_store_20.UpdateMailRow(conn.get(), *row);
+    return MailStore::Instance().UpdateMailRow(conn.get(), *row);
 }
 
 bool MailService::SoftDeleteMail(uint64_t mail_id, uint64_t /*actor_id*/, int64_t now) {
     mail::MailInstanceRow row;
-    IMailStore &mail_store_19 = MailStore::Instance();
-    if (!mail_store_19.LoadMail(mail_id, &row))
+    if (!MailStore::Instance().LoadMail(mail_id, &row))
         return false;
-    IMailStore &mail_store_18 = MailStore::Instance();
-    auto conn = mail_store_18.GetConnection();
+    auto conn = MailStore::Instance().GetConnection();
     if (!conn)
         return false;
     row.visible_state = "SOFT_DELETED";
     row.deleted_at = now;
     row.updated_at = now;
     row.row_version += 1;
-    IMailStore &mail_store_17 = MailStore::Instance();
-    return mail_store_17.UpdateMailRow(conn.get(), row);
+    return MailStore::Instance().UpdateMailRow(conn.get(), row);
 }
 
 bool MailService::EnsureCapacityForDeliver(uint64_t receiver_id, std::string *error_code,
                                            std::string *message) {
     const auto &cfg = MailConfig::Instance().Values();
     int count = 0;
-    IMailStore &mail_store_16 = MailStore::Instance();
-    if (!mail_store_16.CountActiveMails(receiver_id, &count)) {
+    if (!MailStore::Instance().CountActiveMails(receiver_id, &count)) {
         *error_code = mail::err::kInternal;
         *message = "count mailbox failed";
         return false;
@@ -136,8 +130,7 @@ bool MailService::EnsureCapacityForDeliver(uint64_t receiver_id, std::string *er
     // 尝试自动清理到 overflow 以下，优先清到 capacity
     const int need = count - cfg.mailbox_capacity + 1;
     std::vector<uint64_t> victims;
-    IMailStore &mail_store_15 = MailStore::Instance();
-    if (!mail_store_15.SelectAutoCleanupCandidates(receiver_id, NowUtc(), cfg.protect_hours,
+    if (!MailStore::Instance().SelectAutoCleanupCandidates(receiver_id, NowUtc(), cfg.protect_hours,
                                                            need + 5, &victims)) {
         *error_code = mail::err::kInternal;
         *message = "cleanup query failed";
@@ -146,14 +139,12 @@ bool MailService::EnsureCapacityForDeliver(uint64_t receiver_id, std::string *er
     const int64_t now = NowUtc();
     for (uint64_t id : victims) {
         SoftDeleteMail(id, 0, now);
-        IMailStore &mail_store_14 = MailStore::Instance();
-        if (!mail_store_14.CountActiveMails(receiver_id, &count))
+        if (!MailStore::Instance().CountActiveMails(receiver_id, &count))
             break;
         if (count < cfg.mailbox_overflow)
             break;
     }
-    IMailStore &mail_store_13 = MailStore::Instance();
-    if (!mail_store_13.CountActiveMails(receiver_id, &count)) {
+    if (!MailStore::Instance().CountActiveMails(receiver_id, &count)) {
         *error_code = mail::err::kInternal;
         *message = "recount failed";
         return false;
@@ -209,8 +200,7 @@ bool MailService::Deliver(const mail::DeliverRequest &req, uint64_t *mail_id,
     }
 
     mail::MailInstanceRow existing;
-    IMailStore &mail_store_12 = MailStore::Instance();
-    const MailLookup prior = mail_store_12.FindByBusinessKey(
+    const MailLookup prior = MailStore::Instance().FindByBusinessKey(
         req.source_system, req.business_key, req.receiver_id, &existing);
     if (prior == MailLookup::kError) {
         *error_code = mail::err::kInternal;
@@ -263,28 +253,23 @@ bool MailService::Deliver(const mail::DeliverRequest &req, uint64_t *mail_id,
     row.created_at = now;
     row.updated_at = now;
 
-    IMailStore &mail_store_11 = MailStore::Instance();
-    auto conn = mail_store_11.GetConnection();
+    auto conn = MailStore::Instance().GetConnection();
     if (!conn) {
         *error_code = mail::err::kInternal;
         *message = "no db connection";
         return false;
     }
-    IMailStore &mail_store_10 = MailStore::Instance();
-    if (!mail_store_10.Begin(conn.get())) {
+    if (!MailStore::Instance().Begin(conn.get())) {
         *error_code = mail::err::kInternal;
         *message = "begin failed";
         return false;
     }
     bool dup = false;
     uint64_t id = 0;
-    IMailStore &mail_store_9 = MailStore::Instance();
-    if (!mail_store_9.InsertMail(conn.get(), row, &id, &dup)) {
-        IMailStore &mail_store_8 = MailStore::Instance();
-        mail_store_8.Rollback(conn.get());
+    if (!MailStore::Instance().InsertMail(conn.get(), row, &id, &dup)) {
+        MailStore::Instance().Rollback(conn.get());
         if (dup) {
-            IMailStore &mail_store_7 = MailStore::Instance();
-            const MailLookup again = mail_store_7.FindByBusinessKey(
+            const MailLookup again = MailStore::Instance().FindByBusinessKey(
                 req.source_system, req.business_key, req.receiver_id, &existing);
             if (again == MailLookup::kError) {
                 *error_code = mail::err::kInternal;
@@ -326,10 +311,8 @@ bool MailService::Deliver(const mail::DeliverRequest &req, uint64_t *mail_id,
         ar.claim_state = "UNCLAIMED";
         ar.created_at = now;
         ar.updated_at = now;
-        IMailStore &mail_store_6 = MailStore::Instance();
-        if (!mail_store_6.InsertAttachment(conn.get(), ar)) {
-            IMailStore &mail_store_5 = MailStore::Instance();
-            mail_store_5.Rollback(conn.get());
+        if (!MailStore::Instance().InsertAttachment(conn.get(), ar)) {
+            MailStore::Instance().Rollback(conn.get());
             *error_code = mail::err::kInternal;
             *message = "insert attachment failed";
             return false;
@@ -346,15 +329,12 @@ bool MailService::Deliver(const mail::DeliverRequest &req, uint64_t *mail_id,
     op.result_code = mail::err::kOk;
     op.trace_id = req.trace_id;
     op.created_at = now;
-    IMailStore &mail_store_4 = MailStore::Instance();
-    if (!mail_store_4.InsertOpLog(conn.get(), op)) {
+    if (!MailStore::Instance().InsertOpLog(conn.get(), op)) {
         // 投递日志失败不阻断（唯一键冲突视为并发投递）
         LOG_WARN << "MailDeliver: op log insert failed mail_id=" << id;
     }
-    IMailStore &mail_store_3 = MailStore::Instance();
-    if (!mail_store_3.Commit(conn.get())) {
-        IMailStore &mail_store_2 = MailStore::Instance();
-        mail_store_2.Rollback(conn.get());
+    if (!MailStore::Instance().Commit(conn.get())) {
+        MailStore::Instance().Rollback(conn.get());
         *error_code = mail::err::kInternal;
         *message = "commit failed";
         return false;
@@ -370,7 +350,6 @@ int MailService::ScanExpire(int limit) {
     if (!ready_ && !Init())
         return 0;
     int n = 0;
-    IMailStore &mail_store_1 = MailStore::Instance();
-    mail_store_1.MarkExpiredBatch(NowUtc(), limit, &n);
+    MailStore::Instance().MarkExpiredBatch(NowUtc(), limit, &n);
     return n;
 }

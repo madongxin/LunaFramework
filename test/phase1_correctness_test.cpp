@@ -152,8 +152,7 @@ void TestLeaseAndFormalNoLocalClaim() {
     req.mutable_enter_map()->set_realm_id(1);
     req.mutable_enter_map()->set_map_template_id(1001);
     game::GameResponse rsp;
-    IGameLogic &game_logic_5 = GameLogic::Instance();
-    Expect(!game_logic_5.Handle(req, &rsp), "formal reject local claim");
+    Expect(!GameLogic::Instance().Handle(req, &rsp), "formal reject local claim");
     {
         const std::string &m =
             !rsp.enter_map().message().empty() ? rsp.enter_map().message() : rsp.message();
@@ -223,8 +222,7 @@ void TestEnterMapHashAndMove() {
     e->set_realm_id(1);
     e->set_map_template_id(9001);
     game::GameResponse rsp;
-    IGameLogic &game_logic_4 = GameLogic::Instance();
-    Expect(game_logic_4.Handle(enter, &rsp) && rsp.ok() && rsp.enter_map().ok(),
+    Expect(GameLogic::Instance().Handle(enter, &rsp) && rsp.ok() && rsp.enter_map().ok(),
            "enter map 9001");
     Expect(rsp.enter_map().map_data_version() == 1, "enter returns data_version");
     Expect(rsp.enter_map().map_data_sha256() == data->sha256(), "enter returns sha256");
@@ -240,8 +238,7 @@ void TestEnterMapHashAndMove() {
     b->set_map_data_version(1);
     b->set_map_data_sha256(std::string(64, '0'));
     game::GameResponse brsp;
-    IGameLogic &game_logic_3 = GameLogic::Instance();
-    Expect(!game_logic_3.Handle(bad, &brsp), "mismatch enter rejected");
+    Expect(!GameLogic::Instance().Handle(bad, &brsp), "mismatch enter rejected");
     Expect(brsp.enter_map().message().find("ERR_MAP_DATA_MISMATCH") != std::string::npos,
            "mismatch code");
     Expect(brsp.enter_map().map_data_sha256() == data->sha256(), "mismatch returns server hash");
@@ -255,15 +252,13 @@ void TestEnterMapHashAndMove() {
     m->mutable_position()->set_y(0);
     m->mutable_position()->set_z(1);
     game::GameResponse mrsp;
-    IGameLogic &game_logic_2 = GameLogic::Instance();
-    Expect(game_logic_2.Handle(mv, &mrsp) && mrsp.ok() && mrsp.move().ok(), "move ok");
+    Expect(GameLogic::Instance().Handle(mv, &mrsp) && mrsp.ok() && mrsp.move().ok(), "move ok");
     Expect(mrsp.move().state_seq() > 0, "move state_seq");
 
     mv.set_seq(4);
     m->mutable_position()->set_x(std::numeric_limits<float>::quiet_NaN());
     game::GameResponse nrsp;
-    IGameLogic &game_logic_1 = GameLogic::Instance();
-    Expect(!game_logic_1.Handle(mv, &nrsp), "nan move rejected");
+    Expect(!GameLogic::Instance().Handle(mv, &nrsp), "nan move rejected");
     Expect(nrsp.move().error_code() == "ERR_INVALID_POSITION", "nan error_code");
 
     MapRuntime::Instance().ClearForTest();
