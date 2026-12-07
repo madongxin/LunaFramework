@@ -66,16 +66,14 @@ void FillIdempotentAssetVersion(GameDbMailClaimResult *result, const MailOpLogRo
           existed.result_code == mail::err::kAlreadyClaimed))
         return;
     MailClaimReceiptData parsed;
-        IMailStore &mail_store_45 = MailStore::Instance();
     if (existed.result_code == mail::err::kOk &&
-        mail_store_45.ParseClaimAfterState(existed.after_state, &parsed) &&
+        MailStore::Instance().ParseClaimAfterState(existed.after_state, &parsed) &&
         parsed.verifiable) {
         CopyReceipt(result, parsed);
         return;
     }
     MailClaimReceiptData original;
-    IMailStore &mail_store_44 = MailStore::Instance();
-    const MailLookup src = mail_store_44.FindOriginalClaimReceipt(
+    const MailLookup src = MailStore::Instance().FindOriginalClaimReceipt(
         existed.mail_id, existed.actor_id, &original);
     if (src == MailLookup::kError) {
         FillFail(result, mail::err::kInternal, "claim receipt lookup failed");
@@ -270,9 +268,8 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
     };
 
     MailOpLogRow existed;
-        IMailStore &mail_store_43 = MailStore::Instance();
     const MailLookup prior =
-        mail_store_43.FindOpByIdempotency(req.idempotency_key, &existed);
+        MailStore::Instance().FindOpByIdempotency(req.idempotency_key, &existed);
     if (prior == MailLookup::kError) {
         FillFail(&result, mail::err::kInternal, "idempotency lookup failed");
         result.should_apply_memory = false;
@@ -283,26 +280,22 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
         return result;
     }
 
-    IMailStore &mail_store_42 = MailStore::Instance();
-    auto conn = mail_store_42.GetConnection();
+    auto conn = MailStore::Instance().GetConnection();
     if (!conn) {
         FillFail(&result, mail::err::kInternal, "db");
         return result;
     }
     const int64_t now = NowUtc();
-    IMailStore &mail_store_41 = MailStore::Instance();
-    if (!mail_store_41.Begin(conn.get())) {
+    if (!MailStore::Instance().Begin(conn.get())) {
         FillFail(&result, mail::err::kInternal, "begin");
         return result;
     }
 
     mail::MailInstanceRow row;
-        IMailStore &mail_store_40 = MailStore::Instance();
     const MailLookup locked =
-        mail_store_40.LookupMailForUpdate(conn.get(), req.mail_id, &row);
+        MailStore::Instance().LookupMailForUpdate(conn.get(), req.mail_id, &row);
     if (locked != MailLookup::kHit) {
-        IMailStore &mail_store_39 = MailStore::Instance();
-        mail_store_39.Rollback(conn.get());
+        MailStore::Instance().Rollback(conn.get());
         FillFail(&result,
                  locked == MailLookup::kError ? mail::err::kInternal : mail::err::kMailNotFound,
                  locked == MailLookup::kError ? "mail lookup failed" : "not found");
@@ -311,8 +304,7 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
     result.mail_row_version = row.row_version;
 
     if (row.receiver_id != req.player_id) {
-        IMailStore &mail_store_38 = MailStore::Instance();
-        mail_store_38.Rollback(conn.get());
+        MailStore::Instance().Rollback(conn.get());
         FillFail(&result, mail::err::kPermissionDenied, "denied");
         return result;
     }
@@ -321,37 +313,31 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
         row.visible_state = "EXPIRED";
         row.updated_at = now;
         row.row_version += 1;
-        IMailStore &mail_store_37 = MailStore::Instance();
-        mail_store_37.UpdateMailRow(conn.get(), row);
-        IMailStore &mail_store_36 = MailStore::Instance();
-        mail_store_36.Commit(conn.get());
+        MailStore::Instance().UpdateMailRow(conn.get(), row);
+        MailStore::Instance().Commit(conn.get());
         FillFail(&result, mail::err::kMailExpired, "expired");
         result.mail_row_version = row.row_version;
         return result;
     }
     if (row.visible_state == "REVOKED") {
-        IMailStore &mail_store_35 = MailStore::Instance();
-        mail_store_35.Rollback(conn.get());
+        MailStore::Instance().Rollback(conn.get());
         FillFail(&result, mail::err::kMailRevoked, "revoked");
         return result;
     }
     if (row.visible_state != "ACTIVE" &&
         !(row.visible_state == "EXPIRED" &&
           mail::PreserveAttachmentOnExpire(row.attachment_state))) {
-        IMailStore &mail_store_34 = MailStore::Instance();
-        mail_store_34.Rollback(conn.get());
+        MailStore::Instance().Rollback(conn.get());
         FillFail(&result, mail::err::kInvalidState, "not active");
         return result;
     }
     if (row.attachment_state == "CLAIMED") {
         // 已领取：回执只复制首次 OK 入账，不用当前背包版本冒充。
         MailClaimReceiptData original;
-            IMailStore &mail_store_33 = MailStore::Instance();
         const MailLookup src =
-            mail_store_33.FindOriginalClaimReceipt(req.mail_id, req.player_id, &original);
+            MailStore::Instance().FindOriginalClaimReceipt(req.mail_id, req.player_id, &original);
         if (src == MailLookup::kError) {
-            IMailStore &mail_store_32 = MailStore::Instance();
-            mail_store_32.Rollback(conn.get());
+            MailStore::Instance().Rollback(conn.get());
             FillFail(&result, mail::err::kInternal, "claim receipt lookup failed");
             return result;
         }
@@ -362,8 +348,7 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
         op.idempotency_key = req.idempotency_key;
         op.before_state = "{\"attachment\":\"CLAIMED\"}";
         if (src == MailLookup::kHit && original.verifiable) {
-            IMailStore &mail_store_31 = MailStore::Instance();
-            op.after_state = mail_store_31.FormatClaimAfterState(
+            op.after_state = MailStore::Instance().FormatClaimAfterState(
                 original.claim_tx_id, row.row_version, original.asset_version_at_claim,
                 original.grants);
         } else {
@@ -372,13 +357,10 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
         op.result_code = mail::err::kAlreadyClaimed;
         op.trace_id = req.trace_id;
         op.created_at = now;
-        IMailStore &mail_store_30 = MailStore::Instance();
-        const bool logged = mail_store_30.InsertOpLog(conn.get(), op);
+        const bool logged = MailStore::Instance().InsertOpLog(conn.get(), op);
         if (logged) {
-            IMailStore &mail_store_29 = MailStore::Instance();
-            if (!mail_store_29.Commit(conn.get())) {
-                IMailStore &mail_store_28 = MailStore::Instance();
-                mail_store_28.Rollback(conn.get());
+            if (!MailStore::Instance().Commit(conn.get())) {
+                MailStore::Instance().Rollback(conn.get());
                 FillFail(&result, mail::err::kInternal, "already-claimed commit");
                 return result;
             }
@@ -391,11 +373,9 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
                 CopyReceipt(&result, original);
             return result;
         }
-        IMailStore &mail_store_27 = MailStore::Instance();
-        mail_store_27.Rollback(conn.get());
-            IMailStore &mail_store_26 = MailStore::Instance();
+        MailStore::Instance().Rollback(conn.get());
         const MailLookup again =
-            mail_store_26.FindOpByIdempotency(req.idempotency_key, &existed);
+            MailStore::Instance().FindOpByIdempotency(req.idempotency_key, &existed);
         if (again == MailLookup::kError) {
             FillFail(&result, mail::err::kInternal, "idempotency lookup failed");
             result.should_apply_memory = false;
@@ -416,21 +396,18 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
         return result;
     }
     if (row.attachment_state == "CLAIMING") {
-        IMailStore &mail_store_25 = MailStore::Instance();
-        mail_store_25.Rollback(conn.get());
+        MailStore::Instance().Rollback(conn.get());
         FillFail(&result, mail::err::kClaimInProgress, "claiming");
         return result;
     }
     if (row.attachment_state != "UNCLAIMED") {
-        IMailStore &mail_store_24 = MailStore::Instance();
-        mail_store_24.Rollback(conn.get());
+        MailStore::Instance().Rollback(conn.get());
         FillFail(&result, mail::err::kInvalidAttachment, "no claimable attachment");
         return result;
     }
     if (!mail::CanTransitAttachment(mail::AttachmentState::kUnclaimed,
                                     mail::AttachmentState::kClaiming)) {
-        IMailStore &mail_store_23 = MailStore::Instance();
-        mail_store_23.Rollback(conn.get());
+        MailStore::Instance().Rollback(conn.get());
         FillFail(&result, mail::err::kInvalidState, "illegal transition");
         return result;
     }
@@ -439,27 +416,21 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
     row.attachment_state = "CLAIMING";
     row.updated_at = now;
     row.row_version += 1;
-    IMailStore &mail_store_22 = MailStore::Instance();
-        IMailStore &mail_store_21 = MailStore::Instance();
-    if (!mail_store_22.UpdateMailRow(conn.get(), row) ||
-        !mail_store_21.UpdateAttachmentsClaimState(conn.get(), req.mail_id, "CLAIMING")) {
-        IMailStore &mail_store_20 = MailStore::Instance();
-        mail_store_20.Rollback(conn.get());
+    if (!MailStore::Instance().UpdateMailRow(conn.get(), row) ||
+        !MailStore::Instance().UpdateAttachmentsClaimState(conn.get(), req.mail_id, "CLAIMING")) {
+        MailStore::Instance().Rollback(conn.get());
         FillFail(&result, mail::err::kInternal, "mark claiming failed");
         return result;
     }
 
     std::vector<mail::MailAttachmentRow> atts;
-    IMailStore &mail_store_19 = MailStore::Instance();
-    if (!mail_store_19.LoadAttachmentsForUpdate(conn.get(), req.mail_id, &atts)) {
-        IMailStore &mail_store_18 = MailStore::Instance();
-        mail_store_18.Rollback(conn.get());
+    if (!MailStore::Instance().LoadAttachmentsForUpdate(conn.get(), req.mail_id, &atts)) {
+        MailStore::Instance().Rollback(conn.get());
         FillFail(&result, mail::err::kInternal, "attachment lookup failed");
         return result;
     }
     if (atts.empty()) {
-        IMailStore &mail_store_17 = MailStore::Instance();
-        mail_store_17.Rollback(conn.get());
+        MailStore::Instance().Rollback(conn.get());
         FillFail(&result, mail::err::kInvalidAttachment, "attachments missing");
         return result;
     }
@@ -468,14 +439,12 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
     std::vector<GameDbGrantedItem> grants;
     for (const auto &a : atts) {
         if (a.asset_type != "ITEM" || a.asset_id == 0 || a.count == 0) {
-            IMailStore &mail_store_16 = MailStore::Instance();
-            mail_store_16.Rollback(conn.get());
+            MailStore::Instance().Rollback(conn.get());
             FillFail(&result, mail::err::kInvalidAttachment, "invalid asset");
             return result;
         }
         if (a.asset_id > 0xFFFFFFFFu) {
-            IMailStore &mail_store_15 = MailStore::Instance();
-            mail_store_15.Rollback(conn.get());
+            MailStore::Instance().Rollback(conn.get());
             FillFail(&result, mail::err::kInvalidAttachment, "asset_id too large");
             return result;
         }
@@ -483,8 +452,7 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
         const uint32_t add = a.count;
         const uint64_t sum = static_cast<uint64_t>(grant_map[item_id]) + add;
         if (sum > 0xFFFFFFFFu) {
-            IMailStore &mail_store_14 = MailStore::Instance();
-            mail_store_14.Rollback(conn.get());
+            MailStore::Instance().Rollback(conn.get());
             FillFail(&result, mail::err::kInvalidAttachment, "count overflow");
             return result;
         }
@@ -504,8 +472,7 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
     if (!GameDbAssetStore::Instance().GrantItemsOnConnection(
             conn.get(), req.player_id, 0, grant_map, req.inventory_soft_cap, &new_asset_ver,
             &asset_err, &asset_msg)) {
-        IMailStore &mail_store_13 = MailStore::Instance();
-        mail_store_13.Rollback(conn.get());
+        MailStore::Instance().Rollback(conn.get());
         if (asset_err == mail::err::kInventoryFull)
             FillFail(&result, mail::err::kInventoryFull, asset_msg.c_str());
         else
@@ -521,12 +488,9 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
     }
     row.updated_at = now;
     row.row_version += 1;
-    IMailStore &mail_store_12 = MailStore::Instance();
-        IMailStore &mail_store_11 = MailStore::Instance();
-    if (!mail_store_12.UpdateMailRow(conn.get(), row) ||
-        !mail_store_11.UpdateAttachmentsClaimed(conn.get(), req.mail_id, asset_tx, now)) {
-        IMailStore &mail_store_10 = MailStore::Instance();
-        mail_store_10.Rollback(conn.get());
+    if (!MailStore::Instance().UpdateMailRow(conn.get(), row) ||
+        !MailStore::Instance().UpdateAttachmentsClaimed(conn.get(), req.mail_id, asset_tx, now)) {
+        MailStore::Instance().Rollback(conn.get());
         FillFail(&result, mail::err::kInternal, "finalize claim failed");
         return result;
     }
@@ -546,19 +510,15 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
         item.count = g.count;
         receipt_grants.push_back(item);
     }
-    IMailStore &mail_store_9 = MailStore::Instance();
-    op.after_state = mail_store_9.FormatClaimAfterState(asset_tx, row.row_version,
+    op.after_state = MailStore::Instance().FormatClaimAfterState(asset_tx, row.row_version,
                                                                  new_asset_ver, receipt_grants);
     op.result_code = mail::err::kOk;
     op.trace_id = req.trace_id;
     op.created_at = now;
-    IMailStore &mail_store_8 = MailStore::Instance();
-    if (!mail_store_8.InsertOpLog(conn.get(), op)) {
-        IMailStore &mail_store_7 = MailStore::Instance();
-        mail_store_7.Rollback(conn.get());
-            IMailStore &mail_store_6 = MailStore::Instance();
+    if (!MailStore::Instance().InsertOpLog(conn.get(), op)) {
+        MailStore::Instance().Rollback(conn.get());
         const MailLookup again =
-            mail_store_6.FindOpByIdempotency(req.idempotency_key, &existed);
+            MailStore::Instance().FindOpByIdempotency(req.idempotency_key, &existed);
         if (again == MailLookup::kError) {
             FillFail(&result, mail::err::kInternal, "idempotency lookup failed");
             result.should_apply_memory = false;
@@ -585,11 +545,9 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
     if (!GameDbOutbox::Instance().InsertOnConnection(conn.get(), "mail.claimed", "mail",
                                                      std::to_string(req.mail_id),
                                                      req.idempotency_key, payload.str(), now)) {
-        IMailStore &mail_store_5 = MailStore::Instance();
-        mail_store_5.Rollback(conn.get());
-            IMailStore &mail_store_4 = MailStore::Instance();
+        MailStore::Instance().Rollback(conn.get());
         const MailLookup again =
-            mail_store_4.FindOpByIdempotency(req.idempotency_key, &existed);
+            MailStore::Instance().FindOpByIdempotency(req.idempotency_key, &existed);
         if (again == MailLookup::kError) {
             FillFail(&result, mail::err::kInternal, "idempotency lookup failed");
             result.should_apply_memory = false;
@@ -603,14 +561,11 @@ GameDbMailClaimResult AsyncMysqlGameDbRepository::DoClaimMail(const GameDbMailCl
         return result;
     }
 
-    IMailStore &mail_store_3 = MailStore::Instance();
-    if (!mail_store_3.Commit(conn.get())) {
-        IMailStore &mail_store_2 = MailStore::Instance();
-        mail_store_2.Rollback(conn.get());
+    if (!MailStore::Instance().Commit(conn.get())) {
+        MailStore::Instance().Rollback(conn.get());
         // UNKNOWN_RESULT：按幂等键查询最终结果，不得武断失败
-            IMailStore &mail_store_1 = MailStore::Instance();
         const MailLookup again =
-            mail_store_1.FindOpByIdempotency(req.idempotency_key, &existed);
+            MailStore::Instance().FindOpByIdempotency(req.idempotency_key, &existed);
         if (again == MailLookup::kError) {
             FillFail(&result, mail::err::kInternal, "idempotency lookup failed");
             result.should_apply_memory = false;

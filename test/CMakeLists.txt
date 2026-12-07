@@ -38,7 +38,7 @@ endif()
 
 if(ENABLE_REDIS AND ENABLE_GAME_PROTOBUF)
   lunaserver_add_test(placement_seed_tool
-  "test/placement_seed_tool.cpp;game/placement/PlacementStore.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/placement_seed_tool.cpp;game/placement/PlacementStore.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(placement_seed_tool PRIVATE
@@ -69,14 +69,14 @@ target_include_directories(utf8_text_test PRIVATE ${CMAKE_SOURCE_DIR}/base ${CMA
 
 # 阶段 1：player 串行队列有序性
 lunaserver_add_test(player_serial_queue_test
-  "test/player_serial_queue_test.cpp;runtime/outbox/PlayerSerialQueue.cpp;runtime/metrics/OpsMetrics.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/player_serial_queue_test.cpp;runtime/outbox/PlayerSerialQueue.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT}")
 
 target_include_directories(player_serial_queue_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer)
 
 
 lunaserver_add_test(player_serial_shutdown_test
-  "test/player_serial_shutdown_test.cpp;runtime/outbox/PlayerSerialQueue.cpp;runtime/metrics/OpsMetrics.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/player_serial_shutdown_test.cpp;runtime/outbox/PlayerSerialQueue.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT}")
 
 target_include_directories(player_serial_shutdown_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer)
@@ -105,20 +105,20 @@ target_include_directories(map_static_data_test PRIVATE ${CMAKE_SOURCE_DIR}/runt
 
 
 lunaserver_add_test(map_runtime_aoi_test
-  "test/map_runtime_aoi_test.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/map_runtime_aoi_test.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${JSONCPP_LIBRARIES}")
 
 target_include_directories(map_runtime_aoi_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${OPENSSL_INCLUDE_DIR} ${JSONCPP_INCLUDE_DIRS})
 
 
 lunaserver_add_test(aoi_present_slice_test
-  "test/aoi_present_slice_test.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/aoi_present_slice_test.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${JSONCPP_LIBRARIES}")
 
 target_include_directories(aoi_present_slice_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${OPENSSL_INCLUDE_DIR} ${JSONCPP_INCLUDE_DIRS})
 
 lunaserver_add_test(aoi_present_batch_reuse_test
-  "test/aoi_present_batch_reuse_test.cpp;${MAP_RUNTIME_SRCS};runtime/aoi/AoiEvidence.cpp;runtime/metrics/OpsMetrics.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/aoi_present_batch_reuse_test.cpp;${MAP_RUNTIME_SRCS};runtime/aoi/AoiEvidence.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${JSONCPP_LIBRARIES}")
 
 target_include_directories(aoi_present_batch_reuse_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${OPENSSL_INCLUDE_DIR} ${JSONCPP_INCLUDE_DIRS})
@@ -142,19 +142,19 @@ lunaserver_add_test(lock_wait_probe_test
   "")
 
 lunaserver_add_test(ops_metrics_golden_test
-  "test/ops_metrics_golden_test.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidence.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/ops_metrics_golden_test.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;runtime/aoi/AoiEvidence.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT}")
 
 
 lunaserver_add_test(aoi_fanout_v2_test
-  "test/aoi_fanout_v2_test.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/aoi_fanout_v2_test.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${JSONCPP_LIBRARIES}")
 
 target_include_directories(aoi_fanout_v2_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${OPENSSL_INCLUDE_DIR} ${JSONCPP_INCLUDE_DIRS})
 
 
 lunaserver_add_test(aoi_client_model_test
-  "test/aoi_client_model_test.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/aoi_client_model_test.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${JSONCPP_LIBRARIES}")
 
 target_include_directories(aoi_client_model_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${OPENSSL_INCLUDE_DIR} ${JSONCPP_INCLUDE_DIRS})
@@ -174,14 +174,14 @@ target_include_directories(aoi_leave_slot_test PRIVATE ${CMAKE_SOURCE_DIR}/runti
 
 
 lunaserver_add_test(aoi_subscription_invariant_test
-  "test/aoi_subscription_invariant_test.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/aoi_subscription_invariant_test.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${JSONCPP_LIBRARIES}")
 
 target_include_directories(aoi_subscription_invariant_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${OPENSSL_INCLUDE_DIR} ${JSONCPP_INCLUDE_DIRS})
 
 
 lunaserver_add_test(aoi_interest_bench
-  "test/aoi_interest_bench.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/aoi_interest_bench.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${JSONCPP_LIBRARIES}")
 
 target_include_directories(aoi_interest_bench PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${OPENSSL_INCLUDE_DIR} ${JSONCPP_INCLUDE_DIRS})
@@ -195,7 +195,7 @@ target_include_directories(login_admission_test PRIVATE ${CMAKE_SOURCE_DIR}/runt
 
 
 lunaserver_add_test(aoi200_subscription_test
-  "test/aoi200_subscription_test.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/aoi200_subscription_test.cpp;${MAP_RUNTIME_SRCS};runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${JSONCPP_LIBRARIES}")
 
 target_include_directories(aoi200_subscription_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${OPENSSL_INCLUDE_DIR} ${JSONCPP_INCLUDE_DIRS})
@@ -293,7 +293,7 @@ if(ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(protocol_handshake_test
-  "test/protocol_handshake_test.cpp;runtime/protocol/ProtocolHandshake.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/protocol_handshake_test.cpp;runtime/protocol/ProtocolHandshake.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${Protobuf_LIBRARIES};${CMAKE_THREAD_LIBS_INIT}")
 
   target_compile_definitions(protocol_handshake_test PRIVATE WEBSERVER_ENABLE_GAME_PROTOBUF)
@@ -301,7 +301,7 @@ if(ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(gateway_overload_test
-  "test/gateway_overload_test.cpp;runtime/outbox/PlayerSerialQueue.cpp;runtime/metrics/OpsMetrics.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/gateway_overload_test.cpp;runtime/outbox/PlayerSerialQueue.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT}")
 
   target_include_directories(gateway_overload_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer)
@@ -361,7 +361,7 @@ if(ENABLE_GAME_PROTOBUF)
   endif()
 
   lunaserver_add_test(player_serial_async_test
-  "test/player_serial_async_test.cpp;runtime/outbox/PlayerSerialQueue.cpp;runtime/metrics/OpsMetrics.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/player_serial_async_test.cpp;runtime/outbox/PlayerSerialQueue.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT}")
 
   target_include_directories(player_serial_async_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer)
@@ -389,7 +389,7 @@ if(ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(reliable_outbox_test
-  "test/reliable_outbox_test.cpp;runtime/outbox/ReliableOutbox.cpp;runtime/metrics/OpsMetrics.cpp;game/gateway/GatewayConnRegistry.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/reliable_outbox_test.cpp;runtime/outbox/ReliableOutbox.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;game/gateway/GatewayConnRegistry.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${BRPC_LINK_LIBS};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB};${CMAKE_THREAD_LIBS_INIT}")
 
   target_compile_definitions(reliable_outbox_test PRIVATE WEBSERVER_ENABLE_BRPC)
@@ -397,7 +397,7 @@ if(ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(control_outbox_test
-  "test/control_outbox_test.cpp;runtime/outbox/ControlResponseOutbox.cpp;runtime/transport/ReplyStage.cpp;runtime/metrics/OpsMetrics.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/control_outbox_test.cpp;runtime/outbox/ControlResponseOutbox.cpp;runtime/transport/ReplyStage.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT}")
 
   target_include_directories(control_outbox_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer)
@@ -421,14 +421,14 @@ endif()
 # 阶段 3：Session 状态机（需 Redis）
 if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   lunaserver_add_test(session_store_test
-  "test/session_store_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/session_store_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(session_store_test PRIVATE WEBSERVER_ENABLE_REDIS)
   target_include_directories(session_store_test PRIVATE ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/redis ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${CMAKE_SOURCE_DIR}/runtime ${HIREDIS_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS} ${OPENSSL_INCLUDE_DIR})
 
   lunaserver_add_test(player_transfer_test
-  "test/player_transfer_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;game/gateway/GatewayConnRegistry.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/player_transfer_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;game/gateway/GatewayConnRegistry.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${HIREDIS_LIB};${Protobuf_LIBRARIES};${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(player_transfer_test PRIVATE WEBSERVER_ENABLE_REDIS)
@@ -475,7 +475,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   
 
   lunaserver_add_test(placement_recovery_test
-  "test/placement_recovery_test.cpp;game/placement/PlacementStore.cpp;runtime/map/PlacementRecoveryScheduler.cpp;runtime/metrics/OpsMetrics.cpp;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/health/HealthyLogicSnapshot.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/placement_recovery_test.cpp;game/placement/PlacementStore.cpp;runtime/map/PlacementRecoveryScheduler.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/health/HealthyLogicSnapshot.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB}")
 
   target_compile_definitions(placement_recovery_test PRIVATE WEBSERVER_ENABLE_REDIS)
@@ -491,7 +491,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   
 
   lunaserver_add_test(healthy_logic_refresh_test
-  "test/healthy_logic_refresh_test.cpp;runtime/health/HealthyLogicOwners.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/auth/SecureRandom.cpp;runtime/metrics/OpsMetrics.cpp;runtime/discovery/RedisServiceRegistry.cpp;runtime/discovery/IServiceRegistry.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/protocol/PublicError.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/healthy_logic_refresh_test.cpp;runtime/health/HealthyLogicOwners.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/auth/SecureRandom.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;runtime/discovery/RedisServiceRegistry.cpp;runtime/discovery/IServiceRegistry.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/protocol/PublicError.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(healthy_logic_refresh_test PRIVATE WEBSERVER_ENABLE_REDIS
@@ -500,7 +500,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   
 
   lunaserver_add_test(session_grace_cas_test
-  "test/session_grace_cas_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/session_grace_cas_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(session_grace_cas_test PRIVATE WEBSERVER_ENABLE_REDIS)
@@ -508,7 +508,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   
 
   lunaserver_add_test(reconnect_transaction_test
-  "test/reconnect_transaction_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/reconnect_transaction_test.cpp;game/session/SessionStore.cpp;game/session/SessionStoreLifecycle.cpp;game/session/SessionStoreReconnect.cpp;game/session/SessionStoreKick.cpp;game/session/SessionStoreSweep.cpp;game/session/SessionStoreRoute.cpp;game/session/SessionStoreSocial.cpp;game/placement/PlacementStore.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;redis/RedisClient.cpp;redis/RedisPool.cpp;runtime/auth/SecureRandom.cpp;runtime/health/HealthyLogicSnapshot.cpp;runtime/protocol/PublicError.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;game/framing/ProtoFraming.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${HIREDIS_LIB};${Protobuf_LIBRARIES};${OPENSSL_CRYPTO_LIB}")
 
   target_compile_definitions(reconnect_transaction_test PRIVATE WEBSERVER_ENABLE_REDIS)
@@ -618,7 +618,7 @@ target_include_directories(password_hash_test PRIVATE ${CMAKE_SOURCE_DIR}/runtim
 
   target_include_directories(sendbuf_v2_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime)
   lunaserver_add_test(recv_policy_test
-  "test/recv_policy_test.cpp;game/gateway/GatewayConnGuard.cpp;runtime/metrics/OpsMetrics.cpp;runtime/protocol/ProtocolHandshake.cpp;runtime/protocol/PublicError.cpp;runtime/outbox/ControlResponseOutbox.cpp;runtime/transport/ReplyStage.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/recv_policy_test.cpp;game/gateway/GatewayConnGuard.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;runtime/protocol/ProtocolHandshake.cpp;runtime/protocol/PublicError.cpp;runtime/outbox/ControlResponseOutbox.cpp;runtime/transport/ReplyStage.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${Protobuf_LIBRARIES}")
 
   target_include_directories(recv_policy_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${Protobuf_INCLUDE_DIRS})
@@ -695,7 +695,7 @@ target_include_directories(reactor_unit_test PRIVATE ${CMAKE_SOURCE_DIR}/tcp ${C
 
 # 阶段 0：连接 ID / 发送队列 / EPOLLOUT 集成风格测试（本地 loopback）
 lunaserver_add_test(reactor_integration_test
-  "test/reactor_integration_test.cpp;runtime/metrics/OpsMetrics.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;${SRC_LIST1};${SRC_LIST2};${SRC_LIST3};${SRC_LIST4};${SRC_LIST5}"
+  "test/reactor_integration_test.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc;${SRC_LIST1};${SRC_LIST2};${SRC_LIST3};${SRC_LIST4};${SRC_LIST5}"
   "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${JSONCPP_LIBRARIES};${Protobuf_LIBRARIES}")
 
 target_include_directories(reactor_integration_test PRIVATE ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/tcp ${CMAKE_SOURCE_DIR}/http ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/game ${OPENSSL_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS})
@@ -704,7 +704,7 @@ target_include_directories(reactor_integration_test PRIVATE ${CMAKE_SOURCE_DIR}/
 # 邮件/资产相关集成测试（需 MySQL；GameLogic 路径经 lunaserver_core）
 if(ENABLE_MYSQL AND ENABLE_GAME_PROTOBUF)
   lunaserver_add_test(phase3_gamedb_asset_test
-  "test/phase3_gamedb_asset_test.cpp;db/Connection.cpp;db/ConnectionPool.cpp;db/GameDbOutbox.cpp;db/GameDbAssetStore.cpp;db/PlayerItemStore.cpp;runtime/metrics/OpsMetrics.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/phase3_gamedb_asset_test.cpp;db/Connection.cpp;db/ConnectionPool.cpp;db/GameDbOutbox.cpp;db/GameDbAssetStore.cpp;db/PlayerItemStore.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${MYSQL_CLIENT_LIB}")
 
   target_compile_definitions(phase3_gamedb_asset_test PRIVATE WEBSERVER_ENABLE_MYSQL)
@@ -712,7 +712,7 @@ if(ENABLE_MYSQL AND ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(gamedb_snapshot_idempotency_test
-  "test/gamedb_snapshot_idempotency_test.cpp;db/Connection.cpp;db/ConnectionPool.cpp;db/GameDbOutbox.cpp;db/GameDbAssetStore.cpp;db/PlayerItemStore.cpp;runtime/metrics/OpsMetrics.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/gamedb_snapshot_idempotency_test.cpp;db/Connection.cpp;db/ConnectionPool.cpp;db/GameDbOutbox.cpp;db/GameDbAssetStore.cpp;db/PlayerItemStore.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${MYSQL_CLIENT_LIB}")
 
   target_compile_definitions(gamedb_snapshot_idempotency_test PRIVATE WEBSERVER_ENABLE_MYSQL)
@@ -720,7 +720,7 @@ if(ENABLE_MYSQL AND ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(gamedb_mutation_idempotency_test
-  "test/gamedb_mutation_idempotency_test.cpp;db/Connection.cpp;db/ConnectionPool.cpp;db/GameDbOutbox.cpp;db/GameDbAssetStore.cpp;db/PlayerItemStore.cpp;runtime/metrics/OpsMetrics.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/gamedb_mutation_idempotency_test.cpp;db/Connection.cpp;db/ConnectionPool.cpp;db/GameDbOutbox.cpp;db/GameDbAssetStore.cpp;db/PlayerItemStore.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${MYSQL_CLIENT_LIB}")
 
   target_compile_definitions(gamedb_mutation_idempotency_test PRIVATE WEBSERVER_ENABLE_MYSQL)
@@ -728,7 +728,7 @@ if(ENABLE_MYSQL AND ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(gamedb_mutation_atomicity_test
-  "test/gamedb_mutation_atomicity_test.cpp;db/Connection.cpp;db/ConnectionPool.cpp;db/GameDbOutbox.cpp;db/GameDbAssetStore.cpp;db/PlayerItemStore.cpp;runtime/metrics/OpsMetrics.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/gamedb_mutation_atomicity_test.cpp;db/Connection.cpp;db/ConnectionPool.cpp;db/GameDbOutbox.cpp;db/GameDbAssetStore.cpp;db/PlayerItemStore.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${MYSQL_CLIENT_LIB}")
 
   target_compile_definitions(gamedb_mutation_atomicity_test PRIVATE WEBSERVER_ENABLE_MYSQL)
@@ -736,7 +736,7 @@ if(ENABLE_MYSQL AND ENABLE_GAME_PROTOBUF)
   
 
   lunaserver_add_test(gamedb_unknown_result_test
-  "test/gamedb_unknown_result_test.cpp;db/Connection.cpp;db/ConnectionPool.cpp;db/GameDbOutbox.cpp;db/GameDbAssetStore.cpp;db/PlayerItemStore.cpp;runtime/metrics/OpsMetrics.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/gamedb_unknown_result_test.cpp;db/Connection.cpp;db/ConnectionPool.cpp;db/GameDbOutbox.cpp;db/GameDbAssetStore.cpp;db/PlayerItemStore.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${MYSQL_CLIENT_LIB}")
 
   target_compile_definitions(gamedb_unknown_result_test PRIVATE WEBSERVER_ENABLE_MYSQL)
@@ -790,7 +790,7 @@ if(ENABLE_MYSQL AND ENABLE_GAME_PROTOBUF)
 endif()
 
 lunaserver_add_test(egress_frame_metrics_test
-  "test/egress_frame_metrics_test.cpp;runtime/aoi/AoiEvidence.cpp"
+  "test/egress_frame_metrics_test.cpp;runtime/aoi/AoiEvidence.cpp;runtime/aoi/AoiEvidencePrometheus.cpp"
   "${CMAKE_THREAD_LIBS_INIT}")
 
 target_include_directories(egress_frame_metrics_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime)
@@ -825,7 +825,7 @@ target_include_directories(stalled_conn_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime
 
 
 lunaserver_add_test(leave_pending_audit_test
-  "test/leave_pending_audit_test.cpp;${MAP_RUNTIME_SRCS};runtime/aoi/AoiEvidence.cpp;runtime/metrics/OpsMetrics.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
+  "test/leave_pending_audit_test.cpp;${MAP_RUNTIME_SRCS};runtime/aoi/AoiEvidence.cpp;runtime/metrics/OpsMetrics.cpp;runtime/aoi/AoiEvidencePrometheus.cpp;runtime/map/MapStaticData.cpp;runtime/map/MapCatalog.cpp;base/FileHash.cpp;base/CurrentThread.cpp;log/Logging.cpp;log/LogStream.cpp;log/LogFile.cpp;log/AsyncLogging.cpp"
   "${CMAKE_THREAD_LIBS_INIT};${OPENSSL_CRYPTO_LIB};${JSONCPP_LIBRARIES}")
 
 target_include_directories(leave_pending_audit_test PRIVATE ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/base ${CMAKE_SOURCE_DIR}/log ${CMAKE_SOURCE_DIR}/timer ${OPENSSL_INCLUDE_DIR} ${JSONCPP_INCLUDE_DIRS})

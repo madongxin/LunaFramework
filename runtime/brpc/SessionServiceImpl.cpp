@@ -112,8 +112,7 @@ void SessionServiceImpl::AcquireSession(::google::protobuf::RpcController *contr
     in.operation_id = request->operation_id();
     RefreshHealthyLogicOwnersHot();
     AcquireSessionResult out;
-    ISessionStore &sessions_24 = SessionStore::Instance();
-    sessions_24.AcquireSession(in, &out);
+    SessionStore::Instance().AcquireSession(in, &out);
     FillAcquirePb(out, response);
 }
 
@@ -123,8 +122,7 @@ void SessionServiceImpl::MarkDisconnectedV2(::google::protobuf::RpcController *c
                                             ::google::protobuf::Closure *done) {
     (void)controller;
     brpc::ClosureGuard done_guard(done);
-    ISessionStore &sessions_23 = SessionStore::Instance();
-    const bool ok = sessions_23.MarkDisconnected(
+    const bool ok = SessionStore::Instance().MarkDisconnected(
         request->player_id(), request->fence_token(), request->generation());
     response->set_ok(ok);
     response->set_message(ok ? "disconnected" : "ignored");
@@ -145,8 +143,7 @@ void SessionServiceImpl::ReconnectV2(::google::protobuf::RpcController *controll
     in.operation_id = request->operation_id();
     AcquireSessionResult out;
     SessionRecord route;
-    ISessionStore &sessions_22 = SessionStore::Instance();
-    const bool ok = sessions_22.ReconnectSession(in, &out, &route);
+    const bool ok = SessionStore::Instance().ReconnectSession(in, &out, &route);
     response->set_ok(ok && out.ok);
     response->set_message(out.message);
     response->set_session_id(out.session_id);
@@ -158,8 +155,7 @@ void SessionServiceImpl::ReconnectV2(::google::protobuf::RpcController *controll
         response->set_map_owner_epoch(route.map_owner_epoch);
         response->set_route_version(route.route_version);
         if (!request->gateway_instance_id().empty()) {
-            ISessionStore &sessions_21 = SessionStore::Instance();
-            sessions_21.BindConnection(request->player_id(), out.fence_token,
+            SessionStore::Instance().BindConnection(request->player_id(), out.fence_token,
                                                     request->gateway_instance_id(), 0);
         }
     }
@@ -180,8 +176,7 @@ void SessionServiceImpl::PrepareReconnect(::google::protobuf::RpcController *con
     in.last_server_seq = request->last_server_seq();
     in.operation_id = request->operation_id();
     AcquireSessionResult out;
-    ISessionStore &sessions_20 = SessionStore::Instance();
-    const bool ok = sessions_20.PrepareReconnect(in, &out);
+    const bool ok = SessionStore::Instance().PrepareReconnect(in, &out);
     response->set_ok(ok && out.ok);
     response->set_message(out.message);
     response->set_error_code(out.error_code);
@@ -203,8 +198,7 @@ void SessionServiceImpl::CommitReconnect(::google::protobuf::RpcController *cont
     brpc::ClosureGuard done_guard(done);
     response->Clear();
     AcquireSessionResult out;
-    ISessionStore &sessions_19 = SessionStore::Instance();
-    const bool ok = sessions_19.CommitReconnect(
+    const bool ok = SessionStore::Instance().CommitReconnect(
         request->player_id(), request->operation_id(), request->candidate_fence_token(),
         request->candidate_generation(), request->gateway_instance_id(), request->connection_id(),
         &out);
@@ -232,8 +226,7 @@ void SessionServiceImpl::AbortReconnect(::google::protobuf::RpcController *contr
                                         ::google::protobuf::Closure *done) {
     (void)controller;
     brpc::ClosureGuard done_guard(done);
-    ISessionStore &sessions_18 = SessionStore::Instance();
-    const bool ok = sessions_18.AbortReconnect(
+    const bool ok = SessionStore::Instance().AbortReconnect(
         request->player_id(), request->operation_id(), request->candidate_fence_token());
     response->set_ok(ok);
     response->set_message(ok ? "aborted" : "abort failed");
@@ -249,8 +242,7 @@ void SessionServiceImpl::GetSessionOperation(::google::protobuf::RpcController *
     SessionOpStatus st = SessionOpStatus::NotFound;
     std::string kind;
     AcquireSessionResult out;
-    ISessionStore &sessions_17 = SessionStore::Instance();
-    if (!sessions_17.GetSessionOperation(request->operation_id(), &st, &kind, &out)) {
+    if (!SessionStore::Instance().GetSessionOperation(request->operation_id(), &st, &kind, &out)) {
         response->set_ok(false);
         response->set_message("lookup failed");
         response->set_status("NOT_FOUND");
@@ -299,8 +291,7 @@ void SessionServiceImpl::LogoutV2(::google::protobuf::RpcController *controller,
     legacy.set_player_id(request->player_id());
     legacy.set_token(request->fence_token());
     game::LogoutRsp legacy_rsp;
-    ISessionStore &sessions_16 = SessionStore::Instance();
-    sessions_16.Logout(legacy, &legacy_rsp);
+    SessionStore::Instance().Logout(legacy, &legacy_rsp);
     response->set_ok(legacy_rsp.ok());
     response->set_message(legacy_rsp.message());
 }
@@ -311,16 +302,14 @@ void SessionServiceImpl::Kick(::google::protobuf::RpcController *controller,
     (void)controller;
     brpc::ClosureGuard done_guard(done);
     SessionStore::KickResult kr;
-    ISessionStore &sessions_15 = SessionStore::Instance();
-    const bool ok = sessions_15.Kick(request->player_id(), request->reason(), &kr);
+    const bool ok = SessionStore::Instance().Kick(request->player_id(), request->reason(), &kr);
     response->set_ok(ok);
     response->set_message(ok ? "kicked" : (kr.message.empty() ? "kick failed" : kr.message));
     if (ok && !kr.old_gateway_id.empty()) {
         GatewayPushClient::Instance().KickConnectionAsync(kr.old_gateway_id, request->player_id(),
                                                           kr.old_session_id, kr.old_generation,
                                                           request->reason());
-        IOpsMetrics &ops_1 = OpsMetrics::Instance();
-        ops_1.IncKickGatewayAttempt();
+        OpsMetrics::Instance().IncKickGatewayAttempt();
     }
     LOG_INFO << "Kick player_id=" << request->player_id() << " ok=" << ok
              << " new_gen=" << kr.new_generation << " old_gw=" << kr.old_gateway_id
@@ -347,8 +336,7 @@ void SessionServiceImpl::RestorePreviousSession(
     prev.previous_server_id = request->previous_server_id();
     prev.previous_login_time_sec = request->previous_login_time_sec();
     std::string err;
-    ISessionStore &sessions_14 = SessionStore::Instance();
-    const bool ok = sessions_14.RestorePreviousSession(
+    const bool ok = SessionStore::Instance().RestorePreviousSession(
         request->player_id(), request->current_fence_token(), prev, request->operation_id(), &err);
     response->set_ok(ok);
     response->set_message(ok ? "restored" : (err.empty() ? "restore failed" : err));
@@ -413,8 +401,7 @@ void SessionServiceImpl::ResolveOrCreateMap(::google::protobuf::RpcController *c
             in.empty_close_delay = pol.empty_close_delay;
     }
     ResolveOrCreateResult out;
-    IPlacementStore &placement_15 = PlacementStore::Instance();
-    placement_15.ResolveOrCreate(in, &out);
+    PlacementStore::Instance().ResolveOrCreate(in, &out);
     response->set_ok(out.ok);
     response->set_message(out.message);
     response->set_error_code(out.error_code);
@@ -444,8 +431,7 @@ void SessionServiceImpl::QueryMapLines(::google::protobuf::RpcController *contro
     response->set_kind(kind);
     std::vector<MapLineInfo> rows;
     const uint32_t realm = request->realm_id() == 0 ? 1 : request->realm_id();
-    IPlacementStore &placement_14 = PlacementStore::Instance();
-    if (!placement_14.ListLines(realm, request->map_template_id(), &rows)) {
+    if (!PlacementStore::Instance().ListLines(realm, request->map_template_id(), &rows)) {
         response->set_ok(false);
         response->set_message("list lines failed");
         response->set_error_code("UNAVAILABLE");
@@ -506,8 +492,7 @@ void SessionServiceImpl::CreateDungeon(::google::protobuf::RpcController *contro
             in.empty_close_delay = pol.empty_close_delay;
     }
     CreateDungeonResult out;
-    IPlacementStore &placement_13 = PlacementStore::Instance();
-    placement_13.CreateDungeon(in, &out);
+    PlacementStore::Instance().CreateDungeon(in, &out);
     response->set_ok(out.ok);
     response->set_message(out.message);
     response->set_error_code(out.error_code);
@@ -554,8 +539,7 @@ void SessionServiceImpl::SwitchLine(::google::protobuf::RpcController *controlle
             in.hard_cap = pol.hard_cap;
     }
     ResolveOrCreateResult out;
-    IPlacementStore &placement_12 = PlacementStore::Instance();
-    placement_12.SwitchLine(in, &out);
+    PlacementStore::Instance().SwitchLine(in, &out);
     response->set_ok(out.ok);
     response->set_message(out.message);
     response->set_error_code(out.error_code);
@@ -593,8 +577,7 @@ void SessionServiceImpl::EnqueueMap(::google::protobuf::RpcController *controlle
             in.hard_cap = pol.hard_cap;
     }
     EnqueueMapResult out;
-    IPlacementStore &placement_11 = PlacementStore::Instance();
-    placement_11.EnqueueMap(in, &out);
+    PlacementStore::Instance().EnqueueMap(in, &out);
     response->set_ok(out.ok);
     response->set_message(out.message);
     response->set_error_code(out.error_code);
@@ -620,9 +603,8 @@ void SessionServiceImpl::DrainMap(::google::protobuf::RpcController *controller,
     }
     PlacementRecord rec;
     std::string err;
-        IPlacementStore &placement_10 = PlacementStore::Instance();
     const bool ok =
-        placement_10.Drain(request->map_instance_id(), request->reason(), &rec, &err);
+        PlacementStore::Instance().Drain(request->map_instance_id(), request->reason(), &rec, &err);
     response->set_ok(ok);
     response->set_message(ok ? "ok" : err);
     response->set_error_code(ok ? "" : "DRAIN_FAILED");
@@ -645,8 +627,7 @@ void SessionServiceImpl::LiveMigrateMap(::google::protobuf::RpcController *contr
     }
     RefreshHealthyLogicOwners();
     PlacementRecord cur;
-    IPlacementStore &placement_9 = PlacementStore::Instance();
-    if (!placement_9.Get(request->map_instance_id(), &cur)) {
+    if (!PlacementStore::Instance().Get(request->map_instance_id(), &cur)) {
         response->set_ok(false);
         response->set_message("placement not found");
         response->set_error_code("NOT_FOUND");
@@ -654,8 +635,7 @@ void SessionServiceImpl::LiveMigrateMap(::google::protobuf::RpcController *contr
     }
     std::string err;
     if (cur.state != PlacementState::Draining) {
-        IPlacementStore &placement_8 = PlacementStore::Instance();
-        if (!placement_8.Drain(request->map_instance_id(), "live_migrate", &cur,
+        if (!PlacementStore::Instance().Drain(request->map_instance_id(), "live_migrate", &cur,
                                               &err)) {
             response->set_ok(false);
             response->set_message(err.empty() ? "drain failed" : err);
@@ -664,9 +644,8 @@ void SessionServiceImpl::LiveMigrateMap(::google::protobuf::RpcController *contr
         }
     }
     std::string new_owner = request->new_owner_logic_server_id();
-        IPlacementStore &placement_7 = PlacementStore::Instance();
     if (new_owner.empty())
-        new_owner = placement_7.PickHealthyOwner(cur.owner_logic_server_id);
+        new_owner = PlacementStore::Instance().PickHealthyOwner(cur.owner_logic_server_id);
     if (new_owner.empty()) {
         response->set_ok(false);
         response->set_message("no healthy gamelogic");
@@ -674,8 +653,7 @@ void SessionServiceImpl::LiveMigrateMap(::google::protobuf::RpcController *contr
         return;
     }
     PlacementRecord rec;
-    IPlacementStore &placement_6 = PlacementStore::Instance();
-    if (!placement_6.Migrate(request->map_instance_id(), new_owner,
+    if (!PlacementStore::Instance().Migrate(request->map_instance_id(), new_owner,
                                             request->expect_epoch(), request->idempotency_key(),
                                             &rec, &err)) {
         response->set_ok(false);
@@ -684,17 +662,14 @@ void SessionServiceImpl::LiveMigrateMap(::google::protobuf::RpcController *contr
         return;
     }
     std::vector<uint64_t> players;
-    IPlacementStore &placement_5 = PlacementStore::Instance();
-    placement_5.ListOccupants(request->map_instance_id(), &players);
+    PlacementStore::Instance().ListOccupants(request->map_instance_id(), &players);
     for (uint64_t pid : players) {
         SessionRecord sess;
-        ISessionStore &sessions_13 = SessionStore::Instance();
-        if (!sessions_13.PeekSession(pid, &sess) || sess.token.empty())
+        if (!SessionStore::Instance().PeekSession(pid, &sess) || sess.token.empty())
             continue;
         uint64_t rv = 0;
         std::string uerr;
-        ISessionStore &sessions_12 = SessionStore::Instance();
-        sessions_12.UpdatePlayerRoute(pid, sess.token, rec.owner_logic_server_id,
+        SessionStore::Instance().UpdatePlayerRoute(pid, sess.token, rec.owner_logic_server_id,
                                                    rec.map_instance_id, rec.owner_epoch, 0,
                                                    sess.gateway_id, "", &rv, &uerr);
         response->add_player_ids(pid);
@@ -712,8 +687,7 @@ void SessionServiceImpl::GetPlacement(::google::protobuf::RpcController *control
     brpc::ClosureGuard done_guard(done);
     response->Clear();
     PlacementRecord rec;
-    IPlacementStore &placement_4 = PlacementStore::Instance();
-    const bool ok = placement_4.Get(request->map_instance_id(), &rec);
+    const bool ok = PlacementStore::Instance().Get(request->map_instance_id(), &rec);
     response->set_ok(ok);
     response->set_message(ok ? "ok" : "not found");
     if (ok)
@@ -729,8 +703,7 @@ void SessionServiceImpl::MigrateMap(::google::protobuf::RpcController *controlle
     response->Clear();
     PlacementRecord rec;
     std::string err;
-    IPlacementStore &placement_3 = PlacementStore::Instance();
-    const bool ok = placement_3.Migrate(
+    const bool ok = PlacementStore::Instance().Migrate(
         request->map_instance_id(), request->new_owner_logic_server_id(), request->expect_epoch(),
         request->idempotency_key(), &rec, &err);
     response->set_ok(ok);
@@ -748,8 +721,7 @@ void SessionServiceImpl::MarkRecovering(::google::protobuf::RpcController *contr
     brpc::ClosureGuard done_guard(done);
     response->Clear();
     PlacementRecord rec;
-    IPlacementStore &placement_2 = PlacementStore::Instance();
-    const bool ok = placement_2.MarkRecovering(request->map_instance_id(),
+    const bool ok = PlacementStore::Instance().MarkRecovering(request->map_instance_id(),
                                                               request->reason(), &rec);
     response->set_ok(ok);
     response->set_message(ok ? "recovering" : "failed");
@@ -765,8 +737,7 @@ void SessionServiceImpl::HeartbeatOwner(::google::protobuf::RpcController *contr
     brpc::ClosureGuard done_guard(done);
     response->Clear();
     int64_t lease_until = 0;
-    IPlacementStore &placement_1 = PlacementStore::Instance();
-    const bool ok = placement_1.Heartbeat(
+    const bool ok = PlacementStore::Instance().Heartbeat(
         request->map_instance_id(), request->owner_logic_server_id(), request->owner_epoch(),
         request->lease_sec(), &lease_until);
     response->set_ok(ok);
@@ -783,8 +754,7 @@ void SessionServiceImpl::UpdatePlayerRoute(::google::protobuf::RpcController *co
     response->Clear();
     uint64_t rv = 0;
     std::string err;
-    ISessionStore &sessions_11 = SessionStore::Instance();
-    const bool ok = sessions_11.UpdatePlayerRoute(
+    const bool ok = SessionStore::Instance().UpdatePlayerRoute(
         request->player_id(), request->fence_token(), request->gamelogic_instance_id(),
         request->map_instance_id(), request->map_owner_epoch(), request->route_version(),
         request->gateway_instance_id(), request->push_endpoint(), &rv, &err);
@@ -811,8 +781,7 @@ void SessionServiceImpl::BeginPlayerTransfer(::google::protobuf::RpcController *
     in.transfer_id = request->transfer_id();
     in.gateway_instance_id = request->gateway_instance_id();
     SessionStore::TransferBeginOut out;
-    ISessionStore &sessions_10 = SessionStore::Instance();
-    sessions_10.BeginPlayerTransfer(in, &out);
+    SessionStore::Instance().BeginPlayerTransfer(in, &out);
     response->set_ok(out.ok);
     response->set_message(out.message);
     response->set_error_code(out.error_code);
@@ -837,8 +806,7 @@ void SessionServiceImpl::CommitPlayerTransfer(::google::protobuf::RpcController 
     in.map_owner_epoch = request->map_owner_epoch();
     in.gateway_instance_id = request->gateway_instance_id();
     SessionStore::TransferCommitOut out;
-    ISessionStore &sessions_9 = SessionStore::Instance();
-    sessions_9.CommitPlayerTransfer(in, &out);
+    SessionStore::Instance().CommitPlayerTransfer(in, &out);
     response->set_ok(out.ok);
     response->set_message(out.message);
     response->set_error_code(out.error_code);
@@ -858,8 +826,7 @@ void SessionServiceImpl::AbortPlayerTransfer(::google::protobuf::RpcController *
     response->Clear();
     uint64_t rv = 0;
     std::string err;
-    ISessionStore &sessions_8 = SessionStore::Instance();
-    const bool ok = sessions_8.AbortPlayerTransfer(
+    const bool ok = SessionStore::Instance().AbortPlayerTransfer(
         request->player_id(), request->fence_token(), request->transfer_id(), &err, &rv);
     response->set_ok(ok);
     response->set_message(ok ? "ok" : err);
@@ -877,8 +844,7 @@ void SessionServiceImpl::GetPlayerRoute(::google::protobuf::RpcController *contr
     response->Clear();
     SessionRecord rec;
     std::string state, tid, err;
-    ISessionStore &sessions_7 = SessionStore::Instance();
-    if (!sessions_7.GetPlayerRoute(request->player_id(), request->fence_token(), &rec,
+    if (!SessionStore::Instance().GetPlayerRoute(request->player_id(), request->fence_token(), &rec,
                                                  &state, &tid, &err)) {
         response->set_ok(false);
         response->set_message(err);
@@ -904,8 +870,7 @@ void SessionServiceImpl::Login(::google::protobuf::RpcController *controller,
     (void)controller;
     brpc::ClosureGuard done_guard(done);
     // 兼容旧调用；正确路径为 Gateway→Auth→AcquireSession
-    ISessionStore &sessions_6 = SessionStore::Instance();
-    sessions_6.Login(*request, response);
+    SessionStore::Instance().Login(*request, response);
 }
 
 void SessionServiceImpl::Reconnect(::google::protobuf::RpcController *controller,
@@ -914,8 +879,7 @@ void SessionServiceImpl::Reconnect(::google::protobuf::RpcController *controller
                                    ::google::protobuf::Closure *done) {
     (void)controller;
     brpc::ClosureGuard done_guard(done);
-    ISessionStore &sessions_5 = SessionStore::Instance();
-    sessions_5.Reconnect(*request, response);
+    SessionStore::Instance().Reconnect(*request, response);
 }
 
 void SessionServiceImpl::Logout(::google::protobuf::RpcController *controller,
@@ -923,8 +887,7 @@ void SessionServiceImpl::Logout(::google::protobuf::RpcController *controller,
                                 ::google::protobuf::Closure *done) {
     (void)controller;
     brpc::ClosureGuard done_guard(done);
-    ISessionStore &sessions_4 = SessionStore::Instance();
-    sessions_4.Logout(*request, response);
+    SessionStore::Instance().Logout(*request, response);
 }
 
 void SessionServiceImpl::ValidateToken(::google::protobuf::RpcController *controller,
@@ -934,9 +897,8 @@ void SessionServiceImpl::ValidateToken(::google::protobuf::RpcController *contro
     (void)controller;
     brpc::ClosureGuard done_guard(done);
     std::string err;
-        ISessionStore &sessions_3 = SessionStore::Instance();
     const bool ok =
-        sessions_3.ValidateToken(request->player_id(), request->token(), &err);
+        SessionStore::Instance().ValidateToken(request->player_id(), request->token(), &err);
     response->set_ok(ok);
     response->set_message(ok ? "ok" : err);
 }
@@ -947,8 +909,7 @@ void SessionServiceImpl::BindConnection(::google::protobuf::RpcController *contr
                                         ::google::protobuf::Closure *done) {
     (void)controller;
     brpc::ClosureGuard done_guard(done);
-    ISessionStore &sessions_2 = SessionStore::Instance();
-    const bool ok = sessions_2.BindConnection(
+    const bool ok = SessionStore::Instance().BindConnection(
         request->player_id(), request->token(), request->gateway_id(), request->connection_id());
     response->set_ok(ok);
     response->set_message(ok ? "ok" : "bind failed");
@@ -960,8 +921,7 @@ void SessionServiceImpl::MarkDisconnected(::google::protobuf::RpcController *con
                                           ::google::protobuf::Closure *done) {
     (void)controller;
     brpc::ClosureGuard done_guard(done);
-    ISessionStore &sessions_1 = SessionStore::Instance();
-    const bool ok = sessions_1.MarkDisconnected(
+    const bool ok = SessionStore::Instance().MarkDisconnected(
         request->player_id(), request->token(), request->generation());
     response->set_ok(ok);
     response->set_message(ok ? "ok" : "ignored");
