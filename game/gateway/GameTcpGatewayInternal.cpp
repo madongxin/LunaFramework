@@ -77,6 +77,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
@@ -84,7 +85,7 @@
 
 namespace game_tcp_gateway_internal {
 
-std::mutex g_bind_mu;
+std::shared_mutex g_bind_mu;
 std::unordered_map<uint64_t, ConnBind> g_conn_bind;  // 断线补偿用。推送和粘性路由不读这张表
 
 // 一条连接上的移动推送只留每个实体的最新位置，并且最多每 200ms 写出一帧。
@@ -107,8 +108,22 @@ struct MoveCoalesceSlot {
     int64_t last_park_swap_ms = 0;
 };
 
-std::mutex g_move_slots_mu;
+std::shared_mutex g_move_slots_mu;
 std::unordered_map<uint64_t, std::shared_ptr<MoveCoalesceSlot>> g_move_slots;
+
+std::shared_ptr<MoveCoalesceSlot> GetOrCreateMoveSlot(uint64_t conn_id) {
+    {
+        std::shared_lock<std::shared_mutex> lk(g_move_slots_mu);
+        auto it = g_move_slots.find(conn_id);
+        if (it != g_move_slots.end() && it->second)
+            return it->second;
+    }
+    std::unique_lock<std::shared_mutex> lk(g_move_slots_mu);
+    auto &found = g_move_slots[conn_id];
+    if (!found)
+        found = std::make_shared<MoveCoalesceSlot>();
+    return found;
+}
 
 int64_t SteadyMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -203,7 +218,7 @@ bool IsMoveOnlyAoi(const game::GameResponse &gr) {
 
 void EraseMoveSlot(uint64_t conn_id) {
     {
-        std::lock_guard<std::mutex> lk(g_move_slots_mu);
+        std::unique_lock<std::shared_mutex> lk(g_move_slots_mu);
         g_move_slots.erase(conn_id);
     }
     PublishPendingAge(conn_id, 0);
@@ -215,7 +230,7 @@ void SampleConnSilence(std::vector<int64_t> *per_conn) {
         return;
     std::vector<std::shared_ptr<MoveCoalesceSlot>> slots;
     {
-        std::lock_guard<std::mutex> lk(g_move_slots_mu);
+        std::shared_lock<std::shared_mutex> lk(g_move_slots_mu);
         slots.reserve(g_move_slots.size());
         for (const auto &kv : g_move_slots)
             slots.push_back(kv.second);
@@ -235,7 +250,7 @@ void SampleConnSilence(std::vector<int64_t> *per_conn) {
 void SampleMoveSilence(std::vector<int64_t> *near, std::vector<int64_t> *far) {
     std::vector<std::shared_ptr<MoveCoalesceSlot>> slots;
     {
-        std::lock_guard<std::mutex> lk(g_move_slots_mu);
+        std::shared_lock<std::shared_mutex> lk(g_move_slots_mu);
         slots.reserve(g_move_slots.size());
         for (const auto &kv : g_move_slots)
             slots.push_back(kv.second);
@@ -258,7 +273,7 @@ struct RegisterMoveSilence {
 RegisterMoveSilence g_register_move_silence;
 
 std::shared_ptr<MoveCoalesceSlot> FindMoveSlot(uint64_t conn_id) {
-    std::lock_guard<std::mutex> lk(g_move_slots_mu);
+    std::shared_lock<std::shared_mutex> lk(g_move_slots_mu);
     auto it = g_move_slots.find(conn_id);
     if (it == g_move_slots.end())
         return nullptr;
@@ -270,7 +285,7 @@ void DiscardCoalescedAoiMoves(uint64_t conn_id) { EraseMoveSlot(conn_id); }
 void NoteControlBudget(uint64_t conn_id, AoiWriteFrame frame, int payload_bytes) {
     std::shared_ptr<MoveCoalesceSlot> slot;
     {
-        std::lock_guard<std::mutex> lk(g_move_slots_mu);
+        std::shared_lock<std::shared_mutex> lk(g_move_slots_mu);
         std::unordered_map<uint64_t, std::shared_ptr<MoveCoalesceSlot>>::iterator it =
             g_move_slots.find(conn_id);
         if (it == g_move_slots.end())
@@ -674,17 +689,10 @@ bool OfferCoalescedMove(const std::shared_ptr<TcpConnection> &c, const std::stri
     game::GameResponse gr;
     if (!gr.ParseFromString(payload) || !IsMoveOnlyAoi(gr))
         return false;
-    std::shared_ptr<MoveCoalesceSlot> slot;
-    {
-        std::lock_guard<std::mutex> lk(g_move_slots_mu);
-        auto &found = g_move_slots[c->id()];
-        if (!found)
-            found = std::make_shared<MoveCoalesceSlot>();
-        slot = found;
-    }
+    std::shared_ptr<MoveCoalesceSlot> slot = GetOrCreateMoveSlot(c->id());
     uint64_t viewer = 0;
     {
-        std::lock_guard<std::mutex> blk(g_bind_mu);
+        std::shared_lock<std::shared_mutex> blk(g_bind_mu);
         auto bit = g_conn_bind.find(c->id());
         if (bit != g_conn_bind.end())
             viewer = bit->second.player_id;
@@ -767,14 +775,7 @@ void ForgetUrgentAoiFrame(const std::shared_ptr<TcpConnection> &live, const std:
     }
     if (els.empty())
         return;
-    std::shared_ptr<MoveCoalesceSlot> slot;
-    {
-        std::lock_guard<std::mutex> lk(g_move_slots_mu);
-        auto &found = g_move_slots[live->id()];
-        if (!found)
-            found = std::make_shared<MoveCoalesceSlot>();
-        slot = found;
-    }
+    std::shared_ptr<MoveCoalesceSlot> slot = GetOrCreateMoveSlot(live->id());
     std::vector<uint64_t> ids;
     ids.reserve(els.size());
     {
@@ -1007,7 +1008,7 @@ void QueueOnConn(const std::weak_ptr<TcpConnection> &weak_conn, std::function<vo
 void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token,
                   const std::string &session_id, uint64_t generation,
                   std::shared_ptr<ReplySink> sink, const gameproto::GatewayLoginRoute *route) {
-    std::lock_guard<std::mutex> lk(g_bind_mu);
+    std::unique_lock<std::shared_mutex> lk(g_bind_mu);
     ConnBind b;
     b.player_id = player_id;
     b.token = token;
@@ -1048,7 +1049,7 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
 // 两套表一起摘，并清可靠队列、控制回包队列和移动合并槽。
 // 自己会再锁 g_bind_mu。断线路径必须先放开这把锁再调用，否则和非递归锁自锁。
 void ForgetBind(uint64_t conn_id) {
-    std::lock_guard<std::mutex> lk(g_bind_mu);
+    std::unique_lock<std::shared_mutex> lk(g_bind_mu);
     g_conn_bind.erase(conn_id);
     GatewayConnRegistry::Instance().Forget(conn_id);
     ReliableOutboxHub::Instance().Forget(conn_id);
@@ -1060,7 +1061,7 @@ void ForgetBind(uint64_t conn_id) {
 // Logout 确认 Session 已离线后调用。先记下 conn_id，再摘两套表。
 // 随后的断线回调用这个标记跳过 MarkDisconnected，避免把刚登出的 Session 写回 DISCONNECTED。
 void MarkAuthoritativeLogout(uint64_t conn_id) {
-    std::lock_guard<std::mutex> lk(g_bind_mu);
+    std::unique_lock<std::shared_mutex> lk(g_bind_mu);
     g_authoritative_logout.insert(conn_id);
     g_conn_bind.erase(conn_id);
     GatewayConnRegistry::Instance().Forget(conn_id);
@@ -1071,12 +1072,12 @@ void MarkAuthoritativeLogout(uint64_t conn_id) {
 }
 
 bool ConsumeAuthoritativeLogout(uint64_t conn_id) {
-    std::lock_guard<std::mutex> lk(g_bind_mu);
+    std::unique_lock<std::shared_mutex> lk(g_bind_mu);
     return g_authoritative_logout.erase(conn_id) > 0;
 }
 
 bool HasAuthoritativeLogout(uint64_t conn_id) {
-    std::lock_guard<std::mutex> lk(g_bind_mu);
+    std::shared_lock<std::shared_mutex> lk(g_bind_mu);
     return g_authoritative_logout.count(conn_id) > 0;
 }
 
@@ -1099,7 +1100,7 @@ void OnIdleTimer(std::weak_ptr<TcpConnection> weak, uint64_t id) {
     // 否则 TCP 数会高于在线人数。20 秒够 Hello 和 Login，登录本身是几百毫秒。
     bool bound = false;
     {
-        std::lock_guard<std::mutex> lk(g_bind_mu);
+        std::shared_lock<std::shared_mutex> lk(g_bind_mu);
         std::unordered_map<uint64_t, ConnBind>::iterator bit = g_conn_bind.find(id);
         bound = bit != g_conn_bind.end() && bit->second.player_id != 0;
     }
@@ -1233,7 +1234,7 @@ void OnGatewayTcpDisconnected(const std::shared_ptr<TcpConnection> &c) {
     GatewayConnGuard::Instance().OnDisconnected(c->id());
     ConnBind bind;
     {
-        std::lock_guard<std::mutex> lk(g_bind_mu);
+        std::unique_lock<std::shared_mutex> lk(g_bind_mu);
         auto it = g_conn_bind.find(c->id());
         if (it != g_conn_bind.end()) {
             bind = it->second;

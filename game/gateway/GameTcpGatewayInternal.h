@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <string>
 #include <unordered_map>
 
@@ -28,7 +29,7 @@ struct ConnBind {
     uint64_t generation = 0;
 };
 
-extern std::mutex g_bind_mu;
+extern std::shared_mutex g_bind_mu;
 extern std::unordered_map<uint64_t, ConnBind> g_conn_bind;
 extern std::string g_gateway_id;
 extern std::atomic<bool> g_tcp_listening;

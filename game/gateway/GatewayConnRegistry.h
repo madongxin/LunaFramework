@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
+#include <shared_mutex>
 #include <string>
 #include <unordered_map>
 
@@ -90,7 +91,7 @@ public:
 
 private:
     GatewayConnRegistry() = default;
-    std::mutex mu_;
+    std::shared_mutex mu_;
     std::unordered_map<uint64_t, Bind> by_conn_;
     std::unordered_map<std::string, uint64_t> session_to_conn_;
     std::unordered_map<uint64_t, uint64_t> player_to_conn_;

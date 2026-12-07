@@ -17,46 +17,51 @@ GatewayConnRegistry &GatewayConnRegistry::Instance() {
 
 /** 覆盖绑定并维护 session/player 索引；同 player 旧连接触发 close。 */
 void GatewayConnRegistry::Remember(uint64_t connection_id, Bind bind) {
-    std::lock_guard<std::mutex> lk(mu_);
-    auto it = by_conn_.find(connection_id);
-    if (it != by_conn_.end()) {
-        // 仅当索引仍指向本连接时才清理（避免误删已被新连接接管的索引）
-        if (!it->second.session_id.empty()) {
-            auto sit = session_to_conn_.find(it->second.session_id);
-            if (sit != session_to_conn_.end() && sit->second == connection_id)
-                session_to_conn_.erase(sit);
-        }
-        if (it->second.player_id != 0) {
-            auto pit = player_to_conn_.find(it->second.player_id);
-            if (pit != player_to_conn_.end() && pit->second == connection_id)
-                player_to_conn_.erase(pit);
-        }
-    }
     std::function<void()> close_previous;
-    if (bind.player_id != 0) {
-        auto pit = player_to_conn_.find(bind.player_id);
-        if (pit != player_to_conn_.end() && pit->second != connection_id) {
-            auto old = by_conn_.find(pit->second);
-            if (old != by_conn_.end() && old->second.close_conn)
-                close_previous = old->second.close_conn;
+    uint64_t new_player_id = 0;
+    {
+        std::unique_lock<std::shared_mutex> lk(mu_);
+        auto it = by_conn_.find(connection_id);
+        if (it != by_conn_.end()) {
+            // 仅当索引仍指向本连接时才清理（避免误删已被新连接接管的索引）
+            if (!it->second.session_id.empty()) {
+                auto sit = session_to_conn_.find(it->second.session_id);
+                if (sit != session_to_conn_.end() && sit->second == connection_id)
+                    session_to_conn_.erase(sit);
+            }
+            if (it->second.player_id != 0) {
+                auto pit = player_to_conn_.find(it->second.player_id);
+                if (pit != player_to_conn_.end() && pit->second == connection_id)
+                    player_to_conn_.erase(pit);
+            }
         }
+        if (bind.player_id != 0) {
+            auto pit = player_to_conn_.find(bind.player_id);
+            if (pit != player_to_conn_.end() && pit->second != connection_id) {
+                auto old = by_conn_.find(pit->second);
+                if (old != by_conn_.end() && old->second.close_conn)
+                    close_previous = old->second.close_conn;
+            }
+        }
+        bind.connection_id = connection_id;
+        new_player_id = bind.player_id;
+        if (!bind.session_id.empty())
+            session_to_conn_[bind.session_id] = connection_id;
+        if (bind.player_id != 0)
+            player_to_conn_[bind.player_id] = connection_id;
+        by_conn_[connection_id] = std::move(bind);
     }
-    bind.connection_id = connection_id;
-    if (!bind.session_id.empty())
-        session_to_conn_[bind.session_id] = connection_id;
-    if (bind.player_id != 0)
-        player_to_conn_[bind.player_id] = connection_id;
-    by_conn_[connection_id] = std::move(bind);
     if (close_previous) {
+        // 放锁后再关旧连接，避免同步 close 回调重入 mu_。
         // 新绑定已接管 player_to_conn_。旧 TCP 关闭时 HasNewerBinding 为真，不会 MarkDisconnected。
-        LOG_INFO << "GatewayConnRegistry close previous conn player_id="
-                 << by_conn_[connection_id].player_id << " new_conn=" << connection_id;
+        LOG_INFO << "GatewayConnRegistry close previous conn player_id=" << new_player_id
+                 << " new_conn=" << connection_id;
         close_previous();
     }
 }
 
 void GatewayConnRegistry::Forget(uint64_t connection_id) {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     auto it = by_conn_.find(connection_id);
     if (it == by_conn_.end())
         return;
@@ -77,7 +82,7 @@ bool GatewayConnRegistry::ApplyRoute(uint64_t connection_id,
                                      const std::string &gamelogic_instance_id,
                                      uint64_t map_instance_id, uint64_t map_owner_epoch,
                                      uint64_t route_version) {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     auto it = by_conn_.find(connection_id);
     if (it == by_conn_.end())
         return false;
@@ -100,7 +105,7 @@ bool GatewayConnRegistry::ApplyRoute(uint64_t connection_id,
 bool GatewayConnRegistry::RetargetSession(uint64_t connection_id, uint64_t player_id,
                                           const std::string &session_id, uint64_t generation,
                                           const std::string &token) {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::unique_lock<std::shared_mutex> lk(mu_);
     auto it = by_conn_.find(connection_id);
     if (it == by_conn_.end() || it->second.player_id != player_id || player_id == 0)
         return false;
@@ -120,7 +125,7 @@ bool GatewayConnRegistry::RetargetSession(uint64_t connection_id, uint64_t playe
 }
 
 bool GatewayConnRegistry::FindBySession(const std::string &session_id, Bind *out) {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     auto sit = session_to_conn_.find(session_id);
     if (sit == session_to_conn_.end())
         return false;
@@ -133,12 +138,12 @@ bool GatewayConnRegistry::FindBySession(const std::string &session_id, Bind *out
 }
 
 int64_t GatewayConnRegistry::BoundPlayerCount() {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     return static_cast<int64_t>(player_to_conn_.size());
 }
 
 bool GatewayConnRegistry::HasNewerBinding(uint64_t connection_id, uint64_t player_id) {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     if (player_id == 0)
         return false;
     auto pit = player_to_conn_.find(player_id);
@@ -146,7 +151,7 @@ bool GatewayConnRegistry::HasNewerBinding(uint64_t connection_id, uint64_t playe
 }
 
 bool GatewayConnRegistry::FindByConnection(uint64_t connection_id, Bind *out) {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     auto it = by_conn_.find(connection_id);
     if (it == by_conn_.end())
         return false;
@@ -156,7 +161,7 @@ bool GatewayConnRegistry::FindByConnection(uint64_t connection_id, Bind *out) {
 }
 
 bool GatewayConnRegistry::FindByPlayer(uint64_t player_id, Bind *out) {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::shared_lock<std::shared_mutex> lk(mu_);
     auto pit = player_to_conn_.find(player_id);
     if (pit == player_to_conn_.end())
         return false;
@@ -184,7 +189,7 @@ bool GatewayConnRegistry::CloseIfMatch(uint64_t player_id, const std::string &se
         return false;
     std::vector<std::function<void()>> closers;
     {
-        std::lock_guard<std::mutex> lk(mu_);
+        std::shared_lock<std::shared_mutex> lk(mu_);
         for (auto &kv : by_conn_) {
             const Bind &b = kv.second;
             if (b.player_id != player_id)
@@ -220,7 +225,7 @@ bool GatewayConnRegistry::NotifyAndCloseIfMatch(uint64_t player_id, const std::s
     };
     std::vector<Job> jobs;
     {
-        std::lock_guard<std::mutex> lk(mu_);
+        std::shared_lock<std::shared_mutex> lk(mu_);
         for (auto &kv : by_conn_) {
             const Bind &b = kv.second;
             if (b.player_id != player_id)
@@ -251,7 +256,7 @@ bool GatewayConnRegistry::NotifyAndCloseIfMatch(uint64_t player_id, const std::s
         auto run_after = j.run_after;
         auto guarded_close = [this, closer, conn_id, sid, pid]() {
             {
-                std::lock_guard<std::mutex> lk(mu_);
+                std::shared_lock<std::shared_mutex> lk(mu_);
                 auto it = by_conn_.find(conn_id);
                 if (it == by_conn_.end() || it->second.player_id != pid)
                     return;
