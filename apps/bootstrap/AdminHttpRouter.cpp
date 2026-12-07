@@ -351,10 +351,6 @@ bool AdminHandleHealthClusterRoutes(const HttpRequest &request, HttpResponse *re
         SendJson(response, BuildMonitorLiveJson());
         return true;
     }
-    if (url == "/api/files") {
-        SendJson(response, BuildFilesJson());
-        return true;
-    }
     if (url == "/api/stats") {
         Json::Value j;
         j["watchdog"] = ResourceWatchdog::Instance().LastSampleJson();
@@ -403,36 +399,6 @@ bool AdminHandleHealthClusterRoutes(const HttpRequest &request, HttpResponse *re
         SendJson(response, j);
         return true;
     }
-    if (url == "/download") {
-        if (!AdminHttpEnabled() || !GmSessionValid(GmSidFromRequest(request))) {
-            SendPlain(response, "admin denied", HttpResponse::HttpStatusCode::k403Forbidden);
-            return true;
-        }
-        const std::string file = UrlParam(request, "file");
-        std::string path;
-        if (!file.empty() && SafeJoinUnderRoot(LunaServerPaths::FilesRoot(), file, &path))
-            DownloadFile(file, response, head_only);
-        else
-            SendPlain(response, "missing file", HttpResponse::HttpStatusCode::k400BadRequest);
-        return true;
-    }
-    if (url == "/delete" && request.method() == HttpRequest::Method::kPost) {
-        if (!AdminHttpEnabled() || !GmSessionValid(GmSidFromRequest(request))) {
-            SendPlain(response, "admin denied", HttpResponse::HttpStatusCode::k403Forbidden);
-            return true;
-        }
-        const std::string file = UrlParam(request, "file");
-        std::string path;
-        if (!SafeJoinUnderRoot(LunaServerPaths::FilesRoot(), file, &path)) {
-            SendPlain(response, "bad path", HttpResponse::HttpStatusCode::k400BadRequest);
-            return true;
-        }
-        const int rc = ::remove(path.c_str());
-        Json::Value j;
-        j["removed"] = (rc == 0);
-        SendJson(response, j);
-        return true;
-    }
 
     return false;
 }
@@ -447,7 +413,6 @@ bool AdminHandleStaticRoutes(const HttpRequest &request, HttpResponse *response,
             body = "<html><body><h3>LunaServer</h3><ul>"
                    "<li><a href=\"/monitor\">monitor</a></li>"
                    "<li><a href=\"/metrics\">metrics</a></li>"
-                   "<li><a href=\"/fileserver\">fileserver</a></li>"
                    "<li><a href=\"/gm\">gm</a></li></ul></body></html>";
         SendHtml(response, body, head_only);
         return true;
@@ -457,21 +422,6 @@ bool AdminHandleStaticRoutes(const HttpRequest &request, HttpResponse *response,
         if (body.empty())
             body = "<html><body>缺少 static/monitor.html</body></html>";
         SendHtml(response, body, head_only);
-        return true;
-    }
-    if (url == "/fileserver" || url == "/fileserver.html") {
-        std::string body = ReadFile(LunaServerPaths::StaticRoot() + "/fileserver.html");
-        if (body.empty())
-            body = BuildFileHtml();
-        SendHtml(response, body, head_only);
-        return true;
-    }
-    if (url == "/mhw" || url == "/mhw.html") {
-        SendHtml(response, ReadFile(LunaServerPaths::StaticRoot() + "/mhw.html"), head_only);
-        return true;
-    }
-    if (url == "/about") {
-        SendHtml(response, "<html><body><h3>LunaServer</h3></body></html>", head_only);
         return true;
     }
 

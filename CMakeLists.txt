@@ -306,7 +306,6 @@ if(ENABLE_BRPC)
     "${LUNASERVER_PROTO_GEN_DIR}/forward.pb.cc"
     runtime/brpc/BrpcChannelManager.cpp
     runtime/brpc/BrpcTransport.cpp
-    runtime/brpc/GameLogicForwardServiceImpl.cpp
     runtime/brpc/GameLogicServiceImpl.cpp
     runtime/brpc/GameLogicBrpcServer.cpp
     runtime/brpc/GlobalServiceForwardServiceImpl.cpp
@@ -468,7 +467,7 @@ if(ENABLE_BRPC)
   # brpc::Server 等类型 over-aligned，需 -faligned-new
   set_source_files_properties(
     game/brpc/BrpcGameServer.cpp game/brpc/MailBrpcServiceImpl.cpp
-    runtime/brpc/GameLogicBrpcServer.cpp runtime/brpc/GameLogicForwardServiceImpl.cpp
+    runtime/brpc/GameLogicBrpcServer.cpp
     runtime/brpc/GameLogicServiceImpl.cpp
     runtime/brpc/GlobalServiceBrpcServer.cpp runtime/brpc/GlobalServiceForwardServiceImpl.cpp
     runtime/brpc/BrpcTransport.cpp runtime/brpc/BrpcChannelManager.cpp

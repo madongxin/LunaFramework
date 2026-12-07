@@ -4,7 +4,7 @@
  * @file GameLogicBrpcServer.h
  * @brief GameLogic brpc Server 启动封装
  *
- * 注册 GameLogicServiceImpl / Forward；绑定策略同 BindAddressPolicy。
+ * 注册 GameLogicServiceImpl；绑定策略同 BindAddressPolicy。
  */
 #include <memory>
 #include <string>
@@ -13,7 +13,6 @@ namespace brpc {
 class Server;
 }
 
-class GameLogicForwardServiceImpl;
 class GameLogicServiceImpl;
 
 class GameLogicBrpcServer {
@@ -35,7 +34,6 @@ private:
     ~GameLogicBrpcServer();
 
     std::unique_ptr<brpc::Server> server_;
-    std::unique_ptr<GameLogicForwardServiceImpl> service_;
     std::unique_ptr<GameLogicServiceImpl> gl_service_;
     std::string listen_addr_;
     bool running_ = false;

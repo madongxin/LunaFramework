@@ -9,7 +9,6 @@
 #include "BindAddressPolicy.h"
 #include "BrpcSslUtil.h"
 #include "FormalMode.h"
-#include "GameLogicForwardServiceImpl.h"
 #include "GameLogicServiceImpl.h"
 #include "LunaServerPaths.h"
 #include "Logging.h"
@@ -163,19 +162,10 @@ bool GameLogicBrpcServer::Start(const std::string &listen_addr, int idle_timeout
     PlayerSerialQueue::MapMailbox().Start(map_shards);
 
     server_ = std::make_unique<brpc::Server>();
-    service_ = std::make_unique<GameLogicForwardServiceImpl>();
     gl_service_ = std::make_unique<GameLogicServiceImpl>();
-    if (server_->AddService(service_.get(), brpc::SERVER_DOESNT_OWN_SERVICE) != 0) {
-        LOG_ERROR << "GameLogicBrpcServer: AddService Forward failed";
-        server_.reset();
-        service_.reset();
-        gl_service_.reset();
-        return false;
-    }
     if (server_->AddService(gl_service_.get(), brpc::SERVER_DOESNT_OWN_SERVICE) != 0) {
         LOG_ERROR << "GameLogicBrpcServer: AddService GameLogicService failed";
         server_.reset();
-        service_.reset();
         gl_service_.reset();
         return false;
     }
@@ -188,15 +178,13 @@ bool GameLogicBrpcServer::Start(const std::string &listen_addr, int idle_timeout
     if (server_->Start(listen_addr.c_str(), &options) != 0) {
         LOG_ERROR << "GameLogicBrpcServer: Start failed addr=" << listen_addr;
         server_.reset();
-        service_.reset();
         gl_service_.reset();
         return false;
     }
     listen_addr_ = listen_addr;
     running_ = true;
     OpsMetrics::Instance().SetBrpcWorkerThreads(bthread_getconcurrency());
-    LOG_INFO << "GameLogicBrpcServer listening on " << listen_addr_
-             << " (GameLogicForward + GameLogicService)";
+    LOG_INFO << "GameLogicBrpcServer listening on " << listen_addr_ << " (GameLogicService)";
     return true;
 }
 
@@ -211,7 +199,6 @@ void GameLogicBrpcServer::Stop() {
     PlayerSerialQueue::Instance().Stop();
     PlayerSerialQueue::MapMailbox().Stop();
     server_.reset();
-    service_.reset();
     gl_service_.reset();
     running_ = false;
     LOG_INFO << "GameLogicBrpcServer stopped";
