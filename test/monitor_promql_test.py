@@ -92,15 +92,16 @@ def main():
     if "setChartMessage" not in HTML or "refreshPanelList" not in HTML:
         fail("chart errors are not isolated")
     # The refresh loop catches each panel. A single try must not wrap every chart.
-    refresh = HTML.split("async function refreshPrometheus()", 1)[1].split("async function loadPromSnapshots", 1)[0]
-    if "try {" in refresh and "for (const p of" in refresh.split("try {", 1)[0]:
-        pass
-    if refresh.count("await refreshPanelList") != 1:
-        fail("refreshPrometheus does not delegate per-chart refresh")
+    refresh_charts = HTML.split("async function refreshCharts()", 1)[1].split("async function refreshAll()", 1)[0]
+    if refresh_charts.count("await refreshPanelList") != 1:
+        fail("refreshCharts does not delegate per-chart refresh")
+    panel_loop = HTML.split("async function refreshPanelList(panels)", 1)[1].split("function ensureAllCharts()", 1)[0]
+    if "try {" not in panel_loop or "catch (e)" not in panel_loop or "setChartMessage(p.id" not in panel_loop:
+        fail("refreshPanelList does not isolate per-chart errors")
     required = [
         "formal_version", "processes", "prometheus_job", "range", "reply_stages",
-        "stage_gaps", "latency", "control_outbox", "eventloop", "aoi", "tcp",
-        "cpu", "rss", "threads", "current", "max", "increase", "rate",
+        "stage_gaps", "latency", "control_outbox", "event_loop_enqueued", "aoi",
+        "tcp", "cpu", "rss", "threads", "current", "max", "increase", "rate",
         "server-movement-diagnostics-",
     ]
     for key in required:
