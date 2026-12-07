@@ -17,7 +17,7 @@
 - `game` → `tcp` 14
 - `runtime` → `game` 20
 - `db` → `runtime` 2
-- `db` → `game` 4（`MailStore.h`、`MailTypes.h`、`SessionStore.h`、`GatewayConfigPath.h`）
+- `db` → `game` 2（`MailStore.h`、`SessionStore.h`；`MailTypes.h` 已下沉 `interfaces/`，`GatewayConfigPath.h` 已下沉 `runtime/config/`）
 - `db` → `generated` 4、`runtime` → `generated` 17、`game` → `generated` 47
 - `db` → `config` 4、`db` → `metrics` 2、`db` → `protocol` 1
 - `tcp` → `config` 2（`MoveSendConfig.h`、`NetIoEnvConfig.h`）
@@ -36,7 +36,7 @@
 - `tcp` 不再包含 `AoiStrip.h`：Gateway 在 `OnGatewayTcpConnected` 通过 `TcpConnection::set_move_frame_stripper` 注入裁剪回调，发送路径语义不变，`tcp` 现禁止包含任何 `Aoi*.h`。
 - `tcp` 不再包含 `HttpContext.h`。解析状态由 `HttpServer` 按连接保存。游戏 TCP 连接不再构造 `HttpContext`。
 - `base` → `MapInstanceRegistry.h`、`MapLineView.h`、`OpsMetrics.h`：全部禁止。`PrometheusMetrics.{h,cpp}` 已迁至 `runtime/metrics/`，`/metrics` 仍输出原有进程与分线指标。`ProcessEnvConfig.h` 不再被 `base` 包含。
-- `GatewayConfigPath.h` 记在 `db` → `game` 和 `runtime` → `game`。`GatewayPushClient.h` 搬到 `game/gateway/` 之后，`runtime/brpc/SessionServiceImpl.cpp`、`runtime/brpc/GameLogicPush.cpp` 和 `runtime/map/MapLineSync.cpp` 仍包含它，分别记在 `runtime` → `game` 和 `map` → `game`。没有新增 include 行。
+- `GatewayConfigPath.h` 已迁至 `runtime/config/`，`MailTypes.h` 已迁至 `interfaces/`，消除对应对 `game` 的反向依赖。`GatewayPushClient.h` 搬到 `game/gateway/` 之后，`runtime/brpc/SessionServiceImpl.cpp`、`runtime/brpc/GameLogicPush.cpp` 和 `runtime/map/MapLineSync.cpp` 仍包含它，分别记在 `runtime` → `game` 和 `map` → `game`。没有新增 include 行。
 
 CI 的 lowlevel 任务在 checkout 之后运行 `python3 scripts/check_include_direction.py`。
 

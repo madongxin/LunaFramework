@@ -239,7 +239,11 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
                 game/session/SessionStoreSweep.cpp
                 game/session/SessionStoreRoute.cpp
                 game/session/SessionStoreSocial.cpp
-                game/placement/PlacementStore.cpp game/PushReplayStore.cpp
+                game/placement/PlacementStore.cpp
+                game/placement/PlacementStoreLine.cpp
+                game/placement/PlacementStoreDungeon.cpp
+                game/placement/PlacementStoreReconcile.cpp
+                game/PushReplayStore.cpp
                 runtime/map/MapLineView.cpp
                 runtime/auth/SecureRandom.cpp runtime/health/HealthyLogicSnapshot.cpp)
   message(STATUS "Redis: include=${HIREDIS_INCLUDE_DIR} lib=${HIREDIS_LIB}")

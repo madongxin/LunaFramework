@@ -62,12 +62,11 @@ for _part in RUNTIME_PARTS:
 # tcp 已通过回调注入解耦 AoiStrip.h；base 已迁出 PrometheusMetrics 并禁止反向依赖 metrics/map。
 GRANDFATHER = {
     ("base", "tcp", "EventLoop.h"),
-    ("db", "game", "GatewayConfigPath.h"),
     ("db", "game", "MailStore.h"),
-    ("db", "game", "MailTypes.h"),
     ("db", "game", "SessionStore.h"),
     ("db", "config", "FormalMode.h"),
     ("db", "config", "FriendEnvConfig.h"),
+    ("db", "config", "GatewayConfigPath.h"),
     ("db", "config", "ProcessEnvConfig.h"),
     ("db", "metrics", "OpsMetrics.h"),
     ("db", "protocol", "PublicError.h"),
@@ -78,7 +77,6 @@ GRANDFATHER = {
     ("http", "config", "FormalMode.h"),
     ("http", "config", "ProcessEnvConfig.h"),
     ("log", "timer", "TimeStamp.h"),
-    ("runtime", "game", "GatewayConfigPath.h"),
     ("runtime", "game", "GatewayPushClient.h"),
     ("aoi", "game", "ProtoFraming.h"),
     ("map", "game", "GatewayPushClient.h"),
