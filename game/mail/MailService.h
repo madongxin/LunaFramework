@@ -31,7 +31,7 @@ public:
 
     /**
      * 系统投递（进程内 API）；幂等：同 source+business_key+receiver 只一封。
-     * 成功写入 *mail_id；容量满等错误写入 *error_code/*message。
+     * 成功写入 *mail_id；容量满等错误写入 *error_code 与 *message。
      */
     bool Deliver(const mail::DeliverRequest &req, uint64_t *mail_id, std::string *error_code,
                  std::string *message);

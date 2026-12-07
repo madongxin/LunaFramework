@@ -4,8 +4,8 @@
  * 分区大致：
  *   /login /gm          — 需 ENABLE_ADMIN
  *   /metrics 与诊断     — Prometheus 文本、AOI/连接诊断
- *   /api/prometheus/*   — 监控页代理查询
- *   /health/* /api/*    — live/ready/version/cluster/monitor
+ *   /api/prometheus/... — 监控页代理查询
+ *   /health/... /api/...— live/ready/version/cluster/monitor
  *   静态页 /monitor 等
  */
 #include "bootstrap/AdminHttpRouter.h"
