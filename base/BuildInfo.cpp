@@ -1,16 +1,11 @@
 /**
  * @file BuildInfo.cpp
- * @brief 唯一注入 LUNASERVER_GIT_SHA / LUNASERVER_SCHEMA_SHA256 的轻量编译单元
+ * @brief 唯一包含 build_info_gen.h 的轻量编译单元（隔离 git/schema SHA，避免全仓重编）
  */
 
 #include "BuildInfo.h"
+#include "build_info_gen.h"
 
-#ifndef LUNASERVER_GIT_SHA
-#define LUNASERVER_GIT_SHA "unknown"
-#endif
-#ifndef LUNASERVER_SCHEMA_SHA256
-#define LUNASERVER_SCHEMA_SHA256 ""
-#endif
 #ifndef LUNASERVER_BUILD_TIME
 #define LUNASERVER_BUILD_TIME __DATE__ " " __TIME__
 #endif

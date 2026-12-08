@@ -91,6 +91,7 @@ int main(int argc, char **argv) {
     const int port = std::atoi(argv[2]);
     const bool do_register = (std::strcmp(argv[3], "register") == 0);
 
+#include "build_info_gen.h"
 #ifndef LUNASERVER_SCHEMA_SHA256
 #define LUNASERVER_SCHEMA_SHA256 ""
 #endif

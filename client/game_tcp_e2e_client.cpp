@@ -119,6 +119,7 @@ int Connect(const char *host, int port) {
     return fd;
 }
 
+#include "build_info_gen.h"
 #ifndef LUNASERVER_SCHEMA_SHA256
 #define LUNASERVER_SCHEMA_SHA256 ""
 #endif
