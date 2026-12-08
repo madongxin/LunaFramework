@@ -217,13 +217,19 @@ source "$ROOT/scripts/e2e_inventory.sh"
 export LUNASERVER_RUN_DIR="$RUN_DIR"
 e2e_inv_init
 
-wait_log() {
-  local label="$1" file="$2" pattern="$3" timeout_sec="${4:-40}"
+wait_ready() {
+  local label="$1" file="$2" pattern="$3" http_port="${4:-}" tcp_port="${5:-}" timeout_sec="${6:-40}"
   local waited=0
   while (( waited < timeout_sec * 2 )); do
     if [[ -f "$file" ]] && grep -qE "$pattern" "$file" 2>/dev/null; then
       echo "  ready $label"
       return 0
+    fi
+    if [[ -n "$http_port" ]] && curl -fsS -m 1 "http://127.0.0.1:${http_port}/health/live" >/dev/null 2>&1; then
+      if [[ -z "$tcp_port" ]] || (exec 3<>"/dev/tcp/127.0.0.1/${tcp_port}") 2>/dev/null; then
+        echo "  ready $label (http=${http_port}${tcp_port:+ tcp=${tcp_port}})"
+        return 0
+      fi
     fi
     sleep 0.5
     waited=$((waited + 1))
@@ -246,14 +252,14 @@ LUNASERVER_HTTP_BIND=0.0.0.0 LUNASERVER_ALLOW_PUBLIC_BIND=1 LUNASERVER_HTTP_MONI
   gamedb-0 "127.0.0.1:${GAMEDB0}" "$HTTP_D0" - "$HTTP_D0" "$GAMEDB0"
 LUNASERVER_INSTANCE_ID=gamedb-1 start_proc "$GAMEDB_BIN" gamedb "$RUN_DIR/logs/gamedb1.log" \
   gamedb-1 "127.0.0.1:${GAMEDB1}" "$HTTP_D1" - "$HTTP_D1" "$GAMEDB1"
-wait_log session "$RUN_DIR/logs/session.log" \
-  'SessionBrpcServer\(\+Auth\) listening|SessionBrpcServer listening|role=session'
+wait_ready session "$RUN_DIR/logs/session.log" \
+  'SessionBrpcServer\(\+Auth\) listening|SessionBrpcServer listening|role=session' "$HTTP_S" "$SESSION"
 if [[ -n "${SESSION2}" ]]; then
-  wait_log session1 "$RUN_DIR/logs/session1.log" \
-    'SessionBrpcServer\(\+Auth\) listening|SessionBrpcServer listening|role=session'
+  wait_ready session1 "$RUN_DIR/logs/session1.log" \
+    'SessionBrpcServer\(\+Auth\) listening|SessionBrpcServer listening|role=session' "$HTTP_S2" "$SESSION2"
 fi
-wait_log gamedb0 "$RUN_DIR/logs/gamedb0.log" 'GameDbBrpcServer listening|role=gamedb'
-wait_log gamedb1 "$RUN_DIR/logs/gamedb1.log" 'GameDbBrpcServer listening|role=gamedb'
+wait_ready gamedb0 "$RUN_DIR/logs/gamedb0.log" 'GameDbBrpcServer listening|role=gamedb' "$HTTP_D0" "$GAMEDB0"
+wait_ready gamedb1 "$RUN_DIR/logs/gamedb1.log" 'GameDbBrpcServer listening|role=gamedb' "$HTTP_D1" "$GAMEDB1"
 
 LUNASERVER_INSTANCE_ID=globalservice-1 start_proc "$WORLD_BIN" globalservice "$RUN_DIR/logs/globalservice.log" \
   globalservice-1 "127.0.0.1:${WORLD}" "$HTTP_W" - "$HTTP_W"
@@ -261,18 +267,18 @@ LUNASERVER_INSTANCE_ID=gl-0 start_proc "$LOGIC_BIN" gamelogic "$RUN_DIR/logs/log
   gl-0 "127.0.0.1:${LOGIC0}" "$HTTP_L0" - "$HTTP_L0" "$LOGIC0"
 LUNASERVER_INSTANCE_ID=gl-1 start_proc "$LOGIC_BIN" gamelogic "$RUN_DIR/logs/logic1.log" \
   gl-1 "127.0.0.1:${LOGIC1}" "$HTTP_L1" - "$HTTP_L1" "$LOGIC1"
-wait_log globalservice "$RUN_DIR/logs/globalservice.log" 'GlobalServiceBrpcServer listening|role=globalservice'
-wait_log gamelogic0 "$RUN_DIR/logs/logic0.log" 'GameLogicBrpcServer listening|role=gamelogic'
-wait_log gamelogic1 "$RUN_DIR/logs/logic1.log" 'GameLogicBrpcServer listening|role=gamelogic'
+wait_ready globalservice "$RUN_DIR/logs/globalservice.log" 'GlobalServiceBrpcServer listening|role=globalservice' "$HTTP_W" "$WORLD"
+wait_ready gamelogic0 "$RUN_DIR/logs/logic0.log" 'GameLogicBrpcServer listening|role=gamelogic' "$HTTP_L0" "$LOGIC0"
+wait_ready gamelogic1 "$RUN_DIR/logs/logic1.log" 'GameLogicBrpcServer listening|role=gamelogic' "$HTTP_L1" "$LOGIC1"
 
 LUNASERVER_INSTANCE_ID=gw-0 start_proc "$GW_BIN" gateway "$RUN_DIR/logs/gw0.log" \
   gw-0 - "$HTTP_G0" "$GAME_G0" "$HTTP_G0" "$GAME_G0"
 LUNASERVER_INSTANCE_ID=gw-1 start_proc "$GW_BIN" gateway "$RUN_DIR/logs/gw1.log" \
   gw-1 - "$HTTP_G1" "$GAME_G1" "$HTTP_G1" "$GAME_G1"
-wait_log gateway0 "$RUN_DIR/logs/gw0.log" 'GameTcpGateway ready|Game protobuf TCP'
-wait_log gateway1 "$RUN_DIR/logs/gw1.log" 'GameTcpGateway ready|Game protobuf TCP'
-wait_log gw0_push "$RUN_DIR/logs/gw0.log" 'GatewayPushServer listening'
-wait_log gw1_push "$RUN_DIR/logs/gw1.log" 'GatewayPushServer listening'
+wait_ready gateway0 "$RUN_DIR/logs/gw0.log" 'GameTcpGateway ready|Game protobuf TCP' "$HTTP_G0" "$GAME_G0"
+wait_ready gateway1 "$RUN_DIR/logs/gw1.log" 'GameTcpGateway ready|Game protobuf TCP' "$HTTP_G1" "$GAME_G1"
+wait_ready gw0_push "$RUN_DIR/logs/gw0.log" 'GatewayPushServer listening' "$HTTP_G0" "$PUSH_G0"
+wait_ready gw1_push "$RUN_DIR/logs/gw1.log" 'GatewayPushServer listening' "$HTTP_G1" "$PUSH_G1"
 
 if [[ -x "$ROOT/scripts/dump_parked_sockets.sh" ]]; then
   mkdir -p "$RUN_DIR/parked-ss" "$RUN_DIR/logs"
