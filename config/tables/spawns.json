@@ -1,0 +1,48 @@
+{
+  "spawns": [
+    {
+      "spawn_id": 100201,
+      "map_template_id": 1002,
+      "monster_template_id": 1001,
+      "x": 179.3,
+      "y": -18.687,
+      "z": 308.0,
+      "count": 3,
+      "patrol_radius": 6.0,
+      "scatter_radius": 3.5
+    },
+    {
+      "spawn_id": 100202,
+      "map_template_id": 1002,
+      "monster_template_id": 1002,
+      "x": 192.0,
+      "y": -18.687,
+      "z": 302.0,
+      "count": 2,
+      "patrol_radius": 5.0,
+      "scatter_radius": 3.0
+    },
+    {
+      "spawn_id": 210201,
+      "map_template_id": 2102,
+      "monster_template_id": 1001,
+      "x": -14.0,
+      "y": -0.244,
+      "z": -7.25,
+      "count": 2,
+      "patrol_radius": 3.0,
+      "scatter_radius": 2.5
+    },
+    {
+      "spawn_id": 210202,
+      "map_template_id": 2102,
+      "monster_template_id": 2001,
+      "x": 0.0,
+      "y": -0.244,
+      "z": -7.25,
+      "count": 1,
+      "patrol_radius": 2.0,
+      "scatter_radius": 0.0
+    }
+  ]
+}

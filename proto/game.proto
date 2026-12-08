@@ -194,12 +194,18 @@ message ReleaseSkillReq {
   uint32 skill_id = 2;
   float target_x = 3;
   float target_y = 4;
+  uint64 target_entity_id = 5;
+  float target_z = 6;
+  float cast_yaw = 7;
+  uint64 map_instance_id = 8;
 }
 
 message ReleaseSkillRsp {
   bool ok = 1;
   string message = 2;
   uint32 cooldown_ms = 3;
+  string error_code = 4;
+  int32 remain_mp = 5;
 }
 
 // ---------- 道具发放（grant_item）----------
@@ -872,6 +878,14 @@ message EntitySnapshot {
   // 这组速度开始生效的服务器时间，毫秒。与 AoiEvent.server_time_ms 同一时钟。
   // 外推用 position + (vx,vz) * (现在 - server_time_ms)，不要用本字段当地点时间。
   int64 move_start_ms = 10;
+  // 实体类型：0=PLAYER，1=MONSTER（旧客户端缺省 0 视为玩家）
+  uint32 entity_type = 11;
+  // 怪物模板 ID（玩家为 0）
+  uint32 template_id = 12;
+  int32 mp = 13;
+  int32 max_mp = 14;
+  // ALIVE | DEAD | RESPAWNING（缺省视为 ALIVE）
+  string life_state = 15;
 }
 
 message GetSelfProfileReq {
@@ -1077,6 +1091,68 @@ message HeartbeatRsp {
   uint32 jitter_hint_ms = 6;
 }
 
+// ---------- 权威战斗推送（Combat Push）----------
+message CombatSkillCastPush {
+  uint64 caster_id = 1;
+  uint32 caster_type = 2;       // 0=PLAYER, 1=MONSTER
+  uint32 skill_id = 3;
+  uint64 target_entity_id = 4;
+  float origin_x = 5;
+  float origin_z = 6;
+  float target_x = 7;
+  float target_z = 8;
+  float yaw = 9;
+  int64 server_time_ms = 10;
+}
+
+message CombatDamagePush {
+  uint64 attacker_id = 1;
+  uint32 attacker_type = 2;     // 0=PLAYER, 1=MONSTER
+  uint64 target_id = 3;
+  uint32 target_type = 4;       // 0=PLAYER, 1=MONSTER
+  uint32 skill_id = 5;
+  int32 damage = 6;
+  bool is_crit = 7;
+  int32 shield_absorbed = 8;
+  int32 target_hp = 9;
+  int32 target_max_hp = 10;
+  bool target_killed = 11;
+  int64 server_time_ms = 12;
+}
+
+message CombatTelegraphPush {
+  uint64 telegraph_id = 1;
+  uint64 caster_id = 2;
+  uint32 skill_id = 3;
+  float center_x = 4;
+  float center_z = 5;
+  float radius = 6;
+  int64 trigger_at_ms = 7;
+  int64 server_time_ms = 8;
+}
+
+message CombatBuffPush {
+  uint64 target_id = 1;
+  uint32 target_type = 2;       // 0=PLAYER, 1=MONSTER
+  uint32 buff_id = 3;
+  bool active = 4;              // true=施加/刷新，false=移除/过期
+  int64 expire_at_ms = 5;
+  int64 server_time_ms = 6;
+}
+
+message CombatLootItem {
+  uint64 item_id = 1;
+  uint32 count = 2;
+}
+
+message CombatLootPush {
+  uint64 monster_id = 1;
+  uint32 template_id = 2;
+  uint64 player_id = 3;
+  repeated CombatLootItem items = 4;
+  int64 asset_version = 5;
+}
+
 message GameRequest {
   uint64 seq = 1;
   string session_token = 2;
@@ -1200,5 +1276,10 @@ message GameResponse {
     FriendRemovedPush friend_removed_push = 92;
     FriendPresencePush friend_presence_push = 93;
     FriendSearchRsp friend_search = 94;
+    CombatSkillCastPush combat_skill_cast = 95;
+    CombatDamagePush combat_damage = 96;
+    CombatTelegraphPush combat_telegraph = 97;
+    CombatBuffPush combat_buff = 98;
+    CombatLootPush combat_loot = 99;
   }
 }

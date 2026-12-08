@@ -530,6 +530,9 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
         out["reload_fail_count"] = static_cast<Json::UInt64>(st.reload_fail_count);
         out["item_count"] = static_cast<Json::UInt64>(st.item_count);
         out["skill_count"] = static_cast<Json::UInt64>(st.skill_count);
+        out["buff_count"] = static_cast<Json::UInt64>(st.buff_count);
+        out["monster_count"] = static_cast<Json::UInt64>(st.monster_count);
+        out["spawn_count"] = static_cast<Json::UInt64>(st.spawn_count);
         out["tables_dir"] = st.tables_dir;
         out["bundle_sha256"] = st.bundle_sha256;
         out["last_error"] = st.last_error;
@@ -559,6 +562,9 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
         out["bundle_sha256"] = st.bundle_sha256;
         out["item_count"] = static_cast<Json::UInt64>(st.item_count);
         out["skill_count"] = static_cast<Json::UInt64>(st.skill_count);
+        out["buff_count"] = static_cast<Json::UInt64>(st.buff_count);
+        out["monster_count"] = static_cast<Json::UInt64>(st.monster_count);
+        out["spawn_count"] = static_cast<Json::UInt64>(st.spawn_count);
         if (!ok)
             out["error"] = err;
         {

@@ -1,0 +1,76 @@
+{
+  "monsters": [
+    {
+      "template_id": 1001,
+      "name": "Forest Slime",
+      "is_boss": false,
+      "max_hp": 100,
+      "attack": 12,
+      "spell_power": 0,
+      "defense": 4,
+      "magic_resistance": 2,
+      "move_speed": 5.5,
+      "aggro_radius": 8.0,
+      "leash_radius": 22.0,
+      "attack_range": 2.4,
+      "attack_cooldown_ms": 1600,
+      "basic_skill_id": 2101,
+      "special_skill_id": 0,
+      "special_cooldown_ms": 0,
+      "respawn_sec": 15,
+      "loot_top_n": 1,
+      "loot": [
+        { "item_id": 1001, "min_count": 5, "max_count": 12, "drop_chance": 1.0 },
+        { "item_id": 2001, "min_count": 1, "max_count": 1, "drop_chance": 0.30 }
+      ]
+    },
+    {
+      "template_id": 1002,
+      "name": "Shadow Mage",
+      "is_boss": false,
+      "max_hp": 75,
+      "attack": 0,
+      "spell_power": 14,
+      "defense": 2,
+      "magic_resistance": 6,
+      "move_speed": 5.0,
+      "aggro_radius": 12.0,
+      "leash_radius": 24.0,
+      "attack_range": 10.0,
+      "attack_cooldown_ms": 2200,
+      "basic_skill_id": 2102,
+      "special_skill_id": 0,
+      "special_cooldown_ms": 0,
+      "respawn_sec": 20,
+      "loot_top_n": 1,
+      "loot": [
+        { "item_id": 1001, "min_count": 8, "max_count": 15, "drop_chance": 1.0 },
+        { "item_id": 2002, "min_count": 1, "max_count": 1, "drop_chance": 0.30 }
+      ]
+    },
+    {
+      "template_id": 2001,
+      "name": "Ruin Guardian",
+      "is_boss": true,
+      "max_hp": 600,
+      "attack": 18,
+      "spell_power": 22,
+      "defense": 15,
+      "magic_resistance": 15,
+      "move_speed": 6.0,
+      "aggro_radius": 12.0,
+      "leash_radius": 30.0,
+      "attack_range": 3.2,
+      "attack_cooldown_ms": 1800,
+      "basic_skill_id": 2101,
+      "special_skill_id": 2001,
+      "special_cooldown_ms": 10000,
+      "respawn_sec": 0,
+      "loot_top_n": 3,
+      "loot": [
+        { "item_id": 1001, "min_count": 50, "max_count": 50, "drop_chance": 1.0 },
+        { "item_id": 3001, "min_count": 1, "max_count": 1, "drop_chance": 1.0 }
+      ]
+    }
+  ]
+}
