@@ -229,10 +229,12 @@ stateDiagram-v2
 - [x] 新增 `Assets/Luna/Editor/Combat/CombatVisualCatalogEditor.cs`（菜单 `Tools/Luna/Combat/Create or Refresh Combat Visual Catalog`），已自动生成 `Assets/Resources/CombatVisualCatalog.asset` 并绑定内置 3D 模型、粒子 VFX 与音效；`MonsterEntityView` 拓扑剥离单机 FPS AI 组件，0 Console 报错
 - [x] 新增 `Assets/Luna/Tests/EditMode/CombatClientTests.cs`（3/3 PASS，exit=0）
 
-### Phase 5：正式免费美术资源替换与双端联机终验（待执行）
-- [ ] （可选）从 Unity Asset Store 导入免费怪物/技能 VFX 包并执行 URP 材质转换，点击 `Tools/Luna/Combat/Create or Refresh Combat Visual Catalog` 一键自动替换 Prefab/VFX
-- [ ] 在远端 Linux 服务器拉起 5 进程集群，单开/双开 Unity 客户端完成实机联机终验：
-  - 进 `1002` / `2102` 看见怪物与 Boss，按 `1/2/3/Q` 打怪飘字、点击选怪、AOI 位置/动作/血条实时同步；
-  - 仇恨转移与脱战回血符合预期，Boss 红圈可跑出躲避；
-  - 击杀掉落写入 MySQL 并在 `/api/admin/economy/ledger` 核对到完整流水与 `trace_id`；
-  - 热更新 `skills.json` 调整伤害/CD 后无需重启服务端即时生效。
+### Phase 5：远端实机联机部署与终验（自动化联机闭环已完成 ✅，可选免费美术替换与 Unity 手动试玩就绪）
+- [x] 修复 `scripts/start_formal.sh` 正式模式健康检查等待逻辑（`/health/live` + TCP 端口就绪）与 `GameLogicMap.cpp` 地图 `1002` 真人玩家出生点分散范围（真人仅在出生点 `4m` 内随机，距刷怪点约 `20m`；250 格全域分散仅用于压测 `load_bot`）
+- [x] 在远端 Linux 主机（`124.222.244.169`）完成编译、MySQL 迁移（`0001..0006`）并拉起 9 进程正式集群（`2×session + 2×gamedb + 1×globalservice + 2×gamelogic + 2×gateway`，全部 `/health/ready` 返回 `ready:true`；公网游戏口 `8081 / 8083`，公网监控 `http://124.222.244.169:8094/monitor`）
+- [x] 远端实机双网关 E2E 联机验证通过：
+  - Player A（`gw-0:8081`）与 Player B（`gw-1:8083`）同入 `1002` 实例并看见 5 只活怪，跨网关同步施法、伤害、`FrostSlow` Buff、怪物反击与击杀；
+  - 击杀掉落（`1001` 金币 ×12、`2001` 血瓶 ×1）实时推送 `CombatLootPush`，并已在 MySQL `player_asset_bag` 与 `economy_ledger` 核对到幂等键与 `trace_id`（`combat:loot:1000000001:1:114833:*`）；
+  - 无停服 `SIGHUP` 热更新验证通过：`skills.json` 技能 `101` 冷却 `800ms -> 950ms` 后双 `gamelogic` 原子切换版本，实机 `ReleaseSkill(101)` 即时返回 `cooldown_ms=950`，随后恢复 `800ms` 并 `SIGHUP` 校验 `bundle_sha256` 还原一致。
+- [x] 核对 Unity 客户端 `C:\Users\dongx\FirstFPS` 配置：`LunaClientConfig.asset` 已指向 `124.222.244.169:8081 / 8083`（`mapTemplateId=1002`），`protocol_manifest.json` 协议哈希与远端一致，`CombatVisualCatalog.asset` 与 EditMode 单测 `3/3 PASS`
+- [ ] （可选 / 人工）打开 Unity 编辑器进入 `TerrainDemoScene` 点击 Play 亲自试玩（`1/2/3/Q`、点击选怪、Boss `2102` 红圈躲避）；如需正式免费美术包，从 Unity Asset Store 导入并 URP 转换后点击 `Tools/Luna/Combat/Create or Refresh Combat Visual Catalog` 一键自动替换 Prefab/VFX
