@@ -64,6 +64,7 @@ set(_LUNASERVER_CORE_TESTS
   config_table_center_test
   economy_ledger_test
   node_drain_and_failover_test
+  ops_polish_test
   detach_join_test
 
   # Reactor / TCP / 队列 / 发送策略

@@ -7,7 +7,22 @@
 
 #include "Logging.h"
 
+#include <cstdlib>
 #include <cstring>
+
+namespace {
+
+unsigned int EnvTimeoutSec(const char *name, unsigned int def_sec, unsigned int max_sec) {
+    const char *v = std::getenv(name);
+    if (!v || !*v)
+        return def_sec;
+    const long parsed = std::strtol(v, nullptr, 10);
+    if (parsed < 1 || parsed > static_cast<long>(max_sec))
+        return def_sec;
+    return static_cast<unsigned int>(parsed);
+}
+
+}  // namespace
 
 Connection::Connection() { _conn = mysql_init(nullptr); }
 
@@ -20,8 +35,14 @@ bool Connection::connect(const std::string &ip, unsigned short port, const std::
                          const std::string &password, const std::string &dbname) {
     if (!_conn)
         return false;
-    unsigned int connect_timeout_sec = 2;
+    const unsigned int connect_timeout_sec =
+        EnvTimeoutSec("LUNASERVER_MYSQL_CONNECT_TIMEOUT_SEC", 2, 30);
+    const unsigned int read_timeout_sec = EnvTimeoutSec("LUNASERVER_MYSQL_READ_TIMEOUT_SEC", 5, 120);
+    const unsigned int write_timeout_sec =
+        EnvTimeoutSec("LUNASERVER_MYSQL_WRITE_TIMEOUT_SEC", 5, 120);
     mysql_options(_conn, MYSQL_OPT_CONNECT_TIMEOUT, &connect_timeout_sec);
+    mysql_options(_conn, MYSQL_OPT_READ_TIMEOUT, &read_timeout_sec);
+    mysql_options(_conn, MYSQL_OPT_WRITE_TIMEOUT, &write_timeout_sec);
     MYSQL *p = mysql_real_connect(_conn, ip.c_str(), user.c_str(), password.c_str(), dbname.c_str(),
                                   port, nullptr, 0);
     if (!p)
@@ -29,6 +50,8 @@ bool Connection::connect(const std::string &ip, unsigned short port, const std::
     mysql_query(_conn, "SET NAMES utf8mb4");
     return true;
 }
+
+bool Connection::Ping() { return _conn != nullptr && mysql_ping(_conn) == 0; }
 
 bool Connection::update(const std::string &sql) {
     if (mysql_query(_conn, sql.c_str())) {

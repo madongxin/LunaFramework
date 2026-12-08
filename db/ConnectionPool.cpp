@@ -256,10 +256,38 @@ std::shared_ptr<Connection> ConnectionPool::getConnection() {
 
     Connection *raw = _connectionQue.front();
     _connectionQue.pop();
+    const int64_t idle_ms = raw->getAlieTime();
     ServerStats::mysql_pool_idle.store(static_cast<int64_t>(_connectionQue.size()),
                                        std::memory_order_relaxed);
     ServerStats::mysql_pool_in_use.store(
         _connectionCnt.load() - static_cast<int>(_connectionQue.size()), std::memory_order_relaxed);
+    // 队列可能因此变空，通知生产者考虑扩容
+    cv.notify_all();
+    lock.unlock();
+
+    // 久置连接在锁外做轻量 mysql_ping；若已被服务端 wait_timeout 断开则就地重建。
+    int64_t ping_idle_sec = 60;
+    if (const char *env_ping = std::getenv("LUNASERVER_MYSQL_PING_IDLE_SEC")) {
+        if (*env_ping) {
+            const long v = std::strtol(env_ping, nullptr, 10);
+            if (v >= 0 && v <= 86400)
+                ping_idle_sec = v;
+        }
+    }
+    if (ping_idle_sec > 0 && idle_ms >= ping_idle_sec * 1000 && !raw->Ping()) {
+        LOG_WARN << "ConnectionPool: idle conn ping failed (idle_ms=" << idle_ms
+                 << "), reconnecting";
+        delete raw;
+        raw = new Connection();
+        if (!raw->connect(_ip, _port, _username, _password, _dbname)) {
+            delete raw;
+            _connectionCnt.fetch_sub(1, std::memory_order_acq_rel);
+            cv.notify_all();
+            LOG_ERROR << "ConnectionPool: reconnect after ping failure failed";
+            return nullptr;
+        }
+        raw->refreshAliveTime();
+    }
 
     // 自定义 deleter：池未停时还回空闲队列，已停则直接释放
     std::shared_ptr<Connection> connptr(raw, [this](Connection *conn) {
@@ -285,7 +313,5 @@ std::shared_ptr<Connection> ConnectionPool::getConnection() {
         cv.notify_all();  // 唤醒等待借连接的线程
     });
 
-    // 队列可能因此变空，通知生产者考虑扩容
-    cv.notify_all();
     return connptr;
 }

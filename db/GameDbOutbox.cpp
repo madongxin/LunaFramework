@@ -220,3 +220,20 @@ int GameDbOutbox::CountUnpublished() {
     mysql_free_result(res);
     return n;
 }
+
+int GameDbOutbox::PurgePublishedBefore(int64_t cutoff_unix_sec, int batch_limit) {
+    if (!EnsureTable() || cutoff_unix_sec <= 0 || batch_limit <= 0)
+        return 0;
+    auto conn = ConnectionPool::getconnectionPool()->getConnection();
+    if (!conn)
+        return -1;
+    std::ostringstream sql;
+    sql << "DELETE FROM gamedb_outbox WHERE published_at IS NOT NULL AND published_at > 0 "
+        << "AND published_at < " << cutoff_unix_sec << " ORDER BY id ASC LIMIT " << batch_limit;
+    if (!conn->update(sql.str()))
+        return -1;
+    const my_ulonglong affected = mysql_affected_rows(conn->raw());
+    if (affected == static_cast<my_ulonglong>(-1))
+        return -1;
+    return static_cast<int>(affected);
+}

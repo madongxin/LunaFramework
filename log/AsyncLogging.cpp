@@ -17,6 +17,7 @@
 AsyncLogging::AsyncLogging(const char *filepath, int64_t max_file_bytes, int max_backup_files,
                            int max_age_days)
     : running_(false)
+    , echo_stderr_(StderrEchoEnabledFromEnv())
     , filepath_(filepath ? filepath : "")
     , max_file_bytes_(max_file_bytes > 0 ? max_file_bytes : LogMaxFileBytesFromEnv())
     , max_backup_files_(max_backup_files)
@@ -65,7 +66,7 @@ void AsyncLogging::Flush() {
 
 /** 前端线程调用：写入 current_；满则交换并唤醒后端 */
 void AsyncLogging::Append(const char *data, int len) {
-    if (data && len > 0) {
+    if (echo_stderr_ && data && len > 0) {
         fwrite(data, 1, static_cast<size_t>(len), stderr);
         fflush(stderr);
     }

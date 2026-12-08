@@ -97,6 +97,7 @@ run_one crash_handler_test
 run_one config_table_center_test
 run_one economy_ledger_test
 run_one node_drain_and_failover_test
+run_one ops_polish_test
 run_one formal_failpoint_gate_test
 run_one gateway_logout_policy_test
 run_one discovery_ha_test

@@ -11,6 +11,7 @@
 #include "GameLogic.h"
 
 #include "AoiEvidence.h"
+#include "ConfigTableCenter.h"
 #include "AoiHoldGate.h"
 #include "AoiPublishQueue.h"
 #include "CommandSpec.h"
@@ -615,7 +616,12 @@ bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameR
                  << " skill_id=" << req.skill_id() << " left_ms=" << left;
         return false;
     }
-    const int64_t cd = (req.skill_id() == 2001) ? 3000 : 1500;
+    int64_t cd = (req.skill_id() == 2001) ? 3000 : 1500;
+    if (const auto cfg = ConfigTableCenter::Instance().Current()) {
+        if (const SkillTableRow *sk = cfg->FindSkill(req.skill_id())) {
+            cd = sk->cooldown_ms;
+        }
+    }
     cds[req.skill_id()] = now + cd;
     std::ostringstream os;
     os << "skill " << req.skill_id() << " cast at (" << req.target_x() << "," << req.target_y()

@@ -41,6 +41,9 @@ public:
     bool commit();
     bool rollback();
 
+    /** 轻量保活探测（mysql_ping）；失效返回 false */
+    bool Ping();
+
     /** 还池时刷新空闲起点，供回收线程判断 maxIdleTime */
     void refreshAliveTime();
     /** 自上次 refreshAliveTime 起的墙钟毫秒，不用 clock() 的进程 CPU 时间。 */

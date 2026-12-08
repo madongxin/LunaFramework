@@ -5,15 +5,10 @@
 
 #include "ServiceHealth.h"
 
+#include "BuildInfo.h"
+
 #include <chrono>
 #include <sstream>
-
-#ifndef LUNASERVER_GIT_SHA
-#define LUNASERVER_GIT_SHA "unknown"
-#endif
-#ifndef LUNASERVER_BUILD_TIME
-#define LUNASERVER_BUILD_TIME __DATE__ " " __TIME__
-#endif
 
 namespace {
 
@@ -64,8 +59,8 @@ bool ServiceHealth::IsLive(int max_stale_sec) const {
 std::string ServiceHealth::VersionJson() const {
     std::ostringstream os;
     os << "{\"service\":\"" << service_ << "\",\"server_id\":\"" << server_id_
-       << "\",\"git_sha\":\"" << LUNASERVER_GIT_SHA << "\",\"build_time\":\""
-       << LUNASERVER_BUILD_TIME << "\",\"protocol\":\"game.proto+brpc\"}";
+       << "\",\"git_sha\":\"" << LunaBuildGitSha() << "\",\"build_time\":\""
+       << LunaBuildTime() << "\",\"protocol\":\"game.proto+brpc\"}";
     return os.str();
 }
 

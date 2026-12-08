@@ -55,6 +55,12 @@ public:
     /** 未发布（含 claim 中）积压：published_at IS NULL OR published_at < 0 */
     int CountUnpublished();
 
+    /**
+     * 分批清理已发布且早于 cutoff_unix_sec 的历史事件行，防止 gamedb_outbox 表无限膨胀。
+     * @return 本次删除的行数（出错返回 -1）
+     */
+    int PurgePublishedBefore(int64_t cutoff_unix_sec, int batch_limit = 500);
+
     /** published_at 进行中标记（负值，避免与真实 unix 时间戳冲突） */
     static constexpr int64_t kClaimSentinel = -1;
 

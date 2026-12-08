@@ -46,6 +46,7 @@ public:
 
 private:
     bool running_;
+    bool echo_stderr_;
     std::string filepath_;
     int64_t max_file_bytes_;
     int max_backup_files_;

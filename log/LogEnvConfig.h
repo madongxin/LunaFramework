@@ -26,6 +26,21 @@ inline bool JsonLogsEnabledFromEnv() {
 }
 
 /**
+ * 名字: LUNASERVER_LOG_STDERR
+ * 默认: 非 Formal 为开（1），Formal（LUNASERVER_FORMAL=1）默认关（0），避免业务线程同步写 stderr 阻塞
+ * 作用: 控制 AsyncLogging::Append 是否同步回显到 stderr；实验性: 否
+ */
+inline bool StderrEchoEnabledFromEnv() {
+    const char *flag = std::getenv("LUNASERVER_LOG_STDERR");
+    if (flag && flag[0] == '0')
+        return false;
+    if (flag && flag[0] == '1')
+        return true;
+    const char *formal = std::getenv("LUNASERVER_FORMAL");
+    return !(formal && formal[0] == '1');
+}
+
+/**
  * 名字: LUNASERVER_LOG_MAX_FILE_MB
  * 默认: 128 MiB（范围 1..2048）
  * 作用: 单日志文件滚动阈值（MB）；达到后重命名归档并清理历史日志；实验性: 否

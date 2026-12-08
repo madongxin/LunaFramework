@@ -61,9 +61,16 @@ execute_process(
 if(NOT LUNASERVER_GIT_SHA)
   set(LUNASERVER_GIT_SHA "unknown")
 endif()
-add_compile_definitions(
-  LUNASERVER_SCHEMA_SHA256="${LUNASERVER_SCHEMA_SHA256}"
-  LUNASERVER_GIT_SHA="${LUNASERVER_GIT_SHA}")
+# 仅注入到 BuildInfo.cpp（及 2 个不链 lunaserver_core 的独立客户端），避免每次 commit 触发全仓重编。
+set_source_files_properties(
+  "${CMAKE_SOURCE_DIR}/base/BuildInfo.cpp"
+  PROPERTIES COMPILE_DEFINITIONS
+  "LUNASERVER_SCHEMA_SHA256=\"${LUNASERVER_SCHEMA_SHA256}\";LUNASERVER_GIT_SHA=\"${LUNASERVER_GIT_SHA}\"")
+set_source_files_properties(
+  "${CMAKE_SOURCE_DIR}/client/game_tcp_smoke_client.cpp"
+  "${CMAKE_SOURCE_DIR}/client/game_tcp_e2e_client.cpp"
+  PROPERTIES COMPILE_DEFINITIONS
+  "LUNASERVER_SCHEMA_SHA256=\"${LUNASERVER_SCHEMA_SHA256}\"")
 message(STATUS "protocol schema_sha256=${LUNASERVER_SCHEMA_SHA256}")
 message(STATUS "git sha=${LUNASERVER_GIT_SHA}")
 

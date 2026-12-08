@@ -43,6 +43,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -56,6 +57,7 @@ constexpr double kAliveSec = 1.0;
 constexpr double kPacketWindowSec = 10.0;
 constexpr double kHealthProbeSec = 2.0;
 constexpr double kOutboxBacklogSec = 5.0;
+constexpr double kOutboxPurgeSec = 300.0;
 constexpr double kFriendExpireSec = 60.0;
 }  // namespace
 
@@ -197,6 +199,25 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
         loop->RunEvery(kOutboxBacklogSec, []() {
             OpsMetrics::Instance().SetOutboxBacklog(
                 static_cast<int64_t>(GameDbOutbox::Instance().CountUnpublished()));
+        });
+        loop->RunEvery(kOutboxPurgeSec, []() {
+            int64_t keep_days = 7;
+            if (const char *env = std::getenv("LUNASERVER_OUTBOX_RETENTION_DAYS")) {
+                if (*env) {
+                    const long v = std::strtol(env, nullptr, 10);
+                    if (v >= 0 && v <= 365)
+                        keep_days = v;
+                }
+            }
+            if (keep_days <= 0)
+                return;
+            const int64_t now_sec = std::time(nullptr);
+            const int purged =
+                GameDbOutbox::Instance().PurgePublishedBefore(now_sec - keep_days * 86400, 500);
+            if (purged > 0) {
+                LOG_INFO << "GameDbOutbox purged published rows=" << purged
+                         << " retention_days=" << keep_days;
+            }
         });
         loop->RunEvery(kFriendExpireSec,
                        []() { FriendStore::Instance().ExpireStaleRequests(200); });

@@ -5,6 +5,7 @@
 
 #include "ProtocolHandshake.h"
 
+#include "BuildInfo.h"
 #include "FormalMode.h"
 #include "PublicError.h"
 
@@ -12,13 +13,6 @@
 #include <cstring>
 #include <string>
 #include "ProcessEnvConfig.h"
-
-#ifndef LUNASERVER_SCHEMA_SHA256
-#define LUNASERVER_SCHEMA_SHA256 ""
-#endif
-#ifndef LUNASERVER_GIT_SHA
-#define LUNASERVER_GIT_SHA "unknown"
-#endif
 
 namespace gameproto {
 namespace {
@@ -64,20 +58,20 @@ int CmpDottedVersion(const std::string &a, const std::string &b) {
 
 }  // namespace
 
-const char *CompiledSchemaSha256() { return LUNASERVER_SCHEMA_SHA256; }
+const char *CompiledSchemaSha256() { return LunaBuildSchemaSha256(); }
 
 std::string EffectiveSchemaSha256() {
     const char *env = SchemaSha256EnvRaw();
     if (env && *env)
         return env;
-    return LUNASERVER_SCHEMA_SHA256;
+    return LunaBuildSchemaSha256();
 }
 
 std::string ServerBuildId() {
     const char *env = BuildIdEnvRaw();
     if (env && *env)
         return env;
-    return LUNASERVER_GIT_SHA;
+    return LunaBuildGitSha();
 }
 
 uint32_t HeartbeatIntervalMs() {
