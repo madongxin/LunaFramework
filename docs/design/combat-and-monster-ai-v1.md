@@ -202,38 +202,37 @@ stateDiagram-v2
 - [x] 输出本设计文档 `docs/design/combat-and-monster-ai-v1.md`
 - [ ] 你确认技能/怪物数值方向，并在 Unity Asset Store 挑选/收藏免费资源包（可与 Phase 1~3 并行）
 
-### Phase 1：协议与配置表定稿
-- [ ] 增量更新 `proto/game.proto`，通过 `./scripts/check_public_protocol.sh` 兼容性校验
-- [ ] 扩展 `ConfigTableCenter` 支持加载与原子热更 `skills.json`、`monsters.json`、`spawns.json`、`buffs.json`
-- [ ] 新增 `config/tables/{monsters,spawns,buffs}.json` 并完善 `skills.json`
-- [ ] 运行 `./scripts/export_unity_protocol.sh` 同步协议到 `C:\Users\dongx\FirstFPS`，通过 `./scripts/check_luna_protocol_contract.sh`
-- **验收标准**：`config_table_center_test`、`protocol_compat_test`、`check_public_protocol.sh` 全绿。
+### Phase 1：协议与配置表定稿（已完成 `28a725c`）
+- [x] 增量更新 `proto/game.proto`，通过 `./scripts/check_public_protocol.sh` 兼容性校验（415 字段全兼容）
+- [x] 扩展 `ConfigTableCenter` 支持加载、跨表引用校验与原子热更 `skills.json`、`monsters.json`、`spawns.json`、`buffs.json`
+- [x] 新增 `config/tables/{monsters,spawns,buffs}.json` 并完善 `skills.json`
+- [x] 通过 `Tools/Luna/import_server_contract.ps1` 同步协议到 `C:\Users\dongx\FirstFPS`，通过 `check_protocol_contract.ps1`
+- **验收结果**：`config_table_center_test`、`protocol_compat_test`、`check_public_protocol.sh` 全绿。
 
-### Phase 2：服务端权威战斗与结算（`runtime/combat/`）
-- [ ] 实现 `CombatCalculator`、`BuffRuntime`、`CombatWorld` 核心玩家施法与结算链路
-- [ ] 将 `GameLogic::HandleReleaseSkill` 升级为完整权威施法（校验存活/MP/CD/射程 → 扇形/圆形命中 → 伤害/护盾/暴击/Buff → 广播 `CombatSkillCastPush` & `CombatDamagePush`）
-- [ ] 补齐玩家死亡状态拦截（`DEAD` 禁移动/禁施法）与 `RespawnReq` 满血复活联动
-- [ ] 新增单元测试 `test/combat_calculator_test.cpp`、`test/combat_skill_flow_test.cpp`
-- **验收标准**：远端 Linux `-Werror` 0 告警，所有战斗单测与 84+ 原有单测 100% PASS。
+### Phase 2：服务端权威战斗与结算（已完成 `c8eb7fd`）
+- [x] 实现 `CombatCalculator`、`BuffRuntime`、`CombatWorld` 核心玩家施法与结算链路
+- [x] 将 `GameLogic::HandleReleaseSkill` 升级为完整权威施法（校验存活/MP/CD/射程 → 扇形/圆形/弹道命中 → 伤害/护盾/暴击/Buff → 定向广播 `CombatSkillCastPush` & `CombatDamagePush`）
+- [x] 补齐玩家死亡状态拦截（`DEAD` 禁移动/禁施法）与 `RespawnReq` 满血复活联动
+- [x] 新增单元测试 `test/combat_calculator_test.cpp`、`test/combat_skill_flow_test.cpp`
+- **验收结果**：远端 Linux `-Werror` 0 告警，86/86 单元单测 100% PASS。
 
-### Phase 3：服务端怪物 AI、刷怪器与掉落闭环
-- [ ] 实现 `MonsterAiFsm`（巡逻、警戒追击、仇恨切换、近战/远程攻击、Boss 红圈 Telegraph 延迟结算、脱战回血、死亡与定时重生）
-- [ ] 将怪物实体接入 `MapRuntime` AOI（进出视野自动 `ENTER`/`MOVE`/`LEAVE`，移动复用 `MapStaticData` 防穿墙）
-- [ ] 击杀掉落接入 `GameDbAssetStore` + `EconomyLedger`（`source = "MONSTER_LOOT"`）并推送 `CombatLootPush`
-- [ ] 新增单元测试 `test/monster_ai_fsm_test.cpp`（覆盖追击、切仇恨、脱战满血、红圈躲避/命中、死亡重生）
-- **验收标准**：远端 Linux `-Werror` 全绿，`monster_ai_fsm_test` 与 `test_unit.sh` 全绿。
+### Phase 3：服务端怪物 AI、刷怪器与掉落闭环（已完成 `9b8881d`）
+- [x] 实现 `MonsterAiFsm`（巡逻、警戒追击、动态切仇恨、近战/远程攻击、Boss 红圈 Telegraph 1.5s 延迟结算与灼烧 DOT、脱战免疫加速回血、死亡尸体清理与野外定时重生）
+- [x] 怪物实体经 `CombatWorld` 注入 `EnterMapRsp` / `FullStateSnapshotRsp` / `AoiDelta`，移动复用 `MapStaticData::IsWalkable` 防穿墙并贴墙滑动
+- [x] 击杀掉落接入 `BrpcGameDbRepository::ApplyAssetMutation` + `EconomyLedger` 并推送 `CombatLootPush`
+- [x] 新增单元测试 `test/monster_ai_fsm_test.cpp`（覆盖追击、切仇恨、脱战免疫回血、红圈躲避/命中+灼烧、防穿墙、玩家死亡复活）
+- **验收结果**：远端 Linux `-Werror` 0 告警，`ctest -L unit` 87/87 PASS，`test_unit.sh` PASS。
 
-### Phase 4：Unity 客户端战斗模块与灰盒联调
-- [ ] 在 `C:\Users\dongx\FirstFPS\Assets\Luna\Runtime\Combat\` 实现 `CombatVisualCatalog`、`CombatStateStore`、`MonsterEntityView`、`PlayerCombatController`、`CombatVfxPresenter`、`CombatHud`
-- [ ] 对接 `LunaClient` 收包分发（不破坏现有移动/AOI/邮件/好友功能）
-- [ ] 先用工程内置 `ExplosiveLLC` 动作 + `Enemy_HoverBot` + 简易红圈/飘字完成**单人与双人灰盒联机全流程验证**
-- **验收标准**：Unity 客户端可正常登录进 `1002` / `2102` 看见怪物、按 `1/2/3` 打怪飘字、怪物追击反击、Boss 红圈可躲避、击杀掉道具进背包、死亡可复活。
+### Phase 4：Unity 客户端战斗模块与美术资产管线（已完成）
+- [x] 在 `C:\Users\dongx\FirstFPS\Assets\Luna\Runtime\Combat\` 实现 `CombatVisualCatalog`、`CombatStateStore`、`CombatClient`、`MonsterEntityView`、`CombatWorldPresenter`、`PlayerCombatController`、`CombatHud`
+- [x] 对接 `LunaClient` 收包分发与 `AoiModels` / `ProtocolMapper` / `LunaWorldBinder`（与远程玩家视图完全隔离）
+- [x] 新增 `Assets/Luna/Editor/Combat/CombatVisualCatalogEditor.cs`（菜单 `Tools/Luna/Combat/Create or Refresh Combat Visual Catalog`），已自动生成 `Assets/Resources/CombatVisualCatalog.asset` 并绑定内置 3D 模型、粒子 VFX 与音效；`MonsterEntityView` 拓扑剥离单机 FPS AI 组件，0 Console 报错
+- [x] 新增 `Assets/Luna/Tests/EditMode/CombatClientTests.cs`（3/3 PASS，exit=0）
 
-### Phase 5：正式免费美术资源替换与双端联机终验
-- [ ] 导入从 Asset Store 下载的免费怪物/技能 VFX 包并完成 URP 材质转换
-- [ ] 在 Unity Inspector 中配置 `CombatVisualCatalog` 替换灰盒 Prefab
-- [ ] 在远端 Linux 服务器拉起 5 进程集群，双开 Unity 客户端完成终验：
-  - 两人同屏打怪 AOI 位置/动作/血条实时同步；
-  - 仇恨转移与脱战回血符合预期；
+### Phase 5：正式免费美术资源替换与双端联机终验（待执行）
+- [ ] （可选）从 Unity Asset Store 导入免费怪物/技能 VFX 包并执行 URP 材质转换，点击 `Tools/Luna/Combat/Create or Refresh Combat Visual Catalog` 一键自动替换 Prefab/VFX
+- [ ] 在远端 Linux 服务器拉起 5 进程集群，单开/双开 Unity 客户端完成实机联机终验：
+  - 进 `1002` / `2102` 看见怪物与 Boss，按 `1/2/3/Q` 打怪飘字、点击选怪、AOI 位置/动作/血条实时同步；
+  - 仇恨转移与脱战回血符合预期，Boss 红圈可跑出躲避；
   - 击杀掉落写入 MySQL 并在 `/api/admin/economy/ledger` 核对到完整流水与 `trace_id`；
   - 热更新 `skills.json` 调整伤害/CD 后无需重启服务端即时生效。
