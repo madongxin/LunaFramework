@@ -326,7 +326,7 @@ void TestWallCollisionAndGameLogicDeathRespawn(
 
     // 玩家置残血 5 HP，在身旁 1m 放 1 只怪物，调用 GameLogic::TickCombat()
     GameLogic::Instance().SetLifeStateForTest(pid, 5, "ALIVE");
-    world.SpawnMonsterForTest(mid, *slime, ppos.x + 1.0f, ppos.y, ppos.z);
+    world.SpawnMonsterForTest(mid, *slime, ppos.x() + 1.0f, ppos.y(), ppos.z());
 
     GameLogic::Instance().TickCombat();
 
