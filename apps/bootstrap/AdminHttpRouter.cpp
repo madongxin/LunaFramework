@@ -25,9 +25,11 @@ constexpr const char kMetricsTableName[] = "lunaserver_metrics";
 
 #include "AoiEvidence.h"
 #include "FormalMode.h"
+#include "GmAuditLog.h"
 #include "LunaServerPaths.h"
 #include "HealthDeps.h"
 #include "Logging.h"
+#include "MaintenanceGate.h"
 #include "MapLineView.h"
 #include "OpsMetrics.h"
 #include "PrometheusMetrics.h"
@@ -39,9 +41,11 @@ constexpr const char kMetricsTableName[] = "lunaserver_metrics";
 #include <cstring>
 #include <memory>
 #include <string>
+#include <unordered_set>
 
 #include "ConnectionPool.h"
 #include "MetricsDbWriter.h"
+#include "SchemaMigrationStore.h"
 #include "MailService.h"
 #include "MailTypes.h"
 #include "GatewayConnRegistry.h"
@@ -113,7 +117,21 @@ bool AdminHandleAuthRoutes(const HttpRequest &request, HttpResponse *response, b
         }
         if (request.method() == HttpRequest::Method::kPost) {
             const std::string cmd = UrlParam(request, "cmd");
-            SendJson(response, GmExecute(cmd));
+            const Json::Value res = GmExecute(cmd);
+            GmAuditEntry audit;
+            audit.actor = "sid:" + sid.substr(0, 8);
+            audit.source_ip = request.GetHeader("X-Forwarded-For");
+            audit.action = "gm.exec";
+            audit.target = cmd;
+            Json::StreamWriterBuilder wb;
+            wb["indentation"] = "";
+            audit.detail_json = Json::writeString(wb, res);
+            audit.ok = !res.isMember("error");
+            if (!audit.ok)
+                audit.error_code = "GM_CMD_ERROR";
+            audit.trace_id = sid.substr(0, 8);
+            GmAuditLog::Instance().Record(std::move(audit));
+            SendJson(response, res);
             return true;
         }
         SendPlain(response, "method not allowed", HttpResponse::HttpStatusCode::k400BadRequest);
@@ -198,6 +216,41 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
             }
         }
         SendJson(response, j);
+        return true;
+    }
+    if (url == "/api/db/schema") {
+        std::string mig_dir = MigrationsDirFromEnv();
+        if (mig_dir.empty()) {
+            std::string resolved;
+            if (LunaServerPaths::ResolveProjectSubdir("config/migrations", &resolved))
+                mig_dir = std::move(resolved);
+            else
+                mig_dir = "config/migrations";
+        }
+        const SchemaVerifyReport rep = SchemaMigrationStore::Instance().VerifyDatabase(mig_dir);
+        Json::Value j;
+        j["ok"] = rep.ok;
+        j["db_available"] = rep.db_available;
+        j["expected_max_version"] = rep.expected_max_version;
+        j["applied_max_version"] = rep.applied_max_version;
+        j["summary"] = rep.summary;
+        Json::Value missing(Json::arrayValue);
+        for (int v : rep.missing_versions)
+            missing.append(v);
+        j["missing_versions"] = missing;
+        Json::Value drifts(Json::arrayValue);
+        for (const auto &m : rep.checksum_mismatches) {
+            Json::Value dm;
+            dm["version"] = m.version;
+            dm["name"] = m.name;
+            dm["expected"] = m.expected_checksum;
+            dm["applied"] = m.applied_checksum;
+            drifts.append(dm);
+        }
+        j["checksum_mismatches"] = drifts;
+        SendJson(response, j,
+                 rep.ok ? HttpResponse::HttpStatusCode::k200K
+                        : HttpResponse::HttpStatusCode::k503ServiceUnavailable);
         return true;
     }
     if (url == "/api/metrics/history") {
@@ -306,9 +359,162 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
         LOG_INFO << "GM mail deliver actor_sid=" << sid.substr(0, 8)
                  << " receiver=" << d.receiver_id << " mail_id=" << mail_id << " ok=" << ok
                  << " code=" << ec;
+        {
+            GmAuditEntry audit;
+            audit.actor = "sid:" + sid.substr(0, 8);
+            audit.source_ip = request.GetHeader("X-Forwarded-For");
+            audit.action = "gm.mail.deliver";
+            audit.target = "player:" + std::to_string(d.receiver_id);
+            Json::Value detail;
+            detail["mail_id"] = static_cast<Json::UInt64>(mail_id);
+            detail["business_key"] = d.business_key;
+            detail["title"] = d.title;
+            detail["attachments"] = static_cast<Json::UInt>(d.attachments.size());
+            Json::StreamWriterBuilder wb;
+            wb["indentation"] = "";
+            audit.detail_json = Json::writeString(wb, detail);
+            audit.ok = ok;
+            audit.error_code = ec;
+            audit.trace_id = d.trace_id;
+            GmAuditLog::Instance().Record(std::move(audit));
+        }
         SendJson(response, out,
                  ok ? HttpResponse::HttpStatusCode::k200K
                     : HttpResponse::HttpStatusCode::k400BadRequest);
+        return true;
+    }
+    if (url == "/api/admin/maintenance") {
+        if (request.method() == HttpRequest::Method::kGet) {
+            const auto s = MaintenanceGate::Instance().Snapshot();
+            Json::Value j;
+            j["enabled"] = s.enabled;
+            j["allow_reconnect"] = s.allow_reconnect;
+            j["eta_unix_sec"] = static_cast<Json::Int64>(s.eta_unix_sec);
+            j["notice"] = s.notice;
+            j["whitelist_count"] = static_cast<Json::UInt64>(s.whitelist_players.size());
+            SendJson(response, j);
+            return true;
+        }
+        if (request.method() == HttpRequest::Method::kPost) {
+            if (!AdminHttpEnabled()) {
+                SendPlain(response, "admin disabled", HttpResponse::HttpStatusCode::k403Forbidden);
+                return true;
+            }
+            const std::string sid = GmSidFromRequest(request);
+            if (!GmSessionValid(sid)) {
+                Json::Value e;
+                e["ok"] = false;
+                e["error_code"] = "PERMISSION_DENIED";
+                e["message"] = "gm_session_invalid";
+                SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
+                return true;
+            }
+            Json::Value root;
+            Json::CharReaderBuilder rb;
+            std::string errs;
+            const std::string &body = request.body();
+            std::unique_ptr<Json::CharReader> reader(rb.newCharReader());
+            if (!reader->parse(body.data(), body.data() + body.size(), &root, &errs)) {
+                Json::Value e;
+                e["ok"] = false;
+                e["error_code"] = "INVALID_ARGUMENT";
+                e["message"] = "invalid json: " + errs;
+                SendJson(response, e, HttpResponse::HttpStatusCode::k400BadRequest);
+                return true;
+            }
+            const auto prev = MaintenanceGate::Instance().Snapshot();
+            const bool enabled = root.isMember("enabled") ? root["enabled"].asBool() : prev.enabled;
+            const std::string notice =
+                root.isMember("notice") ? root["notice"].asString() : prev.notice;
+            const int64_t eta = root.isMember("eta_unix_sec") ? root["eta_unix_sec"].asInt64()
+                                                              : prev.eta_unix_sec;
+            const bool allow_rec = root.isMember("allow_reconnect")
+                                       ? root["allow_reconnect"].asBool()
+                                       : prev.allow_reconnect;
+            MaintenanceGate::Instance().SetMaintenance(enabled, notice, eta, allow_rec);
+            if (root.isMember("whitelist") && root["whitelist"].isArray()) {
+                std::unordered_set<uint64_t> wl;
+                for (const auto &v : root["whitelist"])
+                    if (v.asUInt64() > 0)
+                        wl.insert(v.asUInt64());
+                MaintenanceGate::Instance().SetWhitelist(wl);
+            }
+            if (root.isMember("whitelist_add") && root["whitelist_add"].isArray()) {
+                for (const auto &v : root["whitelist_add"])
+                    MaintenanceGate::Instance().AddWhitelistPlayer(v.asUInt64());
+            }
+            if (root.isMember("whitelist_remove") && root["whitelist_remove"].isArray()) {
+                for (const auto &v : root["whitelist_remove"])
+                    MaintenanceGate::Instance().RemoveWhitelistPlayer(v.asUInt64());
+            }
+            const auto cur = MaintenanceGate::Instance().Snapshot();
+            Json::Value out;
+            out["ok"] = true;
+            out["enabled"] = cur.enabled;
+            out["allow_reconnect"] = cur.allow_reconnect;
+            out["eta_unix_sec"] = static_cast<Json::Int64>(cur.eta_unix_sec);
+            out["notice"] = cur.notice;
+            out["whitelist_count"] = static_cast<Json::UInt64>(cur.whitelist_players.size());
+            {
+                GmAuditEntry audit;
+                audit.actor = "sid:" + sid.substr(0, 8);
+                audit.source_ip = request.GetHeader("X-Forwarded-For");
+                audit.action = "admin.maintenance.update";
+                audit.target = g_process_role;
+                Json::StreamWriterBuilder wb;
+                wb["indentation"] = "";
+                audit.detail_json = Json::writeString(wb, out);
+                audit.ok = true;
+                audit.trace_id = sid.substr(0, 8);
+                GmAuditLog::Instance().Record(std::move(audit));
+            }
+            SendJson(response, out);
+            return true;
+        }
+        SendPlain(response, "method not allowed", HttpResponse::HttpStatusCode::k400BadRequest);
+        return true;
+    }
+    if (url == "/api/gm/audit" && request.method() == HttpRequest::Method::kGet) {
+        if (!AdminHttpEnabled()) {
+            SendPlain(response, "admin disabled", HttpResponse::HttpStatusCode::k403Forbidden);
+            return true;
+        }
+        const std::string sid = GmSidFromRequest(request);
+        if (!GmSessionValid(sid)) {
+            Json::Value e;
+            e["ok"] = false;
+            e["error_code"] = "PERMISSION_DENIED";
+            e["message"] = "gm_session_invalid";
+            SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
+            return true;
+        }
+        size_t limit = 50;
+        const std::string ls = UrlParam(request, "limit");
+        if (!ls.empty()) {
+            const int parsed = std::atoi(ls.c_str());
+            if (parsed > 0 && parsed <= 512)
+                limit = static_cast<size_t>(parsed);
+        }
+        const auto rows = GmAuditLog::Instance().Recent(limit);
+        Json::Value out;
+        out["ok"] = true;
+        out["count"] = static_cast<Json::UInt>(rows.size());
+        Json::Value arr(Json::arrayValue);
+        for (const auto &r : rows) {
+            Json::Value item;
+            item["ts_unix_ms"] = static_cast<Json::Int64>(r.ts_unix_ms);
+            item["actor"] = r.actor;
+            item["source_ip"] = r.source_ip;
+            item["action"] = r.action;
+            item["target"] = r.target;
+            item["detail_json"] = r.detail_json;
+            item["ok"] = r.ok;
+            item["error_code"] = r.error_code;
+            item["trace_id"] = r.trace_id;
+            arr.append(item);
+        }
+        out["entries"] = arr;
+        SendJson(response, out);
         return true;
     }
     // /health/live|/api/liveness|/api/health：进程 EventLoop 心跳存活

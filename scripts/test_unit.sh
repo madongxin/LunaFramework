@@ -88,6 +88,11 @@ if curl -sf --max-time 2 http://127.0.0.1:9090/-/ready >/dev/null; then
 else
   echo "monitor_promql_test NOT_RUN (prometheus :9090 not ready)"
 fi
+python3 "$ROOT/test/prometheus_alert_rules_test.py"
+run_one schema_migration_test
+run_one log_retention_test
+run_one maintenance_gm_audit_test
+run_one formal_failpoint_gate_test
 run_one gateway_logout_policy_test
 run_one discovery_ha_test
 run_one push_replay_cache_test

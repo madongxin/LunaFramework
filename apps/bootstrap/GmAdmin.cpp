@@ -4,6 +4,7 @@
  */
 #include "bootstrap/GmAdmin.h"
 
+#include "MaintenanceGate.h"
 #include "ProcSelfStats.h"
 #include "ResourceWatchdog.h"
 
@@ -72,7 +73,31 @@ std::string GmConsolePage(const HttpRequest &, const std::string &sid) {
 Json::Value GmExecute(const std::string &cmd) {
     Json::Value root;
     if (cmd == "help") {
-        root["help"] = "stat watch history proc_line hcpu hcpu_stop";
+        root["help"] = "stat watch history proc_line maintenance [status|on <notice>|off]";
+        return root;
+    }
+    if (cmd == "maintenance" || cmd == "maintenance status") {
+        const auto s = MaintenanceGate::Instance().Snapshot();
+        root["enabled"] = s.enabled;
+        root["allow_reconnect"] = s.allow_reconnect;
+        root["eta_unix_sec"] = static_cast<Json::Int64>(s.eta_unix_sec);
+        root["notice"] = s.notice;
+        root["whitelist_count"] = static_cast<Json::UInt64>(s.whitelist_players.size());
+        return root;
+    }
+    if (cmd == "maintenance off") {
+        MaintenanceGate::Instance().SetMaintenance(false);
+        root["ok"] = true;
+        root["enabled"] = false;
+        return root;
+    }
+    if (cmd == "maintenance on" || cmd.rfind("maintenance on ", 0) == 0) {
+        const std::string notice =
+            cmd.size() > 15 ? cmd.substr(15) : std::string("server under maintenance");
+        MaintenanceGate::Instance().SetMaintenance(true, notice);
+        root["ok"] = true;
+        root["enabled"] = true;
+        root["notice"] = notice;
         return root;
     }
     if (cmd == "stat" || cmd == "watch") {

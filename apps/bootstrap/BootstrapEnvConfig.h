@@ -116,3 +116,28 @@ inline bool EnableAsanCrashFromEnv() {
     const char *asan = EnvRaw("LUNASERVER_ENABLE_ASAN_CRASH");
     return asan && std::strcmp(asan, "1") == 0;
 }
+
+/**
+ * 名字: LUNASERVER_SCHEMA_CHECK
+ * 默认: Formal 下若表存在则强校验，未建表则告警；显式 "1" 为强制 fail-closed，显式 "0" 跳过
+ * 作用: 控制 gamedb/all 启动时的 MySQL schema_migrations 版本与校验和门禁；实验性: 否
+ */
+inline int SchemaCheckModeFromEnv() {
+    const char *v = EnvRaw("LUNASERVER_SCHEMA_CHECK");
+    if (!v || !*v)
+        return -1;  // auto
+    if (v[0] == '0' || v[0] == 'n' || v[0] == 'N')
+        return 0;  // disabled
+    if (v[0] == '1' || v[0] == 'y' || v[0] == 'Y')
+        return 1;  // strict fail-closed
+    return -1;
+}
+
+/**
+ * 名字: LUNASERVER_MIGRATIONS_DIR
+ * 默认: 空（由调用方解析 config/migrations）；作用: 覆盖迁移 SQL 目录；实验性: 否
+ */
+inline std::string MigrationsDirFromEnv() {
+    const char *v = EnvRaw("LUNASERVER_MIGRATIONS_DIR");
+    return (v && *v) ? std::string(v) : std::string();
+}

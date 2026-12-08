@@ -265,6 +265,7 @@ if(ENABLE_MYSQL)
               db/LastSafePositionStore.cpp
               db/FriendStore.cpp
               db/GameDbAssetStore.cpp
+              db/SchemaMigrationStore.cpp
               runtime/discovery/NatsThinClient.cpp)
   message(STATUS "MySQL pool: include=${MYSQL_INCLUDE_DIR} lib=${MYSQL_CLIENT_LIB}")
 endif()
@@ -370,7 +371,8 @@ set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
     apps/bootstrap/PeriodicTasks.cpp
     apps/bootstrap/GameTcpStart.cpp
     apps/bootstrap/GracefulShutdown.cpp
-    runtime/health/ServiceHealth.cpp runtime/auth/PasswordHash.cpp
+    runtime/health/ServiceHealth.cpp runtime/health/MaintenanceGate.cpp
+    runtime/auth/PasswordHash.cpp runtime/auth/GmAuditLog.cpp
     game/gateway/GatewayIdentity.cpp game/gateway/GatewayAuthFlow.cpp
     runtime/metrics/OpsMetrics.cpp runtime/metrics/PrometheusMetrics.cpp
     runtime/health/HealthDeps.cpp runtime/health/HealthProbe.cpp runtime/transport/RpcOffloadPool.cpp)

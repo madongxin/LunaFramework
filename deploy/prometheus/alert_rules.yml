@@ -1,0 +1,202 @@
+# LunaServer Prometheus 告警规则
+# 合并方式：在 /etc/prometheus/prometheus.yml 中加入：
+#   rule_files:
+#     - /etc/prometheus/rules/lunaserver_alert_rules.yml
+# 所有指标名均与 runtime/metrics/、runtime/outbox/、runtime/transport/ 实际导出名一一对应，
+# 并由 test/prometheus_alert_rules_test.py 持续回归校验。
+
+groups:
+  - name: lunaserver_availability
+    interval: 15s
+    rules:
+      - alert: LunaServerInstanceDown
+        expr: up{job="lunaserver"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "LunaServer 进程失联 ({{ $labels.instance }})"
+          description: "Prometheus 连续 30s 无法抓取 {{ $labels.instance }}（role={{ $labels.role }}），请检查进程存活与端口监听。"
+
+      - alert: LunaServerProcessRestarted
+        expr: changes(process_start_time_seconds{job="lunaserver"}[15m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "LunaServer 进程发生重启 ({{ $labels.instance }})"
+          description: "15 分钟内 {{ $labels.instance }} 的 process_start_time_seconds 发生变化，请排查是否 OOM/Crash。"
+
+  - name: lunaserver_resources
+    interval: 15s
+    rules:
+      - alert: LunaServerFdUsageHigh
+        expr: (process_open_fds{job="lunaserver"} / clamp_min(process_max_fds{job="lunaserver"}, 1)) > 0.8
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "进程文件描述符占用超过 80% ({{ $labels.instance }})"
+          description: "open_fds / max_fds > 80%，继续增长将导致 accept/connect 失败，请检查 FD 泄漏或调大 ulimit -n。"
+
+      - alert: LunaServerMemoryRssHigh
+        expr: process_resident_memory_bytes{job="lunaserver"} > 1610612736
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "单进程 RSS 内存超过 1.5 GiB ({{ $labels.instance }})"
+          description: "当前进程常驻内存持续高于 1.5 GiB，请关注内存增长趋势与主机剩余内存。"
+
+      - alert: LunaServerEventLoopStall
+        expr: lunaserver_eventloop_tick_seconds{job="lunaserver"} > 0.1
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "EventLoop 主循环单次 Tick 超过 100ms ({{ $labels.instance }})"
+          description: "主循环出现明显卡顿，可能导致心跳超时与控制面回复延迟升高。"
+
+      - alert: LunaServerHostTcpRetransHigh
+        expr: max(rate(lunaserver_host_tcp_retrans_segs_total{job="lunaserver"}[2m])) > 100
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "宿主机 TCP 重传速率过高 (>100 seg/s)"
+          description: "主机级 TcpRetransSegs 速率持续高于 100/s，可能引起客户端抖动与 AOI 跳过重传增加。"
+
+  - name: lunaserver_gateway_auth
+    interval: 15s
+    rules:
+      - alert: LunaServerLoginFailureRateHigh
+        expr: (sum(rate(lunaserver_login_fail_total{job="lunaserver"}[5m])) / clamp_min(sum(rate(lunaserver_login_ok_total{job="lunaserver"}[5m])) + sum(rate(lunaserver_login_fail_total{job="lunaserver"}[5m])), 0.1)) > 0.2 and sum(rate(lunaserver_login_fail_total{job="lunaserver"}[5m])) > 1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "登录失败率超过 20%"
+          description: "近 5 分钟登录失败比例超过 20% 且速率 >1/s，请排查 Auth/GameDB/Session 依赖或暴力撞库。"
+
+      - alert: LunaServerControlOutboxOverflow
+        expr: sum by (instance) (increase(lunaserver_control_outbox_overflow_total{job="lunaserver"}[5m])) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Gateway 控制回复 Outbox 发生溢出踢线 ({{ $labels.instance }})"
+          description: "5 分钟内出现控制回复队列溢出，请结合 lunaserver_control_outbox_oldest_held_ms 与网络重传排查慢客户端或发送阻塞。"
+
+      - alert: LunaServerControlOutboxHeldOld
+        expr: max by (instance) (lunaserver_control_outbox_oldest_held_ms{job="lunaserver"}) > 2000
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Gateway 控制回复积压超过 2 秒 ({{ $labels.instance }})"
+          description: "控制面回包滞留时间持续大于 2000ms，客户端可能出现操作无响应。"
+
+      - alert: LunaServerReliableOutboxOverflow
+        expr: sum by (instance) (increase(lunaserver_reliable_outbox_overflow_total{job="lunaserver"}[5m])) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "可靠推送 Outbox 溢出 ({{ $labels.instance }})"
+          description: "5 分钟内发生可靠推送队列溢出，部分客户端可能触发全量快照重同步。"
+
+      - alert: LunaServerQueueOverload
+        expr: sum by (instance) (rate(lunaserver_queue_overload_total{job="lunaserver"}[2m])) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "玩家串行队列过载拒包 ({{ $labels.instance }})"
+          description: "PlayerSerialQueue 持续触发 TryPost 拒包，请检查 GameLogic 处理耗时或下发流量尖峰。"
+
+      - alert: LunaServerSlowRepliesHigh
+        expr: sum by (instance) (rate(lunaserver_slow_reply_total{job="lunaserver"}[2m])) > 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "慢回复（>=500ms）速率过高 ({{ $labels.instance }})"
+          description: "Heartbeat/PushAck 慢回复持续超过 5/s，说明网关回写或事件循环存在背压。"
+
+  - name: lunaserver_aoi_logic
+    interval: 15s
+    rules:
+      - alert: LunaServerAoiPushBacklogHigh
+        expr: max by (instance) (lunaserver_aoi_push_backlog{job="lunaserver"}) > 2000
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AOI 推送积压过高 ({{ $labels.instance }})"
+          description: "lunaserver_aoi_push_backlog 持续超过 2000，同屏移动同步将出现明显延迟。"
+
+      - alert: LunaServerAoiMoveShedding
+        expr: sum by (instance) (rate(lunaserver_aoi_move_shed_total{job="lunaserver"}[2m])) > 10
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AOI 移动广播持续丢弃 ({{ $labels.instance }})"
+          description: "AOI 移动广播丢弃速率超过 10/s，请评估分线软上限与 Gateway 推送耗时。"
+
+      - alert: LunaServerPushBatchSlow
+        expr: sum by (instance) (rate(lunaserver_pushbatch_slow_total{job="lunaserver"}[2m])) > 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GameLogic -> Gateway PushBatch 慢调用频繁 ({{ $labels.instance }})"
+          description: "单次 >=200ms 的 PushBatch 调用速率超过 5/s，请检查网络与 Gateway 推送服务负载。"
+
+      - alert: LunaServerLogicDiscoverFailing
+        expr: sum by (instance) (rate(lunaserver_logic_discover_fail_total{job="lunaserver"}[2m])) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GameLogic 健康实例发现持续失败 ({{ $labels.instance }})"
+          description: "服务发现刷新持续报错（当前依赖旧快照兜底），请检查 Redis/etcd 注册中心连通性。"
+
+  - name: lunaserver_storage_session
+    interval: 15s
+    rules:
+      - alert: LunaServerGameDbOutboxBacklog
+        expr: max(lunaserver_outbox_backlog{job="lunaserver"}) > 500
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GameDB Outbox 未发布事件积压 (>500)"
+          description: "GameDB 事务发件箱积压持续超过 500 条，资产/邮件下游同步可能滞后。"
+
+      - alert: LunaServerGameDbUnknownResults
+        expr: sum(increase(lunaserver_gamedb_unknown_result_total{job="lunaserver"}[5m])) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "GameDB 写操作出现 UNKNOWN_RESULT"
+          description: "5 分钟内发生 GameDB 写入结果不明确事件，请立即排查 MySQL 延迟、超时与幂等补偿。"
+
+      - alert: LunaServerDisconnectDropped
+        expr: sum by (instance) (increase(lunaserver_disconnect_dropped_total{job="lunaserver"}[5m])) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Gateway 断线标记异步投递被丢弃 ({{ $labels.instance }})"
+          description: "断线补偿队列满且 RPC 回退失败，可能导致部分幽灵在线需等待 TTL/清扫恢复。"
+
+      - alert: LunaServerGhostOccupancyHigh
+        expr: max(lunaserver_ghost_occupancy{job="lunaserver"}) > 50
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "地图幽灵占位人数偏高 (>50)"
+          description: "地图 occupancy 与在线 Session 差值持续大于 50，请检查 Session 清扫与 Placement 回收。"

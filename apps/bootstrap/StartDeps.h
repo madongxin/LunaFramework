@@ -12,8 +12,11 @@ class EventLoop;
 /** AOI 回调、Formal 禁非 gamedb 直连 MySQL、ServiceHealth；缺 brpc 时角色启动失败。 */
 bool BootstrapPrepareRole(const std::string &role, int http_port);
 
-/** MySQL 连接池上的 Store / Metrics / Mail；Formal 下非 gamedb 会跳过。 */
-void BootstrapInitMysql(EventLoop *loop, const std::string &role);
+/**
+ * MySQL 连接池上的 Store / Metrics / Mail 与 Schema 版本校验；Formal 下非 gamedb 会跳过。
+ * @return Schema 强校验失败返回 false（阻止启动）；其他情况返回 true。
+ */
+bool BootstrapInitMysql(EventLoop *loop, const std::string &role);
 
 /**
  * Redis：SessionStore / PlacementStore / PushReplay + 可选 Registry。

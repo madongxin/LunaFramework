@@ -3,12 +3,15 @@
  * 在主 EventLoop 创建之后、角色 brpc / 管理 HTTP 之前由 RunServer 调用。
  */
 #include "bootstrap/StartDeps.h"
+#include "bootstrap/BootstrapEnvConfig.h"
 #include "bootstrap/Role.h"
 
 #include "AoiEvidence.h"
 #include "EventLoop.h"
 #include "FormalMode.h"
+#include "GmAuditLog.h"
 #include "Logging.h"
+#include "LunaServerPaths.h"
 #include "ServiceHealth.h"
 
 #include "ConnectionPool.h"
@@ -19,6 +22,7 @@
 #include "PlayerProfileStore.h"
 #include "GameDbAssetStore.h"
 #include "GameDbOutbox.h"
+#include "SchemaMigrationStore.h"
 #include "MailExpireScanner.h"
 #include "MailService.h"
 #include "GameLogic.h"
@@ -75,14 +79,45 @@ bool BootstrapPrepareRole(const std::string &role, int http_port) {
 // ---------------------------------------------------------------------------
 // MySQL：仅 Formal 允许的角色建池上 Store；gamedb 负责账号/资产/邮件过期扫描
 // ---------------------------------------------------------------------------
-void BootstrapInitMysql(EventLoop *loop, const std::string &role) {
+bool BootstrapInitMysql(EventLoop *loop, const std::string &role) {
     const bool need_db =
         FormalModeAllowsMysql(role) &&
         RoleIn(role, {Role::All, Role::Gamelogic, Role::GlobalService, Role::GameDb});
     if (FormalModeEnabled() && !FormalModeAllowsMysql(role)) {
         LOG_INFO << "formal mode: skip MySQL pool/stores for role=" << role
                  << " (assets/mail via GameDB)";
+        return true;
     } else if (need_db && ConnectionPool::getconnectionPool()->isInitialized()) {
+        if (RoleIn(role, {Role::GameDb, Role::All})) {
+            const int check_mode = SchemaCheckModeFromEnv();
+            if (check_mode != 0) {
+                std::string mig_dir = MigrationsDirFromEnv();
+                if (mig_dir.empty()) {
+                    std::string resolved;
+                    if (LunaServerPaths::ResolveProjectSubdir("config/migrations", &resolved))
+                        mig_dir = std::move(resolved);
+                    else
+                        mig_dir = "config/migrations";
+                }
+                const SchemaVerifyReport rep =
+                    SchemaMigrationStore::Instance().VerifyDatabase(mig_dir);
+                if (rep.ok) {
+                    LOG_INFO << "MySQL schema verified: " << rep.summary;
+                } else if (check_mode == 1) {
+                    LOG_ERROR << "MySQL schema check FAILED (LUNASERVER_SCHEMA_CHECK=1): "
+                              << rep.summary;
+                    return false;
+                } else if (FormalModeEnabled() && rep.db_available) {
+                    // 表已启用且出现版本落后/校验和漂移 → 正式模式直接 fail-closed 拒绝带病启动
+                    LOG_ERROR << "formal mode: MySQL schema mismatch: " << rep.summary
+                              << " (run ./scripts/db_migrate.sh up)";
+                    return false;
+                } else {
+                    LOG_WARN << "MySQL schema check warning: " << rep.summary
+                             << " (set LUNASERVER_SCHEMA_CHECK=1 to enforce)";
+                }
+            }
+        }
         if (ParseRole(role) != Role::GameDb)
             MetricsDbWriter::Instance().StartPeriodic(loop, 10.0);
         if (ParseRole(role) != Role::GameDb && ParseRole(role) != Role::GlobalService) {
@@ -97,6 +132,7 @@ void BootstrapInitMysql(EventLoop *loop, const std::string &role) {
             PlayerItemStore::Instance().EnsureTable();
             GameDbAssetStore::Instance().EnsureTables();
             GameDbOutbox::Instance().EnsureTable();
+            GmAuditLog::Instance().EnsureTable();
         }
         if (RoleIn(role, {Role::All, Role::Gamelogic, Role::GameDb})) {
             if (MailService::Instance().Init()) {
@@ -109,6 +145,7 @@ void BootstrapInitMysql(EventLoop *loop, const std::string &role) {
     } else if (need_db) {
         LOG_WARN << "MySQL pool not initialized (config/mysql.cnf)";
     }
+    return true;
 }
 
 // ---------------------------------------------------------------------------

@@ -12,6 +12,7 @@
 #include "GatewayConnRegistry.h"
 #include "BotLoginWave.h"
 #include "Logging.h"
+#include "MaintenanceGate.h"
 #include "PacketTiming.h"
 #include "LoginAdmission.h"
 #include "PlayerSerialQueue.h"
@@ -528,6 +529,15 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
     rsp.set_seq(req.seq());
     rsp.mutable_login();
 
+    {
+        std::string maint_msg;
+        if (req.login().player_id() != 0 &&
+            !MaintenanceGate::Instance().AllowLogin(req.login().player_id(), &maint_msg)) {
+            return FailLoginRsp(rsp, maint_msg, gameproto::kErrMaintenance, response_frame,
+                                connection_id);
+        }
+    }
+
     if (!GatewayAuthClients::Instance().ready()) {
         return FailLoginRsp(rsp, "auth/session client not ready",
                             gameproto::kErrDependencyUnavailable, response_frame, connection_id);
@@ -544,6 +554,13 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
     if (!GatewayAuthClients::Instance().AuthLogin(areq, &arsp) || !arsp.ok()) {
         return FailLoginRsp(rsp, arsp.message().empty() ? "auth failed" : arsp.message(),
                             arsp.error_code(), response_frame, connection_id);
+    }
+    {
+        std::string maint_msg;
+        if (!MaintenanceGate::Instance().AllowLogin(arsp.player_id(), &maint_msg)) {
+            return FailLoginRsp(rsp, maint_msg, gameproto::kErrMaintenance, response_frame,
+                                connection_id);
+        }
     }
 
     sess::AcquireSessionRequest sreq;
@@ -658,6 +675,13 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
     }
     rsp.set_seq(req.seq());
     auto *body = rsp.mutable_reconnect();
+
+    {
+        std::string maint_msg;
+        if (!MaintenanceGate::Instance().AllowReconnect(req.reconnect().player_id(), &maint_msg)) {
+            return FailReconnectRsp(rsp, maint_msg, response_frame, gameproto::kErrMaintenance);
+        }
+    }
 
     if (!GatewayAuthClients::Instance().ready()) {
         return FailReconnectRsp(rsp, "session client not ready", response_frame);

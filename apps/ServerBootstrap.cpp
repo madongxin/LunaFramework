@@ -242,8 +242,9 @@ int RunServer(const LaunchOpts &launch) {
         return 1;
     };
 
-    // 依赖初始化（Formal 下非 gamedb 会跳过 MySQL 池；Redis 失败则 fail-closed）
-    BootstrapInitMysql(&loop, role);
+    // 依赖初始化（Formal 下非 gamedb 会跳过 MySQL 池；Schema 强校验或 Redis 失败则 fail-closed）
+    if (!BootstrapInitMysql(&loop, role))
+        return fail_startup("MySQL schema");
     if (!BootstrapInitRedis(role))
         return fail_startup("Redis");
     BootstrapInitRocksdb(role);

@@ -61,6 +61,9 @@ set(_LUNASERVER_CORE_TESTS
   service_health_test
   formal_mysql_boundary_test
   formal_failpoint_gate_test
+  schema_migration_test
+  log_retention_test
+  maintenance_gm_audit_test
   detach_join_test
 
   # Reactor / TCP / 队列 / 发送策略
