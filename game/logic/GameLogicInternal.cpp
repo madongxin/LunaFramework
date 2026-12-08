@@ -14,6 +14,7 @@
 #include "AoiEvidence.h"
 #include "AoiHoldGate.h"
 #include "AoiPublishQueue.h"
+#include "CombatWorld.h"
 #include "CommandSpec.h"
 #include "FormalMode.h"
 #include "ForwardMetaContext.h"
@@ -89,6 +90,7 @@ bool FetchAuthorityPlacement(uint64_t map_instance_id, PlacementRecord *out, std
         PlacementStore::Instance().Get(map_instance_id, out)) {
         if (out->state == PlacementState::Closed) {
             MapRuntime::Instance().Unload(map_instance_id);
+            combat::CombatWorld::Instance().UnloadMap(map_instance_id);
             if (err)
                 *err = IsDungeonKind(out->kind) ? "ERR_DUNGEON_NOT_FOUND" : "ERR_MAP_NOT_READY";
             return false;
@@ -112,6 +114,7 @@ bool FetchAuthorityPlacement(uint64_t map_instance_id, PlacementRecord *out, std
             out->kind = p.kind();
             if (out->state == PlacementState::Closed) {
                 MapRuntime::Instance().Unload(map_instance_id);
+                combat::CombatWorld::Instance().UnloadMap(map_instance_id);
                 if (err)
                     *err = IsDungeonKind(out->kind) ? "ERR_DUNGEON_NOT_FOUND" : "ERR_MAP_NOT_READY";
                 return false;

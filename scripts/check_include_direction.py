@@ -11,6 +11,7 @@ ROOTS = [
     "aoi",
     "auth",
     "base",
+    "combat",
     "config",
     "db",
     "game",
@@ -32,6 +33,7 @@ ROOTS = [
 RUNTIME_PARTS = {
     "aoi",
     "auth",
+    "combat",
     "config",
     "health",
     "map",

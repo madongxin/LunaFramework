@@ -13,7 +13,9 @@
 #include "AoiEvidence.h"
 #include "AoiHoldGate.h"
 #include "AoiPublishQueue.h"
+#include "CombatWorld.h"
 #include "CommandSpec.h"
+#include "ConfigTableCenter.h"
 #include "FormalMode.h"
 #include "ForwardMetaContext.h"
 #include "FriendService.h"
@@ -73,6 +75,37 @@
 #include "GameLogicInternal.h"
 
 namespace {
+
+void AppendLiveMonstersToSnapshot(uint64_t map_instance_id, uint64_t map_template_id,
+                                  const std::shared_ptr<const MapStaticData> &static_data,
+                                  google::protobuf::RepeatedPtrField<game::EntitySnapshot> *out) {
+    if (!out || map_instance_id == 0)
+        return;
+    const auto cfg = ConfigTableCenter::Instance().Current();
+    if (map_template_id != 0 && cfg)
+        combat::CombatWorld::Instance().EnsureMapSpawned(map_instance_id, map_template_id,
+                                                         static_data, cfg);
+    std::vector<combat::MonsterSnapshot> monsters;
+    combat::CombatWorld::Instance().ListLiveMonsters(map_instance_id, &monsters);
+    for (const auto &m : monsters) {
+        auto *snap = out->Add();
+        snap->set_player_id(m.monster_id);
+        snap->set_player_name(m.name);
+        snap->mutable_position()->set_x(m.x);
+        snap->mutable_position()->set_y(m.y);
+        snap->mutable_position()->set_z(m.z);
+        snap->set_yaw(m.yaw);
+        snap->set_hp(m.hp);
+        snap->set_max_hp(m.max_hp);
+        snap->set_state_seq(m.state_seq);
+        snap->set_vx(m.vx);
+        snap->set_vz(m.vz);
+        snap->set_move_start_ms(m.move_start_ms);
+        snap->set_entity_type(static_cast<uint32_t>(combat::EntityKind::Monster));
+        snap->set_template_id(m.template_id);
+        snap->set_life_state(m.life_state.empty() ? "ALIVE" : m.life_state);
+    }
+}
 
 void ApplyTemplateSpawn(uint64_t map_template_id, float *x, float *y, float *z) {
     if (map_template_id != 1002 || !x || !y || !z)
@@ -194,6 +227,10 @@ bool GameLogic::BuildFullStateSnapshot(uint64_t player_id, uint64_t baseline_ser
                 continue;
             FillEntitySnapshot(e, out->add_aoi_entities());
         }
+        const uint64_t fs_tpl = MapInstanceRegistry::Instance().TemplateId(view.map_instance_id);
+        AppendLiveMonstersToSnapshot(view.map_instance_id, fs_tpl,
+                                     fs_tpl != 0 ? MapCatalog::Instance().Get(fs_tpl) : nullptr,
+                                     out->mutable_aoi_entities());
         out->set_map_instance_id(view.map_instance_id);
         LOG_INFO << "full snapshot player=" << player_id << " map=" << view.map_instance_id
                  << " radius_m=" << view.radius_m << " radius_cells=" << view.radius_cells
@@ -795,6 +832,8 @@ bool GameLogic::EnterMapApplySpawn(const game::EnterMapReq &req, const MapPlacem
             FillEntitySnapshot(self_now, body->mutable_self());
             for (const auto &e : aoi_now)
                 FillEntitySnapshot(e, body->add_aoi_snapshot());
+            AppendLiveMonstersToSnapshot(place.map_instance_id, place.map_template_id, static_data,
+                                         body->mutable_aoi_snapshot());
             PlacementStore::Instance().ConfirmSlot(req.player_id(), place.map_instance_id);
             rsp->set_ok(true);
             rsp->set_message("entered");
@@ -918,6 +957,8 @@ bool GameLogic::EnterMapApplySpawn(const game::EnterMapReq &req, const MapPlacem
     FillEntitySnapshot(self, body->mutable_self());
     for (const auto &e : snap)
         FillEntitySnapshot(e, body->add_aoi_snapshot());
+    AppendLiveMonstersToSnapshot(place.map_instance_id, place.map_template_id, static_data,
+                                 body->mutable_aoi_snapshot());
     EmitAoi(pushes);
     {
         std::lock_guard<std::mutex> lk(mu_);

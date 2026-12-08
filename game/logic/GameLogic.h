@@ -18,6 +18,10 @@ struct MapPlacementRecord;
 struct MapEntity;
 struct AoiPushBatch;
 class MapStaticData;
+namespace combat {
+struct CombatTickOutput;
+struct CombatLootEvent;
+}  // namespace combat
 
 #include <cstdint>
 #include <functional>
@@ -145,6 +149,12 @@ public:
     void SweepDisconnected() override;
     /** 推进客户端可见运动插值（定时器调用；与权威 Move 解耦）。 */
     void AdvancePresentedMotion() override;
+    /** 权威战斗定时推进（怪物 Buff DOT、尸体离场、定时重生与玩家自然回血回蓝）。 */
+    void TickCombat();
+    using CombatPushObserver =
+        std::function<void(uint64_t player_id, const game::GameResponse &push)>;
+    /** 单测辅助：截获所有战斗与怪物 AOI 推送（传空清除）。 */
+    void SetCombatPushObserverForTest(CombatPushObserver cb);
     /** 进程退出前排空并收回 AOI 发布线程。没启动过则什么都不做。 */
     void StopAoiPublisher() override;
     /** 转移冻结期间暂存该玩家的 AOI，Commit/Import 后按原顺序重放。 */
@@ -241,6 +251,12 @@ private:
     void MaybePersistLastSafe(uint64_t player_id, const MapEntity &e, uint64_t map_instance_id,
                               bool force);
     std::string LifeStateOf(uint64_t player_id);
+    void EmitCombatOutput(const combat::CombatTickOutput &out);
+    void GrantCombatLoot(const combat::CombatLootEvent &ev);
+    void TickPlayerRegen(int64_t now_ms);
+    std::map<uint64_t, int64_t> last_combat_ms_;
+    int64_t last_regen_tick_ms_ = 0;
+    CombatPushObserver combat_push_observer_for_test_;
     bool friend_commands_enabled_ = true;
     bool reload_blocked_for_test_ = false;
     bool apply_blocked_for_test_ = false;

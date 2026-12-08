@@ -17,6 +17,7 @@ set(LUNASERVER_BASE_INCLUDES
     ${CMAKE_SOURCE_DIR}/redis
     ${CMAKE_SOURCE_DIR}/runtime
     ${CMAKE_SOURCE_DIR}/runtime/aoi
+    ${CMAKE_SOURCE_DIR}/runtime/combat
     ${CMAKE_SOURCE_DIR}/runtime/map
     ${CMAKE_SOURCE_DIR}/runtime/health
     ${CMAKE_SOURCE_DIR}/runtime/config
@@ -150,6 +151,11 @@ set(MAP_RUNTIME_SRCS
   runtime/map/MapRuntimeEnterLeave.cpp
   runtime/map/MapRuntimeAoiPending.cpp)
 
+set(COMBAT_RUNTIME_SRCS
+  runtime/combat/CombatCalculator.cpp
+  runtime/combat/BuffRuntime.cpp
+  runtime/combat/CombatWorld.cpp)
+
 set(SRC_GAME "")
 if(ENABLE_GAME_PROTOBUF)
   find_package(Protobuf REQUIRED)
@@ -179,6 +185,7 @@ if(ENABLE_GAME_PROTOBUF)
     game/logic/GameLogicInternal.cpp
     game/logic/GameLogicAuth.cpp
     game/logic/GameLogicAssets.cpp
+    game/logic/GameLogicCombat.cpp
     game/logic/GameLogicMap.cpp
     game/logic/GameLogicSocial.cpp
     game/social/FriendService.cpp
@@ -209,7 +216,8 @@ if(ENABLE_GAME_PROTOBUF)
     runtime/transport/MessageRoute.cpp
     runtime/map/MapStaticData.cpp
     runtime/map/MapCatalog.cpp
-    ${MAP_RUNTIME_SRCS})
+    ${MAP_RUNTIME_SRCS}
+    ${COMBAT_RUNTIME_SRCS})
   if(ENABLE_MYSQL)
     list(APPEND SRC_GAME
       game/mail/MailTypes.cpp

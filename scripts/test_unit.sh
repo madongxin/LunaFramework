@@ -95,6 +95,8 @@ run_one maintenance_gm_audit_test
 run_one trace_context_test
 run_one crash_handler_test
 run_one config_table_center_test
+run_one combat_calculator_test
+run_one combat_skill_flow_test
 run_one economy_ledger_test
 run_one node_drain_and_failover_test
 run_one ops_polish_test

@@ -894,6 +894,34 @@ std::vector<uint64_t> MapRuntime::ListPlayers() const {
     return out;
 }
 
+void MapRuntime::ListMapRecipients(uint64_t map_instance_id,
+                                   std::vector<MapRecipient> *out) const {
+    if (!out || map_instance_id == 0)
+        return;
+    std::shared_ptr<InstanceState> st;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        auto it = maps_.find(map_instance_id);
+        if (it == maps_.end() || !it->second)
+            return;
+        st = it->second;
+    }
+    auto inst = LockInst(st);
+    out->reserve(out->size() + st->entities.size());
+    for (const auto &kv : st->entities) {
+        const auto &e = kv.second;
+        if (!e.connected)
+            continue;
+        MapRecipient r;
+        r.player_id = e.player_id;
+        r.gateway_instance_id = e.gateway_instance_id;
+        r.session_id = e.session_id;
+        r.x = e.x;
+        r.z = e.z;
+        out->push_back(std::move(r));
+    }
+}
+
 void MapRuntime::ClearForTest() {
     SetNowMsForTest(0);
     std::vector<std::shared_ptr<InstanceState>> all;

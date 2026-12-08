@@ -127,6 +127,8 @@ set(_LUNASERVER_CORE_TESTS
   control_outbox_test
   gateway_logout_policy_test
   discovery_ha_test
+  combat_calculator_test
+  combat_skill_flow_test
 
   # Redis / Session / Placement / Push Replay 集成测试与工具
   placement_seed_tool

@@ -109,6 +109,7 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
         loop->RunEvery(hb, []() { MapLeaseKeeper::Instance().Tick(); });
         loop->RunEvery(kPresentAdvanceSec, []() {
             GameLogic::Instance().AdvancePresentedMotion();
+            GameLogic::Instance().TickCombat();
         });
         loop->RunEvery(kDisconnectSweepSec, []() {
             GameLogic::Instance().SweepDisconnected();

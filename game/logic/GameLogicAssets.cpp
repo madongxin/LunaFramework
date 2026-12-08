@@ -592,51 +592,6 @@ bool GameLogic::HandleConsumeItem(const game::ConsumeItemReq &req, game::GameRes
     return true;
 }
 
-bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameResponse *rsp) {
-    {
-        std::string load_err;
-        (void)EnsurePlayerLoaded(req.player_id(), &load_err);
-    }
-    LOG_INFO << "[release_skill] recv player_id=" << req.player_id()
-             << " skill_id=" << req.skill_id() << " target=(" << req.target_x() << ","
-             << req.target_y() << ")";
-    std::lock_guard<std::mutex> lk(mu_);
-    EnsurePlayer(req.player_id());
-    const int64_t now = NowMs();
-    auto &cds = skill_cd_until_ms_[req.player_id()];
-    if (cds[req.skill_id()] > now) {
-        const uint32_t left = static_cast<uint32_t>(cds[req.skill_id()] - now);
-        rsp->set_ok(false);
-        rsp->set_message("skill on cooldown");
-        auto *body = rsp->mutable_release_skill();
-        body->set_ok(false);
-        body->set_message("cooldown");
-        body->set_cooldown_ms(left);
-        LOG_WARN << "[release_skill] cooldown player_id=" << req.player_id()
-                 << " skill_id=" << req.skill_id() << " left_ms=" << left;
-        return false;
-    }
-    int64_t cd = (req.skill_id() == 2001) ? 3000 : 1500;
-    if (const auto cfg = ConfigTableCenter::Instance().Current()) {
-        if (const SkillTableRow *sk = cfg->FindSkill(req.skill_id())) {
-            cd = sk->cooldown_ms;
-        }
-    }
-    cds[req.skill_id()] = now + cd;
-    std::ostringstream os;
-    os << "skill " << req.skill_id() << " cast at (" << req.target_x() << "," << req.target_y()
-       << ")";
-    rsp->set_ok(true);
-    rsp->set_message(os.str());
-    auto *body = rsp->mutable_release_skill();
-    body->set_ok(true);
-    body->set_message("cast ok");
-    body->set_cooldown_ms(static_cast<uint32_t>(cd));
-    LOG_INFO << "[release_skill] ok player_id=" << req.player_id() << " skill_id=" << req.skill_id()
-             << " cooldown_ms=" << cd << " " << os.str();
-    return true;
-}
-
 // 道具发放业务：
 //   1) 校验参数并更新内存 inventory_（与 consume_item 同一套聚合背包）
 //   2) 构造 PendingPlayerItem 入队，由 PlayerItemPersistQueue 每 5 分钟或 logout 写入 player_item
