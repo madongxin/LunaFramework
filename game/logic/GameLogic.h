@@ -254,7 +254,9 @@ private:
     void EmitCombatOutput(const combat::CombatTickOutput &out);
     void GrantCombatLoot(const combat::CombatLootEvent &ev);
     void TickPlayerRegen(int64_t now_ms);
+    void TickAutoRespawn(int64_t now_ms);
     std::map<uint64_t, int64_t> last_combat_ms_;
+    std::map<uint64_t, int64_t> dead_since_ms_;
     int64_t last_regen_tick_ms_ = 0;
     CombatPushObserver combat_push_observer_for_test_;
     bool friend_commands_enabled_ = true;

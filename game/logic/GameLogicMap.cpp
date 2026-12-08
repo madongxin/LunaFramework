@@ -1371,6 +1371,7 @@ bool GameLogic::HandleRespawn(const game::RespawnReq &req, game::GameResponse *r
         p.set_hp(p.max_hp() > 0 ? p.max_hp() : 100);
         p.set_mp(p.max_mp() > 0 ? p.max_mp() : 100);
         p.set_life_state("ALIVE");
+        dead_since_ms_.erase(req.player_id());
         if (!req.operation_id().empty())
             last_safe_[req.player_id()].respawn_op = req.operation_id();
         body->set_life_state("ALIVE");

@@ -49,6 +49,56 @@
       ]
     },
     {
+      "template_id": 1101,
+      "name": "Elite Slime [精英]",
+      "is_boss": false,
+      "max_hp": 260,
+      "attack": 18,
+      "spell_power": 0,
+      "defense": 12,
+      "magic_resistance": 8,
+      "move_speed": 5.8,
+      "aggro_radius": 10.0,
+      "leash_radius": 26.0,
+      "attack_range": 2.9,
+      "attack_cooldown_ms": 1500,
+      "basic_skill_id": 2101,
+      "special_skill_id": 0,
+      "special_cooldown_ms": 0,
+      "respawn_sec": 25,
+      "loot_top_n": 2,
+      "loot": [
+        { "item_id": 1001, "min_count": 20, "max_count": 35, "drop_chance": 1.0 },
+        { "item_id": 2001, "min_count": 1, "max_count": 2, "drop_chance": 0.60 },
+        { "item_id": 3001, "min_count": 1, "max_count": 1, "drop_chance": 0.20 }
+      ]
+    },
+    {
+      "template_id": 1102,
+      "name": "Elite Shadow Mage [精英]",
+      "is_boss": false,
+      "max_hp": 210,
+      "attack": 0,
+      "spell_power": 22,
+      "defense": 8,
+      "magic_resistance": 14,
+      "move_speed": 5.2,
+      "aggro_radius": 14.0,
+      "leash_radius": 28.0,
+      "attack_range": 11.5,
+      "attack_cooldown_ms": 2000,
+      "basic_skill_id": 2102,
+      "special_skill_id": 0,
+      "special_cooldown_ms": 0,
+      "respawn_sec": 30,
+      "loot_top_n": 2,
+      "loot": [
+        { "item_id": 1001, "min_count": 24, "max_count": 40, "drop_chance": 1.0 },
+        { "item_id": 2002, "min_count": 1, "max_count": 2, "drop_chance": 0.60 },
+        { "item_id": 3001, "min_count": 1, "max_count": 1, "drop_chance": 0.20 }
+      ]
+    },
+    {
       "template_id": 2001,
       "name": "Ruin Guardian",
       "is_boss": true,

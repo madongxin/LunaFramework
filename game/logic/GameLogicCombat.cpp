@@ -532,6 +532,8 @@ void GameLogic::TickCombat() {
                 if (d.killed || d.new_hp <= 0) {
                     p.set_hp(0);
                     p.set_life_state("DEAD");
+                    if (dead_since_ms_.find(d.player_id) == dead_since_ms_.end())
+                        dead_since_ms_[d.player_id] = now_ms;
                 }
                 last_combat_ms_[d.player_id] = d.combat_ms;
             }
@@ -540,5 +542,75 @@ void GameLogic::TickCombat() {
 
     for (const auto &out : outputs) {
         EmitCombatOutput(out);
+    }
+
+    TickAutoRespawn(now_ms);
+}
+
+void GameLogic::TickAutoRespawn(int64_t now_ms) {
+    int64_t delay_ms = 3000;
+    if (const char *env = std::getenv("LUNASERVER_AUTO_RESPAWN_MS")) {
+        const int64_t parsed = std::strtoll(env, nullptr, 10);
+        if (parsed <= 0)
+            return;
+        delay_ms = parsed;
+    }
+
+    std::vector<uint64_t> due;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        for (auto it = dead_since_ms_.begin(); it != dead_since_ms_.end();) {
+            auto pit = profiles_.find(it->first);
+            if (pit == profiles_.end() || pit->second.life_state() != "DEAD") {
+                it = dead_since_ms_.erase(it);
+                continue;
+            }
+            if (now_ms - it->second >= delay_ms) {
+                due.push_back(it->first);
+                it = dead_since_ms_.erase(it);
+                continue;
+            }
+            ++it;
+        }
+    }
+
+    if (due.empty())
+        return;
+
+    CombatPushObserver obs;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        obs = combat_push_observer_for_test_;
+    }
+
+    for (uint64_t pid : due) {
+        const uint64_t mid = MapRuntime::Instance().PlayerMap(pid);
+        if (mid == 0)
+            continue;
+        game::RespawnReq req;
+        req.set_player_id(pid);
+        req.set_map_instance_id(mid);
+        req.set_operation_id("auto_respawn_" + std::to_string(pid) + "_" + std::to_string(now_ms));
+        game::GameResponse rsp;
+        if (!HandleRespawn(req, &rsp) || !rsp.ok())
+            continue;
+
+        // 主动向该玩家推送全量状态快照，确保客户端/压测机器人无需手动点击即可恢复 ALIVE 满血满蓝
+        game::WorldSnapshotReq snap_req;
+        snap_req.set_player_id(pid);
+        game::GameResponse snap_rsp;
+        if (HandleWorldSnapshot(snap_req, &snap_rsp) && snap_rsp.ok() && snap_rsp.has_full_snapshot()) {
+            const auto all_rec = MapRuntime::Instance().ListMapRecipients(mid);
+            std::vector<MapRuntime::MapRecipient> target;
+            for (const auto &r : all_rec) {
+                if (r.player_id == pid) {
+                    target.push_back(r);
+                    break;
+                }
+            }
+            if (!target.empty()) {
+                DispatchPushToRecipients(target, snap_rsp, "world.snapshot.v1", true, obs);
+            }
+        }
     }
 }

@@ -50,17 +50,23 @@ void TestCombatEndToEndFlow() {
     assert(mid != 0);
 
     int monster_count = 0;
+    int elite_count = 0;
     for (const auto &ent : enter_rsp.enter_map().aoi_snapshot()) {
         if (ent.entity_type() == static_cast<uint32_t>(combat::EntityKind::Monster)) {
             ++monster_count;
             assert(combat::IsMonsterEntityId(ent.player_id()));
-            assert(ent.template_id() == 1001 || ent.template_id() == 1002);
+            assert(ent.template_id() == 1001 || ent.template_id() == 1002 ||
+                   ent.template_id() == 1101 || ent.template_id() == 1102);
+            if (ent.template_id() == 1101 || ent.template_id() == 1102)
+                ++elite_count;
             assert(ent.hp() > 0 && ent.hp() == ent.max_hp());
             assert(ent.life_state() == "ALIVE");
         }
     }
-    assert(monster_count == 5);
-    std::cout << "PASS: EnterMap auto-spawns 5 monsters into aoi_snapshot\n";
+    assert(monster_count >= 7);
+    assert(elite_count >= 2);
+    std::cout << "PASS: EnterMap auto-spawns " << monster_count << " monsters (" << elite_count
+              << " elites) into aoi_snapshot\n";
 
     // 2) 在玩家正前方 2 米处放置 1 只测试史莱姆（确保在 101 扇形与 103 旋风范围内）
     const auto &self_pos = enter_rsp.enter_map().self().position();
