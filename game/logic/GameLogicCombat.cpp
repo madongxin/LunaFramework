@@ -178,7 +178,10 @@ bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameR
             cast_in.target_entity_id = req.target_entity_id();
             cast_in.origin_x = self_ent.x;
             cast_in.origin_z = self_ent.z;
-            cast_in.yaw_deg = (req.cast_yaw() != 0.0f) ? req.cast_yaw() : self_ent.yaw;
+            const bool has_combat_v2 =
+                (req.cast_yaw() != 0.0f || req.target_entity_id() != 0 ||
+                 req.map_instance_id() != 0 || req.target_z() != 0.0f);
+            cast_in.yaw_deg = has_combat_v2 ? req.cast_yaw() : self_ent.yaw;
             cast_in.target_x = req.target_x();
             cast_in.target_z = req_tz;
             cast_in.has_explicit_target_pos = (req.target_x() != 0.0f || req_tz != 0.0f);
