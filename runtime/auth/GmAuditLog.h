@@ -33,8 +33,11 @@ class GmAuditLog {
 public:
     static GmAuditLog &Instance();
 
-    /** 若 MySQL 连接池已初始化则确保 gm_audit_log 表存在。 */
+    /** 若 MySQL 连接池已初始化则确保 gm_audit_log 表存在，并启用 MySQL 审计落库。 */
     bool EnsureTable();
+
+    /** 显式开关 MySQL 审计落库（默认关闭，调用 EnsureTable 成功时自动开启，避免误触发懒建池）。 */
+    void SetMysqlPersistEnabled(bool enabled);
 
     /** 记录一条审计事件（自动填充时间戳，写内存缓冲 + 日志/JSONL + 可选 MySQL）。 */
     void Record(GmAuditEntry entry);
@@ -57,6 +60,7 @@ private:
     static constexpr size_t kMaxRingEntries = 512;
 
     mutable std::mutex mu_;
+    bool mysql_persist_enabled_ = false;
     std::string audit_file_path_;
     std::deque<GmAuditEntry> ring_;
 };

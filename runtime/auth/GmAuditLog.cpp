@@ -69,10 +69,19 @@ bool GmAuditLog::EnsureTable() {
     auto conn = pool->getConnection();
     if (!conn)
         return false;
-    return conn->update(kCreateGmAuditLogSql);
+    if (!conn->update(kCreateGmAuditLogSql))
+        return false;
+    std::lock_guard<std::mutex> lk(mu_);
+    mysql_persist_enabled_ = true;
+    return true;
 #else
     return false;
 #endif
+}
+
+void GmAuditLog::SetMysqlPersistEnabled(bool enabled) {
+    std::lock_guard<std::mutex> lk(mu_);
+    mysql_persist_enabled_ = enabled;
 }
 
 std::string GmAuditLog::SerializeEntryJson(const GmAuditEntry &e) {
@@ -102,6 +111,11 @@ void GmAuditLog::AppendToFileLocked(const std::string &json_line) const {
 
 void GmAuditLog::TryPersistMysql(const GmAuditEntry &e) const {
 #ifdef WEBSERVER_ENABLE_MYSQL
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        if (!mysql_persist_enabled_)
+            return;
+    }
     auto *pool = ConnectionPool::getconnectionPool();
     if (!pool || !pool->isInitialized())
         return;

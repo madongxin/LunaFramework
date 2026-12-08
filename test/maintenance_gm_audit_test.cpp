@@ -3,6 +3,7 @@
  * @brief MaintenanceGate 停服维护开关/白名单 + GmAuditLog 审计流水 + ERR_MAINTENANCE 单测
  */
 
+#include "ConnectionPool.h"
 #include "GmAuditLog.h"
 #include "MaintenanceGate.h"
 #include "PublicError.h"
@@ -134,6 +135,7 @@ void TestGmAuditLog() {
 }  // namespace
 
 int main() {
+    ConnectionPool::ForbidInit("maintenance_gm_audit_test unit isolation");
     TestMaintenanceGate();
     TestGmAuditLog();
     std::cout << "maintenance_gm_audit_test PASS\n";
