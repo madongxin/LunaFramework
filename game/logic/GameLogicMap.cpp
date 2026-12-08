@@ -902,7 +902,7 @@ bool GameLogic::EnterMapApplySpawn(const game::EnterMapReq &req, const MapPlacem
         ApplyTemplateSpawn(place.map_template_id, &sx, &sy, &sz);
         recovery = "SPAWN_FALLBACK";
     }
-    if (recovery == "SPAWN_FALLBACK" && place.map_template_id == 1002) {
+    if (recovery == "SPAWN_FALLBACK" && load_bot && place.map_template_id == 1002) {
         float nx = sx, ny = sy, nz = sz;
         if (static_data->FindNearbySpawn(req.player_id(), sx, sy, sz, 250, &nx, &ny, &nz)) {
             sx = nx;
