@@ -78,8 +78,10 @@ void TestGeometryHitChecks() {
     fb.target_type = "PROJECTILE";
     fb.range = 10.f;
     fb.radius = 2.f;
-    // 玩家在 (0,0) 瞄准 (0,50)，落点被截断至 (0,10)，爆炸半径 2m → 命中 (0,11)，不命中 (0,20)
+    // 玩家在 (0,0) 瞄准 (0,50)，落点被截断至 (0,10)，爆炸半径 2m → 命中落点 (0,11) 与沿线 (0,5)，不命中侧面 (4,5) 与超距 (0,20)
     assert(CombatCalculator::SkillHitsTarget(fb, 0.f, 0.f, 0.f, 0.f, 50.f, 0, 1001, 0.f, 11.f));
+    assert(CombatCalculator::SkillHitsTarget(fb, 0.f, 0.f, 0.f, 0.f, 50.f, 0, 1001, 0.f, 5.f));
+    assert(!CombatCalculator::SkillHitsTarget(fb, 0.f, 0.f, 0.f, 0.f, 50.f, 0, 1001, 4.f, 5.f));
     assert(!CombatCalculator::SkillHitsTarget(fb, 0.f, 0.f, 0.f, 0.f, 50.f, 0, 1001, 0.f, 20.f));
 
     // SELF_AOE 360°

@@ -394,7 +394,8 @@ bool CombatWorld::CastPlayerSkill(const SkillCastInput &in, CombatStats *caster_
     float tz = in.target_z;
     if (in.target_entity_id != 0 && mit != maps_.end()) {
         auto tit = mit->second.monsters.find(in.target_entity_id);
-        if (tit != mit->second.monsters.end() && tit->second.alive && !in.has_explicit_target_pos) {
+        if (tit != mit->second.monsters.end() && tit->second.alive) {
+            // 锁定存活目标时始终以服务端权威坐标为准，避免客户端插值延迟导致远程技能空放
             tx = tit->second.x;
             tz = tit->second.z;
         }

@@ -150,11 +150,39 @@ bool CombatCalculator::SkillHitsTarget(const SkillTableRow &skill, float ox, flo
             return false;
         return InCircleXz(ox, oz, range + 0.5f, cand_x, cand_z);
     }
-    // PROJECTILE | CIRCLE：以受射程约束的落点为圆心结算爆炸/范围命中
+    // PROJECTILE：沿发射点 (ox,oz) 到截断落点 (cx,cz) 的飞行线段检测命中（防止弹道穿怪不中）
+    // CIRCLE：以受射程约束的落点 (cx,cz) 为圆心结算范围爆炸命中
     float cx = tx;
     float cz = tz;
     ClampTargetPointXz(ox, oz, tx, tz, range, &cx, &cz);
     const float hit_r = skill.radius > 0.0f ? skill.radius : 1.8f;
+
+    if (skill.target_type == "PROJECTILE") {
+        // 锁定目标在有效射程内直接保证命中（即使怪物在 200ms 移动帧间略有位移）
+        if (target_entity_id != 0 && cand_id == target_entity_id &&
+            InCircleXz(ox, oz, range + hit_r, cand_x, cand_z)) {
+            return true;
+        }
+        const float vx = cx - ox;
+        const float vz = cz - oz;
+        const float seg_len_sq = vx * vx + vz * vz;
+        if (seg_len_sq <= 1e-6f) {
+            return InCircleXz(cx, cz, hit_r, cand_x, cand_z);
+        }
+        float t = ((cand_x - ox) * vx + (cand_z - oz) * vz) / seg_len_sq;
+        if (t < 0.0f)
+            t = 0.0f;
+        else if (t > 1.0f)
+            t = 1.0f;
+        const float proj_x = ox + t * vx;
+        const float proj_z = oz + t * vz;
+        return InCircleXz(proj_x, proj_z, hit_r, cand_x, cand_z);
+    }
+
+    if (target_entity_id != 0 && cand_id == target_entity_id &&
+        InCircleXz(ox, oz, range + hit_r, cand_x, cand_z)) {
+        return true;
+    }
     return InCircleXz(cx, cz, hit_r, cand_x, cand_z);
 }
 
