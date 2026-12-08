@@ -72,9 +72,16 @@ void TestLoadRepoTablesAndCombatSchemas() {
     assert(boss->respawn_sec == 0);
     assert(boss->loot.size() == 2);
 
+    const auto *elite_slime = snap->FindMonster(1101);
+    assert(elite_slime != nullptr);
+    assert(elite_slime->max_hp >= 200);
+    const auto *elite_mage = snap->FindMonster(1102);
+    assert(elite_mage != nullptr);
+    assert(elite_mage->max_hp >= 180);
+
     const auto spawns_1002 = snap->SpawnsForMap(1002);
     const auto spawns_2102 = snap->SpawnsForMap(2102);
-    assert(spawns_1002.size() == 2);
+    assert(spawns_1002.size() >= 38);
     assert(spawns_2102.size() == 2);
 
     const auto st = center.Status();
