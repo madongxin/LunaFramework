@@ -1,0 +1,6 @@
+{
+  "max_bag_soft_cap": 999999,
+  "chat_cooldown_ms": 1000,
+  "max_mail_attachments": 8,
+  "maintenance_default_notice": "server under maintenance"
+}

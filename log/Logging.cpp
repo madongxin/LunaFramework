@@ -122,6 +122,7 @@ char g_log_service[32] = "lunaserver";
 thread_local uint64_t t_log_player = 0;
 thread_local std::string t_log_session;
 thread_local std::string t_log_error;
+thread_local std::string t_log_trace_id;
 
 bool JsonLogsEnabled() { return JsonLogsEnabledFromEnv(); }
 
@@ -158,6 +159,26 @@ void SetLogPlayer(uint64_t player_id) { t_log_player = player_id; }
 void SetLogSession(const char *session_id) { t_log_session = session_id ? session_id : ""; }
 
 void SetLogErrorCode(const char *error_code) { t_log_error = error_code ? error_code : ""; }
+
+void SetLogTraceId(const char *trace_id) { t_log_trace_id = trace_id ? trace_id : ""; }
+
+const char *GetLogTraceId() { return t_log_trace_id.c_str(); }
+
+ScopedLogTrace::ScopedLogTrace(const char *trace_id, uint64_t player_id)
+    : prev_trace_(t_log_trace_id)
+    , prev_player_(t_log_player)
+    , restore_player_(player_id != 0) {
+    if (trace_id && trace_id[0] != '\0')
+        t_log_trace_id = trace_id;
+    if (restore_player_)
+        t_log_player = player_id;
+}
+
+ScopedLogTrace::~ScopedLogTrace() {
+    t_log_trace_id = std::move(prev_trace_);
+    if (restore_player_)
+        t_log_player = prev_player_;
+}
 
 // 定义默认值
 Logger::OutputFunc g_output = defaultOutput;
@@ -200,9 +221,22 @@ Logger::~Logger() {
             AppendJsonEscaped(&line, t_log_error.data(), t_log_error.size());
             line.append("\"");
         }
+        if (!t_log_trace_id.empty()) {
+            line.append(",\"trace_id\":\"");
+            AppendJsonEscaped(&line, t_log_trace_id.data(), t_log_trace_id.size());
+            line.append("\"");
+        }
         line.append(",\"msg\":\"");
         AppendJsonEscaped(&line, buf.data(), static_cast<size_t>(buf.len()));
         line.append("\"}\n");
+        g_output(line.data(), static_cast<int>(line.size()));
+    } else if (!t_log_trace_id.empty()) {
+        std::string line;
+        line.reserve(static_cast<size_t>(buf.len()) + t_log_trace_id.size() + 12);
+        line.append("[trace=");
+        line.append(t_log_trace_id);
+        line.append("] ");
+        line.append(buf.data(), static_cast<size_t>(buf.len()));
         g_output(line.data(), static_cast<int>(line.size()));
     } else {
         g_output(buf.data(), buf.len());  // 默认输出到stdout

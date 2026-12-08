@@ -16,12 +16,22 @@
 
 #include "AsyncLogging.h"
 
+#include <atomic>
 #include <memory>
 #include "BindAddressPolicy.h"
+#include "ConfigTableCenter.h"
+#include "CrashHandler.h"
 #include "EventLoop.h"
 #include "FormalMode.h"
+#include "GameLogic.h"
+#include "GatewayConnRegistry.h"
+#include "HealthyLogicOwners.h"
 #include "HttpServer.h"
 #include "Logging.h"
+#include "LogicFailoverGuard.h"
+#include "LunaServerPaths.h"
+#include "MapRuntime.h"
+#include "NodeDrainController.h"
 #include "ResourceWatchdog.h"
 #include "ServiceHealth.h"
 
@@ -71,11 +81,17 @@ void AsyncFlushFunc() {
  * std::signal 回调不能可靠捕获局部引用，故用文件内全局。
  */
 EventLoop *g_main_loop = nullptr;
+std::atomic<bool> g_config_reload_requested{false};
 
 void RequestDrainAndQuit(int) {
     // 信号处理函数里只写 eventfd。SetDraining 放到循环线程的 hook。
     if (g_main_loop)
         g_main_loop->NotifyQuitFromSignal();
+}
+
+void RequestConfigReload(int) {
+    // async-signal-safe：仅置原子标志，由主 EventLoop 定时器执行真实重载。
+    g_config_reload_requested.store(true, std::memory_order_release);
 }
 
 /** 管理 HTTP 绑定地址；默认 loopback。Formal 下拒绝公网/0.0.0.0（除非 ALLOW_PUBLIC_BIND）。 */
@@ -183,9 +199,10 @@ bool ParseLaunchArgs(int argc, char *argv[], LaunchOpts *opts) {
 int RunServer(const LaunchOpts &launch) {
     LaunchOpts opts = launch;
 
-    // ----- 日志：先落盘，后续启动失败也能在 ./log/<basename>.log 看到 -----
+    // ----- 日志与崩溃栈捕：先落盘，后续启动失败或崩溃也能在 ./log/ 看到 -----
     Logger::setLogLevel(Logger::INFO);
     ::mkdir("./log", 0755);
+    luna::CrashHandler::Install(opts.role, "./log");
     const std::string log_path = "./log/" + opts.log_basename + ".log";
     g_async_log_owner = std::make_unique<AsyncLogging>(log_path.c_str());
     g_async_log = g_async_log_owner.get();
@@ -231,6 +248,64 @@ int RunServer(const LaunchOpts &launch) {
     // SIGTERM（stop 脚本 / kill）与 SIGINT（Ctrl+C）：先 draining 再 Quit，避免硬杀
     std::signal(SIGTERM, RequestDrainAndQuit);
     std::signal(SIGINT, RequestDrainAndQuit);
+    // SIGHUP：无停服配置表热更新（仅置原子标志，由主循环安全重载）
+    std::signal(SIGHUP, RequestConfigReload);
+
+    // 加载策划配置表（若存在 config/tables）
+    {
+        std::string tables_dir;
+        if (const char *env_dir = std::getenv("LUNASERVER_TABLES_DIR")) {
+            if (*env_dir)
+                tables_dir = env_dir;
+        }
+        if (tables_dir.empty()) {
+            std::string resolved;
+            if (LunaServerPaths::ResolveProjectSubdir("config/tables", &resolved))
+                tables_dir = std::move(resolved);
+            else
+                tables_dir = "config/tables";
+        }
+        std::string cfg_err;
+        if (!ConfigTableCenter::Instance().LoadFromDir(tables_dir, &cfg_err)) {
+            LOG_WARN << "ConfigTableCenter initial load skipped/failed dir=" << tables_dir
+                     << " err=" << cfg_err;
+        }
+    }
+
+    // 注册 NodeDrain 活跃计数探针与排空通知钩子
+    if (HasGameTcp(role)) {
+        NodeDrainController::Instance().SetActiveCountFn([]() -> size_t {
+            const int64_t n = GatewayConnRegistry::Instance().BoundPlayerCount();
+            return n > 0 ? static_cast<size_t>(n) : 0;
+        });
+    } else if (ParseRole(role) == Role::Gamelogic) {
+        NodeDrainController::Instance().SetActiveCountFn([]() -> size_t {
+            const int n = MapRuntime::Instance().TotalEntityCount();
+            return n > 0 ? static_cast<size_t>(n) : 0;
+        });
+        NodeDrainController::Instance().SetOnDrainStartFn([](const std::string &why) {
+            GameLogic::Instance().FlushAllLastSafe(why.c_str());
+        });
+    }
+
+    // GameLogic 突然宕机熔断隔离时，主动触发一次防风暴健康实例刷新
+    if (HasGameTcp(role) || RoleIn(role, {Role::Session, Role::All})) {
+        LogicFailoverGuard::Instance().SetOnQuarantineRefreshFn(
+            [](const std::string &dead_id) {
+                LOG_WARN << "LogicFailoverGuard triggering immediate owner refresh for dead="
+                         << dead_id;
+                (void)RefreshHealthyLogicOwners(false);
+            });
+    }
+
+    loop.RunEvery(1.0, []() {
+        if (g_config_reload_requested.exchange(false, std::memory_order_acq_rel)) {
+            std::string err;
+            if (!ConfigTableCenter::Instance().Reload(&err)) {
+                LOG_ERROR << "SIGHUP ConfigTableCenter reload failed: " << err;
+            }
+        }
+    });
 
     std::unique_ptr<GameTcpGateway> game_tcp_gw;
     // 启动失败：立刻收尾已拉起的 brpc/GameTCP，不 drain 等待

@@ -14,6 +14,7 @@
 #include "Logging.h"
 #include "MaintenanceGate.h"
 #include "PacketTiming.h"
+#include "TraceContext.h"
 #include "LoginAdmission.h"
 #include "PlayerSerialQueue.h"
 #include "ProtoFraming.h"
@@ -181,6 +182,7 @@ void BuildLoginBindRequest(const std::string &gateway_instance_id, uint64_t conn
     breq->set_gateway_instance_id(gateway_instance_id);
     breq->set_generation(srsp.generation());
     breq->set_idempotency_key(srsp.session_id() + ":bind");
+    breq->set_trace_context(luna::TraceContext::CurrentOrGenerate("login"));
 }
 
 void NotifyLoginSessionReplaced(uint64_t player_id, const sess::AcquireSessionResponse &srsp) {
@@ -266,6 +268,7 @@ void BuildReconnectBindRequest(const std::string &gateway_instance_id, uint64_t 
     breq->set_gateway_instance_id(gateway_instance_id);
     breq->set_generation(prsp.candidate_generation());
     breq->set_idempotency_key(prsp.session_id() + ":rebind");
+    breq->set_trace_context(luna::TraceContext::CurrentOrGenerate("reconn"));
 }
 
 void CollectReconnectReplay(uint64_t player_id, const std::string &session_id, uint64_t last_seq,
@@ -528,6 +531,7 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
     }
     rsp.set_seq(req.seq());
     rsp.mutable_login();
+    luna::ScopedTrace login_trace("", "login", req.login().player_id());
 
     {
         std::string maint_msg;
@@ -675,6 +679,7 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
     }
     rsp.set_seq(req.seq());
     auto *body = rsp.mutable_reconnect();
+    luna::ScopedTrace reconn_trace("", "reconn", req.reconnect().player_id());
 
     {
         std::string maint_msg;

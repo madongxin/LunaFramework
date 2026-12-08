@@ -14,6 +14,7 @@
 #include "Logging.h"
 #include "OpsMetrics.h"
 #include "ServerStats.h"
+#include "TraceContext.h"
 #include "MapInstanceRegistry.h"
 #include "MapRuntime.h"
 #include "MailService.h"
@@ -447,6 +448,7 @@ void GameLogicServiceImpl::BindPlayer(::google::protobuf::RpcController *control
     auto *closure = done;
     const auto req_copy = *request;
     if (!PlayerSerialQueue::Instance().TryPost(player_id, [player_id, req_copy, rsp, closure]() {
+            luna::ScopedTrace tr(req_copy.trace_context(), "gl", player_id);
             brpc::ClosureGuard g(closure);
             std::string load_err;
             game::PlayerAttributes attrs;
@@ -539,6 +541,9 @@ void GameLogicServiceImpl::Dispatch(::google::protobuf::RpcController *controlle
     const auto queued_at = std::chrono::steady_clock::now();
     const bool posted =
         PlayerSerialQueue::Instance().TryPost(pid, [cmd, rsp, closure, queued_at]() {
+            luna::ScopedTrace tr(
+                !cmd->trace_id().empty() ? cmd->trace_id() : cmd->trace_context(), "gl",
+                cmd->player_id());
             const auto queued_us = std::chrono::duration_cast<std::chrono::microseconds>(
                                        std::chrono::steady_clock::now() - queued_at)
                                        .count();

@@ -6,6 +6,7 @@
 #include "GameDbAssetStore.h"
 
 #include "ConnectionPool.h"
+#include "EconomyLedger.h"
 #include "FormalMode.h"
 #include "GameDbOutbox.h"
 #include "Logging.h"
@@ -157,6 +158,7 @@ bool GameDbAssetStore::EnsureTables() {
     if (available_)
         LOG_INFO << "GameDbAssetStore tables ready";
     PlayerItemStore::Instance().EnsureTable();
+    EconomyLedger::Instance().EnsureTable();
     return available_;
 }
 
@@ -323,6 +325,18 @@ bool GameDbAssetStore::GrantItemsOnConnection(Connection *conn, uint64_t player_
                       (unsigned long long)player_id, item_id, remain, remain);
         if (!conn->update(ups))
             return fail("DB_ERROR", "bag upsert");
+
+        EconomyLedgerEntry le;
+        le.player_id = player_id;
+        le.asset_type = "ITEM";
+        le.asset_id = item_id;
+        le.delta = static_cast<int64_t>(add);
+        le.balance_before = cur;
+        le.balance_after = remain;
+        le.asset_version = ver + 1;
+        le.source = "MAIL_CLAIM";
+        if (!EconomyLedger::Instance().InsertOnConnection(conn, std::move(le)))
+            return fail("DB_ERROR", "economy ledger insert");
     }
 
     const uint64_t new_ver = ver + 1;
@@ -596,6 +610,22 @@ bool GameDbAssetStore::ApplyMutation(uint64_t player_id, const std::string &idem
                                                      std::to_string(player_id), idempotency_key,
                                                      payload.str(), NowSec())) {
         return fail("OUTBOX_FAILED", "outbox insert failed; asset tx rolled back");
+    }
+
+    {
+        EconomyLedgerEntry le;
+        le.player_id = player_id;
+        le.asset_type = "ITEM";
+        le.asset_id = item_id;
+        le.delta = (mutation_type == "GRANT") ? static_cast<int64_t>(count)
+                                              : -static_cast<int64_t>(count);
+        le.balance_before = cur;
+        le.balance_after = remain;
+        le.asset_version = new_ver;
+        le.source = mutation_type;
+        le.idempotency_key = idempotency_key;
+        if (!EconomyLedger::Instance().InsertOnConnection(conn.get(), std::move(le)))
+            return fail("LEDGER_FAILED", "economy ledger insert failed; asset tx rolled back");
     }
 
     {

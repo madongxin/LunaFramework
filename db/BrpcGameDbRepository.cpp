@@ -678,7 +678,9 @@ bool BrpcGameDbRepository::ApplyAssetMutation(uint64_t player_id,
     req.set_mutation_type(mutation_type);
     req.set_item_id(item_id);
     req.set_count(count);
-    req.set_trace_id(trace_id);
+    const std::string eff_trace =
+        !trace_id.empty() ? trace_id : std::string(GetLogTraceId() ? GetLogTraceId() : "");
+    req.set_trace_id(eff_trace);
 
     bool saw_rpc_fail = false;
     std::string last_rpc_err;

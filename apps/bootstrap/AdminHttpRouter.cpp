@@ -24,13 +24,16 @@ constexpr const char kMetricsTableName[] = "lunaserver_metrics";
 #include "ProcessEnvConfig.h"
 
 #include "AoiEvidence.h"
+#include "ConfigTableCenter.h"
 #include "FormalMode.h"
 #include "GmAuditLog.h"
 #include "LunaServerPaths.h"
 #include "HealthDeps.h"
 #include "Logging.h"
+#include "LogicFailoverGuard.h"
 #include "MaintenanceGate.h"
 #include "MapLineView.h"
+#include "NodeDrainController.h"
 #include "OpsMetrics.h"
 #include "PrometheusMetrics.h"
 #include "ResourceWatchdog.h"
@@ -44,6 +47,7 @@ constexpr const char kMetricsTableName[] = "lunaserver_metrics";
 #include <unordered_set>
 
 #include "ConnectionPool.h"
+#include "EconomyLedger.h"
 #include "MetricsDbWriter.h"
 #include "SchemaMigrationStore.h"
 #include "MailService.h"
@@ -514,6 +518,205 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
             arr.append(item);
         }
         out["entries"] = arr;
+        SendJson(response, out);
+        return true;
+    }
+    if (url == "/api/admin/config/status" && request.method() == HttpRequest::Method::kGet) {
+        const auto st = ConfigTableCenter::Instance().Status();
+        Json::Value out;
+        out["version"] = static_cast<Json::UInt64>(st.version);
+        out["last_reload_unix_ms"] = static_cast<Json::Int64>(st.last_reload_unix_ms);
+        out["reload_ok_count"] = static_cast<Json::UInt64>(st.reload_ok_count);
+        out["reload_fail_count"] = static_cast<Json::UInt64>(st.reload_fail_count);
+        out["item_count"] = static_cast<Json::UInt64>(st.item_count);
+        out["skill_count"] = static_cast<Json::UInt64>(st.skill_count);
+        out["tables_dir"] = st.tables_dir;
+        out["bundle_sha256"] = st.bundle_sha256;
+        out["last_error"] = st.last_error;
+        SendJson(response, out);
+        return true;
+    }
+    if (url == "/api/admin/config/reload" && request.method() == HttpRequest::Method::kPost) {
+        if (!AdminHttpEnabled()) {
+            SendPlain(response, "admin disabled", HttpResponse::HttpStatusCode::k403Forbidden);
+            return true;
+        }
+        const std::string sid = GmSidFromRequest(request);
+        if (!GmSessionValid(sid)) {
+            Json::Value e;
+            e["ok"] = false;
+            e["error_code"] = "PERMISSION_DENIED";
+            e["message"] = "gm_session_invalid";
+            SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
+            return true;
+        }
+        std::string err;
+        const bool ok = ConfigTableCenter::Instance().Reload(&err);
+        const auto st = ConfigTableCenter::Instance().Status();
+        Json::Value out;
+        out["ok"] = ok;
+        out["version"] = static_cast<Json::UInt64>(st.version);
+        out["bundle_sha256"] = st.bundle_sha256;
+        out["item_count"] = static_cast<Json::UInt64>(st.item_count);
+        out["skill_count"] = static_cast<Json::UInt64>(st.skill_count);
+        if (!ok)
+            out["error"] = err;
+        {
+            GmAuditEntry audit;
+            audit.actor = "sid:" + sid.substr(0, 8);
+            audit.source_ip = request.GetHeader("X-Forwarded-For");
+            audit.action = "admin.config.reload";
+            audit.target = st.tables_dir;
+            Json::StreamWriterBuilder wb;
+            wb["indentation"] = "";
+            audit.detail_json = Json::writeString(wb, out);
+            audit.ok = ok;
+            audit.error_code = ok ? "" : "CONFIG_RELOAD_FAILED";
+            audit.trace_id = sid.substr(0, 8);
+            GmAuditLog::Instance().Record(std::move(audit));
+        }
+        SendJson(response, out,
+                 ok ? HttpResponse::HttpStatusCode::k200K
+                    : HttpResponse::HttpStatusCode::k400BadRequest);
+        return true;
+    }
+    if (url == "/api/admin/economy/ledger" && request.method() == HttpRequest::Method::kGet) {
+        if (!AdminHttpEnabled()) {
+            SendPlain(response, "admin disabled", HttpResponse::HttpStatusCode::k403Forbidden);
+            return true;
+        }
+        const std::string sid = GmSidFromRequest(request);
+        if (!GmSessionValid(sid)) {
+            Json::Value e;
+            e["ok"] = false;
+            e["error_code"] = "PERMISSION_DENIED";
+            e["message"] = "gm_session_invalid";
+            SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
+            return true;
+        }
+        size_t limit = 50;
+        const std::string ls = UrlParam(request, "limit");
+        if (!ls.empty()) {
+            const int parsed = std::atoi(ls.c_str());
+            if (parsed > 0 && parsed <= 1024)
+                limit = static_cast<size_t>(parsed);
+        }
+        const uint64_t pid = std::strtoull(UrlParam(request, "player_id").c_str(), nullptr, 10);
+        const auto rows = pid > 0 ? EconomyLedger::Instance().RecentForPlayer(pid, limit)
+                                  : EconomyLedger::Instance().Recent(limit);
+        Json::Value out;
+        out["ok"] = true;
+        out["count"] = static_cast<Json::UInt>(rows.size());
+        Json::Value arr(Json::arrayValue);
+        for (const auto &r : rows) {
+            Json::Value item;
+            item["ts_unix_ms"] = static_cast<Json::Int64>(r.ts_unix_ms);
+            item["player_id"] = static_cast<Json::UInt64>(r.player_id);
+            item["asset_type"] = r.asset_type;
+            item["asset_id"] = static_cast<Json::UInt>(r.asset_id);
+            item["delta"] = static_cast<Json::Int64>(r.delta);
+            item["balance_before"] = static_cast<Json::UInt64>(r.balance_before);
+            item["balance_after"] = static_cast<Json::UInt64>(r.balance_after);
+            item["asset_version"] = static_cast<Json::UInt64>(r.asset_version);
+            item["source"] = r.source;
+            item["idempotency_key"] = r.idempotency_key;
+            item["trace_id"] = r.trace_id;
+            arr.append(item);
+        }
+        out["entries"] = arr;
+        SendJson(response, out);
+        return true;
+    }
+    if (url == "/api/admin/drain") {
+        if (request.method() == HttpRequest::Method::kGet) {
+            const auto s = NodeDrainController::Instance().Snapshot();
+            Json::Value j;
+            j["state"] = NodeDrainController::StateName(s.state);
+            j["reason"] = s.reason;
+            j["started_unix_ms"] = static_cast<Json::Int64>(s.started_unix_ms);
+            j["deadline_unix_ms"] = static_cast<Json::Int64>(s.deadline_unix_ms);
+            j["active_count"] = static_cast<Json::UInt64>(s.active_count);
+            j["drained"] = s.drained;
+            SendJson(response, j);
+            return true;
+        }
+        if (request.method() == HttpRequest::Method::kPost) {
+            if (!AdminHttpEnabled()) {
+                SendPlain(response, "admin disabled", HttpResponse::HttpStatusCode::k403Forbidden);
+                return true;
+            }
+            const std::string sid = GmSidFromRequest(request);
+            if (!GmSessionValid(sid)) {
+                Json::Value e;
+                e["ok"] = false;
+                e["error_code"] = "PERMISSION_DENIED";
+                e["message"] = "gm_session_invalid";
+                SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
+                return true;
+            }
+            Json::Value root;
+            Json::CharReaderBuilder rb;
+            std::string errs;
+            const std::string &body = request.body();
+            std::unique_ptr<Json::CharReader> reader(rb.newCharReader());
+            if (!body.empty() &&
+                !reader->parse(body.data(), body.data() + body.size(), &root, &errs)) {
+                Json::Value e;
+                e["ok"] = false;
+                e["message"] = "invalid json: " + errs;
+                SendJson(response, e, HttpResponse::HttpStatusCode::k400BadRequest);
+                return true;
+            }
+            const std::string act = root.get("action", "begin").asString();
+            if (act == "cancel") {
+                NodeDrainController::Instance().CancelDrain();
+            } else {
+                const std::string reason = root.get("reason", "admin_drain").asString();
+                const int timeout_sec = root.get("timeout_sec", 30).asInt();
+                NodeDrainController::Instance().BeginDrain(reason, timeout_sec);
+            }
+            const auto s = NodeDrainController::Instance().Snapshot();
+            Json::Value out;
+            out["ok"] = true;
+            out["state"] = NodeDrainController::StateName(s.state);
+            out["reason"] = s.reason;
+            out["active_count"] = static_cast<Json::UInt64>(s.active_count);
+            out["drained"] = s.drained;
+            {
+                GmAuditEntry audit;
+                audit.actor = "sid:" + sid.substr(0, 8);
+                audit.source_ip = request.GetHeader("X-Forwarded-For");
+                audit.action = (act == "cancel") ? "admin.drain.cancel" : "admin.drain.begin";
+                audit.target = g_process_role;
+                Json::StreamWriterBuilder wb;
+                wb["indentation"] = "";
+                audit.detail_json = Json::writeString(wb, out);
+                audit.ok = true;
+                audit.trace_id = sid.substr(0, 8);
+                GmAuditLog::Instance().Record(std::move(audit));
+            }
+            SendJson(response, out);
+            return true;
+        }
+        SendPlain(response, "method not allowed", HttpResponse::HttpStatusCode::k400BadRequest);
+        return true;
+    }
+    if (url == "/api/admin/logic_health" && request.method() == HttpRequest::Method::kGet) {
+        const auto rows = LogicFailoverGuard::Instance().Snapshot();
+        Json::Value out;
+        out["ok"] = true;
+        Json::Value arr(Json::arrayValue);
+        for (const auto &r : rows) {
+            Json::Value item;
+            item["instance_id"] = r.instance_id;
+            item["consecutive_failures"] = static_cast<Json::UInt>(r.consecutive_failures);
+            item["total_failures"] = static_cast<Json::UInt64>(r.total_failures);
+            item["last_error_code"] = r.last_error_code;
+            item["quarantined"] = r.quarantined;
+            item["quarantined_until_ms"] = static_cast<Json::Int64>(r.quarantined_until_ms);
+            arr.append(item);
+        }
+        out["instances"] = arr;
         SendJson(response, out);
         return true;
     }

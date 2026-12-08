@@ -9,6 +9,8 @@
  * SetLogService/Player/Session/ErrorCode 供 JSON 结构化字段。
  */
 
+#include <cstdint>
+#include <string>
 #include <string.h>
 #include "common.h"
 #include "TimeStamp.h"
@@ -77,8 +79,24 @@ inline Logger::LogLevel Logger::logLevel() { return g_logLevel; }
 #define LOG_ERROR Logger(__FILE__, __LINE__, Logger::ERROR).stream()
 #define LOG_FATAL Logger(__FILE__, __LINE__, Logger::FATAL).stream()
 
-/** 进程级 service 名；JSON 日志带上这些上下文 */
+/** 进程级 service 名；JSON/文本日志自动带上这些线程局部上下文 */
 void SetLogService(const char *service);
 void SetLogPlayer(uint64_t player_id);
 void SetLogSession(const char *session_id);
 void SetLogErrorCode(const char *error_code);
+void SetLogTraceId(const char *trace_id);
+const char *GetLogTraceId();
+
+/** RAII 设置当前线程 trace_id（可选同时设置 player_id），析构自动恢复原值。 */
+class ScopedLogTrace {
+public:
+    explicit ScopedLogTrace(const char *trace_id, uint64_t player_id = 0);
+    ~ScopedLogTrace();
+    ScopedLogTrace(const ScopedLogTrace &) = delete;
+    ScopedLogTrace &operator=(const ScopedLogTrace &) = delete;
+
+private:
+    std::string prev_trace_;
+    uint64_t prev_player_ = 0;
+    bool restore_player_ = false;
+};

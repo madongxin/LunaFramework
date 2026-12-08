@@ -9,6 +9,7 @@
 #include "GameService.h"
 #include "IGameDbRepository.h"
 #include "Logging.h"
+#include "TraceContext.h"
 #include "PlayerAccountStore.h"
 #include "PlayerProfileStore.h"
 #include "LastSafePositionStore.h"
@@ -25,13 +26,19 @@ void GameDbServiceImpl::ClaimMailAttachments(::google::protobuf::RpcController *
                                              const ::gdb::ClaimMailReq *request,
                                              ::gdb::ClaimMailRsp *response,
                                              ::google::protobuf::Closure *done) {
-    (void)controller;
     brpc::ClosureGuard done_guard(done);
+    auto *cntl = static_cast<brpc::Controller *>(controller);
+    const std::string incoming_trace =
+        !request->trace_id().empty()
+            ? request->trace_id()
+            : (cntl ? luna::TraceContext::DecodeAttachment(cntl->request_attachment().to_string())
+                    : std::string());
+    luna::ScopedTrace tr(incoming_trace, "gdb", request->player_id());
     GameDbMailClaimRequest req;
     req.player_id = request->player_id();
     req.mail_id = request->mail_id();
     req.idempotency_key = request->idempotency_key();
-    req.trace_id = request->trace_id();
+    req.trace_id = tr.trace_id();
     req.inventory_soft_cap =
         request->inventory_soft_cap() > 0 ? request->inventory_soft_cap() : 999999;
     for (int i = 0; i < request->bag_snapshot_size(); ++i)
@@ -189,7 +196,6 @@ void GameDbServiceImpl::ApplyAssetMutation(::google::protobuf::RpcController *co
                                            const ::gdb::AssetMutationReq *request,
                                            ::gdb::AssetMutationRsp *response,
                                            ::google::protobuf::Closure *done) {
-    (void)controller;
     brpc::ClosureGuard done_guard(done);
     response->Clear();
     if (!request) {
@@ -197,7 +203,13 @@ void GameDbServiceImpl::ApplyAssetMutation(::google::protobuf::RpcController *co
         response->set_error_code("INVALID_ARG");
         return;
     }
-    (void)request->trace_id();
+    auto *cntl = static_cast<brpc::Controller *>(controller);
+    const std::string incoming_trace =
+        !request->trace_id().empty()
+            ? request->trace_id()
+            : (cntl ? luna::TraceContext::DecodeAttachment(cntl->request_attachment().to_string())
+                    : std::string());
+    luna::ScopedTrace tr(incoming_trace, "gdb", request->player_id());
     GameDbAssetStore::MutationResult r;
     if (!GameDbAssetStore::Instance().ApplyMutation(
             request->player_id(), request->idempotency_key(), request->expected_version(),

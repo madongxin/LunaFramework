@@ -11,7 +11,10 @@
 #include "GameRequestTransport.h"
 #include "GatewayConnRegistry.h"
 #include "Logging.h"
+#include "LogicFailoverGuard.h"
+#include "PublicError.h"
 #include "TcpConnection.h"
+#include "TraceContext.h"
 #include "MapInstanceRegistry.h"
 #include "MapPlacement.h"
 #include "MessageRoute.h"
@@ -56,6 +59,10 @@ std::string BuildErrorFrame(const std::string &request_payload, const std::strin
         mv->set_error_code(c);
         mv->set_message(c);
     }
+    const char *cur_trace = GetLogTraceId();
+    if (cur_trace && cur_trace[0] != '\0' && rsp.trace_id().empty())
+        rsp.set_trace_id(cur_trace);
+    gameproto::PromotePublicError(&rsp);
     std::string body;
     if (!rsp.SerializeToString(&body))
         return {};
@@ -71,6 +78,9 @@ struct DispatchCallContext {
     glrpc::CommandResult rsp;
     std::shared_ptr<ReplySink> sink;
     std::string request_payload;
+    std::string target_logic_id;
+    std::string trace_id;
+    uint64_t conn_id = 0;
     std::shared_ptr<brpc::Channel> channel_keep;  // 覆盖异步 RPC 生命周期
 };
 
@@ -80,6 +90,7 @@ struct GlobalServiceForwardCallContext {
     fwd::ForwardRsp rsp;
     std::shared_ptr<ReplySink> sink;
     std::string request_payload;
+    std::string trace_id;
 };
 
 void ApplySnapshotRoute(const std::shared_ptr<ReplySink> &sink, const std::string &frame) {
@@ -105,16 +116,23 @@ void ApplySnapshotRoute(const std::shared_ptr<ReplySink> &sink, const std::strin
 
 void OnDispatchDone(DispatchCallContext *ctx) {
     std::unique_ptr<DispatchCallContext> guard(ctx);
+    ScopedLogTrace tr(ctx->trace_id.c_str(), ctx->req.player_id());
     if (!ctx->sink)
         return;
     if (ctx->cntl.Failed()) {
-        LOG_ERROR << "BrpcTransport Dispatch failed: " << ctx->cntl.ErrorText();
-        const std::string err = BuildErrorFrame(ctx->request_payload, std::string("rpc_failed: ") +
-                                                                          ctx->cntl.ErrorText());
+        LOG_ERROR << "BrpcTransport Dispatch failed target=" << ctx->target_logic_id
+                  << " err=" << ctx->cntl.ErrorText();
+        LogicFailoverGuard::Instance().ReportRpcFailure(ctx->target_logic_id,
+                                                        ctx->cntl.ErrorCode());
+        GatewayConnRegistry::Instance().ClearDeadLogicRoute(ctx->conn_id, ctx->target_logic_id);
+        const std::string err = BuildErrorFrame(
+            ctx->request_payload, "logic server unavailable; please retry or re-enter map",
+            gameproto::kErrLogicUnavailable);
         if (!err.empty())
             ctx->sink->SendFrame(err);
         return;
     }
+    LogicFailoverGuard::Instance().ReportRpcSuccess(ctx->target_logic_id);
     if (!ctx->rsp.ok() || ctx->rsp.response_frame().empty()) {
         const std::string msg =
             ctx->rsp.message().empty()
@@ -131,12 +149,13 @@ void OnDispatchDone(DispatchCallContext *ctx) {
 
 void OnGlobalServiceForwardDone(GlobalServiceForwardCallContext *ctx) {
     std::unique_ptr<GlobalServiceForwardCallContext> guard(ctx);
+    ScopedLogTrace tr(ctx->trace_id.c_str(), ctx->req.meta().player_id());
     if (!ctx->sink)
         return;
     if (ctx->cntl.Failed()) {
         LOG_ERROR << "BrpcTransport GlobalServiceForward failed: " << ctx->cntl.ErrorText();
-        const std::string err = BuildErrorFrame(ctx->request_payload, std::string("rpc_failed: ") +
-                                                                          ctx->cntl.ErrorText());
+        const std::string err = BuildErrorFrame(ctx->request_payload, "globalservice unavailable",
+                                                gameproto::kErrDependencyUnavailable);
         if (!err.empty())
             ctx->sink->SendFrame(err);
         return;
@@ -387,6 +406,10 @@ void BrpcTransport::PostPlayerRequest(const SessionHandle &handle, std::string r
         auto *ctx = new GlobalServiceForwardCallContext();
         ctx->sink = std::move(sink);
         ctx->request_payload = request_payload;
+        ctx->trace_id = luna::TraceContext::CurrentOrGenerate("gs");
+        const std::string att = luna::TraceContext::EncodeAttachment(ctx->trace_id);
+        if (!att.empty())
+            ctx->cntl.request_attachment().append(att);
         ctx->req.mutable_meta()->set_player_id(route.player_id);
         ctx->req.mutable_meta()->set_connection_id(route.connection_id);
         ctx->req.mutable_meta()->set_generation(route.generation);
@@ -425,6 +448,20 @@ void BrpcTransport::PostPlayerRequest(const SessionHandle &handle, std::string r
         return;
     }
 
+    if (!route.gamelogic_instance_id.empty() &&
+        LogicFailoverGuard::Instance().IsQuarantined(route.gamelogic_instance_id)) {
+        GatewayConnRegistry::Instance().ClearDeadLogicRoute(route.connection_id,
+                                                            route.gamelogic_instance_id);
+        if (sink) {
+            const std::string err = BuildErrorFrame(
+                request_payload, "logic server unavailable; please retry or re-enter map",
+                gameproto::kErrLogicUnavailable);
+            if (!err.empty())
+                sink->SendFrame(err);
+        }
+        return;
+    }
+
     std::shared_ptr<brpc::Channel> ch;
     if (!route.gamelogic_instance_id.empty())
         ch = BrpcChannelManager::Instance().SharedChannelForInstance(route.gamelogic_instance_id);
@@ -434,7 +471,8 @@ void BrpcTransport::PostPlayerRequest(const SessionHandle &handle, std::string r
         LOG_ERROR << "BrpcTransport: unknown logic id fail-closed instance="
                   << route.gamelogic_instance_id << " player_id=" << route.player_id;
         if (sink) {
-            const std::string err = BuildErrorFrame(request_payload, "unknown_logic_server_id");
+            const std::string err = BuildErrorFrame(request_payload, "unknown_logic_server_id",
+                                                    gameproto::kErrLogicUnavailable);
             if (!err.empty())
                 sink->SendFrame(err);
         }
@@ -446,6 +484,8 @@ void BrpcTransport::PostPlayerRequest(const SessionHandle &handle, std::string r
     ctx->channel_keep = ch;
     ctx->sink = std::move(sink);
     ctx->request_payload = request_payload;
+    ctx->target_logic_id = route.gamelogic_instance_id;
+    ctx->conn_id = route.connection_id;
     const uint64_t req_id = g_dispatch_req_id.fetch_add(1);
     ctx->req.set_request_id(req_id);
     ctx->req.set_player_id(route.player_id);
@@ -464,10 +504,9 @@ void BrpcTransport::PostPlayerRequest(const SessionHandle &handle, std::string r
         os << "body_" << static_cast<int>(parsed.body_case());
         ctx->req.set_message_type(os.str());
     }
-    std::ostringstream tid;
-    tid << "gw-" << route.connection_id << "-" << req_id;
-    ctx->req.set_trace_id(tid.str());
-    ctx->req.set_trace_context(tid.str());
+    ctx->trace_id = luna::TraceContext::CurrentOrGenerate("gw");
+    ctx->req.set_trace_id(ctx->trace_id);
+    ctx->req.set_trace_context(ctx->trace_id);
     ctx->req.set_deadline_ms(3000);
     ctx->req.set_payload(std::move(request_payload));
     ctx->cntl.set_timeout_ms(3000);

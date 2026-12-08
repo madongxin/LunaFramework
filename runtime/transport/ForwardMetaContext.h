@@ -20,6 +20,7 @@ struct ForwardRouteMeta {
     std::string gamelogic_instance_id;
     std::string session_id;
     std::string fence_token;
+    std::string trace_id;
 };
 
 /** PlayerSerialQueue worker 线程内的当前 Forward 路由元数据 */

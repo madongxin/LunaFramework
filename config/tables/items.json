@@ -1,0 +1,9 @@
+{
+  "items": [
+    { "item_id": 1001, "name": "Gold Coin", "category": "currency", "max_stack": 99999999, "sell_price": 1 },
+    { "item_id": 1002, "name": "Diamond", "category": "currency", "max_stack": 99999999, "sell_price": 0 },
+    { "item_id": 2001, "name": "Health Potion", "category": "consumable", "max_stack": 99, "sell_price": 25 },
+    { "item_id": 2002, "name": "Mana Potion", "category": "consumable", "max_stack": 99, "sell_price": 30 },
+    { "item_id": 3001, "name": "Iron Sword", "category": "equipment", "max_stack": 1, "sell_price": 120 }
+  ]
+}

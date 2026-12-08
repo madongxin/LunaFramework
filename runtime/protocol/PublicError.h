@@ -57,6 +57,7 @@ constexpr const char *kErrBadCredential = "ERR_BAD_CREDENTIAL";
 constexpr const char *kErrAccountNotFound = "ERR_ACCOUNT_NOT_FOUND";
 constexpr const char *kErrBanned = "ERR_BANNED";
 constexpr const char *kErrMaintenance = "ERR_MAINTENANCE";
+constexpr const char *kErrLogicUnavailable = "ERR_LOGIC_UNAVAILABLE";
 
 bool ErrorCodeRetryable(const std::string &code);
 int64_t PublicNowMs();

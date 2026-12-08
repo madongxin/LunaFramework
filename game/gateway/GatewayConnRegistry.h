@@ -61,6 +61,8 @@ public:
      */
     bool ApplyRoute(uint64_t connection_id, const std::string &gamelogic_instance_id,
                     uint64_t map_instance_id, uint64_t map_owner_epoch, uint64_t route_version);
+    /** GameLogic 突然宕机时清理仍指向该失联实例的陈旧地图路由，便于客户端立即重进健康节点。 */
+    bool ClearDeadLogicRoute(uint64_t connection_id, const std::string &dead_gamelogic_id);
     /**
      * 同一条 TCP 上再次登录时，先把这条连接改到新 session/generation，
      * 随后对旧 generation 的顶号通知就不会打到正在登录的这条连接。

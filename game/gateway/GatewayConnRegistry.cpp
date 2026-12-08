@@ -142,6 +142,19 @@ int64_t GatewayConnRegistry::BoundPlayerCount() {
     return static_cast<int64_t>(player_to_conn_.size());
 }
 
+bool GatewayConnRegistry::ClearDeadLogicRoute(uint64_t connection_id,
+                                              const std::string &dead_gamelogic_id) {
+    if (connection_id == 0 || dead_gamelogic_id.empty())
+        return false;
+    std::unique_lock<std::shared_mutex> lk(mu_);
+    auto it = by_conn_.find(connection_id);
+    if (it == by_conn_.end() || it->second.gamelogic_instance_id != dead_gamelogic_id)
+        return false;
+    it->second.map_instance_id = 0;
+    it->second.map_owner_epoch = 0;
+    return true;
+}
+
 bool GatewayConnRegistry::HasNewerBinding(uint64_t connection_id, uint64_t player_id) {
     std::shared_lock<std::shared_mutex> lk(mu_);
     if (player_id == 0)

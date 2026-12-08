@@ -9,6 +9,7 @@
 #include "bootstrap/LocalRegistry.h"
 
 #include "Logging.h"
+#include "NodeDrainController.h"
 #include "ServiceHealth.h"
 
 #include <chrono>
@@ -47,7 +48,8 @@ void BootstrapGracefulShutdown(const std::string &role,
         }
         if (drain_sec > 0) {
             LOG_INFO << "drain wait_sec=" << drain_sec << " (reject new login/enter_map)";
-            std::this_thread::sleep_for(std::chrono::seconds(drain_sec));
+            NodeDrainController::Instance().BeginDrain("graceful_shutdown", drain_sec);
+            NodeDrainController::Instance().WaitUntilDrained(100);
         }
     }
     LocalRegistry::UnregisterAll();

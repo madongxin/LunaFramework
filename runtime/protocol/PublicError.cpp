@@ -189,7 +189,8 @@ std::string NormalizePublicErrorCode(const std::string &code) {
 
 bool ErrorCodeRetryable(const std::string &code) {
     return code == kErrRateLimited || code == kErrOverloaded || code == kErrDependencyUnavailable ||
-           code == kErrMaintenance || code == kErrAoiResyncRequired || code == kErrFenceStale ||
+           code == kErrMaintenance || code == kErrLogicUnavailable ||
+           code == kErrAoiResyncRequired || code == kErrFenceStale ||
            code == "ERR_OPERATION_TOO_FREQUENT" || code == "ERR_RELATION_CONFLICT";
 }
 

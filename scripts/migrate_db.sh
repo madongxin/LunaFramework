@@ -142,6 +142,13 @@ def verify_gm_audit():
         sys.exit(1)
     print("verify gm_audit_log ok")
 
+def verify_economy_ledger():
+    tables = mysql("SHOW TABLES LIKE 'economy_ledger'").strip()
+    if not tables:
+        sys.stderr.write("ERROR: economy_ledger missing; run ./scripts/migrate_db.sh\n")
+        sys.exit(1)
+    print("verify economy_ledger ok")
+
 def parse_migration(path):
     base = os.path.basename(path)
     m = re.match(r"^(\d+)_([a-z0-9_]+)_up\.sql$", base)
@@ -187,6 +194,7 @@ if mode == "verify":
     verify_last_safe()
     verify_friend()
     verify_gm_audit()
+    verify_economy_ledger()
     sys.exit(0)
 
 for path in files:
@@ -209,5 +217,6 @@ verify_profile()
 verify_last_safe()
 verify_friend()
 verify_gm_audit()
+verify_economy_ledger()
 print("migrate_db.sh PASS")
 PY
