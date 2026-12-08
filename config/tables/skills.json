@@ -52,6 +52,23 @@
       "buff_id": 1001
     },
     {
+      "skill_id": 104,
+      "name": "Starfall Meteor",
+      "damage_type": "MAGICAL",
+      "target_type": "CIRCLE",
+      "cooldown_ms": 3000,
+      "range": 24.0,
+      "radius": 6.0,
+      "angle_deg": 360.0,
+      "mp_cost": 15,
+      "damage": 40,
+      "base_damage": 40,
+      "power_scale": 2.6,
+      "telegraph_ms": 0,
+      "projectile_speed": 36.0,
+      "buff_id": 1002
+    },
+    {
       "skill_id": 2001,
       "name": "FlameShock",
       "damage_type": "MAGICAL",
