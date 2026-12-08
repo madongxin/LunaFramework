@@ -6,7 +6,7 @@
 
 - `docs/mmo-distributed-architecture.md`：进程划分和调用关系。
 - `docs/mmo-migration/`：迁移状态、拓扑、场景和数据归属。
-- `docs/design/`：AOI 扇出等设计说明。
+- `docs/design/`：AOI 扇出、权威战斗与怪物 AI（`combat-and-monster-ai-v1.md`）等设计说明。
 - `docs/config_flags.md`：环境变量清单，只记录名字和默认值。
 
 ## AOI
