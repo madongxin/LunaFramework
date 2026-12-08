@@ -32,11 +32,6 @@ if(ENABLE_GAME_PROTOBUF)
   target_include_directories(protocol_compat_test PRIVATE ${Protobuf_INCLUDE_DIRS})
 endif()
 
-# ---------- RocksDB Demo KV 测试（需 ENABLE_ROCKSDB=ON） ----------
-if(ENABLE_ROCKSDB)
-  lunaserver_add_core_test(rocksdb_demo_test)
-endif()
-
 # ---------- 统一链接 lunaserver_core 的测试与压测工具 ----------
 set(_LUNASERVER_CORE_TESTS
   # 邮件与通用基础

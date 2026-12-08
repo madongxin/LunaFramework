@@ -1,7 +1,0 @@
-五个角色启动前缀（遇到 HttpServer::OnNewConnection 之前）在去掉时间戳、PID、源文件行号之后：
-session、gamelogic、globalservice、gamedb 与 apps_baseline 逐行一致。
-gateway 有三行顺序不同：基线先打出 HTTP admin bind，再打出 GameTcpGateway ready 和 egress WARN；
-这次先打出 GameTcpGateway ready 与 egress WARN，再打出 HTTP admin bind。
-这三行的正文相同。Game TCP 在后台线程打 ready，管理 HTTP 在主线程打 bind，先后取决于调度。
-/health/ready 正文与基线相同。/metrics 的指标名集合相同，计数值随进程启动时间变化，不做逐字节比较。
-基线日志后半段多出来的 OnNewConnection / Request URL 是当时抓 /metrics 写进同一日志的，不是启动序列。

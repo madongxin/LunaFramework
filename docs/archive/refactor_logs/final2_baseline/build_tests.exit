@@ -1,1 +1,0 @@
-fail=gateway_disconnect_async_test,gateway_conn_race_test,player_transfer_test,aoi_move_rotate_test,aoi_park_rotation_test,service_health_test,detach_join_test,rocksdb_demo_test,reactor_integration_test

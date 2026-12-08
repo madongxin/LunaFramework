@@ -1,5 +1,0 @@
-20261130 17:14:36.152917Z   358 INFO  RedisPool ready size=8 127.0.0.1:6379 generation=1 - RedisPool.cpp:46
-20261130 17:14:36.153058Z   358 INFO  PlacementStore ready prefix=lunaserver:test:map_line:358: lease_sec=30 - PlacementStore.cpp:113
-ok: rebuild missing line index
-OK map_line_test specified/auto/concurrent/legacy/lease-reuse/owner-balance
-PASS map_line_test

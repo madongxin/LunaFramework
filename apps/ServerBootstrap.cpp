@@ -247,7 +247,6 @@ int RunServer(const LaunchOpts &launch) {
         return fail_startup("MySQL schema");
     if (!BootstrapInitRedis(role))
         return fail_startup("Redis");
-    BootstrapInitRocksdb(role);
     ResourceWatchdog::Instance().StartPeriodic(&loop, 5.0);
 
     // 按角色启动 brpc 服务端/客户端（Auth、Session、GameLogic、GameDB、Push 等）

@@ -1,2 +1,0 @@
-epoll wait error: Interrupted system call
-OK event_loop_signal_quit ms=0

@@ -1,6 +1,0 @@
-/dev/vda1        40G   30G  7.7G  80% /
-5.6G	/root/project/projects/LunaFramework/build
-333M	/root/project/projects/LunaFramework/log
-removed build-asan build-tsan after stop
-old build removed after clean five binaries existed
-/dev/vda1        40G   29G  8.7G  77% /

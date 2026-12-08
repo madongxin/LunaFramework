@@ -94,7 +94,6 @@ fi
 : "${ENABLE_GAME_PROTOBUF:=ON}"
 : "${ENABLE_REDIS:=ON}"
 : "${ENABLE_BRPC:=ON}"
-: "${ENABLE_ROCKSDB:=OFF}"
 if [[ "$LOWLEVEL" -eq 1 ]]; then
   echo "WARN: --lowlevel no longer disables brpc/mysql; stack is always-on." >&2
 fi
@@ -162,7 +161,6 @@ cmake -S "$ROOT" -B "$BUILD_DIR" \
   -DENABLE_GAME_PROTOBUF="$ENABLE_GAME_PROTOBUF" \
   -DENABLE_REDIS="$ENABLE_REDIS" \
   -DENABLE_BRPC="$ENABLE_BRPC" \
-  -DENABLE_ROCKSDB="$ENABLE_ROCKSDB" \
   -DENABLE_ASAN="$ENABLE_ASAN" \
   -DENABLE_UBSAN="$ENABLE_UBSAN" \
   -DENABLE_TSAN="$ENABLE_TSAN" \

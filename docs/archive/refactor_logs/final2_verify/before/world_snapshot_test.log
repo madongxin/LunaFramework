@@ -1,9 +1,0 @@
-terminate called without an active exception
-20261130 17:47:03.218960Z 14783 INFO  mysql pool config loaded from /root/project/luna-pre-4616e4a/config/mysql.cnf initSize=8 maxSize=64 - ConnectionPool.cpp:87
-20261130 17:47:03.227491Z 14783 INFO  PlayerItemStore: table player_item ready - PlayerItemStore.cpp:82
-20261130 17:47:03.228140Z 14783 INFO  full snapshot player=1 map=77 radius_m=32 radius_cells=2 interest=1 aoi=1 ver=1 baseline=42 step=interest_live cache=1 - GameLogicMap.cpp:200
-20261130 17:47:03.228440Z 14783 INFO  full snapshot not on owner player=99 map=0 logic=gl-test baseline=0 - GameLogicMap.cpp:269
-20261130 17:47:04.138392Z 14783 INFO  full snapshot player=1 map=77 radius_m=32 radius_cells=2 interest=129 aoi=129 ver=1 baseline=42 step=interest_live cache=129 - GameLogicMap.cpp:200
-20261130 17:47:04.138541Z 14783 INFO  move player_id=1 req=1e+09,0,1e+09 accepted=2,0,2 error_code=ERR_OUT_OF_BOUNDS - GameLogicMap.cpp:1210
-20261130 17:47:04.138976Z 14783 INFO  full snapshot player=1 map=77 radius_m=32 radius_cells=2 interest=129 aoi=129 ver=1 baseline=42 step=interest_live cache=129 - GameLogicMap.cpp:200
-OK world_snapshot_test aoi=1 baseline=42

@@ -15,7 +15,7 @@ if [[ "$OUT" != /* ]]; then
   OUT="${ROOT}/${OUT}"
 fi
 case "$OUT" in
-  "$ROOT"/game|"$ROOT"/game/*|"$ROOT"/runtime|"$ROOT"/runtime/*|"$ROOT"/rocksdb|"$ROOT"/rocksdb/*)
+  "$ROOT"/game|"$ROOT"/game/*|"$ROOT"/runtime|"$ROOT"/runtime/*)
     echo "refusing to write generated protobuf into the source tree: $OUT" >&2
     exit 1
     ;;

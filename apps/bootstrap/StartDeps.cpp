@@ -33,9 +33,6 @@
 #include "SessionStore.h"
 #include "AuthLoginRateLimit.h"
 #include "RedisServiceRegistry.h"
-#ifdef WEBSERVER_ENABLE_ROCKSDB
-#include "DemoKvStore.h"
-#endif
 
 #include <cstdlib>
 #include <string>
@@ -110,7 +107,7 @@ bool BootstrapInitMysql(EventLoop *loop, const std::string &role) {
                 } else if (FormalModeEnabled() && rep.db_available) {
                     // 表已启用且出现版本落后/校验和漂移 → 正式模式直接 fail-closed 拒绝带病启动
                     LOG_ERROR << "formal mode: MySQL schema mismatch: " << rep.summary
-                              << " (run ./scripts/db_migrate.sh up)";
+                              << " (run ./scripts/migrate_db.sh)";
                     return false;
                 } else {
                     LOG_WARN << "MySQL schema check warning: " << rep.summary
@@ -178,18 +175,4 @@ bool BootstrapInitRedis(const std::string &role) {
     RedisServiceRegistry::Get().Configure(SessionStore::Instance().key_prefix());
     RedisServiceRegistry::Get().InitFromRedisConfig();
     return true;
-}
-
-// ---------------------------------------------------------------------------
-// RocksDB demo（仅 role=all，默认构建通常关闭 ENABLE_ROCKSDB）
-// ---------------------------------------------------------------------------
-void BootstrapInitRocksdb(const std::string &role) {
-#ifdef WEBSERVER_ENABLE_ROCKSDB
-    if (ParseRole(role) == Role::All) {
-        if (!DemoKvStore::Instance().InitFromConfig())
-            LOG_WARN << "RocksDB demo KV disabled (config/rocksdb.cnf)";
-    }
-#else
-    (void)role;
-#endif
 }

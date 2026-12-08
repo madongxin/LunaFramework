@@ -1,6 +1,0 @@
-warnings 46
-compiler_error_files 4
-files 170
-TOP
-performance-unnecessary-value-param 37
-bugprone-use-after-move 9

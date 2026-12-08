@@ -15,7 +15,6 @@ set(LUNASERVER_BASE_INCLUDES
     ${CMAKE_SOURCE_DIR}/timer
     ${CMAKE_SOURCE_DIR}/db
     ${CMAKE_SOURCE_DIR}/redis
-    ${CMAKE_SOURCE_DIR}/rocksdb
     ${CMAKE_SOURCE_DIR}/runtime
     ${CMAKE_SOURCE_DIR}/runtime/aoi
     ${CMAKE_SOURCE_DIR}/runtime/map
@@ -40,19 +39,16 @@ set(LUNASERVER_BASE_INCLUDES
 )
 
 # 正式栈四件套恒开：源码已去掉 WEBSERVER_ENABLE_{MYSQL,GAME_PROTOBUF,REDIS,BRPC} 条件编译。
-# 勿再设 OFF（会 FATAL）。RocksDB 仍可选。
 option(ENABLE_MYSQL "Build MySQL connection pool (libmysqlclient)" ON)
 option(ENABLE_GAME_PROTOBUF "Game TCP gateway (protobuf)" ON)
 option(ENABLE_REDIS "Game session store (hiredis)" ON)
-option(ENABLE_ROCKSDB "Local RocksDB KV store (protobuf values)" OFF)
 option(ENABLE_BRPC "baidu brpc (Auth/Session/Logic/Push/GameDB)" ON)
 option(LUNASERVER_ENABLE_FIXED_ADMIN_PASSWORDS
   "Allow hardcoded demo/asan admin /login passwords (dev/debug only)" OFF)
 if(NOT ENABLE_MYSQL OR NOT ENABLE_GAME_PROTOBUF OR NOT ENABLE_REDIS OR NOT ENABLE_BRPC)
   message(FATAL_ERROR
     "ENABLE_MYSQL/GAME_PROTOBUF/REDIS/BRPC must all be ON "
-    "(source no longer supports WEBSERVER_ENABLE_* feature cuts). "
-    "Only ENABLE_ROCKSDB remains optional.")
+    "(source no longer supports WEBSERVER_ENABLE_* feature cuts).")
 endif()
 
 file(SHA256 "${CMAKE_SOURCE_DIR}/proto/game.proto" LUNASERVER_SCHEMA_SHA256)
@@ -156,7 +152,7 @@ if(ENABLE_GAME_PROTOBUF)
   set(LUNASERVER_PROTO_GEN_DIR "${CMAKE_BINARY_DIR}/generated/proto")
   file(MAKE_DIRECTORY "${LUNASERVER_PROTO_GEN_DIR}")
   set(LUNASERVER_PROTO_NAMES
-    auth forward game gamedb gamelogic_rpc gateway_push kv_demo mail_brpc session)
+    auth forward game gamedb gamelogic_rpc gateway_push mail_brpc session)
   set(LUNASERVER_PROTO_INPUTS "")
   foreach(_proto_name ${LUNASERVER_PROTO_NAMES})
     list(APPEND LUNASERVER_PROTO_INPUTS "${CMAKE_SOURCE_DIR}/proto/${_proto_name}.proto")
@@ -270,23 +266,6 @@ if(ENABLE_MYSQL)
   message(STATUS "MySQL pool: include=${MYSQL_INCLUDE_DIR} lib=${MYSQL_CLIENT_LIB}")
 endif()
 
-set(SRC_ROCKSDB "")
-if(ENABLE_ROCKSDB)
-  find_package(Protobuf REQUIRED)
-  find_path(ROCKSDB_INCLUDE_DIR rocksdb/db.h
-            PATHS /usr/local/include /usr/include)
-  find_library(ROCKSDB_LIB NAMES rocksdb
-               PATHS /usr/local/lib64 /usr/local/lib /usr/lib64 /usr/lib)
-  if(NOT ROCKSDB_INCLUDE_DIR OR NOT ROCKSDB_LIB)
-    message(FATAL_ERROR "ENABLE_ROCKSDB=ON but RocksDB not found. Install librocksdb (e.g. to /usr/local).")
-  endif()
-  list(APPEND SRC_ROCKSDB
-    rocksdb/RocksDbClient.cpp
-    rocksdb/DemoKvStore.cpp
-    "${LUNASERVER_PROTO_GEN_DIR}/kv_demo.pb.cc")
-  message(STATUS "RocksDB: include=${ROCKSDB_INCLUDE_DIR} lib=${ROCKSDB_LIB}")
-endif()
-
 set(SRC_BRPC "")
 set(BRPC_LINK_LIBS "")
 if(ENABLE_BRPC)
@@ -378,7 +357,7 @@ set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
     runtime/health/HealthDeps.cpp runtime/health/HealthProbe.cpp runtime/transport/RpcOffloadPool.cpp)
 set(LUNASERVER_COMMON_SRCS
   ${SRC_LIST1} ${SRC_LIST2} ${SRC_LIST3} ${SRC_LIST4} ${SRC_LIST5}
-  ${SRC_DB} ${SRC_GAME} ${SRC_REDIS} ${SRC_ROCKSDB} ${SRC_BRPC} ${SRC_BOOTSTRAP})
+  ${SRC_DB} ${SRC_GAME} ${SRC_REDIS} ${SRC_BRPC} ${SRC_BOOTSTRAP})
 
 function(lunaserver_apply_target_options tgt)
   target_include_directories(${tgt} PRIVATE ${OPENSSL_INCLUDE_DIR} ${JSONCPP_INCLUDE_DIRS})
@@ -400,11 +379,6 @@ function(lunaserver_apply_target_options tgt)
     target_compile_definitions(${tgt} PRIVATE WEBSERVER_ENABLE_REDIS)
     target_include_directories(${tgt} PRIVATE ${HIREDIS_INCLUDE_DIR})
     target_link_libraries(${tgt} ${HIREDIS_LIB})
-  endif()
-  if(ENABLE_ROCKSDB)
-    target_compile_definitions(${tgt} PRIVATE WEBSERVER_ENABLE_ROCKSDB)
-    target_include_directories(${tgt} PRIVATE ${ROCKSDB_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS} ${CMAKE_SOURCE_DIR}/rocksdb)
-    target_link_libraries(${tgt} ${ROCKSDB_LIB} ${Protobuf_LIBRARIES})
   endif()
   if(ENABLE_BRPC)
     target_compile_definitions(${tgt} PRIVATE WEBSERVER_ENABLE_BRPC)

@@ -279,7 +279,7 @@ SchemaVerifyReport SchemaMigrationStore::VerifyDatabase(const std::string &migra
             r.missing_versions.push_back(e.version);
         }
         r.summary = "load schema_migrations failed: " + err +
-                    " (run ./scripts/db_migrate.sh up or baseline)";
+                    " (run ./scripts/migrate_db.sh or ./scripts/migrate_db.sh baseline)";
         return r;
     }
     return EvaluateSchemaState(expected, applied, allow_ahead);

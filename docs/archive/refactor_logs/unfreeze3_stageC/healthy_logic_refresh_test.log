@@ -1,5 +1,0 @@
-20261201 11:33:34.708739Z 31176 WARN  HealthyLogicOwners: Discover empty before first healthy set; keep bootstrap snapshot - HealthyLogicOwners.cpp:84
-20261201 11:33:34.710890Z 31176 ERROR HealthyLogicOwners: Discover failed (keep snapshot) - HealthyLogicOwners.cpp:39
-20261201 11:33:34.711624Z 31176 WARN  HealthyLogicOwners: Discover empty -> fail-closed (NO_HEALTHY_GAMELOGIC) - HealthyLogicOwners.cpp:93
-20261201 11:33:36.712983Z 31176 WARN  HealthyLogicOwners: Discover empty -> fail-closed (NO_HEALTHY_GAMELOGIC) - HealthyLogicOwners.cpp:93
-OK healthy_logic_refresh_test

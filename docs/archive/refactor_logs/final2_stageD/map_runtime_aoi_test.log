@@ -1,3 +1,0 @@
-FAIL: AOI position walks toward the destination
-20261130 17:14:36.412238Z   377 WARN  ERR_STALE_SEQ expected_seq_min=1 received_seq=1 player_id=8 - MapRuntimeMove.cpp:453
-map_runtime_aoi_test FAIL count=1

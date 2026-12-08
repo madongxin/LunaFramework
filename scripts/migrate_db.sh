@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 应用 config/migrations/*_up.sql。可重复；checksum 变化则失败（不吞错）。
-# 用法：./scripts/migrate_db.sh [verify]
+# 用法：./scripts/migrate_db.sh [apply|verify|status|baseline [ver]]
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -10,6 +10,7 @@ command -v mysql >/dev/null 2>&1 || { echo "ERROR: mysql client missing" >&2; ex
 command -v python3 >/dev/null 2>&1 || { echo "ERROR: python3 missing" >&2; exit 1; }
 
 MODE="${1:-apply}"
+TARGET_VER="${2:-999999999}"
 
 if [[ "${LUNASERVER_TEST_ISOLATION:-}" == "1" ]]; then
   iso_port="${LUNASERVER_MYSQL_PORT:-}"
@@ -24,10 +25,11 @@ if [[ "${LUNASERVER_TEST_ISOLATION:-}" == "1" ]]; then
   fi
 fi
 
-python3 - "$ROOT" "$CNF" "$MODE" <<'PY'
+python3 - "$ROOT" "$CNF" "$MODE" "$TARGET_VER" <<'PY'
 import glob, hashlib, os, re, subprocess, sys
 
-root, cnf, mode = sys.argv[1], sys.argv[2], sys.argv[3]
+root, cnf, mode, target_ver_raw = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+target_ver = int(target_ver_raw) if target_ver_raw.isdigit() else 999999999
 kv = {}
 for line in open(cnf):
     line = line.strip()
@@ -133,21 +135,62 @@ def verify_friend():
         sys.exit(1)
     print("verify friend tables ok")
 
-if mode == "verify":
-    verify_profile()
-    verify_last_safe()
-    verify_friend()
-    sys.exit(0)
+def verify_gm_audit():
+    tables = mysql("SHOW TABLES LIKE 'gm_audit_log'").strip()
+    if not tables:
+        sys.stderr.write("ERROR: gm_audit_log missing; run ./scripts/migrate_db.sh\n")
+        sys.exit(1)
+    print("verify gm_audit_log ok")
 
-for path in files:
+def parse_migration(path):
     base = os.path.basename(path)
     m = re.match(r"^(\d+)_([a-z0-9_]+)_up\.sql$", base)
     if not m:
         sys.stderr.write("ERROR: bad migration name %s\n" % base)
         sys.exit(1)
-    ver = int(m.group(1))
-    name = m.group(2)
-    checksum = sha256_file(path)
+    return base, int(m.group(1)), m.group(2), sha256_file(path)
+
+if mode == "status":
+    print("Database: %s@%s:%s/%s" % (user, host, port, db))
+    for path in files:
+        base, ver, name, checksum = parse_migration(path)
+        if ver in applied:
+            old_name, old_sum = applied[ver]
+            tag = "APPLIED" if old_sum == checksum else "DRIFT!!"
+            print("  [%s] %04d  %-32s  %s" % (tag, ver, name, checksum[:12]))
+        else:
+            print("  [PENDING] %04d  %-32s  %s" % (ver, name, checksum[:12]))
+    sys.exit(0)
+
+if mode == "baseline":
+    for path in files:
+        base, ver, name, checksum = parse_migration(path)
+        if ver > target_ver:
+            continue
+        mysql("INSERT IGNORE INTO schema_migrations(version,name,checksum) VALUES(%d,'%s','%s')" %
+              (ver, name.replace("'", ""), checksum))
+        print("baselined %s checksum=%s" % (base, checksum))
+    sys.exit(0)
+
+if mode == "verify":
+    for path in files:
+        base, ver, name, checksum = parse_migration(path)
+        if ver not in applied:
+            sys.stderr.write("ERROR: missing migration %04d (%s); run ./scripts/migrate_db.sh\n" % (ver, name))
+            sys.exit(1)
+        old_name, old_sum = applied[ver]
+        if old_sum != checksum:
+            sys.stderr.write("ERROR: migration %d checksum mismatch applied=%s file=%s\n" %
+                             (ver, old_sum, checksum))
+            sys.exit(1)
+    verify_profile()
+    verify_last_safe()
+    verify_friend()
+    verify_gm_audit()
+    sys.exit(0)
+
+for path in files:
+    base, ver, name, checksum = parse_migration(path)
     if ver in applied:
         old_name, old_sum = applied[ver]
         if old_sum != checksum:
@@ -165,5 +208,6 @@ for path in files:
 verify_profile()
 verify_last_safe()
 verify_friend()
+verify_gm_audit()
 print("migrate_db.sh PASS")
 PY
