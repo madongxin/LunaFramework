@@ -71,11 +71,17 @@ void TestSkillHotReloadCooldown() {
     std::string err;
     assert(center.LoadFromDir(dir, &err));
 
-    game::ReleaseSkillReq req1;
-    req1.set_player_id(88001);
-    req1.set_skill_id(101);
+    auto cast_skill = [](uint64_t player_id, uint32_t skill_id, game::GameResponse *rsp) {
+        game::GameRequest greq;
+        greq.set_seq(1);
+        auto *sk = greq.mutable_release_skill();
+        sk->set_player_id(player_id);
+        sk->set_skill_id(skill_id);
+        return GameLogic::Instance().Handle(greq, rsp);
+    };
+
     game::GameResponse rsp1;
-    assert(GameLogic::Instance().HandleReleaseSkill(req1, &rsp1));
+    assert(cast_skill(88001, 101, &rsp1));
     assert(rsp1.ok());
     assert(rsp1.release_skill().cooldown_ms() == 800);
 
@@ -84,20 +90,14 @@ void TestSkillHotReloadCooldown() {
               R"({"skills":[{"skill_id":101,"name":"Slash","cooldown_ms":1234,"range":3.0,"mp_cost":0,"damage":35}]})");
     assert(center.Reload(&err));
 
-    game::ReleaseSkillReq req2;
-    req2.set_player_id(88002);
-    req2.set_skill_id(101);
     game::GameResponse rsp2;
-    assert(GameLogic::Instance().HandleReleaseSkill(req2, &rsp2));
+    assert(cast_skill(88002, 101, &rsp2));
     assert(rsp2.ok());
     assert(rsp2.release_skill().cooldown_ms() == 1234);
 
     // 未在配置表中定义的技能走兼容默认冷却（1500ms）
-    game::ReleaseSkillReq req3;
-    req3.set_player_id(88003);
-    req3.set_skill_id(9999);
     game::GameResponse rsp3;
-    assert(GameLogic::Instance().HandleReleaseSkill(req3, &rsp3));
+    assert(cast_skill(88003, 9999, &rsp3));
     assert(rsp3.ok());
     assert(rsp3.release_skill().cooldown_ms() == 1500);
 
