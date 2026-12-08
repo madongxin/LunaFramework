@@ -600,7 +600,8 @@ void GameLogic::TickAutoRespawn(int64_t now_ms) {
         snap_req.set_player_id(pid);
         game::GameResponse snap_rsp;
         if (HandleWorldSnapshot(snap_req, &snap_rsp) && snap_rsp.ok() && snap_rsp.has_full_snapshot()) {
-            const auto all_rec = MapRuntime::Instance().ListMapRecipients(mid);
+            std::vector<MapRuntime::MapRecipient> all_rec;
+            MapRuntime::Instance().ListMapRecipients(mid, &all_rec);
             std::vector<MapRuntime::MapRecipient> target;
             for (const auto &r : all_rec) {
                 if (r.player_id == pid) {
