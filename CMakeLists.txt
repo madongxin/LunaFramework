@@ -154,6 +154,7 @@ set(MAP_RUNTIME_SRCS
 set(COMBAT_RUNTIME_SRCS
   runtime/combat/CombatCalculator.cpp
   runtime/combat/BuffRuntime.cpp
+  runtime/combat/MonsterAiFsm.cpp
   runtime/combat/CombatWorld.cpp)
 
 set(SRC_GAME "")

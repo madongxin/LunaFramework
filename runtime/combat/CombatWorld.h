@@ -2,16 +2,17 @@
 
 /**
  * @file CombatWorld.h
- * @brief 按 map_instance_id 管理的权威战斗世界：刷怪、玩家施法结算、Buff 周期、死亡与重生
+ * @brief 按 map_instance_id 管理的权威战斗世界：刷怪、玩家施法、怪物 AI、Boss 红圈预警、Buff 与重生
  *
  * 约束：
  * - 不反向依赖 game/；不直接做网络/DB IO。
- * - 所有需要广播给客户端或落库的事件通过 CombatTickOutput 返回，由上层 GameLogic 在锁外派发。
+ * - 所有需要广播给客户端或回写 GameLogic 的事件通过 CombatTickOutput 返回，由上层在锁外派发。
  */
 
 #include "CombatTypes.h"
 #include "ConfigTableCenter.h"
 #include "MapStaticData.h"
+#include "MonsterAiFsm.h"
 
 #include <cstdint>
 #include <memory>
@@ -60,6 +61,16 @@ struct MonsterRuntimeState {
     int32_t loot_top_n = 1;
 
     bool alive = true;
+    MonsterAiState ai_state = MonsterAiState::IdlePatrol;
+    uint64_t target_player_id = 0;
+    int64_t attack_cd_until_ms = 0;
+    int64_t special_cd_until_ms = 0;
+    int64_t cast_until_ms = 0;
+    int64_t next_patrol_ms = 0;
+    bool has_patrol_target = false;
+    float patrol_x = 0.0f;
+    float patrol_z = 0.0f;
+
     int64_t corpse_leave_at_ms = 0;
     int64_t respawn_at_ms = 0;
     uint64_t state_seq = 1;
@@ -95,19 +106,29 @@ public:
     /** 卸载已关闭地图实例的怪物与战斗状态。 */
     void UnloadMap(uint64_t map_instance_id);
 
-    /** 获取该地图实例当前存活（含尸体尚未清理前）怪物快照，供 EnterMap / FullSnapshot 下发。 */
+    /** 获取该地图实例当前存活怪物快照，供 EnterMap / FullSnapshot 下发。 */
     void ListLiveMonsters(uint64_t map_instance_id, std::vector<MonsterSnapshot> *out) const;
+
+    /** 玩家复活或离开地图时清理其 Buff 与怪物仇恨。 */
+    void OnPlayerRespawn(uint64_t map_instance_id, uint64_t player_id);
+    void OnPlayerLeaveMap(uint64_t map_instance_id, uint64_t player_id);
 
     /**
      * 权威玩家技能施放与命中结算：
      * - 校验存活与法力；扣减 caster_stats->mp；
-     * - 执行扇形/圆形/弹道/单体命中判定、伤害/暴击/护盾吸收、Buff 施加、仇恨累计、死亡与掉落。
+     * - 执行几何命中、伤害/暴击/护盾吸收、Buff 施加、仇恨拉取、死亡与掉落。
      */
     bool CastPlayerSkill(const SkillCastInput &in, CombatStats *caster_stats,
                          const std::shared_ptr<const ConfigTableSnapshot> &cfg,
                          CombatTickOutput *out, std::string *err_code, int32_t *out_cd_ms);
 
-    /** 定时驱动（建议 200ms）：推进怪物 Buff DOT、尸体离开 AOI 与野外定时重生。 */
+    /** 定时驱动（带各地图存活玩家视图）：推进玩家 Buff DOT、Boss 红圈结算、怪物 AI 与重生。 */
+    void Tick(int64_t now_ms,
+              const std::unordered_map<uint64_t, std::vector<PlayerCombatView>> &players_by_map,
+              const std::shared_ptr<const ConfigTableSnapshot> &cfg,
+              std::vector<CombatTickOutput> *out_per_map);
+
+    /** 无玩家视图兼容重载（主要供无 AI 场景或已有单测调用）。 */
     void Tick(int64_t now_ms, const std::shared_ptr<const ConfigTableSnapshot> &cfg,
               std::vector<CombatTickOutput> *out_per_map);
 
@@ -119,7 +140,13 @@ public:
 
     /** 单测辅助：在指定地图手动刷一只怪物并返回 monster_id。 */
     uint64_t SpawnMonsterForTest(uint64_t map_instance_id, const MonsterTableRow &tpl, float x,
-                                 float y, float z, float yaw = 0.0f);
+                                 float y, float z, float yaw = 0.0f,
+                                 const std::shared_ptr<const MapStaticData> &static_data = nullptr);
+
+    /** 单测辅助：查询怪物当前 AI 状态、快照与仇恨目标。 */
+    bool InspectMonsterForTest(uint64_t map_instance_id, uint64_t monster_id,
+                               MonsterAiState *state_out, MonsterSnapshot *snap_out,
+                               uint64_t *target_player_out = nullptr) const;
 
 private:
     CombatWorld();
@@ -128,8 +155,10 @@ private:
         uint64_t map_instance_id = 0;
         uint64_t map_template_id = 0;
         bool spawned = false;
+        int64_t last_tick_ms = 0;
         std::shared_ptr<const MapStaticData> static_data;
         std::unordered_map<uint64_t, MonsterRuntimeState> monsters;
+        std::vector<PendingTelegraph> pending_telegraphs;
     };
 
     static MonsterSnapshot ToSnapshot(const MonsterRuntimeState &m);
@@ -138,13 +167,22 @@ private:
                                    int64_t now_ms,
                                    const std::shared_ptr<const ConfigTableSnapshot> &cfg,
                                    CombatTickOutput *out);
+    void ResolveDueTelegraphsLocked(MapCombatState *ms, int64_t now_ms,
+                                    const std::shared_ptr<const ConfigTableSnapshot> &cfg,
+                                    std::unordered_map<uint64_t, PlayerCombatView> *players,
+                                    CombatTickOutput *out);
+    void TickPlayerBuffsLocked(int64_t now_ms,
+                               std::unordered_map<uint64_t, PlayerCombatView> *players,
+                               CombatTickOutput *out);
     float NextRand01Locked();
     uint32_t NextRandRangeLocked(uint32_t min_v, uint32_t max_v);
 
     mutable std::mutex mu_;
     std::unordered_map<uint64_t, MapCombatState> maps_;
+    std::unordered_map<uint64_t, std::vector<ActiveBuff>> player_buffs_;
     uint64_t next_monster_id_ = kMonsterEntityIdBase + 1;
     uint64_t next_kill_seq_ = 1;
+    uint64_t next_telegraph_id_ = 1;
     std::mt19937_64 rng_;
 };
 

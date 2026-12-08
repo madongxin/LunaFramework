@@ -466,8 +466,78 @@ void GameLogic::TickCombat() {
     const int64_t now_ms = NowMs();
     TickPlayerRegen(now_ms);
     const auto cfg = ConfigTableCenter::Instance().Current();
+
+    // 采集各地图在线玩家的位置与战斗属性（先查 MapRuntime，再读 GameLogic::profiles_，绝不嵌套持锁）
+    std::unordered_map<uint64_t, std::vector<combat::PlayerCombatView>> players_by_map;
+    const std::vector<uint64_t> all_players = MapRuntime::Instance().ListPlayers();
+    struct RawPlayerPos {
+        uint64_t player_id = 0;
+        uint64_t map_instance_id = 0;
+        float x = 0.0f;
+        float z = 0.0f;
+    };
+    std::vector<RawPlayerPos> positioned;
+    positioned.reserve(all_players.size());
+    for (uint64_t pid : all_players) {
+        MapEntity ent;
+        uint64_t mid = 0;
+        if (MapRuntime::Instance().SnapshotView(pid, &ent, nullptr, &mid) && mid != 0 &&
+            ent.connected) {
+            positioned.push_back(RawPlayerPos{pid, mid, ent.x, ent.z});
+        }
+    }
+    if (!positioned.empty()) {
+        std::lock_guard<std::mutex> lk(mu_);
+        for (const auto &rp : positioned) {
+            EnsurePlayer(rp.player_id);
+            auto &p = profiles_[rp.player_id];
+            if (p.max_hp() <= 0)
+                p.set_max_hp(100);
+            if (p.max_mp() <= 0)
+                p.set_max_mp(100);
+            if (p.life_state().empty()) {
+                p.set_life_state("ALIVE");
+                if (p.hp() <= 0)
+                    p.set_hp(p.max_hp());
+                if (p.mp() <= 0)
+                    p.set_mp(p.max_mp());
+            }
+            combat::PlayerCombatView pv;
+            pv.player_id = rp.player_id;
+            pv.x = rp.x;
+            pv.z = rp.z;
+            pv.stats = PlayerAttributesToCombatStats(p);
+            players_by_map[rp.map_instance_id].push_back(pv);
+        }
+    }
+
     std::vector<combat::CombatTickOutput> outputs;
-    combat::CombatWorld::Instance().Tick(now_ms, cfg, &outputs);
+    combat::CombatWorld::Instance().Tick(now_ms, players_by_map, cfg, &outputs);
+
+    // 将权威玩家血量变更与死亡态回写到 GameLogic::profiles_
+    bool any_delta = false;
+    for (const auto &out : outputs) {
+        if (!out.player_hp_deltas.empty()) {
+            any_delta = true;
+            break;
+        }
+    }
+    if (any_delta) {
+        std::lock_guard<std::mutex> lk(mu_);
+        for (const auto &out : outputs) {
+            for (const auto &d : out.player_hp_deltas) {
+                EnsurePlayer(d.player_id);
+                auto &p = profiles_[d.player_id];
+                p.set_hp(std::max(0, d.new_hp));
+                if (d.killed || d.new_hp <= 0) {
+                    p.set_hp(0);
+                    p.set_life_state("DEAD");
+                }
+                last_combat_ms_[d.player_id] = d.combat_ms;
+            }
+        }
+    }
+
     for (const auto &out : outputs) {
         EmitCombatOutput(out);
     }

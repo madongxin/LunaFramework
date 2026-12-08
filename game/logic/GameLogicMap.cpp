@@ -1040,6 +1040,7 @@ bool GameLogic::HandleLeaveMap(const game::LeaveMapReq &req, game::GameResponse 
     uint64_t mid = req.map_instance_id();
     MapRuntime::Instance().SnapshotView(req.player_id(), &self, nullptr, &mid);
     MapRuntime::Instance().Leave(req.map_instance_id(), req.player_id(), &pushes);
+    combat::CombatWorld::Instance().OnPlayerLeaveMap(req.map_instance_id(), req.player_id());
     MapInstanceRegistry::Instance().RemovePlayer(req.map_instance_id(), req.player_id());
     PlacementStore::Instance().ReleaseByPlayer(req.player_id());
     EmitAoi(pushes);
@@ -1374,6 +1375,7 @@ bool GameLogic::HandleRespawn(const game::RespawnReq &req, game::GameResponse *r
             last_safe_[req.player_id()].respawn_op = req.operation_id();
         body->set_life_state("ALIVE");
     }
+    combat::CombatWorld::Instance().OnPlayerRespawn(mid, req.player_id());
     body->set_ok(true);
     body->set_error_code("OK");
     body->set_message("ok");

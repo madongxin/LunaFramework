@@ -18,6 +18,15 @@ enum class EntityKind : uint32_t {
     Monster = 1,
 };
 
+enum class MonsterAiState : uint8_t {
+    IdlePatrol = 0,
+    Chase = 1,
+    Attack = 2,
+    CastTelegraph = 3,
+    Return = 4,
+    Dead = 5,
+};
+
 /** 怪物运行时实体 ID 起始号段，与玩家 ID 完全隔离，避免 AOI 键冲突。 */
 constexpr uint64_t kMonsterEntityIdBase = 1000000000ULL;
 
@@ -39,6 +48,22 @@ struct CombatStats {
     float move_speed = 10.0f;
     float attack_speed = 1.0f;
     bool alive = true;
+};
+
+/** GameLogic 传入 CombatWorld::Tick 的只读玩家状态视图。 */
+struct PlayerCombatView {
+    uint64_t player_id = 0;
+    float x = 0.0f;
+    float z = 0.0f;
+    CombatStats stats;
+};
+
+/** CombatWorld 输出给 GameLogic 回写玩家内存画像的权威血量变更。 */
+struct PlayerHpDelta {
+    uint64_t player_id = 0;
+    int32_t new_hp = 0;
+    bool killed = false;
+    int64_t combat_ms = 0;
 };
 
 struct DamageCalcResult {
@@ -147,10 +172,11 @@ struct CombatTickOutput {
     std::vector<CombatTelegraphEvent> telegraphs;
     std::vector<CombatLootEvent> loots;
     std::vector<MonsterAoiEvent> monster_aoi;
+    std::vector<PlayerHpDelta> player_hp_deltas;
 
     bool Empty() const {
         return casts.empty() && damages.empty() && buffs.empty() && telegraphs.empty() &&
-               loots.empty() && monster_aoi.empty();
+               loots.empty() && monster_aoi.empty() && player_hp_deltas.empty();
     }
 };
 
