@@ -71,6 +71,7 @@ bool GatewayAuthFlow::AcceptCallback(uint64_t connection_id, uint64_t flow_gen) 
     return it->second.alive && it->second.flow_gen == flow_gen;
 }
 
+/** 查询连接是否仍处于存活状态（不关心是否正在进行编排）。 */
 bool GatewayAuthFlow::Alive(uint64_t connection_id) const {
     std::lock_guard<std::mutex> lk(mu_);
     auto it = slots_.find(connection_id);

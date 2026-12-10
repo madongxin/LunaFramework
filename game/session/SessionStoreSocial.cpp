@@ -1,7 +1,12 @@
 /**
  * @file SessionStoreSocial.cpp
- * 配额、好友缓存和在线推送。
- * 从 SessionStore.cpp 原样搬迁，不改函数体。
+ * @brief SessionStore 社交与在线查询扩展：限流配额、好友/拉黑旁路缓存、最近在线时间、公网存在感与推送目标查询。
+ *
+ * 关键约定：
+ * - 旁路缓存（friend:ids:* / friend:block:*）使用哨兵成员 "0" 表示“已知为空集”，
+ *   以区分“缓存未命中（key 不存在，需回源 GameDB）”与“命中但列表为空”。
+ * - 任何公网可见查询（QueryPublicOnlineState / QueryPublicPresence / BatchQueryPublicPresence）
+ *   严禁泄漏内部 fence_token。
  */
 
 #include "SessionStore.h"
@@ -26,21 +31,29 @@
 
 namespace {
 
+/** 返回当前 Unix 秒级时间戳。 */
 int64_t NowUnixSec() {
     using namespace std::chrono;
     return duration_cast<seconds>(system_clock::now().time_since_epoch()).count();
 }
 
+/** 将十进制字符串宽松解析为 uint64_t。 */
 uint64_t ParseU64(const std::string &s) {
     return static_cast<uint64_t>(std::strtoull(s.c_str(), nullptr, 10));
 }
 
+/** 将十进制字符串宽松解析为 int64_t。 */
 int64_t ParseI64(const std::string &s) {
     return static_cast<int64_t>(std::strtoll(s.c_str(), nullptr, 10));
 }
 
 using namespace session_store_lua;
 
+/**
+ * @brief Redis 不可用时的进程内降级好友申请限流（按分钟/小时/天三级滑动时间窗）。
+ *
+ * 限制跟踪玩家数上限 10000，防止内存无限增长。
+ */
 bool LocalFriendApplyQuota(uint64_t player_id) {
     const int per_min = FriendRatePerMinute();
     const int per_hour = FriendRatePerHour();
@@ -68,6 +81,11 @@ bool LocalFriendApplyQuota(uint64_t player_id) {
     return true;
 }
 
+/**
+ * @brief 用新的 uint64_t ID 集合覆盖 Redis SET 缓存（TTL=1800s）。
+ *
+ * 空集合写入哨兵 "0" 标记“已缓存空集”；中途任意一步失败则直接 DEL key，避免残缺集合污染缓存。
+ */
 bool ReplaceIdSet(RedisClient *lease, const std::string &key, const std::vector<uint64_t> &ids) {
     if (!lease)
         return false;
@@ -83,6 +101,7 @@ bool ReplaceIdSet(RedisClient *lease, const std::string &key, const std::vector<
         }
         any = true;
     }
+    // 空集写哨兵 "0"，避免下次读取误判为缓存未命中而反复穿透 DB。
     if (!any && !lease->SAdd(key, "0")) {
         lease->Del(key);
         return false;
@@ -94,6 +113,11 @@ bool ReplaceIdSet(RedisClient *lease, const std::string &key, const std::vector<
     return true;
 }
 
+/**
+ * @brief 读取 Redis SET ID 旁路缓存（自动过滤哨兵 "0"）。
+ *
+ * @return key 存在且读取成功返回 true（已知空集返回 true 且 out 为空）；未命中或出错返回 false。
+ */
 bool ListIdSet(RedisClient *lease, const std::string &key, std::vector<uint64_t> *out) {
     if (!lease || !out)
         return false;
@@ -113,6 +137,11 @@ bool ListIdSet(RedisClient *lease, const std::string &key, std::vector<uint64_t>
 
 }  // namespace
 
+// ---------------------------------------------------------------------------
+// 限流配额（Redis 固定时间窗 INCR + EXPIRE）
+// ---------------------------------------------------------------------------
+
+/** 通用 Redis 固定窗口计数限流：首次递增时设置过期时间 window_sec，计数 <= limit 返回 true。 */
 bool SessionStore::ConsumeKeyedQuota(const std::string &key, int limit, int window_sec) {
     if (!available_ || key.empty() || limit <= 0)
         return false;
@@ -129,6 +158,7 @@ bool SessionStore::ConsumeKeyedQuota(const std::string &key, int limit, int wind
     return atoi(out[0].c_str()) <= limit;
 }
 
+/** 好友申请三级限流（分钟/小时/天）；Redis 不可用时自动降级到本机滑动窗。 */
 bool SessionStore::ConsumeFriendApplyQuota(uint64_t player_id) {
     if (player_id == 0)
         return false;
@@ -147,8 +177,14 @@ bool SessionStore::ConsumeFriendApplyQuota(uint64_t player_id) {
     return true;
 }
 
+/** 注册玩家上线/下线时的好友存在感扇出回调（由 FriendService 在启动期注入）。 */
 void SessionStore::SetFriendPresenceFn(FriendPresenceFn fn) { friend_presence_fn_ = fn; }
 
+// ---------------------------------------------------------------------------
+// 好友 / 拉黑 / 最近在线时间旁路缓存
+// ---------------------------------------------------------------------------
+
+/** 全量替换玩家好友 ID 旁路缓存（TTL=1800s，空集写哨兵 "0"，失败删键防残缺）。 */
 bool SessionStore::ReplaceFriendIdCache(uint64_t player_id,
                                         const std::vector<uint64_t> &friend_ids) {
     if (!available_ || player_id == 0)
@@ -183,6 +219,7 @@ bool SessionStore::ReplaceFriendIdCache(uint64_t player_id,
     return true;
 }
 
+/** 仅当好友旁路缓存已存在时增量追加 friend_id（移除空集哨兵 "0" 并续期；失败则删键失效）。 */
 void SessionStore::AddFriendIdCache(uint64_t player_id, uint64_t friend_id) {
     if (!available_ || player_id == 0 || friend_id == 0)
         return;
@@ -197,6 +234,7 @@ void SessionStore::AddFriendIdCache(uint64_t player_id, uint64_t friend_id) {
         lease->Del(key);
 }
 
+/** 仅当好友旁路缓存已存在时增量摘除 friend_id（若摘空则补回哨兵 "0" 维持空集命中语义）。 */
 void SessionStore::RemoveFriendIdCache(uint64_t player_id, uint64_t friend_id) {
     if (!available_ || player_id == 0 || friend_id == 0)
         return;
@@ -216,6 +254,7 @@ void SessionStore::RemoveFriendIdCache(uint64_t player_id, uint64_t friend_id) {
         lease->Del(key);
 }
 
+/** 记录玩家最近在线时间戳（TTL=30 天 / 2592000s），供好友列表离线展示。 */
 void SessionStore::RememberLastSeen(uint64_t player_id, int64_t unix_sec) {
     if (!available_ || player_id == 0 || unix_sec <= 0)
         return;
@@ -228,6 +267,7 @@ void SessionStore::RememberLastSeen(uint64_t player_id, int64_t unix_sec) {
                 {"2592000", std::to_string(unix_sec)}, &reply);
 }
 
+/** 一次 Lua 批量读取多名玩家的最近在线时间戳（未命中项填 0）。 */
 bool SessionStore::BatchLastSeen(const std::vector<uint64_t> &player_ids,
                                  std::vector<int64_t> *out) {
     if (!out)
@@ -254,6 +294,7 @@ bool SessionStore::BatchLastSeen(const std::vector<uint64_t> &player_ids,
     return true;
 }
 
+/** 读取好友 ID 旁路缓存；key 不存在返回 false（调用方需回源 GameDB）。 */
 bool SessionStore::ListFriendIdsFromCache(uint64_t player_id, std::vector<uint64_t> *out) {
     if (!out || !available_ || player_id == 0)
         return false;
@@ -275,6 +316,7 @@ bool SessionStore::ListFriendIdsFromCache(uint64_t player_id, std::vector<uint64
     return true;
 }
 
+/** 读取拉黑列表旁路缓存（friend:block:{id}）。 */
 bool SessionStore::ListBlockedIdsFromCache(uint64_t player_id, std::vector<uint64_t> *out) {
     if (!out || !available_ || player_id == 0)
         return false;
@@ -284,6 +326,7 @@ bool SessionStore::ListBlockedIdsFromCache(uint64_t player_id, std::vector<uint6
     return ListIdSet(lease.get(), key_prefix_ + "friend:block:" + std::to_string(player_id), out);
 }
 
+/** 全量替换拉黑列表旁路缓存（含空集哨兵）。 */
 bool SessionStore::ReplaceBlockCache(uint64_t player_id, const std::vector<uint64_t> &blocked_ids) {
     if (!available_ || player_id == 0)
         return false;
@@ -294,6 +337,7 @@ bool SessionStore::ReplaceBlockCache(uint64_t player_id, const std::vector<uint6
                         blocked_ids);
 }
 
+/** 删除拉黑列表旁路缓存，强制下次读取回源 GameDB。 */
 void SessionStore::InvalidateBlockCache(uint64_t player_id) {
     if (!available_ || player_id == 0)
         return;
@@ -303,6 +347,15 @@ void SessionStore::InvalidateBlockCache(uint64_t player_id) {
     lease->Del(key_prefix_ + "friend:block:" + std::to_string(player_id));
 }
 
+// ---------------------------------------------------------------------------
+// 批量/单点推送目标与公网存在感（Presence）查询
+// ---------------------------------------------------------------------------
+
+/**
+ * @brief 批量获取处于 ONLINE 且已绑定 gateway/session 的内部推送目标（单次 HGetAllMany 管道查询）。
+ *
+ * 用于好友上线/下线通知等扇出场景，避免逐个玩家调用 PeekSession 放大 Redis RTT。
+ */
 bool SessionStore::BatchOnlinePushTargets(const std::vector<uint64_t> &player_ids,
                                           std::vector<OnlinePushTarget> *out) {
     if (!out)
@@ -351,6 +404,11 @@ bool SessionStore::BatchOnlinePushTargets(const std::vector<uint64_t> &player_id
     return true;
 }
 
+/**
+ * @brief 批量查询玩家公网存在感（online / disconnected / offline 及所在地图/Logic 摘要）。
+ *
+ * 与 player_ids 等长输出；已过宽限截止时间的 DISCONNECTED 会话直接按 offline 返回（不触发写路径）。
+ */
 bool SessionStore::BatchQueryPublicPresence(const std::vector<uint64_t> &player_ids,
                                             std::vector<PublicPresence> *out) {
     if (!out)
@@ -386,6 +444,7 @@ bool SessionStore::BatchQueryPublicPresence(const std::vector<uint64_t> &player_
             fields.count("mapOwnerEpoch") ? ParseU64(fields.at("mapOwnerEpoch")) : 0;
         rec.disconnect_deadline_sec =
             fields.count("disconnectDeadline") ? ParseI64(fields.at("disconnectDeadline")) : 0;
+        // 宽限已过但尚未被扫表删除的记录直接视作 offline。
         if (rec.state == SessionState::Disconnected && rec.disconnect_deadline_sec > 0 &&
             NowUnixSec() > rec.disconnect_deadline_sec) {
             continue;
@@ -404,6 +463,7 @@ bool SessionStore::BatchQueryPublicPresence(const std::vector<uint64_t> &player_
     return true;
 }
 
+/** 聊天发送限流配额检查。 */
 bool SessionStore::ConsumeChatQuota(uint64_t player_id, int limit, int window_sec) {
     if (player_id == 0)
         return false;
@@ -411,6 +471,7 @@ bool SessionStore::ConsumeChatQuota(uint64_t player_id, int limit, int window_se
                              window_sec);
 }
 
+/** 按名字查人限流配额检查。 */
 bool SessionStore::ConsumeNameQueryQuota(uint64_t player_id, int limit, int window_sec) {
     if (player_id == 0)
         return false;
@@ -418,6 +479,7 @@ bool SessionStore::ConsumeNameQueryQuota(uint64_t player_id, int limit, int wind
                              window_sec);
 }
 
+/** 分配全局单调递增的世界聊天消息 ID（Redis INCR）。 */
 uint64_t SessionStore::NextWorldChatMessageId() {
     if (!available_)
         return 0;
@@ -430,6 +492,7 @@ uint64_t SessionStore::NextWorldChatMessageId() {
     return static_cast<uint64_t>(n);
 }
 
+/** 单点查询公网在线态（"online" / "disconnected" / "offline"），超期宽限会触发惰性清理。 */
 bool SessionStore::QueryPublicOnlineState(uint64_t player_id, std::string *state) {
     if (!state)
         return false;
@@ -450,6 +513,7 @@ bool SessionStore::QueryPublicOnlineState(uint64_t player_id, std::string *state
     return true;
 }
 
+/** 内部无 fence 读取完整会话记录（含 token，严禁直接返回给公网客户端）。 */
 bool SessionStore::PeekSession(uint64_t player_id, SessionRecord *out) {
     if (!out || !available_ || player_id == 0)
         return false;
@@ -459,6 +523,7 @@ bool SessionStore::PeekSession(uint64_t player_id, SessionRecord *out) {
     return true;
 }
 
+/** 单点查询公网存在感摘要（在线态 + 所在地图与 Logic 节点）。 */
 bool SessionStore::QueryPublicPresence(uint64_t player_id, PublicPresence *out) {
     if (!out)
         return false;
@@ -483,6 +548,7 @@ bool SessionStore::QueryPublicPresence(uint64_t player_id, PublicPresence *out) 
     return true;
 }
 
+/** 单点获取 ONLINE 玩家的推送路由目标（推送热路径跳过 grace CAS 以降低延迟）。 */
 bool SessionStore::GetOnlinePushTarget(uint64_t player_id, OnlinePushTarget *out) {
     if (!out || !available_ || player_id == 0)
         return false;
@@ -502,6 +568,11 @@ bool SessionStore::GetOnlinePushTarget(uint64_t player_id, OnlinePushTarget *out
     return true;
 }
 
+/**
+ * @brief 枚举 online:players 中的在线推送目标（最多返回 max_n 条，用于世界聊天等广播场景）。
+ *
+ * 扫描过程中顺带剔除已失效或非 ONLINE 的脏成员（UntrackOnline）。
+ */
 bool SessionStore::ListOnlinePushTargets(std::vector<OnlinePushTarget> *out, size_t max_n) {
     if (!out)
         return false;
@@ -509,6 +580,7 @@ bool SessionStore::ListOnlinePushTargets(std::vector<OnlinePushTarget> *out, siz
     if (!available_)
         return false;
     std::vector<std::string> members;
+    // 先释放 SMembers 占用的连接，再逐条 LoadSession / UntrackOnline，避免嵌套借池。
     {
         auto lease = RedisPool::Instance().Acquire();
         if (!lease)

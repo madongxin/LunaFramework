@@ -24,8 +24,11 @@
 
 namespace {
 
-// 可靠帧且调用方没带序号时在这里现编。回放存储可用就写入 PushReplayStore，否则落本进程缓存。
-// 不可靠帧或已经有序号的帧沿用原值，不另编。
+/**
+ * 为通过会话校验的可靠推送分配单调 `server_seq` 并落盘/入缓存以支持断线重连补发：
+ * - 若为不可靠帧，或上游已显式分配过 `server_seq`，则直接沿用原值；
+ * - 若 Redis/外部 `PushReplayStore` 可用则持久化追加，否则退回进程内 `PushReplayCache`。
+ */
 uint64_t SeqAfterSessionMatch(const ::gwpush::PushMessage &m) {
     if (!m.reliable() || m.server_seq() != 0)
         return m.server_seq();
@@ -47,8 +50,17 @@ uint64_t SeqAfterSessionMatch(const ::gwpush::PushMessage &m) {
 
 }  // namespace
 
-// brpc 线程。gateway_instance_id 对不上就整批 GATEWAY_MISMATCH。
-// 按 session_id 查本机连接，Admit 过了再分 MOVE 合并、ENTER/LEAVE 急送或可靠队列。
+/**
+ * 处理 GameLogic 定向发来的 `PushBatch` RPC（运行在 bRPC 线程）：
+ * 1. 入口核对 `request->gateway_instance_id()`，与本机不一致则整批返回 `GATEWAY_MISMATCH`；
+ * 2. 逐条按 `session_id` 查找 `GatewayConnRegistry` 绑定，构造 `PushBindView` / `PushMsgView`；
+ * 3. 分流三条发送路径：
+ *    - `aoi.delta.v1` 且可合并（纯 MOVE）：走普通 `send_frame`（进入合并槽与出口字节预算）；
+ *    - `aoi.delta.v1` 且不可合并（ENTER/LEAVE）：走 `send_frame_urgent` 急送旁路，不入可靠队列以防互等阻塞；
+ *    - 其他可靠推送：先锁定 `ReliableOutboxHub` 保证严格按 `server_seq` 保序入队；
+ * 4. 封帧时自动识别 payload 是否已自带 4 字节大端长度头；非 AOI 的有序号消息外包 `server_push` 信封；
+ * 5. 交由 `AdmitPushItem` 统一执行 fence/generation/sender 校验、序号分配与投递，并回填逐条结果与拒绝指标。
+ */
 void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *controller,
                                        const ::gwpush::PushBatchRequest *request,
                                        ::gwpush::PushBatchResponse *response,
@@ -61,6 +73,7 @@ void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *contro
         response->set_message("null request");
         return;
     }
+    // 1) 防误投校验：PushBatch 必须定向到正确 Gateway，禁止串发
     const std::string &local_gw = GatewayPushServer::Instance().gateway_instance_id();
     if (!local_gw.empty() && !request->gateway_instance_id().empty() &&
         request->gateway_instance_id() != local_gw) {
@@ -79,6 +92,7 @@ void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *contro
     uint32_t accepted = 0;
     uint32_t rejected = 0;
     for (const auto &m : request->messages()) {
+        // 2) 按 session_id 查本机连接并构造准入视图
         GatewayConnRegistry::Bind bind;
         const bool found = GatewayConnRegistry::Instance().FindBySession(m.session_id(), &bind);
         PushBindView view;
@@ -105,8 +119,8 @@ void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *contro
         const bool reliable = m.reliable();
         const bool coalescable = m.coalescable();
         uint64_t assigned_seq = m.server_seq();
-        // ENTER/LEAVE 走急送、不进可靠队列（否则写完成回调与队列锁互相等满 200ms）。
-        // 纯 MOVE（coalescable）走合并槽，不走这条急送旁路。
+        // 3) 判定是否走 AOI 急送旁路：ENTER/LEAVE 走急送、不进可靠队列（否则写完成回调与队列锁互相等满 200ms）。
+        //    纯 MOVE（coalescable）走合并槽，不走这条急送旁路。
         const bool urgent_aoi = message_type == "aoi.delta.v1" && found &&
                                 !AoiDeltaUsesCoalescePath(message_type, coalescable) &&
                                 static_cast<bool>(bind.send_frame_urgent);
@@ -124,6 +138,7 @@ void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *contro
                 return false;
             frame->clear();
             const std::string &raw = payload_copy;
+            // 检测上游 payload 是否已自带 4 字节大端长度前缀（若已有则剥出 body 再按需重封）
             const uint32_t be = (static_cast<uint8_t>(raw[0]) << 24) |
                                 (static_cast<uint8_t>(raw[1]) << 16) |
                                 (static_cast<uint8_t>(raw[2]) << 8) | static_cast<uint8_t>(raw[3]);
@@ -166,6 +181,7 @@ void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *contro
                 return ReliableOutboxHub::Instance().Accept(order, assigned_seq, frame);
             return GatewayConnRegistry::Instance().SendBySession(m.session_id(), frame, false);
         };
+        // 4) 统一准入判定并记录单条推送结果与拒绝指标
         const PushAdmitOut decision = AdmitPushItem(msg, view, env);
         auto *row = response->add_results();
         row->set_player_id(m.player_id());
@@ -186,8 +202,13 @@ void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *contro
     response->set_message("ok");
 }
 
-// brpc 线程。先组 session_replaced，再按 player/session/generation 关匹配的旧连接。
-// generation 对不上就不关正在登录的那条。
+/**
+ * 处理 `KickConnection` RPC（运行在 bRPC 线程）：
+ * 1. 构造 `session_replaced` 客户端提示帧（携带 reason_code 与服务端时间戳）；
+ * 2. 读取宽限关闭时长（默认 3.0s，可由环境变量覆盖），保证提示帧有时间刷给客户端；
+ * 3. 通过 `NotifyAndCloseIfMatch` 按 `player_id + session_id + generation` 精确匹配旧连接，
+ *    generation 不匹配时绝不误关正在登录的新连接。
+ */
 void GatewayPushServiceImpl::KickConnection(::google::protobuf::RpcController *controller,
                                             const ::gwpush::KickConnectionRequest *request,
                                             ::gwpush::KickConnectionResponse *response,
@@ -234,6 +255,7 @@ GatewayPushServer &GatewayPushServer::Instance() {
 
 GatewayPushServer::~GatewayPushServer() { Stop(); }
 
+/** 启动内网 Push bRPC 服务（`service_` 由本类 `unique_ptr` 管理所有权，不移交 brpc::Server）。 */
 bool GatewayPushServer::Start(const std::string &listen_addr, int idle_timeout_sec) {
     if (running_)
         return true;
@@ -256,6 +278,7 @@ bool GatewayPushServer::Start(const std::string &listen_addr, int idle_timeout_s
     return true;
 }
 
+/** 优雅停服并等待所有 bRPC 请求退出后再销毁 `server_` 与 `service_`。 */
 void GatewayPushServer::Stop() {
     if (!server_)
         return;

@@ -60,6 +60,7 @@ void GatewayConnRegistry::Remember(uint64_t connection_id, Bind bind) {
     }
 }
 
+/** 连接关闭或登出时摘除本地绑定；仅在二级索引仍指向本 connection_id 时才删除，防止误删新连接索引。 */
 void GatewayConnRegistry::Forget(uint64_t connection_id) {
     std::unique_lock<std::shared_mutex> lk(mu_);
     auto it = by_conn_.find(connection_id);
@@ -78,6 +79,10 @@ void GatewayConnRegistry::Forget(uint64_t connection_id) {
     by_conn_.erase(it);
 }
 
+/**
+ * 权威路由切换（切图/跨 Logic 迁移后调用）。
+ * - 若新旧 `route_version` 均非 0 且新版本更旧，拒绝回写并累计 `route_apply_rejected`，防止乱序 RPC 覆盖新路由。
+ */
 bool GatewayConnRegistry::ApplyRoute(uint64_t connection_id,
                                      const std::string &gamelogic_instance_id,
                                      uint64_t map_instance_id, uint64_t map_owner_epoch,
@@ -102,6 +107,10 @@ bool GatewayConnRegistry::ApplyRoute(uint64_t connection_id,
     return true;
 }
 
+/**
+ * 原地切换同一条 TCP 连接对应的 session_id / generation / fence_token。
+ * 常用于客户端在未断开旧 TCP 时重新登录同一账号：先改绑到新代次，避免随后抵达的旧代次踢人通知误杀本连接。
+ */
 bool GatewayConnRegistry::RetargetSession(uint64_t connection_id, uint64_t player_id,
                                           const std::string &session_id, uint64_t generation,
                                           const std::string &token) {
@@ -124,6 +133,7 @@ bool GatewayConnRegistry::RetargetSession(uint64_t connection_id, uint64_t playe
     return true;
 }
 
+/** 按 session_id 拷贝绑定快照（共享锁，不持有锁执行外部回调）。 */
 bool GatewayConnRegistry::FindBySession(const std::string &session_id, Bind *out) {
     std::shared_lock<std::shared_mutex> lk(mu_);
     auto sit = session_to_conn_.find(session_id);
@@ -137,11 +147,13 @@ bool GatewayConnRegistry::FindBySession(const std::string &session_id, Bind *out
     return true;
 }
 
+/** 返回本 Gateway 当前已绑定的独立玩家数。 */
 int64_t GatewayConnRegistry::BoundPlayerCount() {
     std::shared_lock<std::shared_mutex> lk(mu_);
     return static_cast<int64_t>(player_to_conn_.size());
 }
 
+/** 当发现目标 GameLogic 已宕机时，清零仍指向该实例的地图路由，迫使后续重新选线/进图。 */
 bool GatewayConnRegistry::ClearDeadLogicRoute(uint64_t connection_id,
                                               const std::string &dead_gamelogic_id) {
     if (connection_id == 0 || dead_gamelogic_id.empty())
@@ -155,6 +167,10 @@ bool GatewayConnRegistry::ClearDeadLogicRoute(uint64_t connection_id,
     return true;
 }
 
+/**
+ * 检查 `player_id` 当前是否已被另一条连接接管。
+ * 旧连接关闭回调中必须先调用本函数：若返回 true，说明已发生同机顶号或重连，绝不可对新会话执行 MarkDisconnected。
+ */
 bool GatewayConnRegistry::HasNewerBinding(uint64_t connection_id, uint64_t player_id) {
     std::shared_lock<std::shared_mutex> lk(mu_);
     if (player_id == 0)
@@ -163,6 +179,7 @@ bool GatewayConnRegistry::HasNewerBinding(uint64_t connection_id, uint64_t playe
     return pit != player_to_conn_.end() && pit->second != connection_id;
 }
 
+/** 按 connection_id 拷贝绑定快照。 */
 bool GatewayConnRegistry::FindByConnection(uint64_t connection_id, Bind *out) {
     std::shared_lock<std::shared_mutex> lk(mu_);
     auto it = by_conn_.find(connection_id);
@@ -173,6 +190,7 @@ bool GatewayConnRegistry::FindByConnection(uint64_t connection_id, Bind *out) {
     return true;
 }
 
+/** 按 player_id 拷贝当前权威绑定快照。 */
 bool GatewayConnRegistry::FindByPlayer(uint64_t player_id, Bind *out) {
     std::shared_lock<std::shared_mutex> lk(mu_);
     auto pit = player_to_conn_.find(player_id);
@@ -186,6 +204,7 @@ bool GatewayConnRegistry::FindByPlayer(uint64_t player_id, Bind *out) {
     return true;
 }
 
+/** 按 session_id 投递一帧数据；`urgent=true` 时优先走高水位 `send_frame_urgent` 通道。 */
 int GatewayConnRegistry::SendBySession(const std::string &session_id, const std::string &frame,
                                        bool urgent) {
     Bind b;
@@ -196,6 +215,10 @@ int GatewayConnRegistry::SendBySession(const std::string &session_id, const std:
     return b.send_frame(frame);
 }
 
+/**
+ * 精确匹配 `player_id` (+ 可选 `session_id` / `generation`) 并立即关闭对应旧连接。
+ * 持共享锁收集关闭回调后放锁执行，避免 `close_conn` 同步重入 `Forget()` 引发死锁。
+ */
 bool GatewayConnRegistry::CloseIfMatch(uint64_t player_id, const std::string &session_id,
                                        uint64_t generation) {
     if (player_id == 0)
@@ -222,6 +245,11 @@ bool GatewayConnRegistry::CloseIfMatch(uint64_t player_id, const std::string &se
     return !closers.empty();
 }
 
+/**
+ * 顶号优雅踢下线：向匹配旧连接先发送踢出通知帧 `frame`，再经 `grace_sec` 宽限延迟后关闭 TCP。
+ * - 锁外将 `work` 通过 `queue_on_loop` 投递到该连接所属 EventLoop 执行，保证 send 与 timer 线程安全；
+ * - 延迟到期执行 `guarded_close` 前再次复核 `by_conn_` 中仍是原 `player_id + session_id`，防止连接复用或已改绑后误关。
+ */
 bool GatewayConnRegistry::NotifyAndCloseIfMatch(uint64_t player_id, const std::string &session_id,
                                                 uint64_t generation, const std::string &frame,
                                                 double grace_sec) {

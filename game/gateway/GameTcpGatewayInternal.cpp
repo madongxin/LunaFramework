@@ -85,6 +85,10 @@
 
 namespace game_tcp_gateway_internal {
 
+// ===========================================================================
+// Part 1: 连接绑定表、AOI 移动合并槽（MoveCoalesceSlot）与静默时长观测
+// ===========================================================================
+
 std::shared_mutex g_bind_mu;
 std::unordered_map<uint64_t, ConnBind> g_conn_bind;  // 断线补偿用。推送和粘性路由不读这张表
 
@@ -92,25 +96,27 @@ std::unordered_map<uint64_t, ConnBind> g_conn_bind;  // 断线补偿用。推送
 // 否则 100 人挤在同一视野时，每次移动都会往这条连接的事件循环里排一个发送回调，
 // 心跳和重连回包排在这些回调后面，要等整段队列跑完才能写到 socket。
 struct MoveCoalesceSlot {
-    std::mutex mu;
-    uint64_t map_instance_id = 0;
-    std::unordered_map<uint64_t, game::AoiEvent> by_entity;
-    AoiMoveCoalesceLedger ledger;
-    int64_t hold_since_ms = 0;
-    bool scheduled = false;
-    bool commit_hooked = false;
-    bool viewer_known = false;
-    float viewer_x = 0;
-    float viewer_z = 0;
-    SlowClientTracker slow;
-    std::vector<game::AoiEvent> resync;
-    AoiOutboundBooks books;
-    int64_t last_park_swap_ms = 0;
+    std::mutex mu;                           ///< 保护本槽全部字段；写 socket 必须在锁外执行
+    uint64_t map_instance_id = 0;            ///< 最近一次移动事件所属的地图实例 ID，打包 AoiDelta 时回填
+    std::unordered_map<uint64_t, game::AoiEvent> by_entity;  ///< entity_id -> 最新一条纯 MOVE 事件（旧 seq 自动覆盖）
+    AoiMoveCoalesceLedger ledger;            ///< 发送账本：跟踪每个实体的待发时长、出口字节预算与在途状态
+    int64_t hold_since_ms = 0;               ///< 当前移动帧因缓冲拥塞被停放（held）的起始时间戳，0 表示未停放
+    bool scheduled = false;                  ///< 是否已在连接的 EventLoop 上挂了 FlushMoveSlot，防重复排定时器
+    bool commit_hooked = false;              ///< 是否已向 TcpConnection 注册过 latest_move_commit_callback（仅挂一次）
+    bool viewer_known = false;               ///< 是否已观测到本连接观察者自身的最新坐标（用于近/远分层计算）
+    float viewer_x = 0;                      ///< 观察者自身最近 X 坐标
+    float viewer_z = 0;                      ///< 观察者自身最近 Z 坐标
+    SlowClientTracker slow;                  ///< 慢客户端状态机：逐级触发 Degrade → ClearSlot → Close
+    std::vector<game::AoiEvent> resync;      ///< ClearSlot 清空待发槽时暂存的实体位置，后续按需补发快照重同步
+    AoiOutboundBooks books;                  ///< 记录已通知实体集合与 LEAVE 墓碑（防止迟到 MOVE 在 LEAVE 后复活）
+    int64_t last_park_swap_ms = 0;           ///< 上一次因内核发送队列 >16KB 而置换停放移动帧的时间戳（1 秒节流）
 };
 
+/// 全局 conn_id -> MoveCoalesceSlot 映射表；由 g_move_slots_mu 保护。
 std::shared_mutex g_move_slots_mu;
 std::unordered_map<uint64_t, std::shared_ptr<MoveCoalesceSlot>> g_move_slots;
 
+/** 查找或按需创建指定连接的移动合并槽（读锁快路径，缺失时再升写锁）。 */
 std::shared_ptr<MoveCoalesceSlot> GetOrCreateMoveSlot(uint64_t conn_id) {
     {
         std::shared_lock<std::shared_mutex> lk(g_move_slots_mu);
@@ -125,16 +131,21 @@ std::shared_ptr<MoveCoalesceSlot> GetOrCreateMoveSlot(uint64_t conn_id) {
     return found;
 }
 
+/** 单调时钟当前毫秒数（不受系统校时回拨影响，用于静默时长、停放年龄与慢客户端判定）。 */
 int64_t SteadyMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
                std::chrono::steady_clock::now().time_since_epoch())
         .count();
 }
 
+// ---------------------------------------------------------------------------
+// 实时静默与停放年龄指标：按连接记录起始时间戳，每次更新重算全连接最大值并写入 Gauge。
+// ---------------------------------------------------------------------------
 std::mutex g_live_age_mu;
-std::unordered_map<uint64_t, uint64_t> g_pending_age;
-std::unordered_map<uint64_t, uint64_t> g_hold_age;
+std::unordered_map<uint64_t, uint64_t> g_pending_age;  ///< conn_id -> 最老未发移动事件入槽起点（ms）
+std::unordered_map<uint64_t, uint64_t> g_hold_age;     ///< conn_id -> 当前移动帧被缓冲停放的起点（ms）
 
+/** 在已持 g_live_age_mu 的前提下，扫描所有活跃连接的起点并刷新最大值 Gauge。 */
 void RecomputeLiveAgeLocked(const std::unordered_map<uint64_t, uint64_t> &bucket,
                             std::atomic<uint64_t> &gauge, int64_t now) {
     uint64_t mx = 0;
@@ -148,6 +159,7 @@ void RecomputeLiveAgeLocked(const std::unordered_map<uint64_t, uint64_t> &bucket
     gauge.store(mx, std::memory_order_relaxed);
 }
 
+/** 更新单条连接的起点记录（age==0 表示清零移除），并立刻重算全局最大值。 */
 void PublishMaxAge(std::unordered_map<uint64_t, uint64_t> &bucket, std::atomic<uint64_t> &gauge,
                    uint64_t conn_id, uint64_t age) {
     const int64_t now = SteadyMs();
@@ -158,6 +170,7 @@ void PublishMaxAge(std::unordered_map<uint64_t, uint64_t> &bucket, std::atomic<u
     RecomputeLiveAgeLocked(bucket, gauge, now);
 }
 
+/** 每秒由主循环调用，推动“有待发但暂未触发事件”连接的静默年龄随时间推进。 */
 void RefreshLiveAges() {
     std::lock_guard<std::mutex> lk(g_live_age_mu);
     const int64_t now = SteadyMs();
@@ -168,6 +181,7 @@ void RefreshLiveAges() {
         std::memory_order_relaxed);
 }
 
+/** 发布单连接待发移动的最老静默时长。 */
 void PublishPendingAge(uint64_t conn_id, uint64_t age) {
     std::lock_guard<std::mutex> lk(g_live_age_mu);
     PublishMaxAge(g_pending_age, ServerStats::aoi_move_pending_oldest_ms, conn_id, age);
@@ -177,16 +191,24 @@ void PublishPendingAge(uint64_t conn_id, uint64_t age) {
         std::memory_order_relaxed);
 }
 
+/** 发布单连接移动帧被停放（hold）的持续时长。 */
 void PublishHoldAge(uint64_t conn_id, uint64_t age) {
     std::lock_guard<std::mutex> lk(g_live_age_mu);
     PublishMaxAge(g_hold_age, ServerStats::latest_move_hold_ms, conn_id, age);
 }
 
+/** 从账本读取该连接最老未发移动的等待时间并上报到全局指标。 */
 void ObservePendingMoves(const MoveCoalesceSlot &slot, uint64_t conn_id, int64_t now) {
     const int64_t oldest = slot.ledger.MaxSilenceMs(now);
     PublishPendingAge(conn_id, oldest > 0 ? static_cast<uint64_t>(oldest) : 0);
 }
 
+/**
+ * @brief 计算一条移动事件在 AOI V2 分层中的优先级：1 = 近层/本人（高频），0 = 远层（低频）。
+ *
+ * 当事件实体就是观察者本人时，顺便刷新 viewer_x/viewer_z 基准坐标；
+ * 开启 AoiV2Layers 后，超出 AoiV2NearMeters（默认 32m）的远端实体归入远层 0。
+ */
 int MoveLayer(MoveCoalesceSlot *slot, uint64_t viewer, const game::AoiEvent &ev) {
     const auto &ent = ev.entity();
     if (viewer != 0 && ent.player_id() == viewer) {
@@ -206,6 +228,7 @@ int MoveLayer(MoveCoalesceSlot *slot, uint64_t viewer, const game::AoiEvent &ev)
     return 1;
 }
 
+/** 判断响应帧是否只包含 AOI MOVE 事件（op==2）；含 ENTER(1)/LEAVE(3) 的帧不可走延迟合帧。 */
 bool IsMoveOnlyAoi(const game::GameResponse &gr) {
     if (!gr.has_aoi_delta() || gr.aoi_delta().events_size() <= 0)
         return false;
@@ -216,6 +239,7 @@ bool IsMoveOnlyAoi(const game::GameResponse &gr) {
     return true;
 }
 
+/** 断线或慢客户端踢出时删除该连接的移动合并槽，并把其静默/停放年龄归零。 */
 void EraseMoveSlot(uint64_t conn_id) {
     {
         std::unique_lock<std::shared_mutex> lk(g_move_slots_mu);
@@ -225,6 +249,7 @@ void EraseMoveSlot(uint64_t conn_id) {
     PublishHoldAge(conn_id, 0);
 }
 
+/** Prometheus 采样回调：采集每条连接当前的最大移动静默时长（用于计算分位分布）。 */
 void SampleConnSilence(std::vector<int64_t> *per_conn) {
     if (!per_conn)
         return;
@@ -247,6 +272,7 @@ void SampleConnSilence(std::vector<int64_t> *per_conn) {
     }
 }
 
+/** Prometheus 采样回调：分别采集近层与远层实体的移动静默时长样本。 */
 void SampleMoveSilence(std::vector<int64_t> *near, std::vector<int64_t> *far) {
     std::vector<std::shared_ptr<MoveCoalesceSlot>> slots;
     {
@@ -264,6 +290,7 @@ void SampleMoveSilence(std::vector<int64_t> *near, std::vector<int64_t> *far) {
     }
 }
 
+/// 静态初始化注册器：向 OpsMetrics 挂载移动静默采样器，避免 metrics 模块反向依赖 gateway。
 struct RegisterMoveSilence {
     RegisterMoveSilence() {
         OpsMetrics::SetAoiSilenceSampler(&SampleMoveSilence);
@@ -272,6 +299,7 @@ struct RegisterMoveSilence {
 };
 RegisterMoveSilence g_register_move_silence;
 
+/** 只读查找指定连接的移动合并槽（不创建新槽）。 */
 std::shared_ptr<MoveCoalesceSlot> FindMoveSlot(uint64_t conn_id) {
     std::shared_lock<std::shared_mutex> lk(g_move_slots_mu);
     auto it = g_move_slots.find(conn_id);
@@ -280,8 +308,10 @@ std::shared_ptr<MoveCoalesceSlot> FindMoveSlot(uint64_t conn_id) {
     return it->second;
 }
 
+/** 供 ControlResponseOutbox 丢弃挂起移动帧的钩子（控制队列拥塞时直接清掉该连接的移动槽）。 */
 void DiscardCoalescedAoiMoves(uint64_t conn_id) { EraseMoveSlot(conn_id); }
 
+/** 将心跳/回包/ENTER/LEAVE 等控制帧占用的字节数计入该连接出口预算，避免 MOVE 超发挤占带宽。 */
 void NoteControlBudget(uint64_t conn_id, AoiWriteFrame frame, int payload_bytes) {
     std::shared_ptr<MoveCoalesceSlot> slot;
     {
@@ -298,6 +328,7 @@ void NoteControlBudget(uint64_t conn_id, AoiWriteFrame frame, int payload_bytes)
     slot->ledger.NoteControlWire(frame, payload_bytes, SteadyMs());
 }
 
+/// 静态初始化注册器：向 outbox / aoi 模块反向注入丢弃回调与控制帧预算记账回调。
 struct RegisterMoveDiscard {
     RegisterMoveDiscard() {
         ControlResponseOutbox::SetPendingMoveDiscard(&DiscardCoalescedAoiMoves);
@@ -305,6 +336,10 @@ struct RegisterMoveDiscard {
     }
 };
 RegisterMoveDiscard g_register_move_discard;
+
+// ===========================================================================
+// Part 2: AOI 移动合并写出（FlushMoveSlot / ApplyMoveCommit）与慢客户端治理
+// ===========================================================================
 
 void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
                    const std::weak_ptr<TcpConnection> &weak, uint64_t conn_id);
@@ -320,11 +355,13 @@ void ScheduleFlushMove(EventLoop *loop, const std::shared_ptr<MoveCoalesceSlot> 
     loop->RunAfter(delay_sec, std::bind(FlushMoveSlot, slot, weak, conn_id));
 }
 
+/** 立刻向该连接的 EventLoop 投递一次 FlushMoveSlot（不经过定时器，降低首包延迟）。 */
 void QueueFlushMove(EventLoop *loop, const std::shared_ptr<MoveCoalesceSlot> &slot,
                     const std::weak_ptr<TcpConnection> &weak, uint64_t conn_id) {
     loop->QueueOneFunc(std::bind(FlushMoveSlot, slot, weak, conn_id));
 }
 
+/** 本轮挑出的实体未能真正下发（如回包阻塞或编码失败），退回账本候选集等待下次再选。 */
 void ReturnPickedMoves(const std::shared_ptr<MoveCoalesceSlot> &slot,
                        const std::vector<AoiMoveStamp> &picked) {
     std::lock_guard<std::mutex> lk(slot->mu);
@@ -334,7 +371,10 @@ void ReturnPickedMoves(const std::shared_ptr<MoveCoalesceSlot> &slot,
 }
 
 // 写回调在这条连接的 EventLoop 上进来。slot->mu 里改账本和待发集合，锁外再排下一次 flush。
-// committed：字节已经离开应用缓冲。frame_bytes < 0：停放帧被换掉。其余：没写进内核，人退回候选集。
+// 三种回调语义：
+// 1. committed == true  ：字节已写入内核/离开应用停放位，按 state_seq 匹配擦除 by_entity；
+// 2. frame_bytes < 0    ：停放帧尚未发出一字节即被主动换掉（ParkSwapped），不计发送失败；
+// 3. 其余（!committed） ：未能写进内核，调用 NoteReplaced 退回候选集等待重选。
 void ApplyMoveCommit(const std::shared_ptr<MoveCoalesceSlot> &slot,
                      const std::shared_ptr<TcpConnection> &live,
                      std::vector<TcpConnection::LatestMoveAck> ents, bool committed,
@@ -362,6 +402,7 @@ void ApplyMoveCommit(const std::shared_ptr<MoveCoalesceSlot> &slot,
                 OpsMetrics::Instance().AddGatewayTxBytes(static_cast<uint64_t>(frame_bytes));
                 OpsMetrics::Instance().AddGatewayTxFrames(1);
             }
+            // 只擦除 state_seq 仍一致的条目；若写期间又收到更新坐标，则保留新条目下轮继续发
             for (const auto &e : ents) {
                 auto it = slot->by_entity.find(e.entity_id);
                 if (it == slot->by_entity.end())
@@ -402,6 +443,7 @@ void HookMoveCommit(const std::shared_ptr<TcpConnection> &c,
                                                 std::placeholders::_3));
 }
 
+/** TcpConnection 回调适配器：解开 weak_ptr 后转发给 ApplyMoveCommit。 */
 void OnLatestMoveCommitted(std::weak_ptr<TcpConnection> weak,
                            std::weak_ptr<MoveCoalesceSlot> wslot,
                            std::vector<TcpConnection::LatestMoveAck> ents, bool committed,
@@ -413,8 +455,19 @@ void OnLatestMoveCommitted(std::weak_ptr<TcpConnection> weak,
     ApplyMoveCommit(held, live, std::move(ents), committed, bytes);
 }
 
-// 必须在这条连接的 EventLoop 上跑。挑人和改账本在 slot->mu 里，write 在锁外。
-// 连接已经不在就清槽，避免断线后还往死连接上排定时器。
+/**
+ * @brief 从 MoveCoalesceSlot 挑选本轮应发的 AOI 移动实体并打包成单帧写出。
+ *
+ * 线程要求：必须在该连接所属的 EventLoop 线程上运行。
+ * 锁策略：慢客户端评估、预算选人与账本更新在 slot->mu 内完成；序列化与写 socket 在锁外执行。
+ *
+ * 主流程：
+ * 1. 检查连接存活与停放态（正在写出半帧 / 内核队列 >16KB 停放，每 1 秒可换新坐标）；
+ * 2. 评估 SlowClientTracker（Degrade 降频 → ClearSlot 清槽暂存 resync → Close 踢出）；
+ * 3. 若可靠推送队列或控制回包队列阻塞，先让路等待 200ms，绝不让 MOVE 挤占心跳/回包；
+ * 4. 按每连接出口字节预算（EgressBudget / conns）通过 ledger.Pick 选出最多 200 个实体；
+ * 5. 覆盖尚未发送的旧移动帧后调用 TrySendLatestMove，按发送/停放/拒绝三种结果回写账本并续排。
+ */
 void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
                    const std::weak_ptr<TcpConnection> &weak, uint64_t conn_id) {
     auto live = weak.lock();
@@ -678,7 +731,19 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
         ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.2);
 }
 
-// 纯移动帧被合并后返回 true。ENTER/LEAVE 或解析不了的帧返回 false，调用方照旧立刻发送。
+// ===========================================================================
+// Part 3: 纯移动合帧入口（OfferCoalescedMove）与紧急 AOI 去重立墓碑
+// ===========================================================================
+
+/**
+ * @brief 尝试将下行帧吸收进该连接的移动合并槽。
+ *
+ * 仅对“纯 MOVE（op==2）”的 AoiDelta 生效：
+ * - 先检查 LEAVE 墓碑（TombstoneBlocksMove），拦截离屏后迟到的移动包；
+ * - 按 state_seq 单调递增去重，只保留每个实体最新位置；
+ * - 若该连接当前未排期，则向其 EventLoop 立刻投递 QueueFlushMove。
+ * 返回 true 表示已被合并接管；返回 false 表示非纯移动帧（如 ENTER/LEAVE/业务推送），应照常立发。
+ */
 bool OfferCoalescedMove(const std::shared_ptr<TcpConnection> &c, const std::string &frame) {
     if (!c || !c->loop() || frame.empty())
         return false;
@@ -738,6 +803,7 @@ bool OfferCoalescedMove(const std::shared_ptr<TcpConnection> &c, const std::stri
     return true;
 }
 
+/** 从慢客户端待重同步列表 resync 中按实体 ID 原地压缩移除指定实体。 */
 void EraseResyncId(MoveCoalesceSlot *slot, uint64_t id) {
     if (!slot)
         return;
@@ -753,12 +819,20 @@ void EraseResyncId(MoveCoalesceSlot *slot, uint64_t id) {
     events.resize(keep);
 }
 
+/// ApplyUrgentAoi 回调仿函数：避免捕获 lambda 带来额外开销。
 struct EraseThisResync {
     MoveCoalesceSlot *slot = nullptr;
     void operator()(uint64_t id) const { EraseResyncId(slot, id); }
 };
 
-/** 在连接的 EventLoop 上，ENTER/LEAVE 写出前清掉该实体的合并槽、账本和 resync，并立墓碑。 */
+/**
+ * @brief 在连接所属 EventLoop 上写出 ENTER(op=1) / LEAVE(op=3) 紧急 AOI 帧之前的清理钩子。
+ *
+ * 作用：
+ * 1. 清空该实体在 MoveCoalesceSlot（by_entity / ledger / resync）中的旧移动状态；
+ * 2. 对 LEAVE 立墓碑（阻挡随后迟到的旧 MOVE 把已离开实体重新画回客户端）；对 ENTER 解除墓碑；
+ * 3. 调用 FilterQueuedAoiEntities 从连接发送缓冲已排队的旧 MOVE 帧中剔除这些实体，保证时序一致。
+ */
 void ForgetUrgentAoiFrame(const std::shared_ptr<TcpConnection> &live, const std::string &frame) {
     if (!live)
         return;
@@ -794,14 +868,24 @@ void ForgetUrgentAoiFrame(const std::shared_ptr<TcpConnection> &live, const std:
     FilterQueuedAoiEntities(live.get(), ids);
 }
 
-std::unordered_set<uint64_t>
-    g_authoritative_logout;  // conn_id：主动 Logout 成功，断线不得 MarkDisconnected
-std::string g_gateway_id = "gw-0";
-std::atomic<bool> g_tcp_listening{false};
+// ===========================================================================
+// Part 4: 下行帧写出（WriteFrameOnConn / TrySendFrame / SendUrgentRaw）与缓冲排空
+// ===========================================================================
 
-// 必须在这条连接的 EventLoop 上调用。
-// 1 = 进了应用缓冲或当场 write。不是内核写完，也不是客户端已应用。
-// 0 = 队列满，帧没进去。-1 = 连接已经没了。
+std::unordered_set<uint64_t>
+    g_authoritative_logout;  ///< 已完成权威 Logout 的 conn_id 集合（受 g_bind_mu 保护），防断线回调误写 DISCONNECTED
+std::string g_gateway_id = "gw-0";            ///< 当前 Gateway 实例标识
+std::atomic<bool> g_tcp_listening{false};     ///< 监听状态标志（供 HealthProbe 读取）
+
+/**
+ * @brief 在连接所属 EventLoop 线程上真正执行单帧写出。
+ *
+ * @param urgent true 表示紧急/控制帧（如 ENTER/LEAVE），写出前会清移动槽立墓碑，
+ *               写满时可丢弃缓冲中排队的旧 MOVE 帧腾出空间再重试一次。
+ * @return  1 = 已进入应用发送缓冲或当场 write 成功（不代表内核发完或对端已收到）；
+ *          0 = 缓冲队列满，帧未入队；
+ *         -1 = 连接已断开或失效。
+ */
 int WriteFrameOnConn(const std::weak_ptr<TcpConnection> &weak_conn, const std::string &frame,
                      bool urgent, uint64_t conn_id) {
     std::shared_ptr<TcpConnection> live = weak_conn.lock();
@@ -848,13 +932,14 @@ int WriteFrameOnConn(const std::weak_ptr<TcpConnection> &weak_conn, const std::s
     return 1;
 }
 
+/// 跨线程投递到连接 EventLoop 的写任务载体；使用 bthread::CountdownEvent 兼容 bRPC 协程等待。
 struct QueuedFrameWrite {
     std::weak_ptr<TcpConnection> weak_conn;
     std::string frame;
     bool urgent = false;
     uint64_t conn_id = 0;
-    std::shared_ptr<bthread::CountdownEvent> done;
-    std::shared_ptr<std::atomic<int>> queued;
+    std::shared_ptr<bthread::CountdownEvent> done;  ///< 写完/入队后 signal，唤醒跨线程调用方
+    std::shared_ptr<std::atomic<int>> queued;       ///< 带回 WriteFrameOnConn 的返回码（1/0/-1）
     void operator()() {
         queued->store(WriteFrameOnConn(weak_conn, frame, urgent, conn_id),
                       std::memory_order_release);
@@ -862,11 +947,15 @@ struct QueuedFrameWrite {
     }
 };
 
-// 推送路径用 TrySend：队列满丢帧，禁止背压关连接（否则 MarkDisconnected 雪崩）。
-// 调用方不在这条连接的 EventLoop 上时，最多等 200ms 看有没有写进应用缓冲。
-// 等的是入队结果，不是 TCP ACK。不能在连接自己的 EventLoop 上等，否则死锁。
-// 超时后不取消回调：序号已经写入回放，取消会在 TCP 仍存活时留下跳号。
-// 回调按入队顺序执行，后到的推送排在这一帧后面。
+/**
+ * @brief 推送与转发路径的通用安全发送入口（允许从任意线程/bthread 调用）。
+ *
+ * 关键不变量：
+ * 1. 队列满只返回 0 丢帧/延后，绝不主动关闭连接（防止单次拥塞引发大面积 MarkDisconnected 雪崩）；
+ * 2. 若调用方不在连接所属 EventLoop 线程，则投递 QueuedFrameWrite 并最多 timed_wait 200ms；
+ *    若已在 EventLoop 线程则直接同步调用 WriteFrameOnConn，避免自等死锁；
+ * 3. 超时后不取消已入队回调：推送序号可能已写入回放存储，取消会在存活连接上制造 server_seq 跳号。
+ */
 int TrySendFrame(const std::weak_ptr<TcpConnection> &weak_conn, const std::string &frame,
                  bool urgent) {
     std::shared_ptr<TcpConnection> c = weak_conn.lock();
@@ -1002,9 +1091,22 @@ void QueueOnConn(const std::weak_ptr<TcpConnection> &weak_conn, std::function<vo
     c->loop()->QueueOneFunc(std::move(fn));
 }
 
-// 登录或重连成功后同时写两套表，并给 Registry 挂上这条连接的 send/close 回调。
-// g_conn_bind 只留断线补偿要的身份。Registry 留给推送、顶号和粘性路由。
-// 自己锁 g_bind_mu。调用方不要在已经拿着这把锁时再进来。
+// ===========================================================================
+// Part 5: 本机双绑定表维护（RememberBind / ForgetBind）与权威登出标记
+// ===========================================================================
+
+/**
+ * @brief 登录或重连成功后，将连接与会话写入本地双表并绑定全部回调。
+ *
+ * 写入内容：
+ * 1. g_conn_bind[conn_id]           ：最小身份快照（player_id / token / session_id / generation），
+ *                                     专供断线回调 OnGatewayTcpDisconnected 补偿使用；
+ * 2. GatewayConnRegistry[conn_id]   ：完整路由（gamelogic / map / epoch / route_version）与发送、
+ *                                     紧急发送、关闭旧连接（顶号）、定时器/跨线程调度回调；
+ * 3. TcpConnection::drain_callback  ：内核发送缓冲排空后唤醒控制队列与可靠推送队列。
+ *
+ * @note 内部独占锁定 g_bind_mu，调用方切勿在持锁状态下调用。
+ */
 void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token,
                   const std::string &session_id, uint64_t generation,
                   std::shared_ptr<ReplySink> sink, const gameproto::GatewayLoginRoute *route) {
@@ -1071,16 +1173,19 @@ void MarkAuthoritativeLogout(uint64_t conn_id) {
     OpsMetrics::Instance().SetOnlinePlayers(GatewayConnRegistry::Instance().BoundPlayerCount());
 }
 
+/** 原子消费权威登出标记（仅 OnGatewayTcpDisconnected 与 OnGatewayTcpConnected 调用）。 */
 bool ConsumeAuthoritativeLogout(uint64_t conn_id) {
     std::unique_lock<std::shared_mutex> lk(g_bind_mu);
     return g_authoritative_logout.erase(conn_id) > 0;
 }
 
+/** 只读查询权威登出标记（供重复 LogoutReq 直接返回 already offline 幂等应答）。 */
 bool HasAuthoritativeLogout(uint64_t conn_id) {
     std::shared_lock<std::shared_mutex> lk(g_bind_mu);
     return g_authoritative_logout.count(conn_id) > 0;
 }
 
+/** 构造并发送公共错误响应帧（携带 error_code、人类可读 msg、原请求 seq 与 conn_id）。 */
 void SendPublicErr(const std::shared_ptr<ReplySink> &sink, uint64_t conn_id, uint64_t seq,
                    const char *code, const char *msg) {
     std::string out;
@@ -1088,6 +1193,19 @@ void SendPublicErr(const std::shared_ptr<ReplySink> &sink, uint64_t conn_id, uin
         sink->SendFrame(out);
 }
 
+// ===========================================================================
+// Part 6: 空闲超时检测、TCP 建连门禁与断线补偿链路
+// ===========================================================================
+
+/**
+ * @brief 单连接的周期空闲检查回调（每 0.5 秒在连接所属 IO 线程执行一次）。
+ *
+ * 三级超时规则：
+ * 1. 未登录连接（!bound）：建连超过 20 秒仍未完成 Login/Reconnect 即主动关闭，防半连接占满 FD；
+ * 2. 未握手连接（!hello_ok 且要求 Hello）：使用较短的 HelloDeadlineMs；
+ * 3. 已绑定连接：使用 IdleTimeoutMs（正式环境默认较长），并在判定超时前检查 FIONREAD / read_buf，
+ *    避免内核缓冲已有未读数据时误杀活跃连接。
+ */
 void OnIdleTimer(std::weak_ptr<TcpConnection> weak, uint64_t id) {
     std::shared_ptr<TcpConnection> c = weak.lock();
     if (!c)
@@ -1130,6 +1248,7 @@ void OnIdleTimer(std::weak_ptr<TcpConnection> weak, uint64_t id) {
     ScheduleIdleCheck(weak, id);
 }
 
+/** 在连接所属 EventLoop 上注册 0.5s 后触发的一次性空闲检查（内部自我续排直到断开）。 */
 void ScheduleIdleCheck(std::weak_ptr<TcpConnection> weak, uint64_t id) {
     std::shared_ptr<TcpConnection> conn = weak.lock();
     if (!conn)
@@ -1137,9 +1256,15 @@ void ScheduleIdleCheck(std::weak_ptr<TcpConnection> weak, uint64_t id) {
     conn->loop()->RunAfter(0.5, std::bind(OnIdleTimer, weak, id));
 }
 
-// connection_callback。可能在 accept 线程。
-// 摘流或建连限速不过就直接关掉。通过后登记 Guard 和 AuthFlow，并清掉这条 conn_id 上残留的权威 Logout 标记。
-// 空闲检查排到这条连接的 IO 线程。
+/**
+ * @brief TcpServer 建连回调（可能在 accept 主线程触发）。
+ *
+ * 执行顺序：
+ * 1. 摘流（ServiceHealth::draining）或 IP 建连限流不过 → 立刻 HandleClose 拒收；
+ * 2. 登记 GatewayConnGuard（活动时间/限频）与 GatewayAuthFlow（alive=true, flow_gen=0）；
+ * 3. 挂接 AOI 移动帧裁剪器，并清掉可能复用的 conn_id 上残留的权威 Logout 标记；
+ * 4. 通过 QueueOneFunc 把空闲定时检测投递到该连接所属的子 IO EventLoop。
+ */
 void OnGatewayTcpConnected(const std::shared_ptr<TcpConnection> &c) {
     OpsMetrics::Instance().IncTcpConnect();
     if (ServiceHealth::Instance().draining()) {
@@ -1164,13 +1289,20 @@ void OnGatewayTcpConnected(const std::shared_ptr<TcpConnection> &c) {
     c->loop()->QueueOneFunc(std::bind(ScheduleIdleCheck, weak, id));
 }
 
+/// 断线触发 FlushBag 时的哑回包接收器：连接已关闭，回包直接丢弃即可。
 class DiscardFlushReply : public ReplySink {
 public:
     void SendFrame(const std::string &) override {}
 };
 
-// Session 已确认离线之前的断线补偿。RPC 可用就异步 MarkDisconnected；
-// 否则只把本地 Redis 补偿入队，禁止在这条 IO 线程上同步访问 Redis。
+/**
+ * @brief 向 Session 层发起断线宽限标记（MarkDisconnected，非 Logout）。
+ *
+ * 严格非阻塞原则：
+ * - 优先通过 SessionRpcClient::MarkDisconnectedAsync 发异步 bRPC；
+ * - 若 RPC 不可用但本机有直连 Redis，则入队 GatewayDisconnectAsync 有界后台线程；
+ * - 严禁在 Reactor IO 线程里同步访问 Redis，避免单次网络抖动拖死整条 IO 线程。
+ */
 void CompensateDisconnectedSession(const ConnBind &bind) {
     if (SessionRpcClient::Instance().ready()) {
         SessionRpcClient::Instance().MarkDisconnectedAsync(bind.player_id, bind.token,
@@ -1190,7 +1322,10 @@ void CompensateDisconnectedSession(const ConnBind &bind) {
     }
 }
 
-// 有粘性 Logic 才投 FlushBag。回包丢弃。没有 sticky 时不投，避免 BrpcTransport missing sticky 刷屏。
+/**
+ * @brief 断线时向玩家粘性所在的 GameLogic 补投一条异步 FlushBag 请求，促使其尽快刷盘背包资产。
+ * @note 仅当存在明确粘性 gamelogic_instance_id 时投递，回包通过 DiscardFlushReply 丢弃。
+ */
 void PostDisconnectFlushBag(const ConnBind &bind, uint64_t conn_id, bool has_reg,
                             const GatewayConnRegistry::Bind &reg) {
     game::GameRequest flush_req;
@@ -1225,9 +1360,19 @@ void PostDisconnectFlushBag(const ConnBind &bind, uint64_t conn_id, bool has_reg
     }
 }
 
-// disconnect_callback，在这条连接的 IO 线程。
-// 先摘 AuthFlow 和 Guard。锁里只拷出 ConnBind，ForgetBind 必须在锁外。
-// 被顶号的旧连接、以及权威 Logout 之后，都不再 MarkDisconnected。本地 Redis 补偿只入队。
+/**
+ * @brief TcpServer 断线回调（运行在该连接所属的子 IO 线程）。
+ *
+ * 执行顺序与两道核心护栏：
+ * 1. 先摘 AuthFlow（alive=false，让在途登录/重连回调感知连接已死）与 ConnGuard；
+ * 2. 在 g_bind_mu 写锁内拷出并擦除 g_conn_bind[conn_id]，出锁后再调 ForgetBind（防非递归锁自锁）；
+ * 3. 护栏一（logout_done）：若该连接刚完成权威 Logout，直接返回，绝不能把已登出 Session 写回 DISCONNECTED；
+ * 4. 护栏二（taken_over）：若玩家已在同网关建立了更新的连接（顶号/重连），跳过全部断线补偿防误伤新会话；
+ * 5. 若确实是有效在线玩家异常断线（bind.player_id != 0）：
+ *    (a) 异步通知 Session 进入 DISCONNECTED 宽限态（CompensateDisconnectedSession）；
+ *    (b) 异步通知 GameLogic 执行 UnbindPlayer(reason="tcp_disconnect")（保留 Placement 供重连）；
+ *    (c) 异步补投 FlushBag 刷盘背包脏数据。
+ */
 void OnGatewayTcpDisconnected(const std::shared_ptr<TcpConnection> &c) {
     OpsMetrics::Instance().IncTcpDisconnect();
     GatewayAuthFlow::Instance().OnDisconnected(c->id());

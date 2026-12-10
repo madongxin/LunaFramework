@@ -1,7 +1,12 @@
 /**
  * @file SessionStoreReconnect.cpp
- * @brief 重连事务：宽限内重连，以及 Prepare / Commit / Abort。
- * 从 SessionStore.cpp 原样搬迁，不改函数体。
+ * @brief SessionStore 断线重连实现：一步重连（Reconnect / ReconnectSession）与两阶段重连事务（Prepare / Commit / Abort）。
+ *
+ * 两阶段重连设计（正式 Gateway 路径使用）：
+ * - PrepareReconnect：校验宽限期内 session_id + reconnect_ticket，写入带短 TTL 的候选键
+ *   `reconnect:pending:{operation_id}` 并返回 candidate_fence / candidate_generation，不立即改写正式会话；
+ * - CommitReconnect：待 GameLogic.BindPlayer 成功后，原子将候选凭据提升为正式 fence/generation 与新 Gateway 归属；
+ * - AbortReconnect：BindPlayer 失败或缺少 Logic 路由时，清理候选键，会话仍保留在宽限期内供重试。
  */
 
 #include "SessionStoreReconnect.h"
@@ -23,11 +28,13 @@
 
 namespace {
 
+/** 返回当前 Unix 秒级时间戳。 */
 int64_t NowUnixSec() {
     using namespace std::chrono;
     return duration_cast<seconds>(system_clock::now().time_since_epoch()).count();
 }
 
+/** 生成长度为 n 字节的加密安全随机十六进制串（用于轮换 fence_token）。 */
 std::string GenHex(size_t n) {
     std::string s;
     if (!SecureRandom::Hex(n, &s))
@@ -37,16 +44,19 @@ std::string GenHex(size_t n) {
 
 using namespace session_store_lua;
 
+/** 将十进制字符串宽松解析为 uint64_t。 */
 uint64_t ParseU64(const std::string &s) {
     return static_cast<uint64_t>(std::strtoull(s.c_str(), nullptr, 10));
 }
 
 }  // namespace
 
+/** 兼容旧版一步重连接口（不返回路由快照）。 */
 bool SessionStore::Reconnect(const game::ReconnectReq &req, game::ReconnectRsp *rsp) {
     return Reconnect(req, rsp, nullptr);
 }
 
+/** 兼容旧版一步重连接口：将 game::ReconnectReq 适配为 ReconnectSession，并可选输出路由快照。 */
 bool SessionStore::Reconnect(const game::ReconnectReq &req, game::ReconnectRsp *rsp,
                              SessionRecord *route_out) {
     ReconnectSessionInput in;
@@ -70,6 +80,13 @@ bool SessionStore::Reconnect(const game::ReconnectReq &req, game::ReconnectRsp *
     return ok && out.ok;
 }
 
+/**
+ * @brief 一步重连（带可选 operation_id 幂等保护）。
+ *
+ * - 通过 kLuaReconnect 原子校验 DISCONNECTED 宽限期未超时且 session_id/ticket 匹配，
+ *   成功后轮换 fence_token、恢复 state=ONLINE 并重新加入 online:players；
+ * - 若携带 operation_id，则通过 BeginOperation / CompleteOperation / AbortOperation 防止超时重试重复轮换。
+ */
 bool SessionStore::ReconnectSession(const ReconnectSessionInput &in, AcquireSessionResult *out,
                                     SessionRecord *route_out) {
     if (!out)
@@ -88,6 +105,7 @@ bool SessionStore::ReconnectSession(const ReconnectSessionInput &in, AcquireSess
         return false;
     }
 
+    // 实际执行一次 Redis Lua 重连 CAS，并回填 out / route_out 及在线集合。
     auto run_once = [&]() -> bool {
         const std::string new_token = GenHex(32);
         if (new_token.empty()) {
@@ -144,6 +162,7 @@ bool SessionStore::ReconnectSession(const ReconnectSessionInput &in, AcquireSess
     if (in.operation_id.empty())
         return run_once() && out->ok;
 
+    // 带 operation_id 的幂等轮询：最多等待 50×10ms 让同 op 的并发请求完成。
     for (int attempt = 0; attempt < 50; ++attempt) {
         std::string kind;
         std::string err;
@@ -184,6 +203,12 @@ bool SessionStore::ReconnectSession(const ReconnectSessionInput &in, AcquireSess
     return false;
 }
 
+/**
+ * @brief 两阶段重连第一阶段（Prepare）：校验宽限期与 ticket，创建带 TTL 的候选重连凭据。
+ *
+ * 成功后在 out 中返回 candidate fence_token、candidate generation 及原 Logic/Map 路由，
+ * 供 Gateway 先去目标 GameLogic 执行 BindPlayer；此时正式会话尚未切换为 ONLINE。
+ */
 bool SessionStore::PrepareReconnect(const ReconnectSessionInput &in, AcquireSessionResult *out) {
     if (!out)
         return false;
@@ -211,6 +236,7 @@ bool SessionStore::PrepareReconnect(const ReconnectSessionInput &in, AcquireSess
         out->error_code = "POOL_EXHAUSTED";
         return false;
     }
+    // KEYS[1]: session:{player_id}, KEYS[2]: reconnect:pending:{operation_id}
     std::vector<std::string> keys{SessionKey(in.player_id), ReconnectPendingKey(in.operation_id)};
     std::vector<std::string> args{in.session_id,
                                   in.reconnect_ticket,
@@ -242,6 +268,12 @@ bool SessionStore::PrepareReconnect(const ReconnectSessionInput &in, AcquireSess
     return true;
 }
 
+/**
+ * @brief 两阶段重连第二阶段（Commit）：原子校验候选键后提交新 fence/generation 与新 Gateway 归属。
+ *
+ * kLuaCommitReconnect 成功后会话恢复为 ONLINE 并删除 reconnect:pending 键；
+ * 若原本绑定了旧 Gateway，reply[9..12] 会带回旧连接信息供上层审计或清理。
+ */
 bool SessionStore::CommitReconnect(uint64_t player_id, const std::string &operation_id,
                                    const std::string &candidate_fence,
                                    uint64_t candidate_generation,
@@ -305,6 +337,11 @@ bool SessionStore::CommitReconnect(uint64_t player_id, const std::string &operat
     return true;
 }
 
+/**
+ * @brief 两阶段重连中止（Abort）：校验 candidate_fence 匹配后删除 reconnect:pending:{operation_id}。
+ *
+ * 仅清理候选态，不破坏玩家原本处于宽限期的会话记录。
+ */
 bool SessionStore::AbortReconnect(uint64_t player_id, const std::string &operation_id,
                                   const std::string &candidate_fence) {
     (void)player_id;

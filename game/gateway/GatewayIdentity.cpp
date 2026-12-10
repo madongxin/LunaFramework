@@ -21,9 +21,10 @@
 
 namespace {
 
+/** Redis 中 `gw_claim:<instance_id>` 键的默认租约时长（秒），需周期性 RenewClaim 续约。 */
 constexpr int kClaimTtlSec = 120;
 
-// 行首还去掉 tab，和 ConfigLineTrim 不一样。
+/** 去除配置项首尾空白（含行尾 `\r`/`\n`/空格 与行首空格/tab），与 ConfigLineTrim 略有差异。 */
 std::string Trim(std::string s) {
     while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' '))
         s.pop_back();
@@ -33,6 +34,7 @@ std::string Trim(std::string s) {
     return s.substr(i);
 }
 
+/** 依次尝试读取 `../config/gateway.cnf` 与 `config/gateway.cnf` 中的 `gateway_instance_id`。 */
 std::string ReadGatewayCnfInstanceId() {
     const char *paths[] = {"../config/gateway.cnf", "config/gateway.cnf", nullptr};
     for (int i = 0; paths[i]; ++i) {
@@ -54,6 +56,10 @@ std::string ReadGatewayCnfInstanceId() {
     return {};
 }
 
+/**
+ * 解析 Redis 键前缀（保证以 `:` 结尾）：
+ * 优先级：环境变量 `LUNASERVER_REDIS_PREFIX` > `redis.cnf` 中的 `key_prefix` > 默认 `lunaserver:dev:`。
+ */
 std::string ReadRedisKeyPrefix() {
     if (const char *env = RedisPrefixEnvRaw()) {
         if (*env) {
@@ -86,6 +92,7 @@ std::string ReadRedisKeyPrefix() {
     return "lunaserver:dev:";
 }
 
+/** 检查 ID 是否为已废弃的监听地址派生形态（如 `gw:0.0.0.0:8081`），此类 ID 在多机部署下必然冲突。 */
 bool LooksLikeListenDerived(const std::string &id) {
     // 禁止历史形态：gw:0.0.0.0:8081 / gw:127.0.0.1:8081
     return id.rfind("gw:", 0) == 0;
@@ -100,8 +107,15 @@ GatewayIdentity &GatewayIdentity::Instance() {
 
 void GatewayIdentity::Set(const std::string &id) { id_ = id; }
 
+/** 拼装本实例在 Redis 中的互斥占用键：`<key_prefix>gw_claim:<gateway_instance_id>`。 */
 std::string GatewayIdentity::ClaimKey() const { return ReadRedisKeyPrefix() + "gw_claim:" + id_; }
 
+/**
+ * 解析并校验本进程唯一 `gateway_instance_id`。
+ * - 优先级：已显式 Set > 环境变量 `LUNASERVER_INSTANCE_ID` > `gateway.cnf`；
+ * - 若均未配置：FORMAL 模式下 fail-closed 返回 false，非 FORMAL 模式降级为 `gw-0`；
+ * - 拒绝 `gw:` 前缀的监听地址派生形态以及包含 `0.0.0.0` 的非法 ID。
+ */
 bool GatewayIdentity::Resolve(std::string *err) {
     if (!id_.empty())
         return true;
@@ -140,6 +154,12 @@ bool GatewayIdentity::Resolve(std::string *err) {
     return true;
 }
 
+/**
+ * 通过嵌入式 Lua 脚本（`kLuaClaim`，原子 SET NX EX）在 Redis 中抢占当前 `gateway_instance_id`。
+ * - 防止两个 Gateway 实例误配相同 ID，导致 PushBatch 定向投递与在线会话归属错乱；
+ * - Redis 未就绪时记录告警并跳过；获取连接或脚本执行失败时，FORMAL 模式 fail-closed，开发模式放行；
+ * - 若键已被其他实例占用（`reply[0] != "1"`），无论何种模式均返回 false。
+ */
 bool GatewayIdentity::ClaimOrFail(std::string *err) {
     if (id_.empty()) {
         if (err)
@@ -176,6 +196,10 @@ bool GatewayIdentity::ClaimOrFail(std::string *err) {
     return true;
 }
 
+/**
+ * 通过嵌入式 Lua 脚本（`kLuaRenew`）校验所有权并续约 `gw_claim` TTL。
+ * 仅当键当前值仍等于本实例 `id_` 时才刷新过期时间，避免租约过期后误覆写其他实例的占领记录。
+ */
 bool GatewayIdentity::RenewClaim() {
     if (id_.empty())
         return false;

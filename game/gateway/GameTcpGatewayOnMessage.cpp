@@ -420,6 +420,7 @@ bool TryHoldLoginAdmissionAndAuthFlow(const std::shared_ptr<ReplySink> &sink, ui
     return true;
 }
 
+/** 释放 Login/Reconnect 占用的 GatewayAuthFlow 代次槽与 LoginAdmission 全局准入名额。 */
 void ReleaseLoginAdmissionAndAuthFlow(bool needs_flow, uint64_t conn_id, uint64_t flow_gen) {
     if (!needs_flow)
         return;
@@ -574,15 +575,12 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
 
     bool started = false;
     ReplyStage::Inc(pkt_kind, ReplyStage::LogicDispatchStarted);
-    if (peek.has_login()) {
-        started = gameproto::BeginOrchestrateGatewayLogin(
-            gw, conn_id, payload, shard_key,
-            [sink, conn_id, flow_gen, needs_flow](bool ok, std::string out,
-                                                  gameproto::GatewayLoginRoute route) {
-                FinishGatewayAuth(GatewayAuthKind::Login, ok, std::move(out), std::move(route),
-                                  sink, conn_id, flow_gen, needs_flow);
-            });
-    } else if (peek.has_register_()) {
+    if (peek.has_login()) 
+    {
+        started = gameproto::BeginOrchestrateGatewayLogin(gw, conn_id, payload, shard_key,[sink, conn_id, flow_gen, needs_flow](bool ok, std::string out,gameproto::GatewayLoginRoute route) {FinishGatewayAuth(GatewayAuthKind::Login, ok, std::move(out), std::move(route),sink, conn_id, flow_gen, needs_flow);});
+    } 
+    else if (peek.has_register_()) 
+    {
         started = gameproto::BeginOrchestrateGatewayRegister(
             payload, shard_key,
             [sink, conn_id, flow_gen, needs_flow](bool ok, std::string out,
@@ -590,7 +588,9 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
                 FinishGatewayAuth(GatewayAuthKind::Register, ok, std::move(out), std::move(route),
                                   sink, conn_id, flow_gen, needs_flow);
             });
-    } else if (peek.has_reconnect()) {
+    } 
+    else if (peek.has_reconnect()) 
+    {
         started = gameproto::BeginOrchestrateGatewayReconnect(
             gw, conn_id, payload, shard_key,
             [sink, conn_id, flow_gen, needs_flow](bool ok, std::string out,
@@ -598,7 +598,9 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
                 FinishGatewayAuth(GatewayAuthKind::Reconnect, ok, std::move(out), std::move(route),
                                   sink, conn_id, flow_gen, needs_flow);
             });
-    } else {
+    } 
+    else 
+    {
         started = PlayerSerialQueue::Instance().TryPost(shard_key, [gw, conn_id, payload, sink]() {
             PostGatewayLogout(gw, conn_id, payload, sink);
         });

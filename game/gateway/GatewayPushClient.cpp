@@ -1,6 +1,6 @@
 /**
  * @file GatewayPushClient.cpp
- * @brief GatewayPushClient 实现
+ * @brief GatewayPushClient 实现：基于 RCU 不可变快照的按 gateway_instance_id 定向 bRPC 推送与踢人。
  */
 #include "GatewayPushClient.h"
 
@@ -19,10 +19,12 @@ GatewayPushClient &GatewayPushClient::Instance() {
     return g;
 }
 
+/** acquire 语义无锁读取当前快照，调用方持有期间旧快照里的 Channel 不会被释放。 */
 std::shared_ptr<const GatewayPushSnapshot> GatewayPushClient::Current() const {
     return std::atomic_load_explicit(&snap_, std::memory_order_acquire);
 }
 
+/** 递增版本号并 release 语义整份替换快照，避免读路径加锁。 */
 void GatewayPushClient::Publish(std::shared_ptr<GatewayPushSnapshot> next) {
     if (!next)
         return;
@@ -36,6 +38,12 @@ uint64_t GatewayPushClient::snapshot_version() const {
     return s ? s->version : 0;
 }
 
+/**
+ * 为指定 `gateway_instance_id` 建立或更新 bRPC Channel，并拷贝旧快照发布新版。
+ * - 拒绝 `0.0.0.0:` 作为可路由的通告端点；
+ * - 若 ID 与地址与当前快照完全一致则直接返回，避免无谓重建连接；
+ * - `max_retry = 0` 禁止框架层隐式重发；Init 失败保留旧快照。
+ */
 void GatewayPushClient::SetGatewayPushAddr(const std::string &gateway_instance_id,
                                            const std::string &addr) {
     if (gateway_instance_id.empty() || addr.empty())
@@ -76,6 +84,10 @@ void GatewayPushClient::SetGatewayPushAddr(const std::string &gateway_instance_i
     LOG_INFO << "GatewayPushClient mapped " << gateway_instance_id << " -> " << addr;
 }
 
+/**
+ * 解析并缓存目标 Gateway 的 Push Channel：
+ * 先查当前内存快照，未命中再通过 `ServiceRegistryFacade` 查询 `gateway_push` 服务实例列表并建链。
+ */
 bool GatewayPushClient::EnsureChannel(const std::string &gateway_instance_id) {
     {
         auto s = Current();
@@ -95,6 +107,10 @@ bool GatewayPushClient::EnsureChannel(const std::string &gateway_instance_id) {
     return s && s->by_gateway_id.count(gateway_instance_id) > 0;
 }
 
+/**
+ * 同步调用目标 Gateway 的 `GatewayPushService.PushBatch`。
+ * 在途期间额外拷贝持有 `shared_ptr<brpc::Channel>`，确保快照更新不会销毁正在使用的 Channel。
+ */
 bool GatewayPushClient::PushBatch(const std::string &gateway_instance_id,
                                   const gwpush::PushBatchRequest &req,
                                   gwpush::PushBatchResponse *rsp) {
@@ -117,7 +133,7 @@ bool GatewayPushClient::PushBatch(const std::string &gateway_instance_id,
         rsp->set_message("gateway push channel missing");
         return false;
     }
-    auto ch = it->second;  // 持有在途
+    auto ch = it->second;  // 持有在途，防止快照替换释放 Channel
     gwpush::GatewayPushService_Stub stub(ch.get());
     brpc::Controller cntl;
     stub.PushBatch(&cntl, &req, rsp, nullptr);
@@ -129,6 +145,11 @@ bool GatewayPushClient::PushBatch(const std::string &gateway_instance_id,
     return rsp->ok();
 }
 
+/**
+ * 异步调用目标 Gateway 的 `GatewayPushService.KickConnection`（用于顶号踢旧连接）。
+ * - 堆上构造 `KickCtx` 并持有 `shared_ptr<brpc::Channel>` 保活；
+ * - 回调通过 `std::unique_ptr<KickCtx>` 接管释放，仅在失败时记录告警，不阻塞调用线程。
+ */
 void GatewayPushClient::KickConnectionAsync(const std::string &gateway_instance_id,
                                             uint64_t player_id, const std::string &session_id,
                                             uint64_t generation, const std::string &reason) {

@@ -100,34 +100,75 @@ struct ReconnectSessionInput {
 };
 
 /**
- * Acquire / Reconnect / Prepare-Commit 共用出参。
- * kicked_previous / previous_*：顶号时带回旧会话，供 Gateway 踢旧连接或 Bind 失败回滚。
+ * @brief AcquireSession / ReconnectSession / PrepareReconnect / CommitReconnect 共用的权威会话出参。
+ *
+ * 分为三组字段：
+ * 1. 调用结果（`ok` / `message` / `error_code`）：标识操作是否成功以及标准错误码。
+ * 2. 新会话与权威路由（`session_id` / `fence_token` / `generation` / `gamelogic_instance_id` 等）：
+ *    由 SessionStore 在 Redis 原子签发，用于 Gateway 绑定连接、转发 GameLogic 以及持久化幂等缓存。
+ * 3. 被顶替的旧会话快照（`kicked_previous` 与 `previous_*`）：
+ *    仅在顶号登录或重连切换连接时填充，用于两类用途：
+ *    - 若后续 `GameLogic.BindPlayer` 成功：Gateway/Session 据此定向踢下线旧连接；
+ *    - 若后续 `GameLogic.BindPlayer` 失败：通过 `RestorePreviousSession` 原样恢复被顶掉的旧会话。
  */
 struct AcquireSessionResult {
+    // ---- 1. 执行状态 ----
+
+    /** 本次 Acquire/Reconnect 操作是否权威成功。 */
     bool ok = false;
+    /** 人类可读的结果描述或失败原因（供日志与调试）。 */
     std::string message;
+    /** 稳定业务错误码（如 `ERR_SESSION_CONFLICT`、`ERR_SESSION_EXPIRED` 等；成功时为空或 OK）。 */
     std::string error_code;
+
+    // ---- 2. 新签发的会话身份与粘性路由 ----
+
+    /** 新分配（或重连沿用）的会话唯一标识，作为 PushBatch 投递与重连校验主键。 */
     std::string session_id;
+    /** 防脑裂租约令牌（fence token），后续写 Session 与 GameLogic.BindPlayer/Dispatch 均需校验匹配。 */
     std::string fence_token;
+    /** 单调递增的会话代次，用于区分顶号或重连前后的新旧连接，防迟到消息/旧连接误操作。 */
     uint64_t generation = 0;
+    /** SessionStore 为该玩家分配（或沿用）的权威 GameLogic 实例 ID。 */
     std::string gamelogic_instance_id;
+    /** 玩家当前绑定的场景实例 ID（0 表示尚未进入具体地图或需由 Gateway 重新选图）。 */
     uint64_t map_instance_id = 0;
+    /** 场景归属代次，防止跨服切图或地图实例重建后的陈旧路由生效。 */
     uint64_t map_owner_epoch = 0;
+    /** 权威路由版本号（切图/跨 Logic 迁移时递增，用于 `GatewayConnRegistry::ApplyRoute` 防乱序回写）。 */
     uint64_t route_version = 0;
+    /** 是否顶掉了该玩家此前仍处于活跃/宽限态的旧会话（true 时 `previous_*` 字段有效）。 */
     bool kicked_previous = false;
+    /** 本次会话建立的 Unix 秒级登录时间戳。 */
     int64_t login_time_sec = 0;
+    /** 玩家所属区服 ID。 */
     uint32_t server_id = 0;
+
+    // ---- 3. 被顶替旧会话快照（kicked_previous == true 或 CommitReconnect 换连时填充） ----
+
+    /** 旧会话所在的 Gateway 实例 ID，用于定向下发 `KickConnection`（不广播）。 */
     std::string previous_gateway_instance_id;
+    /** 被顶替旧会话的 session_id。 */
     std::string previous_session_id;
+    /** 被顶替旧会话的 generation（踢人时精确匹配，防误踢新连接）。 */
     uint64_t previous_generation = 0;
+    /** 旧会话绑定的 TCP connection_id（CommitReconnect 场景下用于判别是否同连接，避免自踢）。 */
     uint64_t previous_connection_id = 0;
+    /** 被顶替旧会话的 fence_token（Bind 失败走 `RestorePreviousSession` 回滚时用于恢复）。 */
     std::string previous_fence_token;
+    /** 被顶替旧会话的设备标识（用于回滚恢复及审计）。 */
     std::string previous_device_id;
+    /** 被顶替旧会话此前所在的 GameLogic 实例 ID（跨节点顶号或回滚恢复时使用）。 */
     std::string previous_gamelogic_instance_id;
+    /** 被顶替旧会话所在的场景实例 ID（用于回滚恢复）。 */
     uint64_t previous_map_instance_id = 0;
+    /** 被顶替旧会话的场景归属代次（用于回滚恢复）。 */
     uint64_t previous_map_owner_epoch = 0;
+    /** 被顶替旧会话的路由版本号（用于回滚恢复）。 */
     uint64_t previous_route_version = 0;
+    /** 被顶替旧会话所属区服 ID（用于回滚恢复）。 */
     uint32_t previous_server_id = 0;
+    /** 被顶替旧会话的原始登录时间戳（Unix 秒，用于回滚恢复）。 */
     int64_t previous_login_time_sec = 0;
 };
 
@@ -135,6 +176,7 @@ struct AcquireSessionResult {
  * 进程内单例：所有正式会话读写经此入口（Gateway/SessionService/Logic 共享语义）。
  * Available()==false 时 Formal 应 fail-closed，禁止静默降级到无会话。
  */
+/** 踢人（Kick）操作结果：含新 generation 及被踢旧连接的 Gateway/Session/token 信息。 */
     struct KickResult {
         bool ok = false;
         std::string message;
@@ -145,6 +187,7 @@ struct AcquireSessionResult {
         std::string old_session_id;
         std::string old_token;
     };
+/** 跨 Logic 切线/迁移 BeginPlayerTransfer 入参。 */
     struct TransferBeginIn {
         uint64_t player_id = 0;
         std::string fence_token;
@@ -156,6 +199,7 @@ struct AcquireSessionResult {
         std::string transfer_id;
         std::string gateway_instance_id;
     };
+/** 跨 Logic 切线/迁移 BeginPlayerTransfer 出参。 */
     struct TransferBeginOut {
         bool ok = false;
         std::string message;
@@ -164,6 +208,7 @@ struct AcquireSessionResult {
         uint64_t route_version = 0;
         std::string route_state;
     };
+/** 跨 Logic 切线/迁移 CommitPlayerTransfer 入参。 */
     struct TransferCommitIn {
         uint64_t player_id = 0;
         std::string fence_token;
@@ -173,6 +218,7 @@ struct AcquireSessionResult {
         uint64_t map_owner_epoch = 0;
         std::string gateway_instance_id;
     };
+/** 跨 Logic 切线/迁移 CommitPlayerTransfer 出参（含提交后权威路由与版本号）。 */
     struct TransferCommitOut {
         bool ok = false;
         std::string message;
@@ -183,6 +229,7 @@ struct AcquireSessionResult {
         uint64_t map_owner_epoch = 0;
         std::string route_state;
     };
+/** 内部定向推送目标（含 gateway_id / session_id / fence_token / generation，严禁直接下发公网）。 */
     struct OnlinePushTarget {
         uint64_t player_id = 0;
         std::string gateway_id;
@@ -190,6 +237,7 @@ struct AcquireSessionResult {
         std::string fence_token;
         uint64_t generation = 0;
     };
+/** 公网可见的玩家存在感摘要（不含任何敏感凭据）。 */
     struct PublicPresence {
         std::string state = "offline";
         uint64_t map_instance_id = 0;
@@ -198,6 +246,7 @@ struct AcquireSessionResult {
         /** 在线或重连宽限中：本次登录时间。离线为 0，最近在线另见 BatchLastSeen。 */
         int64_t last_online_unix = 0;
     };
+/** 玩家上线/下线时的好友存在感扇出回调签名。 */
     using FriendPresenceFn = void (*)(uint64_t player_id, bool online);
 
 /** 调用方实际用到的方法。默认对象仍由 Instance 返回。 */

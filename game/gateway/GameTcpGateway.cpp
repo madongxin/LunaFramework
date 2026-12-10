@@ -1,6 +1,11 @@
 /**
  * @file GameTcpGateway.cpp
- * @brief TCP 网关：生命周期、Run/监听与连接回调
+ * @brief TCP 网关进程内实例：独立后台线程、EventLoop + TcpServer 生命周期、监听启停与优雅退出。
+ *
+ * 线程架构：
+ * - StartInBackground() 拉起独立主 accept 线程执行 Run()，与管理 HTTP 的主 EventLoop 彻底隔离；
+ * - TcpServer 内部创建 (hardware_concurrency - 1) 个子 IO 线程（最少 1 个）分摊已建连 socket 的读写；
+ * - 连接建连/消息/断线回调分别委托给 GameTcpGatewayInternal.cpp 与 GameTcpGatewayOnMessage.cpp。
  */
 
 #include "GameTcpGateway.h"
@@ -27,6 +32,11 @@
 
 using namespace game_tcp_gateway_internal;
 
+/**
+ * @brief 构造 TCP 网关实例并确定全局稳定身份 g_gateway_id。
+ *
+ * 身份回落顺序：显式入参 instance_id → 已解析的 GatewayIdentity → 默认 "gw-0"。
+ */
 GameTcpGateway::GameTcpGateway(const std::string &ip, int port, const std::string &instance_id)
     : ip_(ip)
     , port_(port)
@@ -38,20 +48,22 @@ GameTcpGateway::GameTcpGateway(const std::string &ip, int port, const std::strin
     g_gateway_id = instance_id_;
 }
 
+/** 原子查询 Gateway TCP 是否已进入监听状态（供健康检查 /ready 与测试等待）。 */
 bool GameTcpGateway::TcpListening() { return g_tcp_listening.load(std::memory_order_acquire); }
 
+/** 析构兜底：向 EventLoop 发退出信号并 join 后台线程，确保无悬挂指针访问 this。 */
 GameTcpGateway::~GameTcpGateway() {
     RequestQuit();
     if (thread_.joinable())
         thread_.join();
 }
 
-/** 启动后台线程跑 Run()；重复调用应避免（实现侧守护）。 */
+/** 在后台线程启动 Run()；调用方应保证单实例仅启动一次。 */
 void GameTcpGateway::StartInBackground() {
     thread_ = std::thread([this]() { Run(); });
 }
 
-/** 投递到 gateway loop 停止 Acceptor。 */
+/** 跨线程安全地通知 Acceptor 停止接收新连接（SIGTERM 摘流阶段先停 accept 再排空在途请求）。 */
 void GameTcpGateway::StopAccepting() {
     EventLoop *lp = loop_.load();
     TcpServer *srv = server_.load();
@@ -60,7 +72,7 @@ void GameTcpGateway::StopAccepting() {
     lp->QueueOneFunc([srv]() { srv->StopAccepting(); });
 }
 
-/** 退出 EventLoop，使后台线程可结束。 */
+/** 跨线程安全地唤醒并退出 Gateway 主 EventLoop，促使 Run() 进入停机收尾。 */
 void GameTcpGateway::RequestQuit() {
     EventLoop *lp = loop_.load();
     if (!lp)
@@ -68,7 +80,16 @@ void GameTcpGateway::RequestQuit() {
     lp->QueueOneFunc([lp]() { lp->Quit(); });
 }
 
-/** 建 TcpServer、注册回调、领取 Gateway claim；Start 后本线程 Loop。 */
+/**
+ * @brief Gateway 后台线程主入口：拉起配套后台池 → 启动 TcpServer → 运行 EventLoop → 优雅停机。
+ *
+ * 启动与关闭顺序：
+ * 1. 先启 InProcessTransport（单进程兼容）、RpcOffloadPool（登录/进图异步卸载）与
+ *    GatewayDisconnectAsync（断线补偿队列）；
+ * 2. 在本线程栈上创建 EventLoop + TcpServer，设置子 IO 线程数、建连/消息/断线回调与 1s 巡检定时器；
+ * 3. 打印并校验出口带宽预算（egress budget）配置，置 g_tcp_listening=true 并进入 loop.Loop()；
+ * 4. 退出循环后先摘除监听状态与原子指针，再依次排空 GatewayDisconnectAsync（最多 2s）与 RpcOffloadPool。
+ */
 void GameTcpGateway::Run() {
     InProcessTransport::Instance().EnsureStarted(0);
     RpcOffloadPool::Instance().Start(0);
@@ -78,6 +99,7 @@ void GameTcpGateway::Run() {
     auto server = std::make_unique<TcpServer>(&loop, ip_.c_str(), port_);
     loop_.store(&loop);
     server_.store(server.get());
+    // 预留 1 核给 accept / 后台线程，其余核分配给子 IO Reactor 线程。
     int workers = static_cast<int>(std::thread::hardware_concurrency());
     if (workers <= 1)
         workers = 1;
@@ -87,10 +109,12 @@ void GameTcpGateway::Run() {
     server->set_connection_callback(&OnGatewayTcpConnected);
     server->set_message_callback([this](const std::shared_ptr<TcpConnection> &c) { OnMessage(c); });
     server->set_disconnect_callback(&OnGatewayTcpDisconnected);
+    // 每秒推进待发/停放年龄 Gauge，并轮询压测机器人登录波次汇总。
     loop.RunEvery(1.0, []() {
         RefreshLiveAges();
         PollLoadTestBotLoginWave();
     });
+    // 启动期打印出口流量整形与缓冲策略快照；若旧整机预算超过共享链路配额则打告警。
     {
         const int shared = EgressSharedClassKbit();
         const int headroom = EgressHeadroomPercent();
@@ -122,8 +146,9 @@ void GameTcpGateway::Run() {
     }
     g_tcp_listening.store(true, std::memory_order_release);
     HealthProbeStore::SetGatewayTcpListening(true);
-    server->Start();  // 子 IO 线程；本线程随后 Loop 做 accept
+    server->Start();  // 启动子 IO 线程；本线程随后在 loop.Loop() 中负责 accept 与定时任务
     loop.Loop();
+    // 停机收尾：先标记下线并置空跨线程可见指针，再排空异步断线与卸载线程池。
     g_tcp_listening.store(false, std::memory_order_release);
     HealthProbeStore::SetGatewayTcpListening(false);
     server_.store(nullptr);

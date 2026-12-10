@@ -1,9 +1,13 @@
 /**
  * @file GatewayEnterMapScene.cpp
- * @brief 查分线、建副本、切线、排队、传送门。
+ * @brief Gateway 场景扩展命令编排：查分线（QueryMapLines）、建副本（CreateDungeon）、切分线（SwitchLine）、
+ *        满员排队（EnqueueMap）与传送门切图（InteractPortal）。
  *
- * 同步函数在 RpcOffloadPool 上跑。除进图以外，这些命令的回包回调经玩家队列再写连接。
- * 是否拒绝摘流、是否改粘性路由，由入站的 BeginBoundMapOrchestration 决定，不在这些函数里再判一次。
+ * 执行模型：
+ * - 同步编排函数运行在 RpcOffloadPool 线程；
+ * - 与主 EnterMap 不同，本文件所有异步入口均通过 LaunchSceneOffloadThenSerialDone 驱动，
+ *   完成回调经 PlayerSerialQueue::CompleteAsyncInFlight 回到玩家串行队列后再写连接，确保顺序语义；
+ * - 是否在摘流期拒绝以及成功后是否更新粘性路由，统一由入站 BeginBoundMapOrchestration 决定。
  */
 #include "GatewayEnterMapOrchestrator.h"
 
@@ -35,15 +39,19 @@ namespace gameproto {
 
 namespace {
 
-// 占住这个玩家的串行队列，再把同步编排丢进 RpcOffloadPool。
-// done 经 CompleteAsyncInFlight 回到玩家队列后才写连接。不要改成进图那种在 offload 上直接 done。
+/// 场景类异步卸载任务上下文载体。
 struct SceneOffloadHolder {
-    SessionHandle sticky;
-    std::string payload;
-    uint64_t shard_key = 0;
-    GatewayEnterMapDone done;
+    SessionHandle sticky;      ///< 发起命令时的连接粘性路由快照
+    std::string payload;       ///< 原始入站请求 protobuf 载荷
+    uint64_t shard_key = 0;    ///< 玩家串行队列分片键（player_id）
+    GatewayEnterMapDone done;  ///< 最终在玩家串行队列中触发的完成回调
 };
 
+/**
+ * @brief 通用场景卸载模板：占住玩家串行槽位 → 在 RpcOffloadPool 跑 work → 回到玩家串行队列触发 done。
+ *
+ * 若 RpcOffloadPool 队列已满，立即 ClearAsyncInFlight 并返回 false（由调用方回 Overloaded）。
+ */
 template <typename Work>
 bool LaunchSceneOffloadThenSerialDone(const SessionHandle &sticky, const std::string &request_payload,
                                       GatewayEnterMapDone done, Work work) {
@@ -76,7 +84,14 @@ bool LaunchSceneOffloadThenSerialDone(const SessionHandle &sticky, const std::st
 
 }  // namespace
 
-// 只读分线列表。不改粘性路由。
+// ===========================================================================
+// 1. 查分线（QueryMapLines）
+// ===========================================================================
+
+/**
+ * @brief 同步查询地图分线列表（优先 Session RPC，不可用时回落本地 PlacementStore）。
+ * @note 只读查询，不修改玩家粘性路由。
+ */
 bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
                                      const std::string &request_payload,
                                      std::string *response_frame) {
@@ -139,7 +154,7 @@ bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
     return rsp.SerializeToString(&raw) && EncodeFrame(raw, response_frame);
 }
 
-// offload 上查分线。回包回调经玩家队列再写连接。
+/** 异步查分线入口：在 offload 执行并记录 RPC 耗时，随后经玩家串行队列回调 done。 */
 bool BeginOrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
                                           const std::string &request_payload,
                                           GatewayEnterMapDone done) {
@@ -157,7 +172,16 @@ bool BeginOrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
         });
 }
 
-// 向 Session 建副本并回实例号。不改粘性路由。真正进本仍走后续 enter_map。
+// ===========================================================================
+// 2. 建副本（CreateDungeon）
+// ===========================================================================
+
+/**
+ * @brief 同步向 Session/Placement 申请创建副本实例并返回 instance_id / owner / member 列表。
+ *
+ * 若请求设置了 preferred_keep_logic，则尽量分配到玩家当前所在的 GameLogic 以减少跨节点迁移；
+ * 本步骤只建实例不改粘性路由，玩家实际进入副本需后续再发 EnterMap。
+ */
 bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
                                      const std::string &request_payload,
                                      std::string *response_frame) {
@@ -258,7 +282,7 @@ bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
     return rsp.SerializeToString(&raw) && EncodeFrame(raw, response_frame);
 }
 
-// offload 上建副本。回包回调经玩家队列。摘流不在这里拒绝。
+/** 异步建副本入口：offload 执行后经玩家串行队列回调 done。 */
 bool BeginOrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
                                           const std::string &request_payload,
                                           GatewayEnterMapDone done) {
@@ -269,7 +293,16 @@ bool BeginOrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
         });
 }
 
-// 换线成功后接着进目标图，route_out 带上新的 Logic 和地图。摘流在入站关卡拒绝。
+// ===========================================================================
+// 3. 切分线（SwitchLine）
+// ===========================================================================
+
+/**
+ * @brief 同步切分线编排：Placement 换线占位 → 内部构造 EnterMapReq 走主进图编排 → 转为 SwitchLineRsp。
+ *
+ * 失败补偿：若目标分线进图失败，调用 PlacementStore::ReleaseByPlayer 释放新分线占位防止名额泄漏；
+ * 成功时通过 route_out 返回最新 Logic/Map 路由，由调用方写回 GatewayConnRegistry。
+ */
 bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string &request_payload,
                                   std::string *response_frame, SessionHandle *route_out) {
     if (route_out)
@@ -303,6 +336,7 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
     if (sw.line_no() == 0 || sw.map_template_id() == 0)
         return fail("line_no and map_template_id required", gameproto::kErrInvalidArgument);
 
+    // 步骤 1：向 Session/Placement 申请切换分线名额并获取目标 map_instance_id。
     const uint32_t realm = MapLineView::EffectiveRealm(sw.realm_id());
     sess::SwitchLineRequest sreq;
     sreq.set_realm_id(realm);
@@ -363,6 +397,7 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
              << " -> inst=" << srsp.placement().map_instance_id()
              << " owner=" << srsp.placement().owner_logic_server_id();
 
+    // 步骤 2：复用 OrchestrateGatewayEnterMap 完成跨 Logic 迁移或同 Logic 切图。
     game::GameRequest enter;
     enter.set_seq(req.seq());
     enter.set_session_token(req.session_token());
@@ -391,6 +426,8 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
         OrchestrateGatewayEnterMap(enter_sticky, enter_payload, &enter_frame, &route);
     if (route_out)
         *route_out = route;
+
+    // 步骤 3：将 EnterMapRsp 解包转换为客户端期望的 SwitchLineRsp。
     std::string buf = enter_frame;
     std::string payload;
     game::GameResponse gr;
@@ -452,7 +489,7 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
                 entered ? gameproto::kErrInternal : gameproto::kErrDependencyUnavailable);
 }
 
-// offload 上切线。回包回调经玩家队列，成功后的 route 由调用方写回粘性路由。
+/** 异步切分线入口：offload 执行后经玩家串行队列回调 done，成功由上层写回粘性路由。 */
 bool BeginOrchestrateGatewaySwitchLine(const SessionHandle &sticky,
                                        const std::string &request_payload,
                                        GatewayEnterMapDone done) {
@@ -464,7 +501,11 @@ bool BeginOrchestrateGatewaySwitchLine(const SessionHandle &sticky,
         });
 }
 
-// 满员排队。不改粘性路由。
+// ===========================================================================
+// 4. 满员排队（EnqueueMap）
+// ===========================================================================
+
+/** 同步满员排队编排：向 Session/Placement 取号或查询排位状态，不改变玩家粘性路由。 */
 bool OrchestrateGatewayEnqueueMap(const SessionHandle &sticky, const std::string &request_payload,
                                   std::string *response_frame) {
     game::GameRequest req;
@@ -538,7 +579,7 @@ bool OrchestrateGatewayEnqueueMap(const SessionHandle &sticky, const std::string
     return rsp.SerializeToString(&raw) && EncodeFrame(raw, response_frame);
 }
 
-// offload 上排队。回包回调经玩家队列。摘流不在这里拒绝。
+/** 异步满员排队入口：offload 执行后经玩家串行队列回调 done。 */
 bool BeginOrchestrateGatewayEnqueueMap(const SessionHandle &sticky,
                                        const std::string &request_payload,
                                        GatewayEnterMapDone done) {
@@ -549,7 +590,17 @@ bool BeginOrchestrateGatewayEnqueueMap(const SessionHandle &sticky,
         });
 }
 
-// 按传送门解析目标并进图。成功时 route_out 换成目标图的路由。摘流在入站关卡拒绝。
+// ===========================================================================
+// 5. 传送门交互（InteractPortal）
+// ===========================================================================
+
+/**
+ * @brief 同步传送门切图编排：
+ *   1. 将 interact_portal 转发到玩家当前 GameLogic，校验玩家是否在图、传送门存在且距离合法，并取出目标模板 ID；
+ *   2. 若目标地图是 Dungeon 类型，先调用 CreateDungeon 分配独立副本实例；
+ *   3. 释放原地图占位（ReleaseByPlayer），构造 EnterMapReq 复用 OrchestrateGatewayEnterMap 进入目标图；
+ *   4. 将 EnterMapRsp 转换包装为 InteractPortalRsp，并通过 route_out 返回最新路由。
+ */
 bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
                                       const std::string &request_payload,
                                       std::string *response_frame, SessionHandle *route_out) {
@@ -590,6 +641,7 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
     if (sticky.map_instance_id == 0 || sticky.gamelogic_instance_id.empty())
         return fail("not on map", gameproto::kErrNotOnMap);
 
+    // 步骤 1：发往当前权威 GameLogic 校验传送门合法性与玩家触发距离。
     glrpc::ClientCommand cmd;
     cmd.set_request_id(sticky.connection_id);
     cmd.set_player_id(sticky.player_id);
@@ -632,6 +684,7 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
     if (to_tpl == 0)
         return fail("portal destination missing", gameproto::kErrPortalUnknown);
 
+    // 步骤 2：若目的地是副本场景，先创建单人副本实例再进图。
     auto dest = MapCatalog::Instance().Get(to_tpl);
     MapScenePolicy pol;
     const bool have_pol = MapCatalog::Instance().GetScenePolicy(to_tpl, &pol);
@@ -689,6 +742,7 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
             return fail("create dungeon missing instance", gameproto::kErrInternal);
     }
 
+    // 步骤 3：释放旧图占位并复用 OrchestrateGatewayEnterMap 进入目标地图。
     if (PlacementStore::Instance().Available())
         PlacementStore::Instance().ReleaseByPlayer(sticky.player_id);
 
@@ -723,6 +777,8 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
         OrchestrateGatewayEnterMap(enter_sticky, enter_payload, &enter_frame, &route);
     if (route_out)
         *route_out = route;
+
+    // 步骤 4：将 EnterMapRsp 解包转换为客户端期望的 InteractPortalRsp。
     std::string buf = enter_frame;
     std::string payload;
     game::GameResponse gr;
@@ -776,7 +832,7 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
                 entered ? gameproto::kErrInternal : gameproto::kErrDependencyUnavailable);
 }
 
-// offload 上跑传送门。回包回调经玩家队列，成功后的 route 由调用方写回粘性路由。
+/** 异步传送门切图入口：offload 执行后经玩家串行队列回调 done，成功由上层写回粘性路由。 */
 bool BeginOrchestrateGatewayInteractPortal(const SessionHandle &sticky,
                                            const std::string &request_payload,
                                            GatewayEnterMapDone done) {

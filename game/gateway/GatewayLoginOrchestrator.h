@@ -25,6 +25,12 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
                              const std::string &request_payload, std::string *response_frame,
                              GatewayLoginRoute *route_out);
 
+/**
+ * 异步鉴权/登录/注册/重连编排完成回调。
+ * @param ok 编排是否权威成功（失败时 `response_frame` 仍可能包含面向客户端的公开错误帧）。
+ * @param response_frame 已编码完成的客户端响应帧（含长度前缀）。
+ * @param route 登录或重连成功时携带的粘性路由与可靠 Push 补发上下文。
+ */
 using GatewayAuthDone =
     std::function<void(bool ok, std::string response_frame, GatewayLoginRoute route)>;
 

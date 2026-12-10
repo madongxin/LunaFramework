@@ -1,7 +1,8 @@
 /**
  * @file SessionStoreRoute.cpp
- * 恢复旧会话、更新路由、读取路由。
- * 从 SessionStore.cpp 原样搬迁，不改函数体。
+ * @brief SessionStore 会话回滚与权威路由读写：RestorePreviousSession / UpdatePlayerRoute / GetPlayerRoute。
+ *
+ * 所有写路径均通过 fence_token 做 Redis Lua CAS，防止过期的连接或陈旧 RPC 覆盖最新路由。
  */
 
 #include "SessionStore.h"
@@ -21,6 +22,7 @@
 
 namespace {
 
+/** 将十进制字符串宽松解析为 uint64_t。 */
 uint64_t ParseU64(const std::string &s) {
     return static_cast<uint64_t>(std::strtoull(s.c_str(), nullptr, 10));
 }
@@ -29,6 +31,14 @@ using namespace session_store_lua;
 
 }  // namespace
 
+/**
+ * @brief 登录 BindPlayer 失败补偿：CAS 恢复被本次 AcquireSession 顶掉的旧会话。
+ *
+ * kLuaRestorePrevious 仅在 Redis 当前 token 仍等于 current_fence 时才生效：
+ * - 若 previous.previous_fence_token 非空，则恢复旧会话全部字段并重置 TTL；
+ * - 若为空，则删除本次半成品会话；
+ * - 成功后若携带 operation_id，则调用 InvalidateOperation 清除 DONE 缓存，允许客户端重试。
+ */
 bool SessionStore::RestorePreviousSession(uint64_t player_id, const std::string &current_fence,
                                           const AcquireSessionResult &previous,
                                           const std::string &operation_id, std::string *err) {
@@ -78,6 +88,12 @@ bool SessionStore::RestorePreviousSession(uint64_t player_id, const std::string 
     return true;
 }
 
+/**
+ * @brief 更新玩家权威路由（同 Logic 进图/换图或路由刷新，fence CAS 保护）。
+ *
+ * 当传入 route_version == 0 时，Lua 脚本自动按当前 routeVersion + 1 单调递增；
+ * 成功后通过 route_version_out 返回最新权威 route_version。
+ */
 bool SessionStore::UpdatePlayerRoute(uint64_t player_id, const std::string &fence_token,
                                      const std::string &gamelogic_instance_id,
                                      uint64_t map_instance_id, uint64_t map_owner_epoch,
@@ -119,6 +135,11 @@ bool SessionStore::UpdatePlayerRoute(uint64_t player_id, const std::string &fenc
     return true;
 }
 
+/**
+ * @brief 带 fence 校验读取玩家权威路由快照，以及迁移附加字段（routeState / transferId）。
+ *
+ * 若调用方传入非空 fence_token 且与当前会话不匹配，则直接拒绝，防止陈旧连接读取新路由。
+ */
 bool SessionStore::GetPlayerRoute(uint64_t player_id, const std::string &fence_token,
                                   SessionRecord *out, std::string *route_state,
                                   std::string *transfer_id, std::string *err) {
@@ -137,6 +158,7 @@ bool SessionStore::GetPlayerRoute(uint64_t player_id, const std::string &fence_t
             *err = "fence mismatch";
         return false;
     }
+    // 补充读取 SessionRecord 未包含的迁移态字段 routeState 与 transferId。
     auto lease = RedisPool::Instance().Acquire();
     if (lease) {
         std::map<std::string, std::string> fields;

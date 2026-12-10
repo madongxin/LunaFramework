@@ -1,8 +1,16 @@
 /**
  * @file GatewayEnterMapOrchestrator.cpp
- * @brief 进图编排。同步函数在 offload 线程调用；Begin 只负责把任务丢进 RpcOffloadPool。
+ * @brief Gateway 进图（EnterMap）编排主实现：支持同 GameLogic 直接进图与跨 GameLogic 状态迁移。
  *
- * 成功后的粘性路由由调用方 ApplyRoute。摘流拒绝发生在入站关卡，不在这里。
+ * 跨节点迁移状态机（每一步失败均对应精确回滚，杜绝双写或永久冻结）：
+ *   1. BeginCrossOwnerTransfer ：在 Session 登记 TRANSFERRING 态并获取 transfer_id；
+ *   2. FreezeAndExportSource   ：冻结源 Logic 玩家写操作并导出运行时快照；失败 → AbortTransfer；
+ *   3. PrepareBindAndImport    ：目标 Logic 预绑定并导入快照；失败 → AbortTransfer + 目标 Unbind + 解冻源 Logic；
+ *   4. CommitCrossOwnerTransfer：Session 原子提交新路由并抬升 route_version；失败 → Abort + 目标 Unbind + 源解冻；
+ *   5. DispatchEnterMap        ：向目标 Logic 分发真正的 EnterMapReq（Commit 后不再回滚 Session，可幂等重试）；
+ *   6. FinalizeUnbindSource    ：向源 Logic 发 UnbindPlayer(transfer_finalize) 清理旧内存态与 AOI。
+ *
+ * 成功后的粘性路由更新由上层 BeginBoundMapOrchestration 调用 ApplyRoute 完成；摘流拦截同样在入站关卡。
  */
 #include "GatewayEnterMapOrchestrator.h"
 
@@ -34,7 +42,11 @@ namespace gameproto {
 
 namespace {
 
-// Prepare 失败和 Import 失败用同一份解冻请求：从 prepare 拷贝，改回源 Logic，清掉 transfer。
+/**
+ * @brief 解冻源 GameLogic 上的玩家（Prepare/Import 失败回滚专用）。
+ *
+ * 复用 prepare 请求拷贝，将归属改回 from_logic 并清空 transfer_id，通过重新 Bind 解除 frozen 标志。
+ */
 void ThawSourceFromPrepare(const glrpc::BindPlayerRequest &prep, const SessionHandle &sticky,
                            const std::string &from_logic) {
     glrpc::BindPlayerRequest thaw = prep;
@@ -46,6 +58,11 @@ void ThawSourceFromPrepare(const glrpc::BindPlayerRequest &prep, const SessionHa
     GatewayAuthClients::Instance().BindPlayer(from_logic, thaw, &tr);
 }
 
+/**
+ * @brief 跨 Logic 迁移步骤 1：向 Session 申请开启迁移事务（BeginPlayerTransfer）。
+ *
+ * CAS 校验 fence_token 与 expected_route_version 后进入 TRANSFERRING 态并产出 transfer_id。
+ */
 bool BeginCrossOwnerTransfer(const SessionHandle &sticky, const game::GameRequest &req,
                              std::string *response_frame, const std::string &from_logic,
                              const std::string &target_logic, uint64_t map_id, uint64_t epoch,
@@ -88,6 +105,12 @@ bool BeginCrossOwnerTransfer(const SessionHandle &sticky, const game::GameReques
     return true;
 }
 
+/**
+ * @brief 跨 Logic 迁移步骤 2：冻结源 GameLogic 玩家状态并导出一致的运行时快照。
+ *
+ * 先 FreezePlayer 阻断在途写请求，再 ExportPlayerSnapshot 导出背包/属性等脏状态；
+ * 任一步失败均调用 AbortTransfer 解除 Session 的迁移中状态。
+ */
 bool FreezeAndExportSource(const SessionHandle &sticky, const game::GameRequest &req,
                            std::string *response_frame, const std::string &from_logic,
                            const std::string &target_logic, uint64_t map_id, uint64_t epoch,
@@ -125,6 +148,13 @@ bool FreezeAndExportSource(const SessionHandle &sticky, const game::GameRequest 
     return true;
 }
 
+/**
+ * @brief 跨 Logic 迁移步骤 3：在目标 GameLogic 预绑定玩家并导入源节点快照。
+ *
+ * 必须在路由 Commit 之前完成 ImportPlayerSnapshot；
+ * - BindPlayer 失败：AbortTransfer + 解冻源节点；
+ * - ImportPlayerSnapshot 失败：AbortTransfer + 目标节点 Unbind 回滚 + 解冻源节点。
+ */
 bool PrepareBindAndImport(const SessionHandle &sticky, const game::GameRequest &req,
                           std::string *response_frame, const std::string &from_logic,
                           const std::string &target_logic, uint64_t map_id, uint64_t epoch,
@@ -177,8 +207,12 @@ bool PrepareBindAndImport(const SessionHandle &sticky, const game::GameRequest &
     return true;
 }
 
-// Commit 失败的解冻不是从 prepare 拷贝，字段集合和 Prepare/Import 的解冻不同，单独保留。
-// 本地 SessionStore 的 Commit 失败只 AbortTransfer，不解冻、不 Unbind。
+/**
+ * @brief 跨 Logic 迁移步骤 4：向 Session 提交迁移事务，将权威路由原子切往 target_logic。
+ *
+ * 注：RPC 模式下 Commit 失败会依次执行 AbortTransfer → 目标 Unbind → 源 Logic 解冻；
+ *     本地 SessionStore 模式仅 AbortTransfer（保留历史行为）。
+ */
 bool CommitCrossOwnerTransfer(const SessionHandle &sticky, const game::GameRequest &req,
                               std::string *response_frame, SessionHandle *route_out,
                               const std::string &from_logic, const std::string &target_logic,
@@ -251,7 +285,11 @@ bool CommitCrossOwnerTransfer(const SessionHandle &sticky, const game::GameReque
     return true;
 }
 
-// 同 Owner：Gateway 写权威 Session 路由，避免 Logic 在 brpc yield 后二次 Update 踩 fence。
+/**
+ * @brief 同 Logic 进图路径：由 Gateway 直接向 Session 更新权威地图路由（route_version=0 表示 Lua 自动 +1）。
+ *
+ * 集中由 Gateway 更新可避免 GameLogic 在 bRPC yield 之后二次 UpdatePlayerRoute 踩踏 fence。
+ */
 bool UpdateSameOwnerRoute(const SessionHandle &sticky, const game::GameRequest &req,
                           std::string *response_frame, SessionHandle *route_out,
                           const std::string &target_logic, uint64_t map_id, uint64_t epoch,
@@ -290,7 +328,12 @@ bool UpdateSameOwnerRoute(const SessionHandle &sticky, const game::GameRequest &
     return true;
 }
 
-// Commit 已成功时 Dispatch 失败不回滚 Session。EnterMap 可以幂等重试。
+/**
+ * @brief 进图步骤 5：向目标 GameLogic 分发 EnterMapReq（message_type="enter_map"）。
+ *
+ * 若跨节点迁移已经 Commit，此处失败不再回滚 Session（允许客户端幂等重试 EnterMap）；
+ * 若 Logic 返回了编码好的错误响应帧则原样透传，否则按错误关键字映射为公共错误码（如 FenceStale / Overloaded）。
+ */
 bool DispatchEnterMap(const SessionHandle &sticky, const game::GameRequest &req,
                       const std::string &request_payload, std::string *response_frame,
                       SessionHandle *route_out, const std::string &target_logic, uint64_t map_id,
@@ -352,7 +395,7 @@ bool DispatchEnterMap(const SessionHandle &sticky, const game::GameRequest &req,
     return true;
 }
 
-// 从 EnterMapRsp 刷新路由（同 Owner 路径也会 UpdatePlayerRoute）。
+/** 从成功的 EnterMapRsp 帧中回刷 route_out（仅在 route_version 仍为 0 时补写，避免覆盖 Session 权威 rv）。 */
 void RefreshRouteFromEnterReply(const std::string &response_frame, SessionHandle *route_out) {
     std::string buf = response_frame;
     std::string payload;
@@ -373,6 +416,11 @@ void RefreshRouteFromEnterReply(const std::string &response_frame, SessionHandle
     }
 }
 
+/**
+ * @brief 跨 Logic 迁移步骤 6：通知源 Logic 清理旧节点内存态（reason="transfer_finalize"）。
+ *
+ * 此时 Session 权威路由已切到新节点，即使此处超时/失败也仅打日志告警，不会产生双写。
+ */
 void FinalizeUnbindSource(const SessionHandle &sticky, const std::string &from_logic,
                           const std::string &transfer_id) {
     glrpc::UnbindPlayerRequest ureq;
@@ -390,9 +438,15 @@ void FinalizeUnbindSource(const SessionHandle &sticky, const std::string &from_l
 
 }  // namespace
 
-// 在 offload 线程调用。ResolveTarget 向 Session 要 Owner。
-// 同 Owner 直接 Dispatch；跨 Owner 走 Transfer，失败中止这次迁移。
-// 成功把新路由写进 route_out。失败不改调用方手里原来的粘性路由。
+/**
+ * @brief 同步进图编排主流程（在 RpcOffloadPool 工作线程中运行）。
+ *
+ * 1. 校验请求、已绑定身份与 LoginAdmission::Stage::Enter 准入配额；
+ * 2. ResolveTarget 向 Session/Placement 解析目标地图实例与归属 GameLogic；
+ * 3. 若目标 Logic ≠ 当前 Logic，执行完整跨节点 Transfer（Begin → Freeze/Export → Bind/Import → Commit）；
+ *    否则走同节点 UpdateSameOwnerRoute；
+ * 4. DispatchEnterMap 进入地图，回刷 route_out，并在跨节点路径完成后通知源节点 FinalizeUnbindSource。
+ */
 bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &request_payload,
                                 std::string *response_frame, SessionHandle *route_out) {
     if (route_out)
@@ -409,6 +463,7 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
         sticky.gamelogic_instance_id.empty()) {
         return FailEnter(req, "unauthenticated_or_no_route", response_frame);
     }
+    // 申请 Enter 阶段并发准入许可，保护大并发登图风暴时的下游稳定。
     auto enter_budget = LoginAdmission::StagePermit::Try(LoginAdmission::Stage::Enter, false);
     if (!enter_budget)
         return FailEnter(req, "login admission", response_frame, gameproto::kErrOverloaded);
@@ -477,7 +532,11 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
     return true;
 }
 
-// 占住这个玩家的串行队列名额，RPC 和 done 都在 offload 上。回包不进玩家队列。
+/**
+ * @brief 异步进图入口：占住玩家串行队列槽位后卸载到 RpcOffloadPool 执行。
+ *
+ * 完成后调用 EnsureEnterReplyFrame 兜底 seq 回包，直接在 offload 线程回调 done 并释放 AsyncInFlight。
+ */
 bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky,
                                      const std::string &request_payload, GatewayEnterMapDone done) {
     if (!done)

@@ -3,7 +3,15 @@
 #include <utility>
 /**
  * @file SessionStore.cpp
- * @brief SessionStore 实现：Redis Hash + Lua 脚本保证踢号/重连/切线的原子性。
+ * @brief SessionStore 核心实现：配置加载、Key 构造、幂等操作记录（op）、宽限期 CAS 过期、在线集与索引维护。
+ *
+ * 拆分说明（声明均在 SessionStore.h）：
+ * - 生命周期（Acquire / Login / BindConnection / MarkDisconnected / Validate / CheckOnline / Logout）：SessionStoreLifecycle.cpp
+ * - 重连事务（Reconnect / Prepare / Commit / Abort）：SessionStoreReconnect.cpp
+ * - 顶号与跨线迁移（Kick / Begin / Commit / Abort Transfer）：SessionStoreKick.cpp
+ * - 路由恢复与读写（RestorePreviousSession / UpdatePlayerRoute / GetPlayerRoute）：SessionStoreRoute.cpp
+ * - 后台定时清扫与对账（ExpireDue* / Reclaim* / Reconcile*）：SessionStoreSweep.cpp
+ * - 社交旁路缓存、限流配额与批量推送目标：SessionStoreSocial.cpp
  */
 
 #include "SessionStore.h"
@@ -37,13 +45,16 @@
 
 namespace {
 
+/** 返回当前 Unix 秒级时间戳。 */
 int64_t NowUnixSec() {
     using namespace std::chrono;
     return duration_cast<seconds>(system_clock::now().time_since_epoch()).count();
 }
 
+/** 去除配置行首尾空白字符。 */
 std::string Trim(std::string s) { return ConfigLineTrim(std::move(s)); }
 
+/** 解析 config/redis.cnf 中的连接参数、会话 TTL、断线宽限秒数、连接池大小与 key 前缀。 */
 bool ParseConfig(const std::string &path, std::string *host, int *port, std::string *password,
                  int *ttl, int *long_ttl, int *grace, int *pool_size, std::string *key_prefix) {
     std::ifstream in(path);
@@ -81,6 +92,7 @@ bool ParseConfig(const std::string &path, std::string *host, int *port, std::str
 
 using namespace session_store_lua;
 
+/** 将十进制字符串宽松解析为 int64_t。 */
 int64_t ParseI64(const std::string &s) {
     return static_cast<int64_t>(std::strtoll(s.c_str(), nullptr, 10));
 }
@@ -93,6 +105,7 @@ SessionStore &SessionStore::Instance() {
     return g;
 }
 
+/** 会话枚举态 → Redis Hash 字段 state 字符串。 */
 std::string SessionStore::StateToString(SessionState s) {
     switch (s) {
     case SessionState::Online:
@@ -106,6 +119,7 @@ std::string SessionStore::StateToString(SessionState s) {
     }
 }
 
+/** Redis Hash 字段 state 字符串 → 会话枚举态（未知值一律按 Offline 处理）。 */
 SessionState SessionStore::StateFromString(const std::string &s) {
     if (s == "ONLINE")
         return SessionState::Online;
@@ -117,8 +131,10 @@ SessionState SessionStore::StateFromString(const std::string &s) {
 }
 
 // ---------------------------------------------------------------------------
-// 配置 / key 工具 / 幂等操作元数据
+// 配置初始化 / Redis Key 构造 / 幂等操作元数据（sessop:*）
 // ---------------------------------------------------------------------------
+
+/** 读取 redis.cnf 并初始化共享 RedisPool；失败时置 available_=false（Formal 下 fail-closed）。 */
 bool SessionStore::InitFromConfig() {
     const std::string &path = RedisConfigPath::RedisCnf();
     std::string host = "127.0.0.1";
@@ -144,6 +160,7 @@ bool SessionStore::InitFromConfig() {
     if (pool_size > 0)
         pool_size_ = pool_size;
     if (!key_prefix.empty()) {
+        // 统一保证前缀以 ':' 结尾，避免拼接 key 时缺失分隔符。
         if (key_prefix.back() != ':')
             key_prefix.push_back(':');
         key_prefix_ = key_prefix;
@@ -160,6 +177,7 @@ bool SessionStore::InitFromConfig() {
     return true;
 }
 
+/** 玩家会话主哈希键：{prefix}session:{player_id}。 */
 std::string SessionStore::SessionKey(uint64_t player_id) const {
     char buf[96];
     std::snprintf(buf, sizeof(buf), "%ssession:%llu", key_prefix_.c_str(),
@@ -167,16 +185,19 @@ std::string SessionStore::SessionKey(uint64_t player_id) const {
     return buf;
 }
 
+/** 幂等操作结果键：{prefix}sessop:{operation_id}（存 PENDING 或 DONE|...）。 */
 std::string SessionStore::OpKey(const std::string &operation_id) const {
     return key_prefix_ + "sessop:" + operation_id;
 }
 
+/** 两阶段重连候选键：{prefix}reconnect:pending:{operation_id}（带短 TTL）。 */
 std::string SessionStore::ReconnectPendingKey(const std::string &operation_id) const {
     return key_prefix_ + "reconnect:pending:" + operation_id;
 }
 
 namespace {
 
+/** 将字符串中的分隔符 '|' 替换为空格，防止破坏 PackOpResult 的管道分隔格式。 */
 std::string SanitizeOpField(std::string s) {
     for (char &c : s) {
         if (c == '|')
@@ -185,6 +206,7 @@ std::string SanitizeOpField(std::string s) {
     return s;
 }
 
+/** 将幂等结果序列化为 "DONE|kind|ok|...|previous_*" 扁平字符串，供 Redis 字符串值持久化。 */
 std::string PackOpResult(const std::string &kind, const AcquireSessionResult &r) {
     std::ostringstream oss;
     oss << "DONE|" << SanitizeOpField(kind) << '|' << (r.ok ? '1' : '0') << '|'
@@ -211,6 +233,7 @@ int64_t OpParseI64(const std::string &s) {
     return static_cast<int64_t>(std::strtoll(s.c_str(), nullptr, 10));
 }
 
+/** 反序列化 PackOpResult 生成的字符串；兼容旧版 14 字段与新版带 previous_* 的 25 字段格式。 */
 bool UnpackOpResult(const std::string &packed, std::string *kind, AcquireSessionResult *out) {
     if (!out || packed.size() < 6 || packed.compare(0, 5, "DONE|") != 0)
         return false;
@@ -261,6 +284,7 @@ bool UnpackOpResult(const std::string &packed, std::string *kind, AcquireSession
 
 }  // namespace
 
+/** 从 Redis 读取 sessop:{operation_id} 的当前状态（NotFound / Pending / Done）及缓存结果。 */
 bool SessionStore::LoadOperationResult(const std::string &operation_id, SessionOpStatus *status,
                                        std::string *op_kind, AcquireSessionResult *out) {
     if (!available_ || operation_id.empty() || !status)
@@ -300,6 +324,15 @@ bool SessionStore::LoadOperationResult(const std::string &operation_id, SessionO
     return true;
 }
 
+/**
+ * @brief 尝试对 operation_id 抢占幂等执行权（kLuaOpBegin，占位 TTL=120s）。
+ *
+ * 返回值含义：
+ * - Execute：首次执行，调用方应继续实际业务并在结束时调 CompleteOperation / AbortOperation；
+ * - Done：已有成功结果，直接从 cached 返回；
+ * - Pending：其他并发请求正在执行，调用方可短退避重试；
+ * - Error：Redis 不可用或缓存载荷损坏。
+ */
 SessionStore::OpBegin SessionStore::BeginOperation(const std::string &operation_id,
                                                    AcquireSessionResult *cached,
                                                    std::string *op_kind_out, std::string *err) {
@@ -335,6 +368,7 @@ SessionStore::OpBegin SessionStore::BeginOperation(const std::string &operation_
     return OpBegin::Pending;
 }
 
+/** 将成功的幂等结果写入 sessop:{operation_id}（TTL=86400s）；若 result.ok 为 false 则转走 AbortOperation。 */
 bool SessionStore::CompleteOperation(const std::string &operation_id, const std::string &op_kind,
                                      const AcquireSessionResult &result) {
     if (operation_id.empty() || !result.ok)
@@ -348,6 +382,7 @@ bool SessionStore::CompleteOperation(const std::string &operation_id, const std:
     return lease->Eval(kLuaOpComplete, keys, args, &reply) && !reply.empty() && reply[0] == "1";
 }
 
+/** 清理未成功的 PENDING 幂等占位键，允许调用方重试同一 operation_id。 */
 bool SessionStore::AbortOperation(const std::string &operation_id) {
     if (operation_id.empty())
         return true;
@@ -360,6 +395,12 @@ bool SessionStore::AbortOperation(const std::string &operation_id) {
     return lease->Eval(kLuaOpAbort, keys, args, &reply);
 }
 
+/**
+ * @brief 查询指定 operation_id 的幂等执行状态（供 RPC 超时后的结果对账）。
+ *
+ * 先查 sessop:{op}；若未找到再兜底检查 reconnect:pending:{op} 是否仍在 TTL 内，
+ * 若存在说明两阶段重连尚处于 Prepare 未 Commit 状态，返回 Pending。
+ */
 bool SessionStore::GetSessionOperation(const std::string &operation_id, SessionOpStatus *status,
                                        std::string *op_kind, AcquireSessionResult *out) {
     if (!LoadOperationResult(operation_id, status, op_kind, out))
@@ -384,6 +425,14 @@ bool SessionStore::GetSessionOperation(const std::string &operation_id, SessionO
 
 // 会话生命周期的方法体在 SessionStoreLifecycle.cpp。声明仍在 SessionStore。
 
+/**
+ * @brief 对已超过断线宽限截止时间的 DISCONNECTED 会话执行 CAS 过期删除。
+ *
+ * 通过 kSessionGraceExpireLua 校验 session_id/token/generation/deadline 完全一致后才删除：
+ * - EXPIRED_AND_DELETED：确认已过期删除，释放 lease 后清理地图占位、在线集和宽限索引，返回 true；
+ * - STALE_SNAPSHOT：期间玩家已重连或被顶号，重新 LoadSession 刷新 *rec 并返回 false（禁止误删）；
+ * - NOT_FOUND：键已自然过期，同步清理在线集并返回 true。
+ */
 bool SessionStore::ExpireIfGraceElapsed(uint64_t player_id, SessionRecord *rec) {
     if (!rec || rec->state != SessionState::Disconnected)
         return false;
@@ -409,6 +458,7 @@ bool SessionStore::ExpireIfGraceElapsed(uint64_t player_id, SessionRecord *rec) 
     const std::string &code = reply[0];
     if (code == "EXPIRED_AND_DELETED") {
         rec->state = SessionState::Offline;
+        // 提前归还连接，防止后续 ReleaseByPlayer / UntrackOnline / ClearGraceIndex 嵌套借池死锁。
         lease = RedisPool::Lease();
         PlacementStore::Instance().ReleaseByPlayer(player_id);
         UntrackOnline(player_id);
@@ -432,6 +482,7 @@ bool SessionStore::ExpireIfGraceElapsed(uint64_t player_id, SessionRecord *rec) 
     return false;
 }
 
+/** 测试辅助：构造过期本地快照以验证 ExpireIfGraceElapsed 的 CAS 防误删逻辑。 */
 bool SessionStore::ForceExpireGraceFromStaleLocalForTest(uint64_t player_id) {
     SessionRecord rec;
     if (!LoadSession(player_id, &rec))
@@ -440,6 +491,7 @@ bool SessionStore::ForceExpireGraceFromStaleLocalForTest(uint64_t player_id) {
     return ExpireIfGraceElapsed(player_id, &rec);
 }
 
+/** 更新静态回落 GameLogic 实例列表，并按需发布静态引导态的 HealthyLogicSnapshot。 */
 void SessionStore::SetLogicInstanceIds(std::vector<std::string> ids, bool publish_snapshot) {
     {
         std::lock_guard<std::mutex> lk(cfg_mu_);
@@ -455,6 +507,7 @@ void SessionStore::SetLogicInstanceIds(std::vector<std::string> ids, bool publis
     }
 }
 
+/** 线程安全读取静态配置的 GameLogic 实例 ID 列表（可选采集锁等待指标）。 */
 std::vector<std::string> SessionStore::LogicInstanceIds() const {
     luna::base::LockWaitProbe probe("session_cfg_mu");
     std::lock_guard<std::mutex> lk(cfg_mu_);
@@ -476,6 +529,7 @@ std::vector<std::string> SessionStore::LogicInstanceIds() const {
 // 顶号的方法体在 SessionStoreKick.cpp。声明仍在 SessionStore。
 
 
+/** 强制删除已缓存的 sessop:{operation_id}（用于 Bind 失败回滚或检测到陈旧 DONE 缓存时允许重跑）。 */
 bool SessionStore::InvalidateOperation(const std::string &operation_id) {
     if (!available_ || operation_id.empty())
         return false;
@@ -492,6 +546,7 @@ bool SessionStore::InvalidateOperation(const std::string &operation_id) {
 
 
 
+/** 判断玩家当前是否处于 ONLINE 状态（若处于已超时 DISCONNECTED 则顺带触发宽限清理并返回 false）。 */
 bool SessionStore::IsPlayerOnline(uint64_t player_id) {
     if (!available_ || player_id == 0)
         return false;
@@ -513,6 +568,11 @@ bool SessionStore::IsPlayerOnline(uint64_t player_id) {
 
 
 
+/**
+ * @brief 校验玩家请求的 fence_token 是否与 Redis 当前 ONLINE 会话一致。
+ *
+ * token 不匹配时累计 session_fence_reject 指标并返回详细失败原因。
+ */
 bool SessionStore::ValidateToken(uint64_t player_id, const std::string &token, std::string *err) {
     if (!available_) {
         if (err)
@@ -552,8 +612,16 @@ bool SessionStore::ValidateToken(uint64_t player_id, const std::string &token, s
 // ---------------------------------------------------------------------------
 // 在线集合 / 宽限索引 / Session 定时过期与对账
 // ---------------------------------------------------------------------------
+
+/** 在线玩家集合键：{prefix}online:players（Redis SET）。 */
 std::string SessionStore::OnlineSetKey() const { return key_prefix_ + "online:players"; }
 
+/**
+ * @brief 返回当前在线人数（带 2s 进程内缓存与轻量抽样对账，供 /metrics 高频采集）。
+ *
+ * 每次刷新先 SCARD 取总量，再通过 kSessionOnlineReconcileLua 最多抽查 64 个成员剔除已过期的幽灵记录，
+ * 避免全量 SMEMBERS + HGET 把 Redis 打满。
+ */
 int64_t SessionStore::OnlinePlayerCount() {
     if (!available_)
         return 0;
@@ -600,6 +668,7 @@ int64_t SessionStore::OnlinePlayerCount() {
     return n;
 }
 
+/** 将玩家加入 online:players 集合，并顺带移出断线宽限索引（已重新上线）。 */
 void SessionStore::TrackOnline(uint64_t player_id) {
     if (!available_ || player_id == 0)
         return;
@@ -607,14 +676,18 @@ void SessionStore::TrackOnline(uint64_t player_id) {
     if (!lease)
         return;
     (void)lease->SAdd(OnlineSetKey(), std::to_string(player_id));
+    // 释放当前连接后再调 ClearGraceIndex，避免嵌套借池。
     lease = RedisPool::Lease();
     ClearGraceIndex(player_id);
 }
 
+/** 断线宽限到期索引键：{prefix}session:grace（ZSET，score=disconnectDeadline）。 */
 std::string SessionStore::GraceIndexKey() const { return key_prefix_ + "session:grace"; }
 
+/** 跨线迁移超时索引键：{prefix}transfer:deadlines（ZSET，score=transferDeadline）。 */
 std::string SessionStore::TransferDeadlineKey() const { return key_prefix_ + "transfer:deadlines"; }
 
+/** 将玩家写入断线宽限期 ZSET 索引，供 ExpireDueDisconnected 按截止时间扫描。 */
 void SessionStore::IndexGraceDeadline(uint64_t player_id, int64_t deadline_unix) {
     if (!available_ || player_id == 0)
         return;
@@ -627,6 +700,7 @@ void SessionStore::IndexGraceDeadline(uint64_t player_id, int64_t deadline_unix)
                       &out);
 }
 
+/** 从断线宽限期 ZSET 索引中移除玩家。 */
 void SessionStore::ClearGraceIndex(uint64_t player_id) {
     if (!available_ || player_id == 0)
         return;
@@ -644,6 +718,7 @@ void SessionStore::ClearGraceIndex(uint64_t player_id) {
 
 
 
+/** 从 online:players 集合中移除玩家。 */
 void SessionStore::UntrackOnline(uint64_t player_id) {
     if (!available_ || player_id == 0)
         return;
@@ -659,6 +734,7 @@ void SessionStore::UntrackOnline(uint64_t player_id) {
 // 配额、好友缓存和在线推送在 SessionStoreSocial.cpp。
 
 
+/** AcquireSession 的 Status 包装版本：将公共错误码与可重试属性映射为 luna::base::Status。 */
 luna::base::Status SessionStore::AcquireSessionStatus(const AcquireSessionInput &in,
                                                      AcquireSessionResult *out) {
     AcquireSessionResult local;

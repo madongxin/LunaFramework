@@ -1,10 +1,6 @@
 /**
  * @file GatewayEnterMapInternal.cpp
- * @brief 进图编排各翻译单元共用的辅助函数。从匿名命名空间原样搬出。
- */
-/**
- * @file GatewayEnterMapOrchestrator.cpp
- * @brief GatewayEnterMapOrchestrator 实现
+ * @brief 进图与场景编排共用的内部辅助实现：错误帧编码、场景策略填充、目标实例解析、迁移中止与回包兜底。
  */
 #include "GatewayEnterMapOrchestrator.h"
 
@@ -37,6 +33,7 @@ namespace enter_internal {
 bool FailEnter(const game::GameRequest &req, const std::string &msg, std::string *frame,
                const std::string &error_code = {});
 
+/** 构造失败的 EnterMap 响应（同时写外层与 enter_map 子体），提升公共错误码后编码为协议帧。 */
 bool EncodeErr(const game::GameRequest &req, const std::string &msg, std::string *frame,
                const std::string &error_code = {}) {
     game::GameResponse rsp;
@@ -55,13 +52,20 @@ bool EncodeErr(const game::GameRequest &req, const std::string &msg, std::string
     return rsp.SerializeToString(&raw) && EncodeFrame(raw, frame);
 }
 
+/** EncodeErr 的便捷包装：写完错误帧后统一返回 false，便于编排阶段直接 early-return。 */
 bool FailEnter(const game::GameRequest &req, const std::string &msg, std::string *frame,
                const std::string &error_code) {
     EncodeErr(req, msg, frame, error_code);
     return false;
 }
 
-// 分线地图带上 soft/hard cap 和最大分线数。副本只带容量，不按分线扩。目录里没有这张图就不填这些字段。
+/**
+ * @brief 将地图目录中的场景策略同步到 RPC 请求（req）或本地 Placement 入参（in）。
+ *
+ * - LINE（分线图）：填充 soft_cap / hard_cap / max_lines（本地路径另含 min_lines / empty_close_delay）；
+ * - DUNGEON（副本）：只填容量与空置关闭延时，不按分线扩缩；
+ * - 目录未配置该模板时保持字段默认，回退旧池模式。
+ */
 void ApplyEnterMapScenePolicy(const game::EnterMapReq &e, sess::ResolveOrCreateMapRequest *req,
                               ResolveOrCreateInput *in) {
     MapScenePolicy pol;
@@ -97,7 +101,12 @@ void ApplyEnterMapScenePolicy(const game::EnterMapReq &e, sess::ResolveOrCreateM
     }
 }
 
-// 向 Session 要 Owner、map、epoch。RECOVERING、CLOSED、FROZEN、DRAINING、MIGRATING 的 Placement 不把人送进去。
+/**
+ * @brief 解析目标地图实例及其权威归属（owner_logic_server_id / map_instance_id / owner_epoch / route_version）。
+ *
+ * 优先走 SessionService.ResolveOrCreateMap（bRPC），单进程或测试回落本地 PlacementStore；
+ * 若返回的 Placement 处于 RECOVERING / CLOSED / FROZEN / DRAINING / MIGRATING 等不可写状态则拒绝进入。
+ */
 bool ResolveTarget(const game::EnterMapReq &e, uint64_t player_id, std::string *owner,
                    uint64_t *map_id, uint64_t *epoch, uint64_t *placement_rv, std::string *err,
                    std::string *err_code) {
@@ -160,6 +169,7 @@ bool ResolveTarget(const game::EnterMapReq &e, uint64_t player_id, std::string *
     return false;
 }
 
+/** 中止跨 Logic 迁移事务（释放 TRANSFERRING 态并回滚为原 ONLINE 路由）。 */
 void AbortTransfer(uint64_t player_id, const std::string &fence, const std::string &tid,
                    const std::string &from_logic) {
     if (tid.empty())
@@ -179,7 +189,12 @@ void AbortTransfer(uint64_t player_id, const std::string &fence, const std::stri
     (void)from_logic;
 }
 
-// 客户端按请求 seq 匹配 EnterMap 回包。帧丢失或序号不对时补一帧，避免一直等到超时。
+/**
+ * @brief EnterMap 回包兜底校验与补帧：保证客户端一定收到 seq 匹配的 EnterMapRsp。
+ *
+ * - 若已有合法 EnterMapRsp 且 seq 一致则直接返回；若 seq 偏差则修正重编码；
+ * - 若响应帧为空或损坏，则补造一条带原请求 seq 的失败 EnterMapRsp，避免客户端悬空等待至超时。
+ */
 void EnsureEnterReplyFrame(const std::string &request_payload, bool ok, std::string *frame) {
     if (!frame)
         return;
@@ -214,6 +229,7 @@ void EnsureEnterReplyFrame(const std::string &request_payload, bool ok, std::str
         EncodeFrame(raw, frame);
 }
 
+/** 解码单帧响应并提取外层 GameResponse.seq（解析失败返回 0，仅用于诊断日志）。 */
 uint64_t FrameSeq(const std::string &frame) {
     std::string buf = frame;
     std::string payload;

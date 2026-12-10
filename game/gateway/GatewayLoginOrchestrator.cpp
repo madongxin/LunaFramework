@@ -1,9 +1,16 @@
 /**
  * @file GatewayLoginOrchestrator.cpp
- * @brief 登录、注册、重连、登出的编排。
+ * @brief Gateway 侧登录（Login）、注册（Register）、重连（Reconnect）、登出（Logout）的完整编排实现。
  *
- * 同步函数会阻塞调用线程。Begin* 丢进 RpcOffloadPool，回包由 done 直接写连接，不再进玩家队列。
- * RollbackAcquiredSession 拆掉半套登录；CompensateGatewaySession 只是宽限断线；CompensateLogout 才是真登出。
+ * 架构与并发模型：
+ * - 所有 OrchestrateGateway* 为同步阻塞函数，会依次调用 AuthService / SessionService / GameLogicService
+ *   的 bRPC 接口；生产路径不得在 EventLoop 线程直接调用。
+ * - 对应的 BeginOrchestrateGateway* 先通过 PlayerSerialQueue::MarkAsyncInFlight 占住玩家串行槽位，
+ *   再卸载到 RpcOffloadPool 执行同步编排；完成后在 offload 线程直接回调 done 写回连接，不回玩家队列。
+ * - 三类补偿的语义区分（严禁混用）：
+ *   1) RollbackAcquiredSession：登录半成品回滚——有被顶掉的旧会话则恢复旧会话，否则走 CompensateLogout；
+ *   2) CompensateLogout：真登出，直接销毁 Redis 中刚创建的半成品会话（不留宽限期）；
+ *   3) CompensateGatewaySession：Bind 已成功但连接/flow 已失效——只发 MarkDisconnected，保留重连宽限期。
  */
 #include "GatewayLoginOrchestrator.h"
 #include "GatewayLogoutPolicy.h"
@@ -35,6 +42,11 @@
 
 namespace gameproto {
 
+/**
+ * @brief 统一提升公共错误码并将 GameResponse 序列化为带长度前缀的 TCP 协议帧。
+ *
+ * PromotePublicError 会补齐外层 error_code/ok 语义并统计错误码指标，确保客户端收到一致的错误格式。
+ */
 static bool EncodeResponse(game::GameResponse &rsp, std::string *frame, uint64_t conn_id = 0) {
     gameproto::PromotePublicError(&rsp, conn_id);
     std::string body;
@@ -43,7 +55,12 @@ static bool EncodeResponse(game::GameResponse &rsp, std::string *frame, uint64_t
     return EncodeFrame(body, frame);
 }
 
-// 登录半成品没有上一份 Session 可恢复时，把刚 Acquire 的会话真登出。不留宽限，也不是客户端 Logout。
+/**
+ * @brief 登录半成品销毁补偿：当 AcquireSession 成功但后续 Bind 失败且无旧会话可恢复时调用。
+ *
+ * 直接调用 Session Logout 销毁刚创建的会话（不留宽限期），避免 Redis 残留无主 ONLINE 会话；
+ * 优先走新接口 LogoutV2，不可用时回落到旧的 SessionRpcClient::Logout。
+ */
 static void CompensateLogout(uint64_t player_id, const std::string &session_id,
                              const std::string &fence) {
     sess::LogoutRequest req;
@@ -65,7 +82,11 @@ static void CompensateLogout(uint64_t player_id, const std::string &session_id,
     }
 }
 
-// Bind 成功但连接或 flow 已经换人。只 MarkDisconnected，留宽限重连，不走 Logout。
+/**
+ * @brief 迟到回调的断线补偿：Bind 已成功，但回调返回时客户端连接已断或 auth flow 已换代。
+ *
+ * 只调用 MarkDisconnected 进入断线宽限期（允许客户端立刻重连），严禁走 Logout 销毁会话。
+ */
 void CompensateGatewaySession(uint64_t player_id, const std::string &session_id,
                               const std::string &fence_token, uint64_t generation) {
     sess::MarkDisconnectedRequest req;
@@ -86,8 +107,11 @@ void CompensateGatewaySession(uint64_t player_id, const std::string &session_id,
 
 namespace {
 
-// Login / Reconnect / Logout 步骤辅助
+// ===========================================================================
+// Login / Reconnect / Logout 步骤辅助函数
+// ===========================================================================
 
+/** 构造统一的登录失败响应并编码为协议帧（同时填写外层 GameResponse 与内层 LoginRsp）。 */
 bool FailLoginRsp(game::GameResponse &rsp, const std::string &msg, const std::string &error_code,
                   std::string *frame, uint64_t conn_id) {
     auto *login_body = rsp.mutable_login();
@@ -99,6 +123,7 @@ bool FailLoginRsp(game::GameResponse &rsp, const std::string &msg, const std::st
     return EncodeResponse(rsp, frame, conn_id);
 }
 
+/** 构造统一的重连失败响应并编码为协议帧（error_code 非空时一并写入外层错误码）。 */
 bool FailReconnectRsp(game::GameResponse &rsp, const std::string &msg, std::string *frame,
                       const std::string &error_code = {}) {
     auto *body = rsp.mutable_reconnect();
@@ -111,10 +136,12 @@ bool FailReconnectRsp(game::GameResponse &rsp, const std::string &msg, std::stri
     return EncodeResponse(rsp, frame);
 }
 
+/** 从 AcquireSessionResponse 拷贝被顶掉的上一份会话快照，用于 Bind 失败时向 Session 发起 CAS 恢复。 */
 void FillRestorePreviousRequest(uint64_t player_id, const sess::AcquireSessionResponse &srsp,
                                 const std::string &operation_id,
                                 sess::RestorePreviousSessionRequest *rreq) {
     rreq->set_player_id(player_id);
+    // 必须携带本次新建的 current_fence_token，Session 端 Lua CAS 仅在当前仍是该 fence 时才允许回滚。
     rreq->set_current_fence_token(srsp.fence_token());
     rreq->set_previous_fence_token(srsp.previous_fence_token());
     rreq->set_previous_session_id(srsp.previous_session_id());
@@ -130,7 +157,12 @@ void FillRestorePreviousRequest(uint64_t player_id, const sess::AcquireSessionRe
     rreq->set_operation_id(operation_id);
 }
 
-// Acquire 之后没能 Bind：有上一份 Session 就恢复它；没有就 CompensateLogout 掉这次新建的会话。
+/**
+ * @brief AcquireSession 成功后但未能完成 GameLogic.BindPlayer 时的会话回滚。
+ *
+ * - 若本次 Acquire 顶掉了在线旧会话（previous_session_id 非空），尝试原样恢复旧会话；
+ * - 否则说明是全新登录，直接走 CompensateLogout 销毁刚建的会话。
+ */
 void RollbackAcquiredSession(uint64_t player_id, const sess::AcquireSessionResponse &srsp,
                              const std::string &operation_id, bool log_bind_fail) {
     if (!srsp.previous_session_id().empty()) {
@@ -146,6 +178,7 @@ void RollbackAcquiredSession(uint64_t player_id, const sess::AcquireSessionRespo
     }
 }
 
+/** 将客户端 LoginReq 映射为发往 AuthService.Login 的内部请求（密码/凭证仅传到 Auth，绝不进 Logic）。 */
 void BuildAuthLoginRequest(const game::LoginReq &login, auth::LoginRequest *areq) {
     areq->set_player_id(login.player_id());
     areq->set_device_id(login.device_id());
@@ -153,6 +186,7 @@ void BuildAuthLoginRequest(const game::LoginReq &login, auth::LoginRequest *areq
     areq->set_credential(login.credential());
 }
 
+/** 构造发往 SessionService.AcquireSession 的请求（使用 Auth 返回的权威 account_id / player_id）。 */
 void BuildAcquireSessionRequest(const std::string &gateway_instance_id, uint64_t connection_id,
                                 const game::LoginReq &login, const auth::LoginResponse &arsp,
                                 sess::AcquireSessionRequest *sreq) {
@@ -168,6 +202,7 @@ void BuildAcquireSessionRequest(const std::string &gateway_instance_id, uint64_t
                            ":" + std::to_string(arsp.player_id()) + ":" + login.device_id());
 }
 
+/** 构造发往 GameLogic.BindPlayer 的登录绑定请求（携带会话栅栏、路由信息及链路追踪上下文）。 */
 void BuildLoginBindRequest(const std::string &gateway_instance_id, uint64_t connection_id,
                            uint64_t player_id, const sess::AcquireSessionResponse &srsp,
                            glrpc::BindPlayerRequest *breq) {
@@ -185,6 +220,7 @@ void BuildLoginBindRequest(const std::string &gateway_instance_id, uint64_t conn
     breq->set_trace_context(luna::TraceContext::CurrentOrGenerate("login"));
 }
 
+/** 若 AcquireSession 顶掉了旧设备会话，通知 SessionService 异步向旧 Gateway 发起踢连接。 */
 void NotifyLoginSessionReplaced(uint64_t player_id, const sess::AcquireSessionResponse &srsp) {
     if (srsp.previous_gateway_instance_id().empty() ||
         (srsp.previous_session_id().empty() && srsp.previous_generation() == 0))
@@ -199,6 +235,7 @@ void NotifyLoginSessionReplaced(uint64_t player_id, const sess::AcquireSessionRe
     GatewayAuthClients::Instance().NotifySessionReplaced(nreq, &nrsp);
 }
 
+/** 将 AcquireSession 返回的权威会话与路由快照写入 route_out，供调用方 RememberBind 使用。 */
 void ApplyLoginRouteOut(GatewayLoginRoute *route_out, uint64_t player_id,
                         const sess::AcquireSessionResponse &srsp) {
     if (!route_out)
@@ -213,6 +250,7 @@ void ApplyLoginRouteOut(GatewayLoginRoute *route_out, uint64_t player_id,
     route_out->route_version = srsp.route_version();
 }
 
+/** 填充登录成功的 LoginRsp（含会话凭据、顶号标记以及 GameLogic 返回的角色基础档案）。 */
 void FillLoginSuccessBody(game::GameResponse &rsp, const sess::AcquireSessionResponse &srsp,
                           const glrpc::BindPlayerResponse &brsp) {
     auto *login_body = rsp.mutable_login();
@@ -230,6 +268,7 @@ void FillLoginSuccessBody(game::GameResponse &rsp, const sess::AcquireSessionRes
     rsp.set_message("login ok");
 }
 
+/** 重连两阶段提交中止：当 PrepareReconnect 之后缺失 Logic 或 BindPlayer 失败时，清理候选凭据。 */
 void AbortReconnectCandidate(uint64_t player_id, const std::string &session_id,
                              const std::string &operation_id,
                              const std::string &candidate_fence_token) {
@@ -242,6 +281,7 @@ void AbortReconnectCandidate(uint64_t player_id, const std::string &session_id,
     GatewayAuthClients::Instance().AbortReconnect(areq, &arsp);
 }
 
+/** 构造重连一阶段 PrepareReconnect 请求，并生成按连接与 ticket 绑定的幂等 operation_id。 */
 void BuildPrepareReconnectRequest(const std::string &gateway_instance_id, uint64_t connection_id,
                                   const game::ReconnectReq &rec,
                                   sess::PrepareReconnectRequest *preq) {
@@ -254,6 +294,7 @@ void BuildPrepareReconnectRequest(const std::string &gateway_instance_id, uint64
                            ":" + rec.session_id() + ":" + rec.reconnect_ticket());
 }
 
+/** 构造重连阶段发往 GameLogic.BindPlayer 的重绑请求（使用 Prepare 返回的候选 fence 与 generation）。 */
 void BuildReconnectBindRequest(const std::string &gateway_instance_id, uint64_t connection_id,
                                uint64_t player_id, const sess::PrepareReconnectResponse &prsp,
                                glrpc::BindPlayerRequest *breq) {
@@ -271,6 +312,13 @@ void BuildReconnectBindRequest(const std::string &gateway_instance_id, uint64_t 
     breq->set_trace_context(luna::TraceContext::CurrentOrGenerate("reconn"));
 }
 
+/**
+ * @brief 拉取断线期间缺失的可靠 Push 回放列表，或判定需要降级为全量状态快照。
+ *
+ * 优先读跨 Gateway 共享的 Redis PushReplayStore；不可用时回落本机 PushReplayCache。
+ * 若回放窗口已有缺口、或回放条数/总字节超过阈值，则置 *need_snap=true 并清空增量回放，
+ * 避免重连瞬间突发大流量撑爆 TCP send_buf。
+ */
 void CollectReconnectReplay(uint64_t player_id, const std::string &session_id, uint64_t last_seq,
                             std::vector<PushReplayEntry> *replay, bool *need_snap) {
     *need_snap = false;
@@ -278,6 +326,7 @@ void CollectReconnectReplay(uint64_t player_id, const std::string &session_id, u
     if (PushReplayStore::Instance().Available()) {
         if (!PushReplayStore::Instance().ReplayAfter(player_id, session_id, last_seq, replay,
                                                      need_snap)) {
+            // Redis 读取失败或窗口失配时保守降级为全量快照，禁止伪装成无缺失。
             if (!*need_snap)
                 *need_snap = true;
         }
@@ -304,6 +353,11 @@ void CollectReconnectReplay(uint64_t player_id, const std::string &session_id, u
     }
 }
 
+/**
+ * @brief 将待补发的可靠推送包装为 ServerPushEnvelope 并写入 route_out->pending_push_payloads。
+ *
+ * 这些载荷会在 FinishGatewayAuth 先发送 ReconnectRsp 之后，再按序通过 SendBySession 刷给客户端。
+ */
 void EnqueueReconnectReplayPayloads(const std::vector<PushReplayEntry> &replay,
                                     game::ReconnectRsp *body, GatewayLoginRoute *route_out) {
     if (replay.empty()) {
@@ -330,8 +384,18 @@ void EnqueueReconnectReplayPayloads(const std::vector<PushReplayEntry> &replay,
     }
 }
 
+/**
+ * @brief 增量回放存在缺口时，向 GameLogic 导出权威全量快照并作为可靠推送排入待发队列。
+ *
+ * 关键保证：
+ * - 若导出失败、反序列化失败或快照不完整，绝不构造空的 ok=true 伪快照（否则会清空客户端视野），
+ *   而是保留 need_full_snapshot=true 并在 message 中提示客户端重试拉取。
+ * - 若 PushReplayStore 可用，先 ReserveSeq → 写入 baseline_server_seq → AppendReserved → CommitSnapshot，
+ *   使后续可靠推送与快照基线严格连续。
+ */
 void ExportAndEnqueueFullSnapshot(uint64_t player_id, const sess::CommitReconnectResponse &crsp,
                                   game::ReconnectRsp *body, GatewayLoginRoute *route_out) {
+    // 1. 向权威 GameLogic 导出玩家当前全量状态快照
     glrpc::ExportPlayerSnapshotRequest er;
     er.set_player_id(player_id);
     er.set_session_id(crsp.session_id());
@@ -349,6 +413,8 @@ void ExportAndEnqueueFullSnapshot(uint64_t player_id, const sess::CommitReconnec
     }
     if (!route_out)
         return;
+
+    // 2. 校验并还原公网可下发的 FullStateSnapshotRsp
     game::GameResponse snap_rsp;
     snap_rsp.set_ok(true);
     snap_rsp.set_message("full_snapshot");
@@ -364,6 +430,8 @@ void ExportAndEnqueueFullSnapshot(uint64_t player_id, const sess::CommitReconnec
         body->set_message("reconnect ok; full_snapshot_empty_retry");
         return;
     }
+
+    // 3. 写入 Redis 回放存储并推进快照基线序号，确保客户端 ACK 与后续增量推送衔接一致
     std::string snap_payload;
     uint64_t seq = 0;
     bool stored = true;
@@ -398,6 +466,8 @@ void ExportAndEnqueueFullSnapshot(uint64_t player_id, const sess::CommitReconnec
     }
     if (!stored)
         return;
+
+    // 4. 封装为可靠 ServerPushEnvelope，挂入 pending_push_payloads 等待 ReconnectRsp 发出后下发
     game::GameResponse env;
     env.set_ok(true);
     env.set_message("server_push");
@@ -413,6 +483,7 @@ void ExportAndEnqueueFullSnapshot(uint64_t player_id, const sess::CommitReconnec
         route_out->pending_push_payloads.push_back(std::move(snap_payload));
 }
 
+/** 将 CommitReconnect 返回的权威会话与路由写入 route_out，并清空待补发队列初始态。 */
 void ApplyReconnectRouteOut(GatewayLoginRoute *route_out, uint64_t player_id,
                             const sess::CommitReconnectResponse &crsp) {
     if (!route_out)
@@ -429,6 +500,7 @@ void ApplyReconnectRouteOut(GatewayLoginRoute *route_out, uint64_t player_id,
     route_out->need_full_snapshot = false;
 }
 
+/** 填充重连成功的 ReconnectRsp，并根据 GameLogic.BindPlayer 返回的 on_map 指示是否需重新进图。 */
 void FillReconnectSuccessBody(game::ReconnectRsp *body, const sess::CommitReconnectResponse &crsp,
                               bool on_map) {
     body->set_ok(true);
@@ -446,6 +518,12 @@ void FillReconnectSuccessBody(game::ReconnectRsp *body, const sess::CommitReconn
         body->set_message("reconnect ok; not_on_map_enter_map_required");
 }
 
+/**
+ * @brief 登出第一步：向玩家当前绑定的 GameLogic 发起 UnbindPlayer（reason="logout"）。
+ *
+ * Logic 端会串行清理绑定表、广播 AOI LEAVE、释放地图占位并落库安全点与背包；
+ * 若尚未绑定任何 GameLogic 则直接视为成功，进入后续 Session 登出。
+ */
 bool LogoutUnbindLogic(const GatewayConnRegistry::Bind &bind, uint64_t player_id,
                        const std::string &session_id, const std::string &fence,
                        const std::string &gateway_instance_id, game::GameResponse *rsp) {
@@ -486,6 +564,11 @@ bool LogoutUnbindLogic(const GatewayConnRegistry::Bind &bind, uint64_t player_id
     return true;
 }
 
+/**
+ * @brief 登出第二步：调用 SessionService 销毁 Redis 中的权威会话（非宽限断线）。
+ *
+ * 优先走 LogoutV2；若 GatewayAuthClients 未就绪则回落到旧版 SessionRpcClient::Logout。
+ */
 bool LogoutSession(uint64_t player_id, const std::string &session_id, const std::string &fence,
                    game::LogoutRsp *body) {
     body->set_ok(false);
@@ -515,13 +598,39 @@ bool LogoutSession(uint64_t player_id, const std::string &session_id, const std:
 
 }  // namespace
 
-// 阻塞调用线程。Auth 失败不建 Session。没有 Logic 或 Bind 失败都 RollbackAcquiredSession。
-// 同连接再次登录先改到新 session，再通知旧会话。这里只写出路由，RememberBind 由调用方做。
+/**
+ * @brief Gateway 侧同步登录编排主流程。
+ *
+ * 完整链路：
+ *   1. 解包 LoginReq 并校验维护门禁（MaintenanceGate）与下游客户端就绪态；
+ *   2. AuthService.Login：校验账号/密码并签发 token（Auth 不创建 Session）；
+ *   3. SessionService.AcquireSession：经 Redis Lua CAS 创建/顶号会话并分配目标 GameLogic；
+ *   4. GameLogic.BindPlayer：在目标逻辑节点绑定会话、加载角色/资产并尝试恢复地图状态；
+ *   5. 收尾：同连接重登切换绑定、异步通知顶掉旧设备、向 Session 上报连接映射；
+ *   6. 填回路由信息与 LoginRsp，编码为完整 TCP 响应帧。
+ *
+ * 线程与职责边界：
+ * - 本函数会同步阻塞调用线程，生产路径由 BeginOrchestrateGatewayLogin 卸载到 RpcOffloadPool 执行。
+ * - Auth 失败不会创建 Session；AcquireSession 之后若未分配 Logic 或 BindPlayer 失败，
+ *   由 RollbackAcquiredSession 恢复被顶掉的旧会话（或 CompensateLogout 销毁新建会话）。
+ * - 本函数只通过 route_out 输出登录路由，不直接写 Gateway 本地绑定表；
+ *   RememberBind 与“连接在途断开时的 MarkDisconnected 补偿”由调用方 FinishGatewayAuth 完成。
+ *
+ * @param gateway_instance_id 当前 Gateway 实例 ID（用于幂等键、Session 归属与 Push 定向路由）
+ * @param connection_id       客户端 TCP 连接 ID
+ * @param request_payload     已解帧的 GameRequest protobuf 字节串
+ * @param response_frame      [out] 输出编码后的完整响应帧（含长度前缀）
+ * @param route_out           [out] 可空；登录成功时写入玩家路由与会话凭据，供调用方 RememberBind
+ * @return true 表示响应帧编码成功（业务成功与否以响应内 ok 字段和 route_out 为准）；false 表示编码失败
+ */
 bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t connection_id,
                              const std::string &request_payload, std::string *response_frame,
                              GatewayLoginRoute *route_out) {
+    // 每次调用先清空输出路由，避免失败路径残留脏路由被调用方误绑定。
     if (route_out)
         *route_out = GatewayLoginRoute{};
+
+    // ---------- 1. 解包请求与初始化链路追踪 ----------
     game::GameRequest req;
     game::GameResponse rsp;
     if (!req.ParseFromString(request_payload) || !req.has_login()) {
@@ -529,10 +638,13 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
         rsp.set_message("invalid login payload");
         return EncodeResponse(rsp, response_frame, connection_id);
     }
+    // 透传客户端请求 seq，并预先构造 login 响应体，保证所有失败分支都有对称的 LoginRsp。
     rsp.set_seq(req.seq());
     rsp.mutable_login();
     luna::ScopedTrace login_trace("", "login", req.login().player_id());
 
+    // ---------- 2. 维护模式前置门禁与下游可用性检查 ----------
+    // 若客户端携带了非 0 player_id，在打 Auth RPC 之前先拦截非白名单玩家，减轻维护期下游压力。
     {
         std::string maint_msg;
         if (req.login().player_id() != 0 &&
@@ -542,14 +654,18 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
         }
     }
 
+    // Auth / Session / Logic 的 bRPC Channel 必须已就绪，否则直接返回依赖不可用。
     if (!GatewayAuthClients::Instance().ready()) {
         return FailLoginRsp(rsp, "auth/session client not ready",
                             gameproto::kErrDependencyUnavailable, response_frame, connection_id);
     }
 
+    // ---------- 3. 阶段一：AuthService.Login（身份认证） ----------
+    // 仅负责账号查找、封禁检查与密码校验，不创建 Session。
     auth::LoginRequest areq;
     BuildAuthLoginRequest(req.login(), &areq);
     auth::LoginResponse arsp;
+    // 申请 Auth 阶段并发配额（RAII 句柄，离开作用域自动归还），防止密码验证洪泛拖垮后端。
     auto auth_budget = LoginAdmission::StagePermit::Try(LoginAdmission::Stage::Auth, false);
     if (!auth_budget) {
         return FailLoginRsp(rsp, "login admission", gameproto::kErrOverloaded, response_frame,
@@ -559,6 +675,7 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
         return FailLoginRsp(rsp, arsp.message().empty() ? "auth failed" : arsp.message(),
                             arsp.error_code(), response_frame, connection_id);
     }
+    // 认证通过后以 Auth 返回的权威 player_id 复核维护门禁（覆盖客户端未填或伪造 player_id 的情况）。
     {
         std::string maint_msg;
         if (!MaintenanceGate::Instance().AllowLogin(arsp.player_id(), &maint_msg)) {
@@ -567,6 +684,8 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
         }
     }
 
+    // ---------- 4. 阶段二：SessionService.AcquireSession（建会话/顶号/分配 Logic） ----------
+    // operation_id 按 gateway + conn + player + device 稳定生成，确保超时重试具备 Redis 幂等性。
     sess::AcquireSessionRequest sreq;
     BuildAcquireSessionRequest(gateway_instance_id, connection_id, req.login(), arsp, &sreq);
     sess::AcquireSessionResponse srsp;
@@ -580,12 +699,15 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
                             srsp.error_code(), response_frame, connection_id);
     }
 
+    // 无可用 GameLogic 实例时必须回滚刚创建的 Session，避免留下无主 ONLINE 幽灵会话。
     if (srsp.gamelogic_instance_id().empty()) {
         RollbackAcquiredSession(arsp.player_id(), srsp, sreq.operation_id(), false);
         return FailLoginRsp(rsp, "no logic assigned", gameproto::kErrDependencyUnavailable,
                             response_frame, connection_id);
     }
 
+    // ---------- 5. 阶段三：GameLogic.BindPlayer（绑定逻辑节点并加载角色态） ----------
+    // 携带 fence_token、generation 与路由信息，由目标 GameLogic 串行加载角色并校验幂等键。
     glrpc::BindPlayerRequest breq;
     BuildLoginBindRequest(gateway_instance_id, connection_id, arsp.player_id(), srsp, &breq);
     glrpc::BindPlayerResponse brsp;
@@ -596,26 +718,35 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
     }
     if (!GatewayAuthClients::Instance().BindPlayer(srsp.gamelogic_instance_id(), breq, &brsp) ||
         !brsp.ok()) {
+        // Bind 失败：有被顶掉的旧会话则尝试恢复，否则直接登出销毁本次半成品会话。
         RollbackAcquiredSession(arsp.player_id(), srsp, sreq.operation_id(), true);
         return FailLoginRsp(rsp, brsp.message().empty() ? "bind player failed" : brsp.message(),
                             brsp.error_code(), response_frame, connection_id);
     }
 
+    // ---------- 6. 顶号处理与连接映射上报 ----------
+    // 同连接重复登录时，先将本连接切换指向新 session/generation/fence，
+    // 再触发下面的 NotifyLoginSessionReplaced，防止把当前正在复用的连接当成旧会话踢掉。
     if (connection_id != 0) {
         GatewayConnRegistry::Instance().RetargetSession(connection_id, arsp.player_id(),
                                                         srsp.session_id(), srsp.generation(),
                                                         srsp.fence_token());
     }
 
+    // 若本次登录顶掉了旧设备会话，通知 Session 异步向旧 Gateway 发送 KickConnection。
     NotifyLoginSessionReplaced(arsp.player_id(), srsp);
 
+    // 将 (gateway_instance_id, connection_id) 写回 Session，供推送与异常巡检定位连接。
     if (SessionRpcClient::Instance().ready()) {
         SessionRpcClient::Instance().BindConnection(arsp.player_id(), srsp.fence_token(),
                                                     gateway_instance_id, connection_id);
     }
 
+    // ---------- 7. 组装输出路由与成功响应 ----------
+    // route_out 交给上层 FinishGatewayAuth 执行 RememberBind（若此时连接已断则走断线补偿）。
     ApplyLoginRouteOut(route_out, arsp.player_id(), srsp);
     FillLoginSuccessBody(rsp, srsp, brsp);
+    // 高并发登录潮下按 1/32 抽样打日志，避免磁盘 I/O 成为瓶颈。
     static std::atomic<uint32_t> login_logs{0};
     if ((login_logs.fetch_add(1, std::memory_order_relaxed) & 31) == 0) {
         LOG_INFO << "Gateway login orchestrated player=" << arsp.player_id()
@@ -624,7 +755,12 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
     return EncodeResponse(rsp, response_frame, connection_id);
 }
 
-// 只打 Auth.Register。不 AcquireSession，也不 RememberBind。
+/**
+ * @brief Gateway 侧同步账号注册编排。
+ *
+ * 仅转发到 AuthService.Register（由 Auth → GameDB 落库）；
+ * 注册成功后不会自动 AcquireSession，也不会绑定当前 TCP 连接，客户端需随后发起 Login。
+ */
 bool OrchestrateGatewayRegister(const std::string &request_payload, std::string *response_frame) {
     game::GameRequest req;
     game::GameResponse rsp;
@@ -642,6 +778,8 @@ bool OrchestrateGatewayRegister(const std::string &request_payload, std::string 
         rsp.set_message(body->message());
         return EncodeResponse(rsp, response_frame);
     }
+
+    // 透传设备 ID、昵称与密码到 AuthService；密码不会经过或留在 GameLogic。
     auth::RegisterRequest areq;
     areq.set_device_id(req.register_().device_id());
     areq.set_display_name(req.register_().display_name());
@@ -655,6 +793,7 @@ bool OrchestrateGatewayRegister(const std::string &request_payload, std::string 
         rsp.set_error_code(arsp.error_code());
         return EncodeResponse(rsp, response_frame);
     }
+
     body->set_ok(true);
     body->set_message("ok");
     body->set_player_id(arsp.player_id());
@@ -663,13 +802,29 @@ bool OrchestrateGatewayRegister(const std::string &request_payload, std::string 
     return EncodeResponse(rsp, response_frame);
 }
 
-// Prepare 失败直接回错。没有 Logic 或 Bind 失败时丢掉这次候选。Commit 失败先 Unbind。
-// 成功写出路由和可靠补发。本地绑定仍由调用方 RememberBind。
+/**
+ * @brief Gateway 侧同步断线重连编排（两阶段重连事务 + 可靠推送补发/全量快照）。
+ *
+ * 完整链路：
+ *   1. 解包 ReconnectReq 并校验维护门禁（AllowReconnect）与下游就绪态；
+ *   2. SessionService.PrepareReconnect：在宽限期内校验 ticket 并生成候选 fence/generation；
+ *   3. GameLogic.BindPlayer：用候选凭据在原 Logic 节点重绑玩家并确认是否仍在地图上（on_map）；
+ *      - 缺失 Logic 或 Bind 失败时调用 AbortReconnectCandidate 丢弃候选；
+ *   4. SessionService.CommitReconnect：原子提交新 fence/generation 与新 Gateway 归属；
+ *      - Commit 失败时向 Logic 发 UnbindPlayer(commit_reconnect_failed) 撤销步骤 3 的绑定；
+ *   5. Session.BindConnection 上报新连接映射，写入 route_out；
+ *   6. 根据客户端 last_server_seq 收集增量可靠 Push 回放，若有缺口或超限则导出并排入全量快照。
+ *
+ * 注：本函数只写出 route_out（含 pending_push_payloads），真正的 RememberBind 与刷出补发由
+ *     调用方 FinishGatewayAuth 执行。
+ */
 bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_t connection_id,
                                  const std::string &request_payload, std::string *response_frame,
                                  GatewayLoginRoute *route_out) {
     if (route_out)
         *route_out = GatewayLoginRoute{};
+
+    // ---------- 1. 解包请求、链路追踪与维护门禁 ----------
     game::GameRequest req;
     game::GameResponse rsp;
     if (!req.ParseFromString(request_payload) || !req.has_reconnect()) {
@@ -692,6 +847,7 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
         return FailReconnectRsp(rsp, "session client not ready", response_frame);
     }
 
+    // ---------- 2. 一阶段 PrepareReconnect：校验宽限/ticket 并申请候选凭据 ----------
     sess::PrepareReconnectRequest preq;
     BuildPrepareReconnectRequest(gateway_instance_id, connection_id, req.reconnect(), &preq);
     sess::PrepareReconnectResponse prsp;
@@ -706,10 +862,12 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
         return FailReconnectRsp(rsp, "reconnect missing logic route", response_frame);
     }
 
+    // ---------- 3. 重绑目标 GameLogic（使用候选 fence/generation） ----------
     glrpc::BindPlayerRequest breq;
     BuildReconnectBindRequest(gateway_instance_id, connection_id, req.reconnect().player_id(), prsp,
                               &breq);
     glrpc::BindPlayerResponse brsp;
+    // is_reconnect=true：重连享有更高的准入优先级/配额保护，避免被新登录洪泛饿死。
     auto bind_budget = LoginAdmission::StagePermit::Try(LoginAdmission::Stage::Bind, true);
     if (!bind_budget) {
         return FailReconnectRsp(rsp, "login admission", response_frame, gameproto::kErrOverloaded);
@@ -722,6 +880,7 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
                                 response_frame);
     }
 
+    // ---------- 4. 二阶段 CommitReconnect：正式生效新凭据与新连接归属 ----------
     sess::CommitReconnectRequest creq;
     creq.set_player_id(req.reconnect().player_id());
     creq.set_session_id(prsp.session_id());
@@ -732,6 +891,7 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
     creq.set_connection_id(connection_id);
     sess::CommitReconnectResponse crsp;
     if (!GatewayAuthClients::Instance().CommitReconnect(creq, &crsp) || !crsp.ok()) {
+        // Commit 失败必须向 Logic 撤销刚才用候选凭据完成的 Bind，避免 Logic 侧滞留无效绑定。
         glrpc::UnbindPlayerRequest ureq;
         ureq.set_player_id(req.reconnect().player_id());
         ureq.set_session_id(prsp.session_id());
@@ -744,6 +904,7 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
                                 response_frame);
     }
 
+    // ---------- 5. 上报连接映射并填充重连路由与成功体 ----------
     if (SessionRpcClient::Instance().ready()) {
         SessionRpcClient::Instance().BindConnection(req.reconnect().player_id(), crsp.fence_token(),
                                                     gateway_instance_id, connection_id);
@@ -753,6 +914,7 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
     const bool on_map = brsp.on_map();
     FillReconnectSuccessBody(body, crsp, on_map);
 
+    // ---------- 6. 可靠 Push 增量回放或全量状态快照恢复 ----------
     // 可靠 Push 回放（跨 Gateway Redis）；缺口则 NeedFullSnapshot，禁止伪成功补发
     const uint64_t last_seq = req.reconnect().last_server_seq();
     bool need_snap = false;
@@ -785,8 +947,16 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
     return EncodeResponse(rsp, response_frame);
 }
 
-// 身份以连接表为准。先 Unbind Logic，再 Session Logout。
-// 编码成功不等于 Session 已离线；clear_bind 只在 LogoutAuthoritativeOk 时为真。
+/**
+ * @brief Gateway 侧同步主动登出编排（在 PlayerSerialQueue 按玩家串行调用）。
+ *
+ * 严格顺序与安全约束：
+ *   1. 身份完全以 GatewayConnRegistry 本机连接表为准，忽略客户端自报的 player_id/session/fence；
+ *   2. 先向 GameLogic 发 UnbindPlayer(reason="logout")，确保在途玩法/地图占位/背包安全点先收口；
+ *   3. Logic 解绑成功后，再调用 SessionService.LogoutV2 彻底销毁 Redis 会话；
+ *   4. 只有当 logic_ok && session_ok（LogoutAuthoritativeOk）同时成立时，result->clear_bind 才为 true，
+ *      调用方据此标记该连接已权威下线，防止半失败状态被误判为已登出。
+ */
 bool OrchestrateGatewayLogout(const std::string &gateway_instance_id, uint64_t connection_id,
                               const std::string &request_payload, std::string *response_frame,
                               GatewayLogoutResult *result) {
@@ -795,12 +965,14 @@ bool OrchestrateGatewayLogout(const std::string &gateway_instance_id, uint64_t c
     GatewayLogoutResult *out = result ? result : &local;
     *out = GatewayLogoutResult{};
 
+    // 统一收口：编码响应并按 LogoutAuthoritativeOk 策略计算是否允许清理本机绑定。
     auto finish = [&](game::GameResponse &rsp) -> bool {
         out->encoded = EncodeResponse(rsp, response_frame);
         out->clear_bind = LogoutAuthoritativeOk(*out);
         return out->encoded;
     };
 
+    // ---------- 1. 解包并校验连接的可信身份绑定 ----------
     game::GameRequest req;
     game::GameResponse rsp;
     if (!req.ParseFromString(request_payload) || !req.has_logout()) {
@@ -832,12 +1004,14 @@ bool OrchestrateGatewayLogout(const std::string &gateway_instance_id, uint64_t c
     const std::string session_id = bind.session_id;
     const std::string fence = bind.token;
 
+    // ---------- 2. 先解绑 GameLogic（离图、清占位、落库安全点与背包） ----------
     out->logic_ok = true;
     if (!LogoutUnbindLogic(bind, player_id, session_id, fence, gateway_instance_id, &rsp)) {
         out->logic_ok = false;
         return finish(rsp);
     }
 
+    // ---------- 3. 再销毁 Session（Redis 删会话并移出在线集） ----------
     game::LogoutRsp body;
     out->session_ok = LogoutSession(player_id, session_id, fence, &body);
     rsp.mutable_logout()->CopyFrom(body);
@@ -851,6 +1025,7 @@ bool OrchestrateGatewayLogout(const std::string &gateway_instance_id, uint64_t c
         return finish(rsp);
     }
 
+    // ---------- 4. 双方均成功，回包并置 clear_bind=true ----------
     rsp.set_ok(true);
     rsp.set_error_code("OK");
     rsp.set_message(body.message());
@@ -860,54 +1035,72 @@ bool OrchestrateGatewayLogout(const std::string &gateway_instance_id, uint64_t c
     return finish(rsp);
 }
 
-namespace {
+namespace 
+{
 
-// 先占住这个玩家的串行队列名额，避免 Logout 和这次登录叠在一起。RPC 在 RpcOffloadPool。
-// 投递失败就清掉 in-flight。回包不进这条队列。
-template <typename Fn> bool LaunchRpcOffload(uint64_t shard_key, Fn fn) {
-    PlayerSerialQueue::Instance().MarkAsyncInFlight(shard_key);
-    auto heap = std::make_shared<Fn>(std::move(fn));
-    if (!RpcOffloadPool::Instance().TryPostFast([heap]() { (*heap)(); })) {
-        PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
-        return false;
+    /**
+     * @brief 将同步认证/重连编排安全卸载到 RpcOffloadPool 执行。
+     *
+     * 先在 PlayerSerialQueue 上调用 MarkAsyncInFlight 占住该 shard_key，避免同玩家的 Logout 或其他
+     * 串行命令与本次登录/重连并发交错；若线程池投递失败则立即 ClearAsyncInFlight 释放槽位。
+     */
+    template <typename Fn> bool LaunchRpcOffload(uint64_t shard_key, Fn fn) 
+    {
+        PlayerSerialQueue::Instance().MarkAsyncInFlight(shard_key);
+        auto heap = std::make_shared<Fn>(std::move(fn));
+        if (!RpcOffloadPool::Instance().TryPostFast([heap]() { (*heap)(); })) 
+        {
+            PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
+            return false;
+        }
+        return true;
     }
-    return true;
-}
 
 }  // namespace
 
-// 受理成功只表示已经丢进 offload。done 在 offload 线程调用，由调用方把帧写回连接。
+/**
+ * @brief 异步登录入口：将 OrchestrateGatewayLogin 卸载到 RpcOffloadPool 执行。
+ *
+ * 返回 true 仅表示任务已成功入池；编排完成后在 offload 线程直接调用 done 写回连接并清理
+ * AsyncInFlight（回包不再绕回 PlayerSerialQueue，避免高并发登录/重连排队超时）。
+ */
 bool BeginOrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t connection_id,
                                   const std::string &request_payload, uint64_t shard_key,
-                                  GatewayAuthDone done) {
+                                  GatewayAuthDone done) 
+{
     if (!done)
         return false;
-    return LaunchRpcOffload(shard_key, [gateway_instance_id, connection_id, request_payload,
-                                        shard_key, done = std::move(done)]() mutable {
-        std::string out;
-        GatewayLoginRoute route;
-        std::string device_id;
-        game::GameRequest wave_req;
-        if (wave_req.ParseFromString(request_payload) && wave_req.has_login())
-            device_id = wave_req.login().device_id();
-        NoteLoadTestBotLogin(device_id, BotLoginWaveEvent::Start);
-        const auto rpc_t0 = std::chrono::steady_clock::now();
-        const bool ok = OrchestrateGatewayLogin(gateway_instance_id, connection_id, request_payload,
-                                                &out, &route);
-        NoteLoadTestBotLogin(device_id,
-                             ok ? BotLoginWaveEvent::FinishOk : BotLoginWaveEvent::FinishFail);
-        NotePktStage("login", "rpc",
-                     std::chrono::duration_cast<std::chrono::milliseconds>(
-                         std::chrono::steady_clock::now() - rpc_t0)
-                         .count(),
-                     connection_id, 0, 0, 0, 0);
-        // 回包直接写回这条连接。完成回调再进玩家队列时，600 人重连会拖过客户端时限。
-        done(ok, std::move(out), std::move(route));
-        PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
-    });
+    return LaunchRpcOffload(shard_key, [gateway_instance_id, connection_id, request_payload,shard_key, done = std::move(done)]() mutable 
+        {
+            std::string out;
+            GatewayLoginRoute route;
+            // 提取 device_id 用于压测机器人登录波次统计（非压测设备为空操作）。
+            std::string device_id;
+            game::GameRequest wave_req;
+            if (wave_req.ParseFromString(request_payload) && wave_req.has_login())
+                device_id = wave_req.login().device_id();
+            NoteLoadTestBotLogin(device_id, BotLoginWaveEvent::Start);
+            const auto rpc_t0 = std::chrono::steady_clock::now();
+            const bool ok = OrchestrateGatewayLogin(gateway_instance_id, connection_id, request_payload,
+                                                    &out, &route);
+            NoteLoadTestBotLogin(device_id,
+                                 ok ? BotLoginWaveEvent::FinishOk : BotLoginWaveEvent::FinishFail);
+            NotePktStage("login", "rpc",
+                         std::chrono::duration_cast<std::chrono::milliseconds>(
+                             std::chrono::steady_clock::now() - rpc_t0)
+                             .count(),
+                         connection_id, 0, 0, 0, 0);
+            // 回包直接写回这条连接。完成回调再进玩家队列时，600 人重连会拖过客户端时限。
+            done(ok, std::move(out), std::move(route));
+            PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
+        });
 }
 
-// 不占 Login/Reconnect 的 flow 槽。offload 上跑注册，done 在同一线程调用。
+/**
+ * @brief 异步注册入口：将 OrchestrateGatewayRegister 卸载到 RpcOffloadPool 执行。
+ *
+ * 不占 Login/Reconnect 的 GatewayAuthFlow 槽位，完成后在同一 offload 线程直接回调 done。
+ */
 bool BeginOrchestrateGatewayRegister(const std::string &request_payload, uint64_t shard_key,
                                      GatewayAuthDone done) {
     if (!done)
@@ -927,7 +1120,12 @@ bool BeginOrchestrateGatewayRegister(const std::string &request_payload, uint64_
                             });
 }
 
-// 与登录相同：offload 上跑同步重连，done 直接回调，不进玩家队列。
+/**
+ * @brief 异步重连入口：将 OrchestrateGatewayReconnect 卸载到 RpcOffloadPool 执行。
+ *
+ * 与登录一致：在 offload 线程直接回调 done（先发 ReconnectRsp，再补发 pending_push_payloads），
+ * 随后释放 PlayerSerialQueue 的 AsyncInFlight 标记。
+ */
 bool BeginOrchestrateGatewayReconnect(const std::string &gateway_instance_id,
                                       uint64_t connection_id, const std::string &request_payload,
                                       uint64_t shard_key, GatewayAuthDone done) {

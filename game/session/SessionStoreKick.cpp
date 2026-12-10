@@ -1,7 +1,9 @@
 /**
  * @file SessionStoreKick.cpp
- * @brief 顶号，以及切线的 Begin / Commit / Abort。
- * 从 SessionStore.cpp 原样搬迁，不改函数体。
+ * @brief SessionStore 强制踢人（Kick）与跨 GameLogic 切线/迁移两阶段事务（Begin / Commit / Abort Transfer）。
+ *
+ * 所有状态变更均由 Redis Lua 原子脚本执行，通过 fence_token、generation 与 route_version
+ * 防止陈旧连接或半迁移状态覆盖权威路由。
  */
 
 #include "SessionStoreKick.h"
@@ -22,11 +24,13 @@
 
 namespace {
 
+/** 返回当前 Unix 秒级时间戳。 */
 int64_t NowUnixSec() {
     using namespace std::chrono;
     return duration_cast<seconds>(system_clock::now().time_since_epoch()).count();
 }
 
+/** 生成长度为 n 字节的加密安全随机十六进制串（用于轮换 fence_token）。 */
 std::string GenHex(size_t n) {
     std::string s;
     if (!SecureRandom::Hex(n, &s))
@@ -36,12 +40,14 @@ std::string GenHex(size_t n) {
 
 using namespace session_store_lua;
 
+/** 将十进制字符串宽松解析为 uint64_t。 */
 uint64_t ParseU64(const std::string &s) {
     return static_cast<uint64_t>(std::strtoull(s.c_str(), nullptr, 10));
 }
 
 }  // namespace
 
+/** 简版踢人接口：仅返回成功与否及错误描述，忽略旧连接详情。 */
 bool SessionStore::Kick(uint64_t player_id, const std::string &reason, std::string *err) {
     KickResult r;
     const bool ok = Kick(player_id, reason, &r);
@@ -50,6 +56,12 @@ bool SessionStore::Kick(uint64_t player_id, const std::string &reason, std::stri
     return ok;
 }
 
+/**
+ * @brief 强制踢人 / 使旧会话失效。
+ *
+ * 通过 kLuaKick 原子轮换 fence_token 并抬升 generation，同时返回旧的 gateway_id / session_id /
+ * generation（供调用方异步向旧 Gateway 发起 KickConnection）；成功后提前释放 lease 并移出在线集。
+ */
 bool SessionStore::Kick(uint64_t player_id, const std::string &reason, KickResult *out) {
     KickResult local;
     KickResult *r = out ? out : &local;
@@ -100,11 +112,18 @@ bool SessionStore::Kick(uint64_t player_id, const std::string &reason, KickResul
         r->old_generation = r->new_generation - 1;
     LOG_INFO << "SessionStore: Kick player_id=" << player_id << " reason=" << reason
              << " generation=" << r->new_generation << " old_gw=" << r->old_gateway_id;
+    // 先释放当前 Redis 连接租约再调 UntrackOnline，避免嵌套借池。
     lease = RedisPool::Lease();
     UntrackOnline(player_id);
     return true;
 }
 
+/**
+ * @brief 跨 Logic 切线/迁移第一步：CAS 校验 fence_token 与 expected_route_version 后进入 TRANSFERRING 态。
+ *
+ * 同时在 transfer:deadlines ZSET 中写入截止时间（Now + kTransferTtlSec），
+ * 若迁移中途崩溃未 Commit/Abort，将由 ExpireDueTransfers 定时自动中止回滚。
+ */
 bool SessionStore::BeginPlayerTransfer(const TransferBeginIn &in, TransferBeginOut *out) {
     if (!out)
         return false;
@@ -152,6 +171,11 @@ bool SessionStore::BeginPlayerTransfer(const TransferBeginIn &in, TransferBeginO
     return true;
 }
 
+/**
+ * @brief 跨 Logic 切线/迁移提交：校验 fence_token 与 transfer_id 一致后，将权威路由切到目标 Logic/Map。
+ *
+ * 提交后单调抬升 route_version、恢复 routeState=ONLINE，并从 transfer:deadlines 移除超时记录。
+ */
 bool SessionStore::CommitPlayerTransfer(const TransferCommitIn &in, TransferCommitOut *out) {
     if (!out)
         return false;
@@ -197,6 +221,11 @@ bool SessionStore::CommitPlayerTransfer(const TransferCommitIn &in, TransferComm
     return true;
 }
 
+/**
+ * @brief 跨 Logic 切线/迁移中止回滚：校验 fence_token 与 transfer_id 后恢复迁移前 ONLINE 路由。
+ *
+ * 同时清理 transfer:deadlines 索引，并通过 route_version_out 带回回滚后的权威版本号。
+ */
 bool SessionStore::AbortPlayerTransfer(uint64_t player_id, const std::string &fence_token,
                                        const std::string &transfer_id, std::string *err,
                                        uint64_t *route_version_out) {

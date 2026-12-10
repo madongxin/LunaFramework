@@ -1,7 +1,14 @@
 /**
  * @file SessionStoreLifecycle.cpp
- * @brief 会话生命周期：创建、登录、绑定、断线宽限、校验、在线查询、主动下线。
- * 从 SessionStore.cpp 原样搬迁，不改函数体。
+ * @brief SessionStore 会话生命周期管理：加载、创建/顶号、连接绑定、断线宽限、校验、在线查询与主动登出。
+ *
+ * 设计要点：
+ * - 所有会修改权威会话状态的写操作（Acquire / BindConnection / MarkDisconnected / Logout）
+ *   均通过 Redis Lua 脚本执行原子 CAS，不依赖进程内锁保证跨实例一致性。
+ * - MarkDisconnected ≠ Logout：前者转入 DISCONNECTED 并写入宽限期索引，保留重连机会；
+ *   后者直接删除会话、释放地图占位并清理在线与宽限索引。
+ * - 从 RedisPool 借出的连接租约（lease）必须在调用其他同样借池的方法（如 TrackOnline /
+ *   UntrackOnline / PlacementStore::ReleaseByPlayer）之前提前释放，防止连接池嵌套借用死锁。
  */
 
 #include "SessionStoreLifecycle.h"
@@ -28,11 +35,13 @@
 
 namespace {
 
+/** 返回当前 Unix 时间戳（秒），用于登录时间、宽限截止时间与 Redis Lua 判定。 */
 int64_t NowUnixSec() {
     using namespace std::chrono;
     return duration_cast<seconds>(system_clock::now().time_since_epoch()).count();
 }
 
+/** 生成长度为 n 字节的加密安全随机十六进制串（返回字符串长度为 2*n），失败返回空串。 */
 std::string GenHex(size_t n) {
     std::string s;
     if (!SecureRandom::Hex(n, &s))
@@ -42,16 +51,24 @@ std::string GenHex(size_t n) {
 
 using namespace session_store_lua;
 
+/** 将十进制字符串宽松解析为 uint64_t（空串/非法串返回 0）。 */
 uint64_t ParseU64(const std::string &s) {
     return static_cast<uint64_t>(std::strtoull(s.c_str(), nullptr, 10));
 }
 
+/** 将十进制字符串宽松解析为 int64_t（空串/非法串返回 0）。 */
 int64_t ParseI64(const std::string &s) {
     return static_cast<int64_t>(std::strtoll(s.c_str(), nullptr, 10));
 }
 
 }  // namespace
 
+/**
+ * @brief 从 Redis 读取玩家完整会话哈希（HGETALL session:{player_id}）并反序列化为 SessionRecord。
+ *
+ * 兼容旧版未写 state 或 sessionId 字段的记录：缺省 state 视为 Online，缺省 sessionId 截取 token 前 16 字符。
+ * @return Redis 可用且会话存在且 token 非空时返回 true，否则返回 false。
+ */
 bool SessionStore::LoadSession(uint64_t player_id, SessionRecord *out) {
     if (!out || !available_)
         return false;
@@ -75,6 +92,7 @@ bool SessionStore::LoadSession(uint64_t player_id, SessionRecord *out) {
     out->map_instance_id = ParseU64(fields["mapInstanceId"]);
     out->map_owner_epoch = ParseU64(fields["mapOwnerEpoch"]);
     out->route_version = ParseU64(fields["routeVersion"]);
+    // token 是权威栅栏（fence_token），缺失则视为无效或已损坏会话。
     if (out->token.empty())
         return false;
     if (fields["state"].empty())
@@ -84,6 +102,16 @@ bool SessionStore::LoadSession(uint64_t player_id, SessionRecord *out) {
     return true;
 }
 
+/**
+ * @brief 无幂等外包装的底层会话创建/顶号实现（由 AcquireSession 持有 operation_id 幂等锁后调用）。
+ *
+ * 执行流程：
+ *   1. 选择健康的 GameLogic 实例（优先读取 HealthyLogicSnapshotStore，否则回落静态配置 logic_instance_ids_；
+ *      若请求指定了 preferred_gamelogic_instance_id 且在健康列表中则优先命中，否则按 player_id 取模分配）；
+ *   2. 生成高熵随机 fence_token（32B）与 session_id（16B），并将 TTL 钳制到 [default_ttl_sec_, long_ttl_sec_]；
+ *   3. 执行 kLuaAcquire Lua 脚本：原子完成新建会话或顶号（kick_other_device=1 时抬升 generation 并带回旧会话快照）；
+ *   4. 解析 Lua 返回值并写入 out，最后将玩家加入 Redis 在线集合（TrackOnline）。
+ */
 bool SessionStore::AcquireSessionUnlocked(const AcquireSessionInput &in,
                                           AcquireSessionResult *out) {
     if (!out)
@@ -100,10 +128,12 @@ bool SessionStore::AcquireSessionUnlocked(const AcquireSessionInput &in,
         return false;
     }
 
+    // ---------- 1. 选择目标 GameLogic 实例 ----------
     std::string logic_id;
     {
         auto snap = HealthyLogicSnapshotStore::Instance().Current();
         std::vector<std::string> ids;
+        // 只要动态健康快照已初始化（含 kEmpty），就以快照为准，避免把玩家分到已摘除的死节点。
         if (snap && snap->version > 0 &&
             (snap->state == HealthyLogicSnapshot::State::kActive ||
              snap->state == HealthyLogicSnapshot::State::kEmpty ||
@@ -136,6 +166,7 @@ bool SessionStore::AcquireSessionUnlocked(const AcquireSessionInput &in,
         return false;
     }
 
+    // ---------- 2. 生成会话凭据并规范化 TTL ----------
     const std::string token = GenHex(32);
     const std::string session_id = GenHex(16);
     if (token.empty() || session_id.empty()) {
@@ -153,6 +184,7 @@ bool SessionStore::AcquireSessionUnlocked(const AcquireSessionInput &in,
     if (ttl > long_ttl_sec_)
         ttl = long_ttl_sec_;
 
+    // ---------- 3. 执行 Redis Lua CAS（新建或顶号） ----------
     auto lease = RedisPool::Instance().Acquire();
     if (!lease) {
         out->message = "redis pool exhausted";
@@ -160,6 +192,10 @@ bool SessionStore::AcquireSessionUnlocked(const AcquireSessionInput &in,
         return false;
     }
 
+    // KEYS[1]: session:{player_id}
+    // ARGV[1..13]: kick_other_device, device_id, token, session_id, server_id, login_time,
+    //              gateway_id, logic_id, map_instance_id(0), map_owner_epoch(0), route_version(1),
+    //              ttl_sec, now_unix
     std::vector<std::string> keys{SessionKey(in.player_id)};
     std::vector<std::string> args{
         in.kick_other_device ? "1" : "0",
@@ -188,6 +224,7 @@ bool SessionStore::AcquireSessionUnlocked(const AcquireSessionInput &in,
         return false;
     }
 
+    // ---------- 4. 回填新会话信息与被顶掉的旧会话快照（供 Gateway 踢旧连接或 Bind 失败回滚） ----------
     out->ok = true;
     out->message = "login ok";
     out->generation = ParseU64(reply[2]);
@@ -219,12 +256,23 @@ bool SessionStore::AcquireSessionUnlocked(const AcquireSessionInput &in,
              << " generation=" << out->generation << " logic=" << out->gamelogic_instance_id
              << " kicked=" << (out->kicked_previous ? 1 : 0)
              << " prev_gw=" << out->previous_gateway_instance_id;
+    // 记入 online:players 集合供在线人数统计与巡检。
     TrackOnline(in.player_id);
     return true;
 }
 
-/** 正式创建/顶号；operation_id 幂等；分配 fence+Logic。 */
+/**
+ * @brief 正式创建/顶号入口（带 operation_id 幂等保护与耗时监控）。
+ *
+ * - operation_id 为空时直接调用 AcquireSessionUnlocked；
+ * - 非空时通过 BeginOperation 在 Redis 中做幂等占位：
+ *   * Done：返回缓存结果；但会复核当前 Redis 会话的 fence_token 是否仍然存在且一致，
+ *     若已过期/被登出/被顶号则作废陈旧 DONE 缓存并重新 Acquire；
+ *   * Pending：说明并发重试正在执行，短退避（10ms × 最多 50 次）等待结果；
+ *   * Execute：执行 AcquireSessionUnlocked，成功写入 CompleteOperation，失败 AbortOperation。
+ */
 bool SessionStore::AcquireSession(const AcquireSessionInput &in, AcquireSessionResult *out) {
+    // RAII 计时器：无论走缓存还是新建路径，统一记录 AcquireSession 耗时分位指标。
     struct AcquireWatch {
         std::chrono::steady_clock::time_point t0{std::chrono::steady_clock::now()};
         ~AcquireWatch() {
@@ -240,6 +288,7 @@ bool SessionStore::AcquireSession(const AcquireSessionInput &in, AcquireSessionR
     if (in.operation_id.empty())
         return AcquireSessionUnlocked(in, out);
 
+    // 最多轮询 50 次（约 500ms）等待同 operation_id 的在途操作落定。
     for (int attempt = 0; attempt < 50; ++attempt) {
         std::string kind;
         std::string err;
@@ -248,6 +297,7 @@ bool SessionStore::AcquireSession(const AcquireSessionInput &in, AcquireSessionR
         if (st == OpBegin::Done) {
             *out = cached;
             if (out->ok && in.player_id != 0) {
+                // 防止复用已失效的 DONE 缓存（例如旧连接登出或会话已被其他设备顶掉后同 op 重试）。
                 SessionRecord rec;
                 if (!LoadSession(in.player_id, &rec) || rec.token.empty() ||
                     (!out->fence_token.empty() && rec.token != out->fence_token)) {
@@ -270,6 +320,7 @@ bool SessionStore::AcquireSession(const AcquireSessionInput &in, AcquireSessionR
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
             continue;
         }
+        // 获得执行权：真正创建会话，并按结果提交或中止幂等记录。
         const bool ok = AcquireSessionUnlocked(in, out);
         if (ok && out->ok)
             CompleteOperation(in.operation_id, "acquire", *out);
@@ -282,6 +333,7 @@ bool SessionStore::AcquireSession(const AcquireSessionInput &in, AcquireSessionR
     return false;
 }
 
+/** 兼容旧版单机/直连登录接口：将 game::LoginReq 适配为 AcquireSession 并回填 game::LoginRsp。 */
 bool SessionStore::Login(const game::LoginReq &req, game::LoginRsp *rsp) {
     if (!rsp)
         return false;
@@ -310,10 +362,16 @@ bool SessionStore::Login(const game::LoginReq &req, game::LoginRsp *rsp) {
     return true;
 }
 
+/**
+ * @brief 将当前 Gateway 实例 ID 与 TCP connection_id 绑定到权威会话（fence CAS 校验）。
+ *
+ * 登录或重连提交完成后调用；绑定成功后刷新在线集并触发好友上线状态扇出回调（friend_presence_fn_）。
+ */
 bool SessionStore::BindConnection(uint64_t player_id, const std::string &token,
                                   const std::string &gateway_id, uint64_t connection_id) {
     if (!available_ || player_id == 0 || token.empty())
         return false;
+    // 用独立作用域及时归还 Redis 连接租约，避免后续 TrackOnline 再次借池时发生连接池耗尽死锁。
     {
         auto lease = RedisPool::Instance().Acquire();
         if (!lease)
@@ -333,7 +391,14 @@ bool SessionStore::BindConnection(uint64_t player_id, const std::string &token,
     return true;
 }
 
-/** 断线宽限；≠ Logout。gen/token 不匹配则忽略旧连接。 */
+/**
+ * @brief 将在线会话标记为断线宽限态（DISCONNECTED），与主动 Logout 语义严格区分。
+ *
+ * 通过 kLuaMarkDisconnected 原子校验 token/generation：
+ * - 若玩家已在新连接重连或被顶号（token/generation 不匹配），直接忽略旧连接的迟到断线通知；
+ * - 校验通过则置 state=DISCONNECTED、写入 disconnectDeadline 与宽限期 ZSET 索引，
+ *   并在地图占位侧标记 parked，等待宽限期内重连或到期扫表清理。
+ */
 bool SessionStore::MarkDisconnected(uint64_t player_id, const std::string &token,
                                     uint64_t generation) {
     if (!available_ || player_id == 0)
@@ -341,6 +406,7 @@ bool SessionStore::MarkDisconnected(uint64_t player_id, const std::string &token
     auto lease = RedisPool::Instance().Acquire();
     if (!lease)
         return false;
+    // 同步传入玩家地图占位键 map:pres:{player_id}，由 Lua 原子联动处理占位态。
     char pres_key[96];
     std::snprintf(pres_key, sizeof(pres_key), "%smap:pres:%llu", key_prefix_.c_str(),
                   static_cast<unsigned long long>(player_id));
@@ -364,6 +430,12 @@ bool SessionStore::MarkDisconnected(uint64_t player_id, const std::string &token
     return true;
 }
 
+/**
+ * @brief 校验玩家会话 token 是否有效且处于 ONLINE 状态。
+ *
+ * 读取会话后若发现处于 DISCONNECTED 且宽限期已过，会顺带触发 ExpireIfGraceElapsed 惰性清理；
+ * 注意返回值 true 表示本次查询 RPC/Redis 成功，令牌是否合法看 rsp->valid()。
+ */
 bool SessionStore::Validate(const game::ValidateSessionReq &req, game::ValidateSessionRsp *rsp) {
     if (!rsp)
         return false;
@@ -395,6 +467,7 @@ bool SessionStore::Validate(const game::ValidateSessionReq &req, game::ValidateS
     return true;
 }
 
+/** 查询玩家当前是否处于 ONLINE 状态（DISCONNECTED 宽限期视为 offline）。 */
 bool SessionStore::CheckOnline(const game::CheckOnlineReq &req, game::CheckOnlineRsp *rsp) {
     if (!rsp)
         return false;
@@ -411,7 +484,15 @@ bool SessionStore::CheckOnline(const game::CheckOnlineReq &req, game::CheckOnlin
     return true;
 }
 
-/** 主动销会话；与 MarkDisconnected 语义不同。 */
+/**
+ * @brief 主动销毁玩家会话（与 MarkDisconnected 不同：不留宽限期，立即离线）。
+ *
+ * 流程：
+ *   1. 执行 kLuaLogout（校验 fence_token 匹配后删除 session key，已离线则幂等返回 ALREADY_OFFLINE）；
+ *   2. 显式释放当前 Redis 连接租约（防止嵌套借池死锁）；
+ *   3. 清理地图占位（PlacementStore::ReleaseByPlayer）、移出在线集、清宽限索引，
+ *      并触发好友离线状态扇出回调（friend_presence_fn_）。
+ */
 bool SessionStore::Logout(const game::LogoutReq &req, game::LogoutRsp *rsp) {
     if (!rsp)
         return false;
@@ -443,6 +524,7 @@ bool SessionStore::Logout(const game::LogoutReq &req, game::LogoutRsp *rsp) {
     rsp->set_ok(true);
     rsp->set_message(reply.size() > 1 && reply[1] == "ALREADY_OFFLINE" ? "already offline"
                                                                        : "logout ok");
+    // 提前归还 Redis 连接，避免后续 ReleaseByPlayer / UntrackOnline / ClearGraceIndex 嵌套借池导致饥饿死锁。
     lease = RedisPool::Lease();
     PlacementStore::Instance().ReleaseByPlayer(req.player_id());
     UntrackOnline(req.player_id());
