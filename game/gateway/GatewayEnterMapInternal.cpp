@@ -4,7 +4,7 @@
  */
 #include "GatewayEnterMapOrchestrator.h"
 
-#include "GatewayAuthClients.h"
+#include "GatewaySceneClient.h"
 #include "GatewayIdentity.h"
 #include "Logging.h"
 #include "PacketTiming.h"
@@ -110,7 +110,7 @@ void ApplyEnterMapScenePolicy(const game::EnterMapReq &e, sess::ResolveOrCreateM
 bool ResolveTarget(const game::EnterMapReq &e, uint64_t player_id, std::string *owner,
                    uint64_t *map_id, uint64_t *epoch, uint64_t *placement_rv, std::string *err,
                    std::string *err_code) {
-    if (GatewayAuthClients::Instance().ready()) {
+    if (GatewaySceneClient::Instance().ready()) {
         sess::ResolveOrCreateMapRequest req;
         req.set_realm_id(MapLineView::EffectiveRealm(e.realm_id()));
         req.set_map_template_id(e.map_template_id());
@@ -121,7 +121,7 @@ bool ResolveTarget(const game::EnterMapReq &e, uint64_t player_id, std::string *
         req.set_queue_token(e.queue_token());
         ApplyEnterMapScenePolicy(e, &req, nullptr);
         sess::ResolveOrCreateMapResponse rsp;
-        if (!GatewayAuthClients::Instance().ResolveOrCreateMap(req, &rsp) || !rsp.ok()) {
+        if (!GatewaySceneClient::Instance().ResolveOrCreateMap(req, &rsp) || !rsp.ok()) {
             if (err)
                 *err = rsp.message().empty() ? "resolve map failed" : rsp.message();
             if (err_code)
@@ -174,14 +174,14 @@ void AbortTransfer(uint64_t player_id, const std::string &fence, const std::stri
                    const std::string &from_logic) {
     if (tid.empty())
         return;
-    if (GatewayAuthClients::Instance().ready()) {
+    if (GatewaySceneClient::Instance().ready()) {
         sess::AbortPlayerTransferRequest areq;
         areq.set_player_id(player_id);
         areq.set_fence_token(fence);
         areq.set_transfer_id(tid);
         areq.set_reason("enter_map_failed");
         sess::AbortPlayerTransferResponse arsp;
-        GatewayAuthClients::Instance().AbortPlayerTransfer(areq, &arsp);
+        GatewaySceneClient::Instance().AbortPlayerTransfer(areq, &arsp);
     } else if (SessionStore::Instance().Available()) {
         std::string err;
         SessionStore::Instance().AbortPlayerTransfer(player_id, fence, tid, &err, nullptr);

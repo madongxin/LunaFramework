@@ -2,9 +2,13 @@
 
 /**
  * @file SessionServiceImpl.h
- * @brief SessionService brpc 实现：AcquireSession / MarkDisconnected / Reconnect / Logout 等
+ * @brief SessionService brpc 实现声明，按职责拆分为三个编译单元：
+ *        - SessionServiceImpl.cpp ：会话生命周期（Acquire / Reconnect / MarkDisconnected / Logout / Kick）及遗留兼容入口
+ *        - SessionServiceScene.cpp：场景/分线/副本调度与 Placement 运维（Resolve / Lines / Dungeon / Migrate / Lease）
+ *        - SessionServiceRoute.cpp：玩家权威路由更新与跨 GameLogic 迁移三阶段（UpdateRoute / Begin-Commit-AbortTransfer）
  *
- * Auth 不创建 Session；本服务持 Redis fence（ONLINE/DISCONNECTED）。MarkDisconnected ≠ Logout。
+ * Auth 不创建 Session（由同进程独立挂载的 AuthServiceImpl 承担）；本服务持 Redis fence（ONLINE/DISCONNECTED）。
+ * MarkDisconnected ≠ Logout。
  */
 #include "session.pb.h"
 

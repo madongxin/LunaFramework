@@ -11,7 +11,8 @@
  */
 #include "GatewayEnterMapOrchestrator.h"
 
-#include "GatewayAuthClients.h"
+#include "GatewayLogicClient.h"
+#include "GatewaySceneClient.h"
 #include "GatewayIdentity.h"
 #include "Logging.h"
 #include "PacketTiming.h"
@@ -114,8 +115,8 @@ bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
     sreq.set_map_template_id(q.map_template_id());
     sess::QueryMapLinesResponse srsp;
     bool ok = false;
-    if (GatewayAuthClients::Instance().ready()) {
-        ok = GatewayAuthClients::Instance().QueryMapLines(sreq, &srsp) && srsp.ok();
+    if (GatewaySceneClient::Instance().ready()) {
+        ok = GatewaySceneClient::Instance().QueryMapLines(sreq, &srsp) && srsp.ok();
     } else if (PlacementStore::Instance().Available()) {
         std::vector<MapLineInfo> rows;
         ok = PlacementStore::Instance().ListLines(MapLineView::EffectiveRealm(q.realm_id()),
@@ -217,8 +218,8 @@ bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
     }
     sess::CreateDungeonResponse srsp;
     bool ok = false;
-    if (GatewayAuthClients::Instance().ready()) {
-        ok = GatewayAuthClients::Instance().CreateDungeon(sreq, &srsp) && srsp.ok();
+    if (GatewaySceneClient::Instance().ready()) {
+        ok = GatewaySceneClient::Instance().CreateDungeon(sreq, &srsp) && srsp.ok();
     } else if (PlacementStore::Instance().Available()) {
         CreateDungeonInput in;
         in.realm_id = sreq.realm_id();
@@ -352,8 +353,8 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
     }
     sess::SwitchLineResponse srsp;
     bool ok = false;
-    if (GatewayAuthClients::Instance().ready()) {
-        ok = GatewayAuthClients::Instance().SwitchLine(sreq, &srsp) && srsp.ok();
+    if (GatewaySceneClient::Instance().ready()) {
+        ok = GatewaySceneClient::Instance().SwitchLine(sreq, &srsp) && srsp.ok();
     } else if (PlacementStore::Instance().Available()) {
         SwitchLineInput in;
         in.realm_id = sreq.realm_id();
@@ -532,8 +533,8 @@ bool OrchestrateGatewayEnqueueMap(const SessionHandle &sticky, const std::string
         sreq.set_hard_cap(pol.hard_cap);
     sess::EnqueueMapResponse srsp;
     bool ok = false;
-    if (GatewayAuthClients::Instance().ready()) {
-        ok = GatewayAuthClients::Instance().EnqueueMap(sreq, &srsp) && srsp.ok();
+    if (GatewaySceneClient::Instance().ready()) {
+        ok = GatewaySceneClient::Instance().EnqueueMap(sreq, &srsp) && srsp.ok();
     } else if (PlacementStore::Instance().Available()) {
         EnqueueMapInput in;
         in.realm_id = sreq.realm_id();
@@ -657,7 +658,7 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
     cmd.set_client_seq(req.seq());
     cmd.set_deadline_ms(3000);
     glrpc::CommandResult validated;
-    if (!GatewayAuthClients::Instance().Dispatch(sticky.gamelogic_instance_id, cmd, &validated) ||
+    if (!GatewayLogicClient::Instance().Dispatch(sticky.gamelogic_instance_id, cmd, &validated) ||
         !validated.ok()) {
         if (!validated.response_frame().empty()) {
             *response_frame = validated.response_frame();
@@ -706,8 +707,8 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
         sreq.set_empty_close_delay(pol.empty_close_delay);
         sess::CreateDungeonResponse srsp;
         bool cok = false;
-        if (GatewayAuthClients::Instance().ready()) {
-            cok = GatewayAuthClients::Instance().CreateDungeon(sreq, &srsp) && srsp.ok();
+        if (GatewaySceneClient::Instance().ready()) {
+            cok = GatewaySceneClient::Instance().CreateDungeon(sreq, &srsp) && srsp.ok();
         } else if (PlacementStore::Instance().Available()) {
             CreateDungeonInput in;
             in.realm_id = sreq.realm_id();

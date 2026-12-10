@@ -315,9 +315,15 @@ if(ENABLE_BRPC)
     runtime/brpc/AuthTokenStore.cpp
     runtime/auth/AuthLoginRateLimit.cpp
     runtime/brpc/SessionServiceImpl.cpp
+    runtime/brpc/SessionServiceScene.cpp
+    runtime/brpc/SessionServiceRoute.cpp
     runtime/brpc/SessionBrpcServer.cpp
     runtime/brpc/SessionRpcClient.cpp
     game/gateway/GatewayAuthClients.cpp
+    game/gateway/GatewayAuthClient.cpp
+    game/gateway/GatewaySessionClient.cpp
+    game/gateway/GatewaySceneClient.cpp
+    game/gateway/GatewayLogicClient.cpp
     game/gateway/GatewayLoginOrchestrator.cpp
     runtime/outbox/BotLoginWave.cpp
     runtime/aoi/AoiEvidence.cpp
@@ -468,10 +474,15 @@ if(ENABLE_BRPC)
     runtime/brpc/GlobalServiceBrpcServer.cpp runtime/brpc/GlobalServiceForwardServiceImpl.cpp
     runtime/brpc/BrpcTransport.cpp runtime/brpc/BrpcChannelManager.cpp
     runtime/brpc/SessionBrpcServer.cpp runtime/brpc/SessionServiceImpl.cpp
+    runtime/brpc/SessionServiceScene.cpp runtime/brpc/SessionServiceRoute.cpp
     runtime/brpc/SessionRpcClient.cpp
     runtime/brpc/AuthServiceImpl.cpp
     runtime/brpc/AuthTokenStore.cpp
     game/gateway/GatewayAuthClients.cpp
+    game/gateway/GatewayAuthClient.cpp
+    game/gateway/GatewaySessionClient.cpp
+    game/gateway/GatewaySceneClient.cpp
+    game/gateway/GatewayLogicClient.cpp
     game/gateway/GatewayLoginOrchestrator.cpp
     game/gateway/GatewayEnterMapOrchestrator.cpp
     game/gateway/GatewayEnterMapInternal.cpp

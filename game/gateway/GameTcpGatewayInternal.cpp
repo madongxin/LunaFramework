@@ -64,7 +64,8 @@
 
 #include "PushReplayStore.h"
 #include "SessionStore.h"
-#include "GatewayAuthClients.h"
+#include "GatewayLogicClient.h"
+#include "GatewaySessionClient.h"
 #include "GatewayEnterMapOrchestrator.h"
 #include "GatewayLoginOrchestrator.h"
 #include "GatewayLogoutPolicy.h"
@@ -1412,14 +1413,14 @@ void OnGatewayTcpDisconnected(const std::shared_ptr<TcpConnection> &c) {
     if (bind.player_id != 0) {
         CompensateDisconnectedSession(bind);
         if (has_reg && !reg.gamelogic_instance_id.empty() &&
-            GatewayAuthClients::Instance().ready()) {
+            GatewaySessionClient::Instance().ready()) {
             glrpc::UnbindPlayerRequest ureq;
             ureq.set_player_id(bind.player_id);
             ureq.set_session_id(bind.session_id);
             ureq.set_fence_token(bind.token);
             ureq.set_generation(bind.generation);
             ureq.set_reason("tcp_disconnect");
-            GatewayAuthClients::Instance().UnbindPlayerAsync(reg.gamelogic_instance_id, ureq);
+            GatewayLogicClient::Instance().UnbindPlayerAsync(reg.gamelogic_instance_id, ureq);
         }
         PostDisconnectFlushBag(bind, c->id(), has_reg, reg);
     }

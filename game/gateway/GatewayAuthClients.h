@@ -69,6 +69,15 @@ public:
     /** 无锁 acquire 读取当前不可变 Channel 快照，调用方持有期间旧 Channel 不会被析构。 */
     std::shared_ptr<const RpcChannelSnapshot> CurrentSnapshot() const;
 
+    /** 按 logic_instance_id 查找对应 Channel；空 ID 或未注册 ID 返回 nullptr（fail-closed）。 */
+    std::shared_ptr<brpc::Channel> SharedLogicChannel(const std::string &id) const;
+
+    /** 当前配置的默认 RPC 超时时间（毫秒）。 */
+    int timeout_ms() const { return timeout_ms_.load(std::memory_order_relaxed); }
+
+    // ---- 兼容门面（推荐新代码直接使用 GatewayAuthClient / GatewaySessionClient /
+    //      GatewaySceneClient / GatewayLogicClient） ----
+
     // ---- AuthService RPC（由 session 进程承载，独立 proto；不创建 Session） ----
 
     /** 账号登录鉴权（密码校验与发 Token；多 peer 场景按节点数应用层重试）。 */
@@ -167,8 +176,6 @@ public:
 
 private:
     GatewayAuthClients() = default;
-    /** 按 logic_instance_id 查找对应 Channel；空 ID 或未注册 ID 返回 nullptr（fail-closed）。 */
-    std::shared_ptr<brpc::Channel> SharedLogicChannel(const std::string &id);
     /** 递增版本号并 release 语义原子发布新快照。 */
     void Publish(std::shared_ptr<RpcChannelSnapshot> next);
 
@@ -177,5 +184,5 @@ private:
     /** 单调递增的快照发布版本号。 */
     std::atomic<uint64_t> version_{0};
     /** 默认 RPC 超时时间（毫秒），由 InitAuthSession / InitLogicChannels 更新。 */
-    int timeout_ms_ = 3000;
+    std::atomic<int> timeout_ms_{3000};
 };

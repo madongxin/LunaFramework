@@ -15,7 +15,9 @@
 #include "GatewayLoginOrchestrator.h"
 #include "GatewayLogoutPolicy.h"
 
-#include "GatewayAuthClients.h"
+#include "GatewayAuthClient.h"
+#include "GatewayLogicClient.h"
+#include "GatewaySessionClient.h"
 #include "GatewayConnRegistry.h"
 #include "BotLoginWave.h"
 #include "Logging.h"
@@ -68,7 +70,7 @@ static void CompensateLogout(uint64_t player_id, const std::string &session_id,
     req.set_session_id(session_id);
     req.set_fence_token(fence);
     sess::LogoutResponse rsp;
-    if (GatewayAuthClients::Instance().LogoutV2(req, &rsp)) {
+    if (GatewaySessionClient::Instance().LogoutV2(req, &rsp)) {
         LOG_WARN << "CompensateLogoutV2 player=" << player_id << " ok=" << rsp.ok();
         return;
     }
@@ -95,7 +97,7 @@ void CompensateGatewaySession(uint64_t player_id, const std::string &session_id,
     req.set_fence_token(fence_token);
     req.set_generation(generation);
     sess::MarkDisconnectedResponse rsp;
-    if (GatewayAuthClients::Instance().MarkDisconnectedV2(req, &rsp)) {
+    if (GatewaySessionClient::Instance().MarkDisconnectedV2(req, &rsp)) {
         LOG_WARN << "Compensate MarkDisconnected player=" << player_id << " ok=" << rsp.ok();
         return;
     }
@@ -169,7 +171,7 @@ void RollbackAcquiredSession(uint64_t player_id, const sess::AcquireSessionRespo
         sess::RestorePreviousSessionRequest rreq;
         FillRestorePreviousRequest(player_id, srsp, operation_id, &rreq);
         sess::RestorePreviousSessionResponse rrsp;
-        GatewayAuthClients::Instance().RestorePreviousSession(rreq, &rrsp);
+        GatewaySessionClient::Instance().RestorePreviousSession(rreq, &rrsp);
         if (log_bind_fail) {
             LOG_WARN << "Bind failed, restore previous player=" << player_id << " ok=" << rrsp.ok();
         }
@@ -232,7 +234,7 @@ void NotifyLoginSessionReplaced(uint64_t player_id, const sess::AcquireSessionRe
     nreq.set_previous_generation(srsp.previous_generation());
     nreq.set_reason("SESSION_REPLACED");
     sess::NotifySessionReplacedResponse nrsp;
-    GatewayAuthClients::Instance().NotifySessionReplaced(nreq, &nrsp);
+    GatewaySessionClient::Instance().NotifySessionReplaced(nreq, &nrsp);
 }
 
 /** 将 AcquireSession 返回的权威会话与路由快照写入 route_out，供调用方 RememberBind 使用。 */
@@ -278,7 +280,7 @@ void AbortReconnectCandidate(uint64_t player_id, const std::string &session_id,
     areq.set_operation_id(operation_id);
     areq.set_candidate_fence_token(candidate_fence_token);
     sess::AbortReconnectResponse arsp;
-    GatewayAuthClients::Instance().AbortReconnect(areq, &arsp);
+    GatewaySessionClient::Instance().AbortReconnect(areq, &arsp);
 }
 
 /** 构造重连一阶段 PrepareReconnect 请求，并生成按连接与 ticket 绑定的幂等 operation_id。 */
@@ -403,7 +405,7 @@ void ExportAndEnqueueFullSnapshot(uint64_t player_id, const sess::CommitReconnec
     er.set_transfer_id("reconnect-full-snap");
     er.set_target_gamelogic_id(crsp.gamelogic_instance_id());
     glrpc::ExportPlayerSnapshotResponse xrsp;
-    const bool export_ok = GatewayAuthClients::Instance().ExportPlayerSnapshot(
+    const bool export_ok = GatewayLogicClient::Instance().ExportPlayerSnapshot(
                                crsp.gamelogic_instance_id(), er, &xrsp) &&
                            xrsp.ok() && xrsp.has_snapshot();
     if (!export_ok) {
@@ -529,7 +531,7 @@ bool LogoutUnbindLogic(const GatewayConnRegistry::Bind &bind, uint64_t player_id
                        const std::string &gateway_instance_id, game::GameResponse *rsp) {
     if (bind.gamelogic_instance_id.empty())
         return true;
-    if (!GatewayAuthClients::Instance().ready()) {
+    if (!GatewaySessionClient::Instance().ready()) {
         rsp->set_ok(false);
         rsp->set_error_code("ERR_DEPENDENCY_UNAVAILABLE");
         rsp->set_message("logic client not ready");
@@ -548,7 +550,7 @@ bool LogoutUnbindLogic(const GatewayConnRegistry::Bind &bind, uint64_t player_id
     ureq.set_idempotency_key(session_id + ":unbind");
     glrpc::UnbindPlayerResponse ursp;
     const bool rpc_ok =
-        GatewayAuthClients::Instance().UnbindPlayer(bind.gamelogic_instance_id, ureq, &ursp);
+        GatewayLogicClient::Instance().UnbindPlayer(bind.gamelogic_instance_id, ureq, &ursp);
     if (!(rpc_ok && ursp.ok())) {
         rsp->set_ok(false);
         rsp->set_error_code("ERR_INTERNAL");
@@ -572,13 +574,13 @@ bool LogoutUnbindLogic(const GatewayConnRegistry::Bind &bind, uint64_t player_id
 bool LogoutSession(uint64_t player_id, const std::string &session_id, const std::string &fence,
                    game::LogoutRsp *body) {
     body->set_ok(false);
-    if (GatewayAuthClients::Instance().ready()) {
+    if (GatewaySessionClient::Instance().ready()) {
         sess::LogoutRequest lreq;
         lreq.set_player_id(player_id);
         lreq.set_session_id(session_id);
         lreq.set_fence_token(fence);
         sess::LogoutResponse lrsp;
-        const bool rpc_ok = GatewayAuthClients::Instance().LogoutV2(lreq, &lrsp);
+        const bool rpc_ok = GatewaySessionClient::Instance().LogoutV2(lreq, &lrsp);
         const bool ok = rpc_ok && lrsp.ok();
         body->set_ok(ok);
         body->set_message(lrsp.message().empty() ? (ok ? "logout ok" : "logout failed")
@@ -655,7 +657,7 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
     }
 
     // Auth / Session / Logic 的 bRPC Channel 必须已就绪，否则直接返回依赖不可用。
-    if (!GatewayAuthClients::Instance().ready()) {
+    if (!GatewaySessionClient::Instance().ready()) {
         return FailLoginRsp(rsp, "auth/session client not ready",
                             gameproto::kErrDependencyUnavailable, response_frame, connection_id);
     }
@@ -671,7 +673,7 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
         return FailLoginRsp(rsp, "login admission", gameproto::kErrOverloaded, response_frame,
                             connection_id);
     }
-    if (!GatewayAuthClients::Instance().AuthLogin(areq, &arsp) || !arsp.ok()) {
+    if (!GatewayAuthClient::Instance().Login(areq, &arsp) || !arsp.ok()) {
         return FailLoginRsp(rsp, arsp.message().empty() ? "auth failed" : arsp.message(),
                             arsp.error_code(), response_frame, connection_id);
     }
@@ -694,7 +696,7 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
         return FailLoginRsp(rsp, "login admission", gameproto::kErrOverloaded, response_frame,
                             connection_id);
     }
-    if (!GatewayAuthClients::Instance().AcquireSession(sreq, &srsp) || !srsp.ok()) {
+    if (!GatewaySessionClient::Instance().AcquireSession(sreq, &srsp) || !srsp.ok()) {
         return FailLoginRsp(rsp, srsp.message().empty() ? "acquire session failed" : srsp.message(),
                             srsp.error_code(), response_frame, connection_id);
     }
@@ -716,7 +718,7 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
         return FailLoginRsp(rsp, "login admission", gameproto::kErrOverloaded, response_frame,
                             connection_id);
     }
-    if (!GatewayAuthClients::Instance().BindPlayer(srsp.gamelogic_instance_id(), breq, &brsp) ||
+    if (!GatewayLogicClient::Instance().BindPlayer(srsp.gamelogic_instance_id(), breq, &brsp) ||
         !brsp.ok()) {
         // Bind 失败：有被顶掉的旧会话则尝试恢复，否则直接登出销毁本次半成品会话。
         RollbackAcquiredSession(arsp.player_id(), srsp, sreq.operation_id(), true);
@@ -771,7 +773,7 @@ bool OrchestrateGatewayRegister(const std::string &request_payload, std::string 
     }
     rsp.set_seq(req.seq());
     auto *body = rsp.mutable_register_();
-    if (!GatewayAuthClients::Instance().ready()) {
+    if (!GatewayAuthClient::Instance().ready()) {
         body->set_ok(false);
         body->set_message("auth client not ready");
         rsp.set_ok(false);
@@ -785,7 +787,7 @@ bool OrchestrateGatewayRegister(const std::string &request_payload, std::string 
     areq.set_display_name(req.register_().display_name());
     areq.set_password(req.register_().password());
     auth::RegisterResponse arsp;
-    if (!GatewayAuthClients::Instance().AuthRegister(areq, &arsp) || !arsp.ok()) {
+    if (!GatewayAuthClient::Instance().Register(areq, &arsp) || !arsp.ok()) {
         body->set_ok(false);
         body->set_message(arsp.message().empty() ? "register failed" : arsp.message());
         rsp.set_ok(false);
@@ -843,7 +845,7 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
         }
     }
 
-    if (!GatewayAuthClients::Instance().ready()) {
+    if (!GatewaySessionClient::Instance().ready()) {
         return FailReconnectRsp(rsp, "session client not ready", response_frame);
     }
 
@@ -851,7 +853,7 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
     sess::PrepareReconnectRequest preq;
     BuildPrepareReconnectRequest(gateway_instance_id, connection_id, req.reconnect(), &preq);
     sess::PrepareReconnectResponse prsp;
-    if (!GatewayAuthClients::Instance().PrepareReconnect(preq, &prsp) || !prsp.ok()) {
+    if (!GatewaySessionClient::Instance().PrepareReconnect(preq, &prsp) || !prsp.ok()) {
         return FailReconnectRsp(
             rsp, prsp.message().empty() ? "prepare reconnect failed" : prsp.message(),
             response_frame);
@@ -872,7 +874,7 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
     if (!bind_budget) {
         return FailReconnectRsp(rsp, "login admission", response_frame, gameproto::kErrOverloaded);
     }
-    if (!GatewayAuthClients::Instance().BindPlayer(prsp.gamelogic_instance_id(), breq, &brsp) ||
+    if (!GatewayLogicClient::Instance().BindPlayer(prsp.gamelogic_instance_id(), breq, &brsp) ||
         !brsp.ok()) {
         AbortReconnectCandidate(req.reconnect().player_id(), prsp.session_id(), preq.operation_id(),
                                 prsp.candidate_fence_token());
@@ -890,7 +892,7 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
     creq.set_gateway_instance_id(gateway_instance_id);
     creq.set_connection_id(connection_id);
     sess::CommitReconnectResponse crsp;
-    if (!GatewayAuthClients::Instance().CommitReconnect(creq, &crsp) || !crsp.ok()) {
+    if (!GatewaySessionClient::Instance().CommitReconnect(creq, &crsp) || !crsp.ok()) {
         // Commit 失败必须向 Logic 撤销刚才用候选凭据完成的 Bind，避免 Logic 侧滞留无效绑定。
         glrpc::UnbindPlayerRequest ureq;
         ureq.set_player_id(req.reconnect().player_id());
@@ -898,7 +900,7 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
         ureq.set_fence_token(prsp.candidate_fence_token());
         ureq.set_reason("commit_reconnect_failed");
         glrpc::UnbindPlayerResponse ursp;
-        GatewayAuthClients::Instance().UnbindPlayer(prsp.gamelogic_instance_id(), ureq, &ursp);
+        GatewayLogicClient::Instance().UnbindPlayer(prsp.gamelogic_instance_id(), ureq, &ursp);
         return FailReconnectRsp(rsp,
                                 crsp.message().empty() ? "commit reconnect failed" : crsp.message(),
                                 response_frame);

@@ -70,7 +70,6 @@
 
 #include "PushReplayStore.h"
 #include "SessionStore.h"
-#include "GatewayAuthClients.h"
 #include "GatewayEnterMapOrchestrator.h"
 #include "GatewayLoginOrchestrator.h"
 #include "GatewayLogoutPolicy.h"

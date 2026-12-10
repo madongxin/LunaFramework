@@ -2,9 +2,11 @@
 
 /**
  * @file SessionBrpcServer.h
- * @brief Session 进程 brpc Server 启动封装
+ * @brief Session 进程 brpc Server 启动封装（同进程挂载 AuthServiceImpl + SessionServiceImpl）
  *
- * 默认 127.0.0.1；Formal 下 EvaluateListenBind；注册 SessionServiceImpl。
+ * 默认监听 127.0.0.1；Formal 下受 EvaluateListenBind 约束。
+ * AuthService（auth.proto）与 SessionService（session.proto）在逻辑与 proto 上严格分离，
+ * 当前在 `session` 二进制内同进程托管以降低 MVP 运维复杂度，按需可拆分为独立进程。
  */
 #include <memory>
 #include <string>

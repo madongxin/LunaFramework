@@ -14,7 +14,8 @@
  */
 #include "GatewayEnterMapOrchestrator.h"
 
-#include "GatewayAuthClients.h"
+#include "GatewayLogicClient.h"
+#include "GatewaySceneClient.h"
 #include "GatewayIdentity.h"
 #include "Logging.h"
 #include "PacketTiming.h"
@@ -55,7 +56,7 @@ void ThawSourceFromPrepare(const glrpc::BindPlayerRequest &prep, const SessionHa
     thaw.set_map_instance_id(sticky.map_instance_id);
     thaw.set_map_owner_epoch(sticky.owner_epoch);
     glrpc::BindPlayerResponse tr;
-    GatewayAuthClients::Instance().BindPlayer(from_logic, thaw, &tr);
+    GatewayLogicClient::Instance().BindPlayer(from_logic, thaw, &tr);
 }
 
 /**
@@ -81,7 +82,7 @@ bool BeginCrossOwnerTransfer(const SessionHandle &sticky, const game::GameReques
         breq.set_map_owner_epoch(epoch);
         breq.set_gateway_instance_id(gw_id);
         sess::BeginPlayerTransferResponse brsp;
-        if (!GatewayAuthClients::Instance().BeginPlayerTransfer(breq, &brsp) || !brsp.ok()) {
+        if (!GatewaySceneClient::Instance().BeginPlayerTransfer(breq, &brsp) || !brsp.ok()) {
             return FailEnter(req, brsp.message().empty() ? "begin transfer failed" : brsp.message(),
                              response_frame, brsp.error_code());
         }
@@ -124,7 +125,7 @@ bool FreezeAndExportSource(const SessionHandle &sticky, const game::GameRequest 
     freq.set_reason("enter_map_transfer");
     freq.set_idempotency_key(transfer_id + ":freeze");
     glrpc::FreezePlayerResponse frsp;
-    if (!GatewayAuthClients::Instance().FreezePlayer(from_logic, freq, &frsp) || !frsp.ok()) {
+    if (!GatewayLogicClient::Instance().FreezePlayer(from_logic, freq, &frsp) || !frsp.ok()) {
         AbortTransfer(sticky.player_id, sticky.fence_token, transfer_id, from_logic);
         return FailEnter(req, frsp.message().empty() ? "freeze failed" : frsp.message(),
                          response_frame, frsp.error_code());
@@ -139,7 +140,7 @@ bool FreezeAndExportSource(const SessionHandle &sticky, const game::GameRequest 
     xreq.set_target_map_instance_id(map_id);
     xreq.set_target_owner_epoch(epoch);
     xreq.set_idempotency_key(transfer_id + ":export");
-    if (!GatewayAuthClients::Instance().ExportPlayerSnapshot(from_logic, xreq, xrsp) ||
+    if (!GatewayLogicClient::Instance().ExportPlayerSnapshot(from_logic, xreq, xrsp) ||
         !xrsp->ok() || !xrsp->has_snapshot()) {
         AbortTransfer(sticky.player_id, sticky.fence_token, transfer_id, from_logic);
         return FailEnter(req, xrsp->message().empty() ? "export snapshot failed" : xrsp->message(),
@@ -174,7 +175,7 @@ bool PrepareBindAndImport(const SessionHandle &sticky, const game::GameRequest &
     prep.set_transfer_id(transfer_id);
     prep.set_idempotency_key(transfer_id + ":prepare");
     glrpc::BindPlayerResponse prsp;
-    if (!GatewayAuthClients::Instance().BindPlayer(target_logic, prep, &prsp) || !prsp.ok()) {
+    if (!GatewayLogicClient::Instance().BindPlayer(target_logic, prep, &prsp) || !prsp.ok()) {
         AbortTransfer(sticky.player_id, sticky.fence_token, transfer_id, from_logic);
         // 尝试解冻旧 Logic：再次 Bind 同 gen
         ThawSourceFromPrepare(prep, sticky, from_logic);
@@ -186,7 +187,7 @@ bool PrepareBindAndImport(const SessionHandle &sticky, const game::GameRequest &
     *ireq.mutable_snapshot() = xrsp.snapshot();
     ireq.set_idempotency_key(transfer_id + ":import");
     glrpc::ImportPlayerSnapshotResponse irsp;
-    if (!GatewayAuthClients::Instance().ImportPlayerSnapshot(target_logic, ireq, &irsp) ||
+    if (!GatewayLogicClient::Instance().ImportPlayerSnapshot(target_logic, ireq, &irsp) ||
         !irsp.ok()) {
         AbortTransfer(sticky.player_id, sticky.fence_token, transfer_id, from_logic);
         glrpc::UnbindPlayerRequest ureq;
@@ -195,7 +196,7 @@ bool PrepareBindAndImport(const SessionHandle &sticky, const game::GameRequest &
         ureq.set_fence_token(sticky.fence_token);
         ureq.set_reason("import_rollback");
         glrpc::UnbindPlayerResponse ursp;
-        GatewayAuthClients::Instance().UnbindPlayer(target_logic, ureq, &ursp);
+        GatewayLogicClient::Instance().UnbindPlayer(target_logic, ureq, &ursp);
         ThawSourceFromPrepare(prep, sticky, from_logic);
         return FailEnter(req, irsp.message().empty() ? "import snapshot failed" : irsp.message(),
                          response_frame, irsp.error_code());
@@ -229,7 +230,7 @@ bool CommitCrossOwnerTransfer(const SessionHandle &sticky, const game::GameReque
         creq.set_map_owner_epoch(epoch);
         creq.set_gateway_instance_id(gw_id);
         sess::CommitPlayerTransferResponse crsp;
-        if (!GatewayAuthClients::Instance().CommitPlayerTransfer(creq, &crsp) || !crsp.ok()) {
+        if (!GatewaySceneClient::Instance().CommitPlayerTransfer(creq, &crsp) || !crsp.ok()) {
             AbortTransfer(sticky.player_id, sticky.fence_token, transfer_id, from_logic);
             glrpc::UnbindPlayerRequest ureq;
             ureq.set_player_id(sticky.player_id);
@@ -237,7 +238,7 @@ bool CommitCrossOwnerTransfer(const SessionHandle &sticky, const game::GameReque
             ureq.set_fence_token(sticky.fence_token);
             ureq.set_reason("prepare_rollback");
             glrpc::UnbindPlayerResponse ursp;
-            GatewayAuthClients::Instance().UnbindPlayer(target_logic, ureq, &ursp);
+            GatewayLogicClient::Instance().UnbindPlayer(target_logic, ureq, &ursp);
             glrpc::BindPlayerRequest thaw;
             thaw.set_player_id(sticky.player_id);
             thaw.set_session_id(sticky.session_id);
@@ -249,7 +250,7 @@ bool CommitCrossOwnerTransfer(const SessionHandle &sticky, const game::GameReque
             thaw.set_gateway_instance_id(gw_id);
             thaw.set_generation(sticky.generation);
             glrpc::BindPlayerResponse tr;
-            GatewayAuthClients::Instance().BindPlayer(from_logic, thaw, &tr);
+            GatewayLogicClient::Instance().BindPlayer(from_logic, thaw, &tr);
             return FailEnter(req, crsp.message().empty() ? "commit transfer failed" : crsp.message(),
                              response_frame);
         }
@@ -295,7 +296,7 @@ bool UpdateSameOwnerRoute(const SessionHandle &sticky, const game::GameRequest &
                           const std::string &target_logic, uint64_t map_id, uint64_t epoch,
                           const std::string &gw_id) {
     uint64_t new_rv = 0;
-    if (GatewayAuthClients::Instance().ready()) {
+    if (GatewaySceneClient::Instance().ready()) {
         sess::UpdatePlayerRouteRequest ureq;
         ureq.set_player_id(sticky.player_id);
         ureq.set_fence_token(sticky.fence_token);
@@ -305,7 +306,7 @@ bool UpdateSameOwnerRoute(const SessionHandle &sticky, const game::GameRequest &
         ureq.set_route_version(0);  // Lua：auto cur+1
         ureq.set_gateway_instance_id(gw_id);
         sess::UpdatePlayerRouteResponse ursp;
-        if (!GatewayAuthClients::Instance().UpdatePlayerRoute(ureq, &ursp)) {
+        if (!GatewaySceneClient::Instance().UpdatePlayerRoute(ureq, &ursp)) {
             return FailEnter(req, ursp.message().empty() ? "update route failed" : ursp.message(),
                              response_frame);
         }
@@ -369,7 +370,7 @@ bool DispatchEnterMap(const SessionHandle &sticky, const game::GameRequest &req,
     cmd.set_client_seq(req.seq());
     cmd.set_deadline_ms(3000);
     glrpc::CommandResult result;
-    if (!GatewayAuthClients::Instance().Dispatch(dispatch_h.gamelogic_instance_id, cmd, &result) ||
+    if (!GatewayLogicClient::Instance().Dispatch(dispatch_h.gamelogic_instance_id, cmd, &result) ||
         !result.ok()) {
         if (cross) {
             LOG_WARN << "EnterMap dispatch after commit failed player=" << sticky.player_id
@@ -430,7 +431,7 @@ void FinalizeUnbindSource(const SessionHandle &sticky, const std::string &from_l
     ureq.set_reason("transfer_finalize");
     ureq.set_idempotency_key(transfer_id + ":finalize");
     glrpc::UnbindPlayerResponse ursp;
-    if (!GatewayAuthClients::Instance().UnbindPlayer(from_logic, ureq, &ursp)) {
+    if (!GatewayLogicClient::Instance().UnbindPlayer(from_logic, ureq, &ursp)) {
         LOG_WARN << "FinalizeUnbind timeout/fail player=" << sticky.player_id
                  << " old=" << from_logic << " (Session already on new owner; no dual-write)";
     }
@@ -495,7 +496,7 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
 
     std::string transfer_id;
     if (cross) {
-        const bool sess_rpc = GatewayAuthClients::Instance().ready();
+        const bool sess_rpc = GatewaySceneClient::Instance().ready();
         const bool sess_local = SessionStore::Instance().Available();
         glrpc::ExportPlayerSnapshotResponse xrsp;
         if (!BeginCrossOwnerTransfer(sticky, req, response_frame, from_logic, target_logic, map_id,
