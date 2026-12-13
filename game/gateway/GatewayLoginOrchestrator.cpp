@@ -243,6 +243,67 @@ void FillLoginSuccessBody(game::GameResponse &rsp, const sess::AcquireSessionRes
     rsp.set_message("login ok");
 }
 
+/** 获取会话后执行绑定与收尾。绑定配额保持到编码结束，失败时沿用原有补偿分支。 */
+bool BindAndFinishLogin(const std::string &gateway_instance_id, uint64_t connection_id,
+                        uint64_t player_id, const std::string &operation_id,
+                        const sess::AcquireSessionResponse &srsp, game::GameResponse &rsp,
+                        std::string *response_frame, GatewayLoginRoute *route_out) {
+    // 无可用 GameLogic 实例时必须回滚刚创建的 Session，避免留下无主 ONLINE 幽灵会话。
+    if (srsp.gamelogic_instance_id().empty()) {
+        RollbackAcquiredSession(player_id, srsp, operation_id, false);
+        return FailLoginRsp(rsp, "no logic assigned", gameproto::kErrDependencyUnavailable,
+                            response_frame, connection_id);
+    }
+
+    // ---------- 5. 阶段三：GameLogic.BindPlayer（绑定逻辑节点并加载角色态） ----------
+    // 携带 fence_token、generation 与路由信息，由目标 GameLogic 串行加载角色并校验幂等键。
+    glrpc::BindPlayerRequest breq;
+    BuildLoginBindRequest(gateway_instance_id, connection_id, player_id, srsp, &breq);
+    glrpc::BindPlayerResponse brsp;
+    auto bind_budget = LoginAdmission::StagePermit::Try(LoginAdmission::Stage::Bind, false);
+    if (!bind_budget) {
+        return FailLoginRsp(rsp, "login admission", gameproto::kErrOverloaded, response_frame,
+                            connection_id);
+    }
+    if (!GatewayLogicClient::Instance().BindPlayer(srsp.gamelogic_instance_id(), breq, &brsp) ||
+        !brsp.ok()) {
+        // Bind 失败：有被顶掉的旧会话则尝试恢复，否则直接登出销毁本次半成品会话。
+        RollbackAcquiredSession(player_id, srsp, operation_id, true);
+        return FailLoginRsp(rsp, brsp.message().empty() ? "bind player failed" : brsp.message(),
+                            brsp.error_code(), response_frame, connection_id);
+    }
+
+    // ---------- 6. 顶号处理与连接映射上报 ----------
+    // 同连接重复登录时，先将本连接切换指向新 session/generation/fence，
+    // 再触发下面的 NotifyLoginSessionReplaced，防止把当前正在复用的连接当成旧会话踢掉。
+    if (connection_id != 0) {
+        GatewayConnRegistry::Instance().RetargetSession(connection_id, player_id,
+                                                        srsp.session_id(), srsp.generation(),
+                                                        srsp.fence_token());
+    }
+
+    // 若本次登录顶掉了旧设备会话，通知 Session 异步向旧 Gateway 发送 KickConnection。
+    NotifyLoginSessionReplaced(player_id, srsp);
+
+    // 将 (gateway_instance_id, connection_id) 写回 Session，供推送与异常巡检定位连接。
+    if (SessionRpcClient::Instance().ready()) {
+        SessionRpcClient::Instance().BindConnection(player_id, srsp.fence_token(),
+                                                    gateway_instance_id, connection_id);
+    }
+
+    // ---------- 7. 组装输出路由与成功响应 ----------
+    // route_out 交给上层 FinishGatewayAuth 执行 RememberBind（若此时连接已断则走断线补偿）。
+    ApplyLoginRouteOut(route_out, player_id, srsp);
+    FillLoginSuccessBody(rsp, srsp, brsp);
+    // 高并发登录潮下按 1/32 抽样打日志，避免磁盘 I/O 成为瓶颈。
+    static std::atomic<uint32_t> login_logs{0};
+    if ((login_logs.fetch_add(1, std::memory_order_relaxed) & 31) == 0) {
+        LOG_INFO << "Gateway login orchestrated player=" << player_id
+                 << " logic=" << srsp.gamelogic_instance_id() << " conn=" << connection_id;
+    }
+    return EncodeGatewayAuthResponse(rsp, response_frame, connection_id);
+}
+
 }  // namespace
 
 /**
@@ -346,60 +407,8 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
                             srsp.error_code(), response_frame, connection_id);
     }
 
-    // 无可用 GameLogic 实例时必须回滚刚创建的 Session，避免留下无主 ONLINE 幽灵会话。
-    if (srsp.gamelogic_instance_id().empty()) {
-        RollbackAcquiredSession(arsp.player_id(), srsp, sreq.operation_id(), false);
-        return FailLoginRsp(rsp, "no logic assigned", gameproto::kErrDependencyUnavailable,
-                            response_frame, connection_id);
-    }
-
-    // ---------- 5. 阶段三：GameLogic.BindPlayer（绑定逻辑节点并加载角色态） ----------
-    // 携带 fence_token、generation 与路由信息，由目标 GameLogic 串行加载角色并校验幂等键。
-    glrpc::BindPlayerRequest breq;
-    BuildLoginBindRequest(gateway_instance_id, connection_id, arsp.player_id(), srsp, &breq);
-    glrpc::BindPlayerResponse brsp;
-    auto bind_budget = LoginAdmission::StagePermit::Try(LoginAdmission::Stage::Bind, false);
-    if (!bind_budget) {
-        return FailLoginRsp(rsp, "login admission", gameproto::kErrOverloaded, response_frame,
-                            connection_id);
-    }
-    if (!GatewayLogicClient::Instance().BindPlayer(srsp.gamelogic_instance_id(), breq, &brsp) ||
-        !brsp.ok()) {
-        // Bind 失败：有被顶掉的旧会话则尝试恢复，否则直接登出销毁本次半成品会话。
-        RollbackAcquiredSession(arsp.player_id(), srsp, sreq.operation_id(), true);
-        return FailLoginRsp(rsp, brsp.message().empty() ? "bind player failed" : brsp.message(),
-                            brsp.error_code(), response_frame, connection_id);
-    }
-
-    // ---------- 6. 顶号处理与连接映射上报 ----------
-    // 同连接重复登录时，先将本连接切换指向新 session/generation/fence，
-    // 再触发下面的 NotifyLoginSessionReplaced，防止把当前正在复用的连接当成旧会话踢掉。
-    if (connection_id != 0) {
-        GatewayConnRegistry::Instance().RetargetSession(connection_id, arsp.player_id(),
-                                                        srsp.session_id(), srsp.generation(),
-                                                        srsp.fence_token());
-    }
-
-    // 若本次登录顶掉了旧设备会话，通知 Session 异步向旧 Gateway 发送 KickConnection。
-    NotifyLoginSessionReplaced(arsp.player_id(), srsp);
-
-    // 将 (gateway_instance_id, connection_id) 写回 Session，供推送与异常巡检定位连接。
-    if (SessionRpcClient::Instance().ready()) {
-        SessionRpcClient::Instance().BindConnection(arsp.player_id(), srsp.fence_token(),
-                                                    gateway_instance_id, connection_id);
-    }
-
-    // ---------- 7. 组装输出路由与成功响应 ----------
-    // route_out 交给上层 FinishGatewayAuth 执行 RememberBind（若此时连接已断则走断线补偿）。
-    ApplyLoginRouteOut(route_out, arsp.player_id(), srsp);
-    FillLoginSuccessBody(rsp, srsp, brsp);
-    // 高并发登录潮下按 1/32 抽样打日志，避免磁盘 I/O 成为瓶颈。
-    static std::atomic<uint32_t> login_logs{0};
-    if ((login_logs.fetch_add(1, std::memory_order_relaxed) & 31) == 0) {
-        LOG_INFO << "Gateway login orchestrated player=" << arsp.player_id()
-                 << " logic=" << srsp.gamelogic_instance_id() << " conn=" << connection_id;
-    }
-    return EncodeGatewayAuthResponse(rsp, response_frame, connection_id);
+    return BindAndFinishLogin(gateway_instance_id, connection_id, arsp.player_id(),
+                              sreq.operation_id(), srsp, rsp, response_frame, route_out);
 }
 
 /**

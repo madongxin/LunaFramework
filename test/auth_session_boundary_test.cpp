@@ -3,6 +3,8 @@
  */
 #include "GameLogic.h"
 #include "GatewayConnRegistry.h"
+#include "GatewayLoginOrchestrator.h"
+#include "ProtoFraming.h"
 #include "IServiceRegistry.h"
 #include "MapInstanceRegistry.h"
 #include "MapPlacement.h"
@@ -24,6 +26,26 @@ static void Expect(bool c, const char *m) {
 }
 
 int main() {
+    // 本测试未初始化下游通道。失败必须清空旧路由，并编码失败响应。
+    {
+        game::GameRequest request;
+        request.set_seq(42);
+        request.mutable_login()->set_player_id(42);
+        gameproto::GatewayLoginRoute route;
+        route.player_id = 7;
+        route.session_id = "stale";
+        std::string frame;
+        gameproto::OrchestrateGatewayLogin("gw-test", 17, request.SerializeAsString(), &frame,
+                                         &route);
+        std::string body;
+        game::GameResponse response;
+        Expect(route.player_id == 0 && route.session_id.empty(), "failed login clears route");
+        Expect(gameproto::DecodeOneFrame(&frame, &body) == gameproto::FrameDecodeResult::Complete &&
+                   response.ParseFromString(body) && response.seq() == 42 && !response.ok() &&
+                   response.has_login() && !response.login().ok(),
+               "failed login preserves sequence and rejects binding");
+    }
+
     // 5. GameLogic 拒收 Login 凭证
     {
         game::GameRequest req;
