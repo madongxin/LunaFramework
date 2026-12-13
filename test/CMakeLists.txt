@@ -72,6 +72,7 @@ endforeach()
 lunaserver_add_module_test(combat_calculator_test lunaserver_combat)
 lunaserver_add_module_test(crash_handler_test lunaserver_common)
 lunaserver_add_module_test(mail_unit_test lunaserver_mail_types)
+lunaserver_add_module_test(aoi_visibility_test lunaserver_aoi)
 
 # ---------- 统一链接 lunaserver_core 的测试与压测工具 ----------
 set(_LUNASERVER_CORE_TESTS

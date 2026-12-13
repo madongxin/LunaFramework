@@ -533,6 +533,10 @@ add_library(lunaserver_mail_types STATIC
   game/mail/MailTypes.cpp)
 lunaserver_apply_compile_options(lunaserver_mail_types)
 
+# 视野选择只依赖标准库，单测无需链接地图、网络或存储。
+add_library(lunaserver_aoi STATIC runtime/aoi/AoiFanoutV2.cpp)
+lunaserver_apply_compile_options(lunaserver_aoi)
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)
 target_link_libraries(lunaserver_core
@@ -540,7 +544,8 @@ target_link_libraries(lunaserver_core
   lunaserver_crypto
   lunaserver_combat
   lunaserver_common
-  lunaserver_mail_types)
+  lunaserver_mail_types
+  lunaserver_aoi)
 lunaserver_apply_target_options(lunaserver_core)
 
 add_executable(server test/http_server.cpp)

@@ -242,17 +242,7 @@ std::unordered_set<uint64_t> MapRuntime::VisibleIds(const InstanceState &st,
     }
     ServerStats::aoi_candidate_sum.fetch_add(cands.size(), std::memory_order_relaxed);
     ServerStats::aoi_candidate_count.fetch_add(1, std::memory_order_relaxed);
-    if (cands.size() > cap) {
-        std::nth_element(cands.begin(), cands.begin() + static_cast<std::ptrdiff_t>(cap),
-                         cands.end(), [](const Cand &a, const Cand &b) {
-                             if (a.d2 < b.d2)
-                                 return true;
-                             if (b.d2 < a.d2)
-                                 return false;
-                             return a.id < b.id;
-                         });
-        cands.resize(cap);
-    }
+    aoi::LimitNearest(cands, cap);
     ServerStats::aoi_selected_sum.fetch_add(cands.size(), std::memory_order_relaxed);
     const auto us =
         std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0)
@@ -746,17 +736,7 @@ bool MapRuntime::CollectFullView(uint64_t player_id, FullView *out) const {
     for (const auto &kv : st->entities)
         consider(kv.second);
     const size_t cap = static_cast<size_t>(st->max_visible > 0 ? st->max_visible : max_visible_);
-    if (picked.size() > cap) {
-        std::nth_element(picked.begin(), picked.begin() + static_cast<std::ptrdiff_t>(cap),
-                         picked.end(), [](const Near &a, const Near &b) {
-                             if (a.d2 < b.d2)
-                                 return true;
-                             if (b.d2 < a.d2)
-                                 return false;
-                             return a.id < b.id;
-                         });
-        picked.resize(cap);
-    }
+    aoi::LimitNearest(picked, cap);
     out->interest.reserve(picked.size());
     for (const auto &n : picked)
         out->interest.push_back(n.entity);

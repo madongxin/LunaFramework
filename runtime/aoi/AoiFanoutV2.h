@@ -10,6 +10,7 @@
  */
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -22,48 +23,28 @@ struct AoiCand {
     bool in_notified = false;
 };
 
-inline std::vector<uint64_t> SelectVisible(std::vector<AoiCand> cands, int cap, int slack) {
-    if (cap < 1)
-        cap = 1;
-    if (slack < 0)
-        slack = 0;
-    if (slack >= cap)
-        slack = cap - 1;
-    std::sort(cands.begin(), cands.end(), [](const AoiCand &a, const AoiCand &b) {
-        if (a.d2 < b.d2)
-            return true;
-        if (b.d2 < a.d2)
-            return false;
-        return a.id < b.id;
-    });
-    std::vector<uint64_t> desired;
-    std::vector<char> kept(cands.size(), 0);
-    for (size_t i = 0; i < cands.size(); ++i) {
-        const auto &c = cands[i];
-        if (!c.in_notified || !c.in_leave)
-            continue;
-        const int rank = static_cast<int>(i) + 1;
-        if (rank <= cap + slack) {
-            kept[i] = 1;
-            desired.push_back(c.id);
-        }
-    }
-    if (static_cast<int>(desired.size()) > cap)
-        desired.resize(static_cast<size_t>(cap));
-    int held = static_cast<int>(desired.size());
-    // 集合不足 N-slack 时按名次补到 N。已经站在这条线以上时，新来的人必须排进 N-slack。
-    const bool underfilled = held < cap - slack;
-    for (size_t i = 0; i < cands.size() && held < cap; ++i) {
-        if (kept[i])
-            continue;
-        const auto &c = cands[i];
-        if (!c.in_enter)
-            continue;
-        const int rank = static_cast<int>(i) + 1;
-        if (!underfilled && rank > cap - slack)
-            continue;
-        desired.push_back(c.id);
-        ++held;
-    }
-    return desired;
+std::vector<uint64_t> SelectVisible(std::vector<AoiCand> cands, int cap, int slack);
+
+namespace aoi {
+
+// 候选可以只带 id 和距离平方，也可以携带完整实体快照。同距时统一按 id 取舍。
+template <typename Candidate>
+bool Nearer(const Candidate &a, const Candidate &b) {
+    if (a.d2 < b.d2)
+        return true;
+    if (b.d2 < a.d2)
+        return false;
+    return a.id < b.id;
 }
+
+// 只截断超出上限的部分。保留区间不做全排序，避免改变快照的输出顺序。
+template <typename Candidate>
+void LimitNearest(std::vector<Candidate> &candidates, std::size_t cap) {
+    if (candidates.size() <= cap)
+        return;
+    std::nth_element(candidates.begin(), candidates.begin() + static_cast<std::ptrdiff_t>(cap),
+                     candidates.end(), Nearer<Candidate>);
+    candidates.resize(cap);
+}
+
+} // namespace aoi

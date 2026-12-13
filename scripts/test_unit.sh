@@ -20,6 +20,7 @@ run_one reactor_unit_test
 run_one message_route_test
 run_one map_placement_test
 run_one map_static_data_test
+run_one aoi_visibility_test
 run_one map_runtime_aoi_test
 run_one leave_pending_audit_test
 run_one stalled_conn_test
