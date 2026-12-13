@@ -57,16 +57,21 @@ foreach(_t IN LISTS _LUNASERVER_HEADER_TESTS)
   target_link_libraries(${_t} ${CMAKE_THREAD_LIBS_INIT})
 endforeach()
 
+# 基础工具测试直接使用生产库，无需链接游戏服务。
+foreach(_t IN ITEMS file_hash_test secure_random_test password_hash_test)
+  add_executable(${_t} "${_t}.cpp")
+  lunaserver_apply_compile_options(${_t})
+  target_compile_options(${_t} PRIVATE -faligned-new)
+  target_link_libraries(${_t} lunaserver_crypto)
+endforeach()
+
 # ---------- 统一链接 lunaserver_core 的测试与压测工具 ----------
 set(_LUNASERVER_CORE_TESTS
   # 邮件与通用基础
   mail_unit_test
   mail_store_receipt_test
-  file_hash_test
   player_serial_queue_test
   player_serial_shutdown_test
-  secure_random_test
-  password_hash_test
   ops_metrics_golden_test
   event_loop_signal_quit_test
   metrics_name_snapshot_test

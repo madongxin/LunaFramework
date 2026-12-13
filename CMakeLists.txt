@@ -155,6 +155,8 @@ message(STATUS "OpenSSL crypto: include=${OPENSSL_INCLUDE_DIR} lib=${OPENSSL_CRY
 aux_source_directory(base SRC_LIST1)
 # 独立归档，避免提交号变化更新整个核心库，导致所有测试重新链接。
 list(FILTER SRC_LIST1 EXCLUDE REGEX "(^|/)BuildInfo[.]cpp$")
+# FileHash 与另外两个 OpenSSL 工具统一归档，避免重复加入核心库。
+list(FILTER SRC_LIST1 EXCLUDE REGEX "(^|/)FileHash[.]cpp$")
 add_library(lunaserver_build_info STATIC base/BuildInfo.cpp)
 aux_source_directory(tcp SRC_LIST2)
 aux_source_directory(http SRC_LIST3)
@@ -290,7 +292,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
                 game/placement/PlacementStoreReconcile.cpp
                 game/PushReplayStore.cpp
                 runtime/map/MapLineView.cpp
-                runtime/auth/SecureRandom.cpp runtime/health/HealthyLogicSnapshot.cpp)
+                runtime/health/HealthyLogicSnapshot.cpp)
   message(STATUS "Redis: include=${HIREDIS_INCLUDE_DIR} lib=${HIREDIS_LIB}")
 endif()
 
@@ -405,7 +407,7 @@ set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
     runtime/health/ServiceHealth.cpp runtime/health/MaintenanceGate.cpp
     runtime/health/NodeDrainController.cpp runtime/health/LogicFailoverGuard.cpp
     runtime/config/ConfigTableCenter.cpp runtime/transport/TraceContext.cpp
-    runtime/auth/PasswordHash.cpp runtime/auth/GmAuditLog.cpp
+    runtime/auth/GmAuditLog.cpp
     game/gateway/GatewayIdentity.cpp game/gateway/GatewayAuthFlow.cpp
     runtime/metrics/OpsMetrics.cpp runtime/metrics/PrometheusMetrics.cpp
     runtime/health/HealthDeps.cpp runtime/health/HealthProbe.cpp runtime/transport/RpcOffloadPool.cpp)
@@ -501,9 +503,17 @@ add_library(lunaserver_rpc_protocol STATIC ${_rpc_proto_sources})
 lunaserver_apply_compile_options(lunaserver_rpc_protocol)
 target_link_libraries(lunaserver_rpc_protocol PUBLIC lunaserver_game_protocol)
 
+# 只包含独立工具，不引入会话、数据库或 RPC 实现。
+add_library(lunaserver_crypto STATIC
+  base/FileHash.cpp
+  runtime/auth/SecureRandom.cpp
+  runtime/auth/PasswordHash.cpp)
+lunaserver_apply_compile_options(lunaserver_crypto)
+target_link_libraries(lunaserver_crypto PUBLIC ${OPENSSL_CRYPTO_LIB})
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)
-target_link_libraries(lunaserver_core lunaserver_rpc_protocol)
+target_link_libraries(lunaserver_core lunaserver_rpc_protocol lunaserver_crypto)
 lunaserver_apply_target_options(lunaserver_core)
 
 add_executable(server test/http_server.cpp)
