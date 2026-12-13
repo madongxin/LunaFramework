@@ -6,7 +6,8 @@
  *
  * 模块分工：
  * - GameTcpGateway.cpp          ：TcpServer 生命周期、监听启动与停止。
- * - GameTcpGatewayOnMessage.cpp ：入站拆帧、握手/心跳、认证编排与业务转发。
+ * - GameTcpGatewayOnMessage.cpp ：入站拆帧、握手/心跳与业务转发。
+ * - GameTcpGatewayAuthFrames.cpp：认证帧准入、编排与回包。
  * - GameTcpGatewayInternal.cpp  ：本机绑定表与移动合并写出。
  * - GameTcpGatewayLifecycle.cpp ：建连、空闲检查与断线补偿。
  *
