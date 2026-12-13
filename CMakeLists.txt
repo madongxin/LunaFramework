@@ -236,6 +236,9 @@ if(ENABLE_GAME_PROTOBUF)
     game/logic/GameLogicAssets.cpp
     game/logic/GameLogicCombat.cpp
     game/logic/GameLogicMap.cpp
+    game/logic/GameLogicEnterMap.cpp
+    game/logic/GameLogicSpawn.cpp
+    game/logic/GameLogicSafePosition.cpp
     game/logic/GameLogicSnapshot.cpp
     game/logic/GameLogicSocial.cpp
     game/social/FriendService.cpp
