@@ -5,8 +5,7 @@
 #include "GatewaySceneClient.h"
 
 #include "GatewayAuthClients.h"
-
-#include <brpc/channel.h>
+#include "GatewayRpcCall.h"
 
 GatewaySceneClient &GatewaySceneClient::Instance() {
     static GatewaySceneClient g;
@@ -18,129 +17,60 @@ bool GatewaySceneClient::ready() const { return GatewayAuthClients::Instance().r
 /** 开启玩家跨 Logic 迁移。 */
 bool GatewaySceneClient::BeginPlayerTransfer(const sess::BeginPlayerTransferRequest &req,
                                              sess::BeginPlayerTransferResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.BeginPlayerTransfer(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::BeginPlayerTransfer, req, rsp);
 }
 
 /** 提交玩家跨 Logic 迁移。 */
 bool GatewaySceneClient::CommitPlayerTransfer(const sess::CommitPlayerTransferRequest &req,
                                               sess::CommitPlayerTransferResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.CommitPlayerTransfer(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::CommitPlayerTransfer, req, rsp);
 }
 
 /** 中止玩家跨 Logic 迁移。 */
 bool GatewaySceneClient::AbortPlayerTransfer(const sess::AbortPlayerTransferRequest &req,
                                              sess::AbortPlayerTransferResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.AbortPlayerTransfer(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::AbortPlayerTransfer, req, rsp);
 }
 
 /** 查询玩家当前权威路由（所在 GameLogic 与场景实例）。 */
 bool GatewaySceneClient::GetPlayerRoute(const sess::GetPlayerRouteRequest &req,
                                         sess::GetPlayerRouteResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.GetPlayerRoute(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::GetPlayerRoute, req, rsp);
 }
 
 /** 更新玩家权威路由；同时校验传输成功与业务 `rsp->ok()`。 */
 bool GatewaySceneClient::UpdatePlayerRoute(const sess::UpdatePlayerRouteRequest &req,
                                            sess::UpdatePlayerRouteResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.UpdatePlayerRoute(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed() && rsp->ok();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::UpdatePlayerRoute, req, rsp) &&
+           rsp->ok();
 }
 
 /** 解析或按需创建目标场景实例（LINE / DUNGEON）。 */
 bool GatewaySceneClient::ResolveOrCreateMap(const sess::ResolveOrCreateMapRequest &req,
                                             sess::ResolveOrCreateMapResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.ResolveOrCreateMap(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::ResolveOrCreateMap, req, rsp);
 }
 
 /** 查询指定地图下的可用分线列表。 */
 bool GatewaySceneClient::QueryMapLines(const sess::QueryMapLinesRequest &req,
                                        sess::QueryMapLinesResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.QueryMapLines(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::QueryMapLines, req, rsp);
 }
 
 /** 创建副本实例。 */
 bool GatewaySceneClient::CreateDungeon(const sess::CreateDungeonRequest &req,
                                        sess::CreateDungeonResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.CreateDungeon(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::CreateDungeon, req, rsp);
 }
 
 /** 请求切换分线。 */
 bool GatewaySceneClient::SwitchLine(const sess::SwitchLineRequest &req,
                                     sess::SwitchLineResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.SwitchLine(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::SwitchLine, req, rsp);
 }
 
 /** 目标场景满员时加入排队队列。 */
 bool GatewaySceneClient::EnqueueMap(const sess::EnqueueMapRequest &req,
                                     sess::EnqueueMapResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.EnqueueMap(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::EnqueueMap, req, rsp);
 }
