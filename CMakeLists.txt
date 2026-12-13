@@ -141,6 +141,7 @@ aux_source_directory(log SRC_LIST5)
 set(GAME_TCP_GATEWAY_SRCS
   game/gateway/GameTcpGateway.cpp
   game/gateway/GameTcpGatewayInternal.cpp
+  game/gateway/GameTcpGatewayLifecycle.cpp
   game/gateway/GameTcpGatewayOnMessage.cpp)
 
 set(MAP_RUNTIME_SRCS

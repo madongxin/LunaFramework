@@ -7,7 +7,8 @@
  * 模块分工：
  * - GameTcpGateway.cpp          ：TcpServer 生命周期、监听启动与停止。
  * - GameTcpGatewayOnMessage.cpp ：入站拆帧、握手/心跳、认证编排与业务转发。
- * - GameTcpGatewayInternal.cpp  ：本头文件声明的全部共享状态与回调实现。
+ * - GameTcpGatewayInternal.cpp  ：本机绑定表与移动合并写出。
+ * - GameTcpGatewayLifecycle.cpp ：建连、空闲检查与断线补偿。
  *
  * 双绑定表设计（切勿混用）：
  * 1. g_conn_bind（本文件）：按 conn_id 存储最小会话身份（player/token/session/generation），

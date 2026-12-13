@@ -5,7 +5,7 @@
  * 线程架构：
  * - StartInBackground() 拉起独立主 accept 线程执行 Run()，与管理 HTTP 的主 EventLoop 彻底隔离；
  * - TcpServer 内部创建 (hardware_concurrency - 1) 个子 IO 线程（最少 1 个）分摊已建连 socket 的读写；
- * - 连接建连/消息/断线回调分别委托给 GameTcpGatewayInternal.cpp 与 GameTcpGatewayOnMessage.cpp。
+ * - 连接建连/消息/断线回调分别委托给 GameTcpGatewayLifecycle.cpp 与 GameTcpGatewayOnMessage.cpp。
  */
 
 #include "GameTcpGateway.h"
