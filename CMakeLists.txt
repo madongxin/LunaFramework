@@ -171,7 +171,7 @@ add_library(lunaserver_build_info STATIC base/BuildInfo.cpp)
 aux_source_directory(tcp SRC_LIST2)
 aux_source_directory(http SRC_LIST3)
 aux_source_directory(timer SRC_LIST4)
-aux_source_directory(log SRC_LIST5)
+aux_source_directory(log LOG_SRCS)
 
 set(GAME_TCP_GATEWAY_SRCS
   game/gateway/GameTcpGateway.cpp
@@ -258,14 +258,10 @@ if(ENABLE_GAME_PROTOBUF)
     runtime/auth/LoginAdmission.cpp
     runtime/transport/GameRequestPlayerId.cpp
     runtime/transport/GameRequestTransport.cpp
-    runtime/map/MapPlacement.cpp
-    runtime/map/MapInstanceRegistry.cpp
     runtime/map/MapLeaseKeeper.cpp
     runtime/map/PlacementRecoveryScheduler.cpp
     runtime/transport/ForwardMetaContext.cpp
     runtime/transport/MessageRoute.cpp
-    runtime/map/MapStaticData.cpp
-    runtime/map/MapCatalog.cpp
     ${MAP_RUNTIME_SRCS}
     ${COMBAT_RUNTIME_SRCS})
   if(ENABLE_MYSQL)
@@ -422,7 +418,7 @@ set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
     runtime/metrics/OpsMetrics.cpp runtime/metrics/PrometheusMetrics.cpp
     runtime/health/HealthDeps.cpp runtime/health/HealthProbe.cpp runtime/transport/RpcOffloadPool.cpp)
 set(LUNASERVER_COMMON_SRCS
-  ${SRC_LIST1} ${SRC_LIST2} ${SRC_LIST3} ${SRC_LIST4} ${SRC_LIST5}
+  ${SRC_LIST1} ${SRC_LIST2} ${SRC_LIST3} ${SRC_LIST4}
   ${SRC_DB} ${SRC_GAME} ${SRC_REDIS} ${SRC_BRPC} ${SRC_BOOTSTRAP})
 
 function(lunaserver_apply_compile_options tgt)
@@ -542,9 +538,32 @@ add_library(lunaserver_aoi STATIC
   runtime/aoi/AoiMovePolicy.cpp)
 lunaserver_apply_compile_options(lunaserver_aoi)
 
+# 日志依赖线程标识，地图目录和实例注册均使用这套实现。
+add_library(lunaserver_logging STATIC
+  ${LOG_SRCS})
+lunaserver_apply_compile_options(lunaserver_logging)
+target_link_libraries(lunaserver_logging PUBLIC lunaserver_common ${CMAKE_THREAD_LIBS_INIT})
+
+# 地图文件校验、解析与模板目录不依赖在线地图实例。
+add_library(lunaserver_map_data STATIC
+  runtime/map/MapStaticData.cpp
+  runtime/map/MapCatalog.cpp)
+lunaserver_apply_compile_options(lunaserver_map_data)
+target_link_libraries(lunaserver_map_data PUBLIC lunaserver_crypto lunaserver_logging ${JSONCPP_LIBRARIES})
+
+# 分配记录与本地实例注册不依赖地图文件或会话服务。
+add_library(lunaserver_map_placement STATIC
+  runtime/map/MapPlacement.cpp
+  runtime/map/MapInstanceRegistry.cpp)
+lunaserver_apply_compile_options(lunaserver_map_placement)
+target_link_libraries(lunaserver_map_placement PUBLIC lunaserver_logging)
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)
 target_link_libraries(lunaserver_core
+  lunaserver_map_placement
+  lunaserver_map_data
+  lunaserver_logging
   lunaserver_rpc_protocol
   lunaserver_crypto
   lunaserver_combat

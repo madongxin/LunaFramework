@@ -75,6 +75,12 @@ lunaserver_add_module_test(mail_unit_test lunaserver_mail_types)
 lunaserver_add_module_test(aoi_visibility_test lunaserver_aoi)
 lunaserver_add_module_test(aoi_move_policy_test lunaserver_aoi)
 
+lunaserver_add_module_test(map_static_data_test lunaserver_map_data)
+
+lunaserver_add_module_test(map_placement_test lunaserver_map_placement)
+
+lunaserver_add_module_test(log_retention_test lunaserver_logging)
+
 # ---------- 统一链接 lunaserver_core 的测试与压测工具 ----------
 set(_LUNASERVER_CORE_TESTS
   # 邮件与通用基础
@@ -88,7 +94,6 @@ set(_LUNASERVER_CORE_TESTS
   formal_mysql_boundary_test
   formal_failpoint_gate_test
   schema_migration_test
-  log_retention_test
   maintenance_gm_audit_test
   trace_context_test
   config_table_center_test
@@ -107,8 +112,6 @@ set(_LUNASERVER_CORE_TESTS
   stalled_conn_test
 
   # 地图 / AOI / 移动
-  map_placement_test
-  map_static_data_test
   map_runtime_aoi_test
   aoi_present_slice_test
   aoi_present_batch_reuse_test
