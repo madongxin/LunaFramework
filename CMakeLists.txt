@@ -337,6 +337,7 @@ if(ENABLE_BRPC)
     game/gateway/GatewayEnterMapOrchestrator.cpp
     game/gateway/GatewayEnterMapInternal.cpp
     game/gateway/GatewayEnterMapScene.cpp
+    game/gateway/GatewayPortalOrchestrator.cpp
     "${LUNASERVER_PROTO_GEN_DIR}/gamelogic_rpc.pb.cc"
     "${LUNASERVER_PROTO_GEN_DIR}/gateway_push.pb.cc"
     game/gateway/GatewayPushServer.cpp
@@ -493,6 +494,7 @@ if(ENABLE_BRPC)
     game/gateway/GatewayEnterMapOrchestrator.cpp
     game/gateway/GatewayEnterMapInternal.cpp
     game/gateway/GatewayEnterMapScene.cpp
+    game/gateway/GatewayPortalOrchestrator.cpp
     game/gateway/GatewayPushServer.cpp
     game/gateway/GatewayPushClient.cpp
     runtime/brpc/GameLogicPush.cpp

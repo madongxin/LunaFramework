@@ -4,7 +4,7 @@
  * @file GatewayEnterMapInternal.h
  * @brief 进图与场景编排各 .cpp 共用的内部辅助函数声明。
  *
- * 由 GatewayEnterMapOrchestrator.cpp（主进图）和 GatewayEnterMapScene.cpp（查分线/建副本/切线/排队/传送门）共同包含。
+ * 供主进图、场景命令与传送门编排共用。
  */
 
 #include "GatewayEnterMapOrchestrator.h"
