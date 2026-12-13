@@ -32,24 +32,41 @@ if(ENABLE_GAME_PROTOBUF)
   target_include_directories(protocol_compat_test PRIVATE ${Protobuf_INCLUDE_DIRS})
 endif()
 
+# 只使用头文件实现或生成常量。沿用服务编译宏和头文件路径，避免依赖整个核心库。
+# session_lua_embed_test 的生成顺序仍由根目录的 session_lua_embed 依赖保证。
+set(_LUNASERVER_HEADER_TESTS
+  aoi_extrapolate_tick_test
+  bot_login_wave_test
+  gateway_identity_config_test
+  gateway_logout_policy_test
+  http_admin_access_test
+  listen_bind_policy_test
+  lock_wait_probe_test
+  placement_authority_test
+  placement_formal_fence_test
+  role_predicate_test
+  safe_path_test
+  sendbuf_v2_test
+  session_lua_embed_test
+  status_mapping_test
+  utf8_text_test)
+foreach(_t IN LISTS _LUNASERVER_HEADER_TESTS)
+  add_executable(${_t} "${_t}.cpp")
+  lunaserver_apply_compile_options(${_t})
+  target_compile_options(${_t} PRIVATE -faligned-new)
+  target_link_libraries(${_t} ${CMAKE_THREAD_LIBS_INIT})
+endforeach()
+
 # ---------- 统一链接 lunaserver_core 的测试与压测工具 ----------
 set(_LUNASERVER_CORE_TESTS
   # 邮件与通用基础
   mail_unit_test
   mail_store_receipt_test
-  session_lua_embed_test
   file_hash_test
-  utf8_text_test
   player_serial_queue_test
   player_serial_shutdown_test
   secure_random_test
   password_hash_test
-  listen_bind_policy_test
-  role_predicate_test
-  safe_path_test
-  http_admin_access_test
-  status_mapping_test
-  lock_wait_probe_test
   ops_metrics_golden_test
   event_loop_signal_quit_test
   metrics_name_snapshot_test
@@ -70,7 +87,6 @@ set(_LUNASERVER_CORE_TESTS
   # Reactor / TCP / 队列 / 发送策略
   reactor_unit_test
   reactor_integration_test
-  sendbuf_v2_test
   recv_policy_test
   egress_frame_metrics_test
   egress_enforce_test
@@ -93,11 +109,9 @@ set(_LUNASERVER_CORE_TESTS
   aoi_park_rotation_test
   aoi_send_policy_test
   aoi_move_frame_size_test
-  aoi_extrapolate_tick_test
   leave_pending_audit_test
 
   # 协议 / 路由 / Gateway / 编排 / 准入
-  bot_login_wave_test
   login_admission_test
   message_route_test
   auth_session_boundary_test
@@ -105,8 +119,6 @@ set(_LUNASERVER_CORE_TESTS
   phase1_gateway_boundary_test
   phase1_correctness_test
   trusted_player_id_test
-  placement_authority_test
-  placement_formal_fence_test
   command_policy_test
   command_route_table_test
   client_protocol_test
@@ -116,7 +128,6 @@ set(_LUNASERVER_CORE_TESTS
   world_snapshot_test
   phase1_channel_hold_test
   channel_snapshot_race_test
-  gateway_identity_config_test
   gateway_rpc_call_test
   gateway_disconnect_async_test
   gamedb_rpc_tool
@@ -127,7 +138,6 @@ set(_LUNASERVER_CORE_TESTS
   push_admit_test
   reliable_outbox_test
   control_outbox_test
-  gateway_logout_policy_test
   discovery_ha_test
   combat_calculator_test
   combat_skill_flow_test
