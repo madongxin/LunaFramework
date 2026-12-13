@@ -144,20 +144,41 @@ endforeach()
 
 lunaserver_add_module_test(push_replay_cache_test lunaserver_push_replay_cache)
 
+lunaserver_add_module_test(formal_mysql_boundary_test lunaserver_mysql_pool)
+
+lunaserver_add_module_test(schema_migration_test lunaserver_schema)
+
+lunaserver_add_module_test(mail_store_receipt_test lunaserver_mail_store)
+
+lunaserver_add_module_test(friend_store_test lunaserver_friend_store)
+
+lunaserver_add_module_test(economy_ledger_test lunaserver_economy)
+
+foreach(_t IN ITEMS
+    player_profile_store_test
+    last_safe_position_store_test)
+  lunaserver_add_module_test(${_t} lunaserver_profile_store)
+endforeach()
+
+foreach(_t IN ITEMS
+    phase3_gamedb_asset_test
+    gamedb_snapshot_idempotency_test
+    gamedb_mutation_idempotency_test
+    gamedb_mutation_atomicity_test
+    gamedb_unknown_result_test)
+  lunaserver_add_module_test(${_t} lunaserver_asset_store)
+endforeach()
+
 # ---------- 统一链接 lunaserver_core 的测试与压测工具 ----------
 set(_LUNASERVER_CORE_TESTS
   # 邮件与通用基础
-  mail_store_receipt_test
   event_loop_signal_quit_test
   metrics_name_snapshot_test
   service_health_test
-  formal_mysql_boundary_test
   formal_failpoint_gate_test
-  schema_migration_test
   maintenance_gm_audit_test
   trace_context_test
   config_table_center_test
-  economy_ledger_test
   node_drain_and_failover_test
   ops_polish_test
   detach_join_test
@@ -216,16 +237,8 @@ set(_LUNASERVER_CORE_TESTS
   refresh_token_race_test
 
   # MySQL / GameDB / 好友 / 邮件集成测试
-  phase3_gamedb_asset_test
-  gamedb_snapshot_idempotency_test
-  gamedb_mutation_idempotency_test
-  gamedb_mutation_atomicity_test
-  gamedb_unknown_result_test
   mail_claim_integration_test
   gamedb_mail_claim_test
-  player_profile_store_test
-  friend_store_test
-  last_safe_position_store_test
   player_mail_send_test
 )
 

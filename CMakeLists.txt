@@ -262,7 +262,6 @@ if(ENABLE_GAME_PROTOBUF)
   if(ENABLE_MYSQL)
     list(APPEND SRC_GAME
       game/mail/MailConfig.cpp
-      game/mail/MailStore.cpp
       game/mail/MailService.cpp
       game/mail/MailServiceInternal.cpp
       game/mail/MailServiceQuery.cpp
@@ -300,15 +299,8 @@ if(ENABLE_MYSQL)
   if(NOT MYSQL_INCLUDE_DIR OR NOT MYSQL_CLIENT_LIB)
     message(FATAL_ERROR "ENABLE_MYSQL=ON but mysql client not found.")
   endif()
-  list(APPEND SRC_DB db/Connection.cpp db/ConnectionPool.cpp db/MetricsDbWriter.cpp
-              db/PlayerItemStore.cpp db/PlayerItemPersistQueue.cpp
-              db/GameDbRepository.cpp db/GameDbOutbox.cpp db/AsyncMysqlGameDbRepository.cpp
-              db/PlayerAccountStore.cpp db/PlayerProfileStore.cpp db/PlayerProfileDefaults.cpp
-              db/LastSafePositionStore.cpp
-              db/FriendStore.cpp
-              db/GameDbAssetStore.cpp
-              db/EconomyLedger.cpp
-              db/SchemaMigrationStore.cpp
+  list(APPEND SRC_DB db/MetricsDbWriter.cpp db/PlayerItemPersistQueue.cpp
+              db/GameDbRepository.cpp db/AsyncMysqlGameDbRepository.cpp
               runtime/discovery/NatsThinClient.cpp)
   message(STATUS "MySQL pool: include=${MYSQL_INCLUDE_DIR} lib=${MYSQL_CLIENT_LIB}")
 endif()
@@ -612,11 +604,66 @@ add_library(lunaserver_push_replay_cache STATIC
 lunaserver_apply_compile_options(lunaserver_push_replay_cache)
 target_link_libraries(lunaserver_push_replay_cache PUBLIC ${CMAKE_THREAD_LIBS_INIT})
 
+# 连接与连接池只依赖日志和 MySQL 客户端，业务仓储单独归档。
+add_library(lunaserver_mysql_pool STATIC
+  db/Connection.cpp
+  db/ConnectionPool.cpp)
+lunaserver_apply_compile_options(lunaserver_mysql_pool)
+target_link_libraries(lunaserver_mysql_pool PUBLIC lunaserver_logging ${MYSQL_CLIENT_LIB})
+
+# 迁移记录使用文件校验，不依赖玩家数据。
+add_library(lunaserver_schema STATIC
+  db/SchemaMigrationStore.cpp)
+lunaserver_apply_compile_options(lunaserver_schema)
+target_link_libraries(lunaserver_schema PUBLIC lunaserver_mysql_pool lunaserver_crypto)
+
+# 玩家档案、账号和安全位置不依赖 GameDB RPC。
+add_library(lunaserver_profile_store STATIC
+  db/PlayerProfileDefaults.cpp
+  db/PlayerProfileStore.cpp
+  db/PlayerAccountStore.cpp
+  db/LastSafePositionStore.cpp)
+lunaserver_apply_compile_options(lunaserver_profile_store)
+target_link_libraries(lunaserver_profile_store PUBLIC lunaserver_mysql_pool)
+
+# 好友存储同时使用档案和 GameDB 协议类型。
+add_library(lunaserver_friend_store STATIC
+  db/FriendStore.cpp)
+lunaserver_apply_compile_options(lunaserver_friend_store)
+target_link_libraries(lunaserver_friend_store PUBLIC lunaserver_profile_store lunaserver_rpc_protocol)
+
+# 邮件入库不依赖领取与发送服务。
+add_library(lunaserver_mail_store STATIC
+  game/mail/MailStore.cpp)
+lunaserver_apply_compile_options(lunaserver_mail_store)
+target_link_libraries(lunaserver_mail_store PUBLIC lunaserver_mysql_pool lunaserver_mail_types ${JSONCPP_LIBRARIES})
+
+# 经济流水与资产事务分层，流水测试不需要资产服务。
+add_library(lunaserver_economy STATIC
+  db/EconomyLedger.cpp)
+lunaserver_apply_compile_options(lunaserver_economy)
+target_link_libraries(lunaserver_economy PUBLIC lunaserver_mysql_pool ${JSONCPP_LIBRARIES})
+
+# 资产写入依赖流水、物品存储、事务发件箱及指标。
+add_library(lunaserver_asset_store STATIC
+  db/PlayerItemStore.cpp
+  db/GameDbOutbox.cpp
+  db/GameDbAssetStore.cpp)
+lunaserver_apply_compile_options(lunaserver_asset_store)
+target_link_libraries(lunaserver_asset_store PUBLIC lunaserver_economy lunaserver_ops_metrics)
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)
 add_dependencies(lunaserver_placement_store session_lua_embed)
 add_dependencies(lunaserver_push_replay_store session_lua_embed)
 target_link_libraries(lunaserver_core
+  lunaserver_asset_store
+  lunaserver_economy
+  lunaserver_mail_store
+  lunaserver_friend_store
+  lunaserver_profile_store
+  lunaserver_schema
+  lunaserver_mysql_pool
   lunaserver_push_replay_cache
   lunaserver_push_replay_store
   lunaserver_placement_store
