@@ -267,7 +267,6 @@ if(ENABLE_GAME_PROTOBUF)
     ${COMBAT_RUNTIME_SRCS})
   if(ENABLE_MYSQL)
     list(APPEND SRC_GAME
-      game/mail/MailTypes.cpp
       game/mail/MailConfig.cpp
       game/mail/MailStore.cpp
       game/mail/MailService.cpp
@@ -529,11 +528,19 @@ lunaserver_apply_compile_options(lunaserver_combat)
 add_library(lunaserver_common STATIC ${COMMON_BASE_SRCS})
 lunaserver_apply_compile_options(lunaserver_common)
 
+# 邮件状态转换可独立测试。邮件存储及服务仍保留在核心库。
+add_library(lunaserver_mail_types STATIC
+  game/mail/MailTypes.cpp)
+lunaserver_apply_compile_options(lunaserver_mail_types)
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)
-target_link_libraries(lunaserver_core lunaserver_rpc_protocol lunaserver_crypto
+target_link_libraries(lunaserver_core
+  lunaserver_rpc_protocol
+  lunaserver_crypto
   lunaserver_combat
-  lunaserver_common)
+  lunaserver_common
+  lunaserver_mail_types)
 lunaserver_apply_target_options(lunaserver_core)
 
 add_executable(server test/http_server.cpp)
