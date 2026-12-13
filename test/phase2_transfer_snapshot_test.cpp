@@ -2,6 +2,7 @@
  * 阶段二：运行时导出/导入幂等 + checksum
  */
 #include "GameLogic.h"
+#include "GatewayEnterMapInternal.h"
 #include "PublicError.h"
 #include "game.pb.h"
 
@@ -21,9 +22,35 @@ void Expect(bool c, const char *m) {
     }
 }
 
+void TestEnterRouteCopy() {
+    game::EnterMapRsp source;
+    source.set_ok(true);
+    source.set_message("entered");
+    source.set_error_code("OK");
+    source.set_map_template_id(3);
+    source.set_map_instance_id(42);
+    source.set_gamelogic_instance_id("gl-1");
+    source.set_owner_epoch(5);
+    source.set_route_version(6);
+    auto check = [&](auto *out) {
+        gameproto::enter_internal::CopyEnterRoute(source, out);
+        return out->ok() && out->message() == "entered" && out->error_code() == "OK" &&
+               out->map_template_id() == 3 && out->map_instance_id() == 42 &&
+               out->gamelogic_instance_id() == "gl-1" && out->owner_epoch() == 5 &&
+               out->route_version() == 6;
+    };
+    game::SwitchLineRsp line;
+    line.set_line_no(7);
+    game::InteractPortalRsp portal;
+    portal.set_portal_id("exit");
+    Expect(check(&line) && line.line_no() == 7, "switch route preserves line");
+    Expect(check(&portal) && portal.portal_id() == "exit", "portal route preserves portal");
+}
+
 }  // namespace
 
 int main() {
+    TestEnterRouteCopy();
     auto &gl = GameLogic::Instance();
     const uint64_t pid = 88001;
     {

@@ -442,14 +442,7 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
         auto *body = out.mutable_switch_line();
         if (gr.has_enter_map()) {
             const auto &em = gr.enter_map();
-            body->set_ok(em.ok());
-            body->set_message(em.message());
-            body->set_error_code(em.error_code());
-            body->set_map_template_id(em.map_template_id());
-            body->set_map_instance_id(em.map_instance_id());
-            body->set_gamelogic_instance_id(em.gamelogic_instance_id());
-            body->set_owner_epoch(em.owner_epoch());
-            body->set_route_version(em.route_version());
+            enter_internal::CopyEnterRoute(em, body);
             body->set_kind(em.kind().empty() ? srsp.placement().kind() : em.kind());
             body->set_line_no(em.line_no() != 0 ? em.line_no() : srsp.placement().line_no());
             body->set_occupancy(em.occupancy() != 0 ? em.occupancy() : srsp.occupancy());
@@ -795,14 +788,7 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
         body->set_from_map_template_id(from_tpl);
         if (gr.has_enter_map()) {
             const auto &em = gr.enter_map();
-            body->set_ok(em.ok());
-            body->set_message(em.message());
-            body->set_error_code(em.error_code());
-            body->set_map_template_id(em.map_template_id());
-            body->set_map_instance_id(em.map_instance_id());
-            body->set_gamelogic_instance_id(em.gamelogic_instance_id());
-            body->set_owner_epoch(em.owner_epoch());
-            body->set_route_version(em.route_version());
+            enter_internal::CopyEnterRoute(em, body);
             *body->mutable_spawn_position() = em.spawn_position();
             body->set_spawn_yaw(em.spawn_yaw());
             body->set_map_data_version(em.map_data_version());

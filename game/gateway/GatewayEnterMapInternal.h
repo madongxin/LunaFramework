@@ -17,6 +17,19 @@
 namespace gameproto {
 namespace enter_internal {
 
+/** 切线和传送门共用的入图结果。线路容量回退和传送门专属字段留在各自入口。 */
+template <typename Body>
+void CopyEnterRoute(const game::EnterMapRsp &em, Body *body) {
+    body->set_ok(em.ok());
+    body->set_message(em.message());
+    body->set_error_code(em.error_code());
+    body->set_map_template_id(em.map_template_id());
+    body->set_map_instance_id(em.map_instance_id());
+    body->set_gamelogic_instance_id(em.gamelogic_instance_id());
+    body->set_owner_epoch(em.owner_epoch());
+    body->set_route_version(em.route_version());
+}
+
 /** 编码进图失败响应帧并固定返回 false，方便编排流程内 `return FailEnter(...)`。 */
 bool FailEnter(const game::GameRequest &req, const std::string &msg, std::string *frame,
                const std::string &error_code = {});
