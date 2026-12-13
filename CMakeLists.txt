@@ -182,6 +182,9 @@ set(GAME_TCP_GATEWAY_SRCS
 
 set(MAP_RUNTIME_SRCS
   runtime/map/MapRuntime.cpp
+  runtime/map/MapRuntimeVisibility.cpp
+  runtime/map/MapRuntimeInterest.cpp
+  runtime/map/MapRuntimeQueries.cpp
   runtime/map/MapRuntimeInternal.cpp
   runtime/map/MapRuntimePresent.cpp
   runtime/map/MapRuntimeMove.cpp
