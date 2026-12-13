@@ -68,33 +68,11 @@ int AoiMoveCoalesceLedger::DecideMoveBudgetLimit(int64_t now, int per_conn_budge
             const int normal_budget = budget * (100 - kBudgetReservePercent) / 100;
             ceiling = any_hard ? budget : normal_budget;
         }
-        int remain = ceiling - budget_bytes_;
-        if (enforce_budget_) {
-            // 控制帧占用同窗口；位置额度不低于 floor%。
-            const int floor = budget * EgressMoveFloorPercent() / 100;
-            int after_control = ceiling - control_bytes_ - budget_bytes_;
-            if (after_control < floor - budget_bytes_)
-                after_control = floor - budget_bytes_;
-            if (after_control < 0)
-                after_control = 0;
-            remain = after_control;
-        }
-        if (remain < 0)
-            remain = 0;
-        int limit = 0;
-        if (legacy_) {
-            const bool force = oldest >= 1000;
-            if (force)
-                limit = remain >= est_bytes ? max_n : 1;
-            else if (remain >= est_bytes)
-                limit = std::min(max_n, remain / est_bytes);
-            if (force && remain < est_bytes)
-                limit = std::max(limit, 1);
-        } else if (remain >= est_bytes + kOnWireHeaderBytes) {
-            limit = (remain - kOnWireHeaderBytes) / est_bytes;
-            if (limit > max_n)
-                limit = max_n;
-        }
+        const int floor_percent = enforce_budget_ ? EgressMoveFloorPercent() : 0;
+        const int remain = aoi::RemainingMoveBytes(ceiling, budget_bytes_, control_bytes_,
+                                                   budget, floor_percent, enforce_budget_);
+        int limit = aoi::MoveEventLimit(remain, est_bytes, max_n, legacy_, oldest,
+                                        kOnWireHeaderBytes);
         // 字节预算不够时也不能把已经走出约 200ms 的人留在槽里。客户端只播收到的坐标，
         // 隔几秒才收到一个点就会停住，再一下子出现在几十米外。
         // EGRESS_ENFORCE / 分层强制时不抬人数，字节配额是硬上限，静默可以变长。

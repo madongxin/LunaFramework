@@ -10,6 +10,7 @@
  */
 
 #include "AoiEvidence.h"
+#include "AoiMovePolicy.h"
 #include "MoveSendConfig.h"
 #include "NetIoEnvConfig.h"
 #include "ServerStats.h"
@@ -162,13 +163,7 @@ public:
         if (limit <= 0)
             return {};
 
-        struct Cand {
-            uint64_t id = 0;
-            int64_t gap = 0;
-            int attempts = 0;
-            int layer = -1;
-            bool hard = false;
-        };
+        using Cand = aoi::MoveCandidate;
         std::vector<Cand> cands;
         cands.reserve(entities_.size());
         for (const auto &kv : entities_) {
@@ -186,23 +181,9 @@ public:
         }
         if (cands.empty())
             return {};
-        auto better = [](const Cand &a, const Cand &b) {
-            if (a.attempts != b.attempts)
-                return a.attempts < b.attempts;
-            if (a.gap != b.gap)
-                return a.gap > b.gap;
-            return a.id < b.id;
-        };
         std::vector<Cand> chosen;
         if (legacy_) {
-            const int take_n = std::min(limit, static_cast<int>(cands.size()));
-            std::partial_sort(cands.begin(), cands.begin() + take_n, cands.end(),
-                              [](const Cand &a, const Cand &b) {
-                                  if (a.gap != b.gap)
-                                      return a.gap > b.gap;
-                                  return a.id < b.id;
-                              });
-            chosen.assign(cands.begin(), cands.begin() + take_n);
+            chosen = aoi::PickLegacy(cands, limit);
         } else {
             std::vector<Cand> near;
             std::vector<Cand> far;
@@ -224,32 +205,8 @@ public:
                 else
                     far.push_back(c);
             }
-            int near_take = static_cast<int>(near.size());
-            int far_take = static_cast<int>(far.size());
-            if (!near.empty()) {
-                near_take = std::max(1, limit * NearQuotaPercent() / 100);
-                if (near_take > limit)
-                    near_take = limit;
-                if (near_take > static_cast<int>(near.size()))
-                    near_take = static_cast<int>(near.size());
-                far_take = limit - near_take;
-                if (far_take > static_cast<int>(far.size())) {
-                    near_take = std::min(static_cast<int>(near.size()),
-                                         near_take + (far_take - static_cast<int>(far.size())));
-                    far_take = static_cast<int>(far.size());
-                }
-            } else {
-                near_take = 0;
-                far_take = std::min(limit, static_cast<int>(far.size()));
-            }
-            if (near_take > 0) {
-                std::partial_sort(near.begin(), near.begin() + near_take, near.end(), better);
-                chosen.insert(chosen.end(), near.begin(), near.begin() + near_take);
-            }
-            if (far_take > 0) {
-                std::partial_sort(far.begin(), far.begin() + far_take, far.end(), better);
-                chosen.insert(chosen.end(), far.begin(), far.begin() + far_take);
-            }
+            const int near_percent = near.empty() ? 0 : NearQuotaPercent();
+            chosen = aoi::PickByLayer(near, far, limit, near_percent);
             // 人已经在槽里时必须发出预算装得下的那些。凑不满默认 8 人不能再等：
             // 满员后每条连接每秒只够大约 6 人，旧条件会把这一帧退回，并每 50ms 空转一次。
             // 只在人还没到、而且预算装得下更大的一帧时，才等一个发送间隔。

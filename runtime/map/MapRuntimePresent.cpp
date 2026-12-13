@@ -467,16 +467,12 @@ void MapRuntime::SyncVisibleSubject(InstanceState *st, MapEntity &subject, int64
                 continue;
             const float dx = eit->second.PresentedX() - viewer.PresentedX();
             const float dz = eit->second.PresentedZ() - viewer.PresentedZ();
-            AoiCand c;
-            c.id = id;
-            c.d2 = dx * dx + dz * dz;
-            c.in_leave = true;
-            c.in_enter = InCellRadius(*st, viewer.PresentedX(), viewer.PresentedZ(),
-                                      eit->second.PresentedX(), eit->second.PresentedZ(), enter_r);
+            const bool in_enter = InCellRadius(*st, viewer.PresentedX(), viewer.PresentedZ(),
+                                               eit->second.PresentedX(), eit->second.PresentedZ(), enter_r);
             auto nit = book.find(id);
-            c.in_notified =
+            const bool notified =
                 nit != book.end() && nit->second.pending != InstanceState::AoiPending::Leave;
-            cands.push_back(c);
+            cands.push_back(aoi::SubscriptionCandidate(id, dx, dz, in_enter, notified));
             seen.insert(id);
         }
         for (const auto &nk : book) {

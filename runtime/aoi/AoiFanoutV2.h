@@ -27,6 +27,10 @@ std::vector<uint64_t> SelectVisible(std::vector<AoiCand> cands, int cap, int sla
 
 namespace aoi {
 
+// 仅用于离开半径内的邻居。进入半径由格子判定，已通知状态由各自的订阅表提供。
+AoiCand SubscriptionCandidate(uint64_t id, float dx, float dz, bool in_enter, bool notified);
+
+
 // 候选可以只带 id 和距离平方，也可以携带完整实体快照。同距时统一按 id 取舍。
 template <typename Candidate>
 bool Nearer(const Candidate &a, const Candidate &b) {

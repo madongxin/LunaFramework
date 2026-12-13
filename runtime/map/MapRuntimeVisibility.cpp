@@ -145,16 +145,12 @@ std::unordered_set<uint64_t> MapRuntime::DesiredVisible(const InstanceState &st,
         auto eit = st.entities.find(id);
         if (eit == st.entities.end() || !eit->second.connected)
             continue;
-        AoiCand c;
-        c.id = id;
         const float dx = eit->second.PresentedX() - viewer.PresentedX();
         const float dz = eit->second.PresentedZ() - viewer.PresentedZ();
-        c.d2 = dx * dx + dz * dz;
-        c.in_leave = true;
-        c.in_enter = InCellRadius(st, viewer.PresentedX(), viewer.PresentedZ(),
-                                  eit->second.PresentedX(), eit->second.PresentedZ(), enter_r);
-        c.in_notified = vis != st.visible_targets.end() && vis->second.count(id) != 0;
-        cands.push_back(c);
+        const bool in_enter = InCellRadius(st, viewer.PresentedX(), viewer.PresentedZ(),
+                                           eit->second.PresentedX(), eit->second.PresentedZ(), enter_r);
+        const bool notified = vis != st.visible_targets.end() && vis->second.count(id) != 0;
+        cands.push_back(aoi::SubscriptionCandidate(id, dx, dz, in_enter, notified));
     }
     const auto ids = SelectVisible(cands, cap, slack);
     return std::unordered_set<uint64_t>(ids.begin(), ids.end());

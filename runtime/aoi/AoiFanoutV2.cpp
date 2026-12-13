@@ -1,5 +1,9 @@
 #include "AoiFanoutV2.h"
 
+AoiCand aoi::SubscriptionCandidate(uint64_t id, float dx, float dz, bool in_enter, bool notified) {
+    return {id, dx * dx + dz * dz, in_enter, true, notified};
+}
+
 std::vector<uint64_t> SelectVisible(std::vector<AoiCand> cands, int cap, int slack) {
     if (cap < 1)
         cap = 1;
