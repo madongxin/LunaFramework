@@ -1,0 +1,44 @@
+#include "GatewayRpcCall.h"
+
+#include <cstdio>
+
+namespace {
+struct Probe {
+    int calls = 0;
+    int timeout_ms = 0;
+    bool ok = false;
+};
+
+// 只记录同步调用，不连接真实服务。传输成功时故意保留业务拒绝。
+struct FakeStub {
+    explicit FakeStub(brpc::Channel *) {}
+
+    void Invoke(brpc::Controller *cntl, const bool *fail, Probe *rsp, google::protobuf::Closure *) {
+        ++rsp->calls;
+        rsp->timeout_ms = cntl->timeout_ms();
+        if (*fail)
+            cntl->SetFailed("test transport failure");
+    }
+};
+}  // namespace
+
+int main() {
+    brpc::Channel channel;
+    Probe rsp;
+    using gateway_rpc::CallOnce;
+    if (CallOnce<FakeStub>(nullptr, &FakeStub::Invoke, false, &rsp) ||
+        CallOnce<FakeStub>(&channel, &FakeStub::Invoke, false, static_cast<Probe *>(nullptr)) ||
+        rsp.calls != 0)
+        return 1;
+    if (!CallOnce<FakeStub>(&channel, &FakeStub::Invoke, false, &rsp) || rsp.ok ||
+        rsp.calls != 1 || rsp.timeout_ms != GatewayAuthClients::Instance().timeout_ms())
+        return 2;
+    if (CallOnce<FakeStub>(&channel, &FakeStub::Invoke, true, &rsp) || rsp.calls != 2)
+        return 3;
+    sess::LogoutRequest req;
+    sess::LogoutResponse out;
+    if (gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::LogoutV2, req, &out))
+        return 4;
+    std::puts("gateway_rpc_call_test PASS");
+    return 0;
+}

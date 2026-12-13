@@ -78,6 +78,7 @@ run_one world_snapshot_test
 run_one player_serial_async_test
 run_one phase1_channel_hold_test
 run_one channel_snapshot_race_test
+run_one gateway_rpc_call_test
 run_one gateway_disconnect_async_test
 run_one gateway_conn_race_test
 run_one push_admit_test

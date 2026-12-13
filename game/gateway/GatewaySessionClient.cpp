@@ -5,6 +5,7 @@
 #include "GatewaySessionClient.h"
 
 #include "GatewayAuthClients.h"
+#include "GatewayRpcCall.h"
 #include "Logging.h"
 
 #include <brpc/channel.h>
@@ -110,76 +111,34 @@ bool GatewaySessionClient::CommitReconnect(const sess::CommitReconnectRequest &r
 /** 回滚未提交的两阶段重连。 */
 bool GatewaySessionClient::AbortReconnect(const sess::AbortReconnectRequest &req,
                                           sess::AbortReconnectResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.AbortReconnect(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::AbortReconnect, req, rsp);
 }
 
 /** 标记会话断线进入宽限期（不等于登出）。 */
 bool GatewaySessionClient::MarkDisconnectedV2(const sess::MarkDisconnectedRequest &req,
                                               sess::MarkDisconnectedResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.MarkDisconnectedV2(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::MarkDisconnectedV2, req, rsp);
 }
 
 /** 查询幂等操作记录（常用于 AcquireSession/Reconnect 超时后的结果确认）。 */
 bool GatewaySessionClient::GetSessionOperation(const sess::GetSessionOperationRequest &req,
                                                sess::GetSessionOperationResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.GetSessionOperation(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::GetSessionOperation, req, rsp);
 }
 
 /** 执行权威登出。 */
 bool GatewaySessionClient::LogoutV2(const sess::LogoutRequest &req, sess::LogoutResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.LogoutV2(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::LogoutV2, req, rsp);
 }
 
 /** 顶号场景下 BindPlayer 失败后的补偿：恢复被替换的前序会话。 */
 bool GatewaySessionClient::RestorePreviousSession(const sess::RestorePreviousSessionRequest &req,
                                                   sess::RestorePreviousSessionResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.RestorePreviousSession(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::RestorePreviousSession, req, rsp);
 }
 
 /** 通知 Session 服务旧会话已被新连接顶替。 */
 bool GatewaySessionClient::NotifySessionReplaced(const sess::NotifySessionReplacedRequest &req,
                                                  sess::NotifySessionReplacedResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
-    if (!s || !s->session || !rsp)
-        return false;
-    sess::SessionService_Stub stub(s->session.get());
-    brpc::Controller cntl;
-    cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
-    stub.NotifySessionReplaced(&cntl, &req, rsp, nullptr);
-    return !cntl.Failed();
+    return gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::NotifySessionReplaced, req, rsp);
 }

@@ -116,6 +116,7 @@ set(_LUNASERVER_CORE_TESTS
   world_snapshot_test
   phase1_channel_hold_test
   channel_snapshot_race_test
+  gateway_rpc_call_test
   gateway_disconnect_async_test
   gamedb_rpc_tool
   logic_dispatch_tool
