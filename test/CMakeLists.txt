@@ -50,20 +50,26 @@ set(_LUNASERVER_HEADER_TESTS
   session_lua_embed_test
   status_mapping_test
   utf8_text_test)
+
+# 独立模块的测试保留生产编译宏，只链接所测模块及其传递依赖。
+function(lunaserver_add_module_test name)
+  add_executable(${name} "${name}.cpp")
+  lunaserver_apply_compile_options(${name})
+  target_compile_options(${name} PRIVATE -faligned-new)
+  if(ARGN)
+    target_link_libraries(${name} ${ARGN})
+  endif()
+endfunction()
+
 foreach(_t IN LISTS _LUNASERVER_HEADER_TESTS)
-  add_executable(${_t} "${_t}.cpp")
-  lunaserver_apply_compile_options(${_t})
-  target_compile_options(${_t} PRIVATE -faligned-new)
-  target_link_libraries(${_t} ${CMAKE_THREAD_LIBS_INIT})
+  lunaserver_add_module_test(${_t} ${CMAKE_THREAD_LIBS_INIT})
 endforeach()
 
-# 基础工具测试直接使用生产库，无需链接游戏服务。
 foreach(_t IN ITEMS file_hash_test secure_random_test password_hash_test)
-  add_executable(${_t} "${_t}.cpp")
-  lunaserver_apply_compile_options(${_t})
-  target_compile_options(${_t} PRIVATE -faligned-new)
-  target_link_libraries(${_t} lunaserver_crypto)
+  lunaserver_add_module_test(${_t} lunaserver_crypto)
 endforeach()
+
+lunaserver_add_module_test(combat_calculator_test lunaserver_combat)
 
 # ---------- 统一链接 lunaserver_core 的测试与压测工具 ----------
 set(_LUNASERVER_CORE_TESTS
@@ -144,7 +150,6 @@ set(_LUNASERVER_CORE_TESTS
   reliable_outbox_test
   control_outbox_test
   discovery_ha_test
-  combat_calculator_test
   combat_skill_flow_test
   monster_ai_fsm_test
 

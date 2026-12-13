@@ -179,8 +179,6 @@ set(MAP_RUNTIME_SRCS
   runtime/map/MapRuntimeAoiPending.cpp)
 
 set(COMBAT_RUNTIME_SRCS
-  runtime/combat/CombatCalculator.cpp
-  runtime/combat/BuffRuntime.cpp
   runtime/combat/MonsterAiFsm.cpp
   runtime/combat/CombatWorld.cpp)
 
@@ -511,9 +509,16 @@ add_library(lunaserver_crypto STATIC
 lunaserver_apply_compile_options(lunaserver_crypto)
 target_link_libraries(lunaserver_crypto PUBLIC ${OPENSSL_CRYPTO_LIB})
 
+# 战斗计算和 Buff 只消费配置数据。怪物 AI 与战斗世界仍由核心库管理。
+add_library(lunaserver_combat STATIC
+  runtime/combat/CombatCalculator.cpp
+  runtime/combat/BuffRuntime.cpp)
+lunaserver_apply_compile_options(lunaserver_combat)
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)
-target_link_libraries(lunaserver_core lunaserver_rpc_protocol lunaserver_crypto)
+target_link_libraries(lunaserver_core lunaserver_rpc_protocol lunaserver_crypto
+  lunaserver_combat)
 lunaserver_apply_target_options(lunaserver_core)
 
 add_executable(server test/http_server.cpp)
