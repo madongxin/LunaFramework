@@ -89,13 +89,41 @@ lunaserver_add_module_test(message_route_test lunaserver_commands)
 lunaserver_add_module_test(client_protocol_test lunaserver_game_protocol)
 lunaserver_add_module_test(trusted_player_id_test lunaserver_game_protocol)
 
+foreach(_t IN ITEMS
+    aoi_leave_slot_test
+    aoi_move_frame_size_test)
+  lunaserver_add_module_test(${_t} lunaserver_game_protocol)
+endforeach()
+
+foreach(_t IN ITEMS
+    egress_frame_metrics_test
+    reply_classify_test
+    stalled_conn_test)
+  lunaserver_add_module_test(${_t} lunaserver_aoi_evidence)
+endforeach()
+
+foreach(_t IN ITEMS
+    egress_enforce_test
+    aoi_move_rotate_test
+    aoi_park_rotation_test
+    aoi_send_policy_test)
+  lunaserver_add_module_test(${_t} lunaserver_aoi_egress)
+endforeach()
+
+lunaserver_add_module_test(ops_metrics_golden_test lunaserver_ops_metrics)
+
+foreach(_t IN ITEMS
+    player_serial_queue_test
+    player_serial_shutdown_test
+    player_serial_async_test
+    gateway_overload_test)
+  lunaserver_add_module_test(${_t} lunaserver_player_queue)
+endforeach()
+
 # ---------- 统一链接 lunaserver_core 的测试与压测工具 ----------
 set(_LUNASERVER_CORE_TESTS
   # 邮件与通用基础
   mail_store_receipt_test
-  player_serial_queue_test
-  player_serial_shutdown_test
-  ops_metrics_golden_test
   event_loop_signal_quit_test
   metrics_name_snapshot_test
   service_health_test
@@ -114,10 +142,6 @@ set(_LUNASERVER_CORE_TESTS
   reactor_unit_test
   reactor_integration_test
   recv_policy_test
-  egress_frame_metrics_test
-  egress_enforce_test
-  reply_classify_test
-  stalled_conn_test
 
   # 地图 / AOI / 移动
   map_runtime_aoi_test
@@ -125,14 +149,9 @@ set(_LUNASERVER_CORE_TESTS
   aoi_present_batch_reuse_test
   aoi_fanout_v2_test
   aoi_client_model_test
-  aoi_leave_slot_test
   aoi_subscription_invariant_test
   aoi_interest_bench
   aoi200_subscription_test
-  aoi_move_rotate_test
-  aoi_park_rotation_test
-  aoi_send_policy_test
-  aoi_move_frame_size_test
   leave_pending_audit_test
 
   # 协议 / 路由 / Gateway / 编排 / 准入
@@ -142,7 +161,6 @@ set(_LUNASERVER_CORE_TESTS
   phase1_gateway_boundary_test
   phase1_correctness_test
   protocol_handshake_test
-  gateway_overload_test
   phase2_transfer_snapshot_test
   world_snapshot_test
   phase1_channel_hold_test
@@ -151,7 +169,6 @@ set(_LUNASERVER_CORE_TESTS
   gateway_disconnect_async_test
   gamedb_rpc_tool
   logic_dispatch_tool
-  player_serial_async_test
   gateway_conn_race_test
   gateway_conn_bench
   push_admit_test

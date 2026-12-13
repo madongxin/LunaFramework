@@ -241,10 +241,8 @@ if(ENABLE_GAME_PROTOBUF)
     game/social/FriendService.cpp
     game/logic/GameService.cpp
     ${GAME_TCP_GATEWAY_SRCS}
-    runtime/aoi/AoiEgressBudget.cpp
     game/gateway/GatewayConnRegistry.cpp
     game/gateway/GatewayAuthPolicy.cpp
-    runtime/outbox/PlayerSerialQueue.cpp
     game/gateway/GatewayDisconnectAsync.cpp
     runtime/transport/InProcessTransport.cpp
     runtime/transport/TcpReplySink.cpp
@@ -365,8 +363,6 @@ if(ENABLE_BRPC)
     game/gateway/GatewayLogoutOrchestrator.cpp
     game/gateway/GatewayReconnectOrchestrator.cpp
     runtime/outbox/BotLoginWave.cpp
-    runtime/aoi/AoiEvidence.cpp
-    runtime/aoi/AoiEvidencePrometheus.cpp
     runtime/aoi/AoiEvidenceFrame.cpp
     runtime/aoi/AoiEvidenceVisible.cpp
     game/gateway/GatewayEnterMapOrchestrator.cpp
@@ -412,7 +408,7 @@ set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
     runtime/config/ConfigTableCenter.cpp runtime/transport/TraceContext.cpp
     runtime/auth/GmAuditLog.cpp
     game/gateway/GatewayIdentity.cpp game/gateway/GatewayAuthFlow.cpp
-    runtime/metrics/OpsMetrics.cpp runtime/metrics/PrometheusMetrics.cpp
+    runtime/metrics/PrometheusMetrics.cpp
     runtime/health/HealthDeps.cpp runtime/health/HealthProbe.cpp runtime/transport/RpcOffloadPool.cpp)
 set(LUNASERVER_COMMON_SRCS
   ${SRC_LIST1} ${SRC_LIST2} ${SRC_LIST3} ${SRC_LIST4}
@@ -569,9 +565,38 @@ add_library(lunaserver_commands STATIC
 lunaserver_apply_compile_options(lunaserver_commands)
 target_link_libraries(lunaserver_commands PUBLIC lunaserver_game_protocol)
 
+# 只收集与导出 AOI 统计。依赖帧解析和在线地图的采样逻辑仍在核心库。
+add_library(lunaserver_aoi_evidence STATIC
+  runtime/aoi/AoiEvidence.cpp
+  runtime/aoi/AoiEvidencePrometheus.cpp)
+lunaserver_apply_compile_options(lunaserver_aoi_evidence)
+target_link_libraries(lunaserver_aoi_evidence PUBLIC ${CMAKE_THREAD_LIBS_INIT})
+
+# 连接账本依赖预算策略和统计，纯可见性测试无需引入账本。
+add_library(lunaserver_aoi_egress STATIC
+  runtime/aoi/AoiEgressBudget.cpp)
+lunaserver_apply_compile_options(lunaserver_aoi_egress)
+target_link_libraries(lunaserver_aoi_egress PUBLIC lunaserver_aoi lunaserver_aoi_evidence)
+
+# 指标聚合只消费 AOI 统计，不依赖 HTTP 管理接口或业务处理器。
+add_library(lunaserver_ops_metrics STATIC
+  runtime/metrics/OpsMetrics.cpp)
+lunaserver_apply_compile_options(lunaserver_ops_metrics)
+target_link_libraries(lunaserver_ops_metrics PUBLIC lunaserver_aoi_evidence)
+
+# 玩家串行队列不依赖具体的 GameLogic 请求处理器。
+add_library(lunaserver_player_queue STATIC
+  runtime/outbox/PlayerSerialQueue.cpp)
+lunaserver_apply_compile_options(lunaserver_player_queue)
+target_link_libraries(lunaserver_player_queue PUBLIC lunaserver_ops_metrics lunaserver_logging)
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)
 target_link_libraries(lunaserver_core
+  lunaserver_player_queue
+  lunaserver_ops_metrics
+  lunaserver_aoi_egress
+  lunaserver_aoi_evidence
   lunaserver_commands
   lunaserver_entity_snapshot
   lunaserver_map_placement
