@@ -1,4 +1,5 @@
 #include "GatewayRpcCall.h"
+#include "GatewayLogicClient.h"
 
 #include <cstdio>
 
@@ -39,6 +40,10 @@ int main() {
     sess::LogoutResponse out;
     if (gateway_rpc::CallSessionOnce(&sess::SessionService_Stub::LogoutV2, req, &out))
         return 4;
+    glrpc::ClientCommand command;
+    glrpc::CommandResult result;
+    if (GatewayLogicClient::Instance().Dispatch("unknown-logic", command, &result))
+        return 5;
     std::puts("gateway_rpc_call_test PASS");
     return 0;
 }
