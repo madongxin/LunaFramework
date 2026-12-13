@@ -15,6 +15,11 @@
 
 namespace gamelogic_internal {
 
+// 入图和全量快照共用同一份存活怪物映射。
+void AppendLiveMonstersToSnapshot(uint64_t map_instance_id, uint64_t map_template_id,
+                                  const std::shared_ptr<const MapStaticData> &static_data,
+                                  google::protobuf::RepeatedPtrField<game::EntitySnapshot> *out);
+
 int64_t NowMs();
 bool FetchAuthorityPlacement(uint64_t map_instance_id, PlacementRecord *out, std::string *err);
 bool ValidateLocalAuthorityWrite(const PlacementRecord &auth, uint64_t req_epoch,
