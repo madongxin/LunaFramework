@@ -5,8 +5,8 @@
 # ---------- 客户端工具（轻量独立目标） ----------
 if(ENABLE_BRPC AND ENABLE_GAME_PROTOBUF)
   lunaserver_add_test(mail_brpc_client
-    "client/mail_brpc_client.cpp;${LUNASERVER_PROTO_GEN_DIR}/mail_brpc.pb.cc;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
-    "${CMAKE_THREAD_LIBS_INIT};${Protobuf_LIBRARIES};${BRPC_LINK_LIBS};${OPENSSL_CRYPTO_LIB}")
+    "client/mail_brpc_client.cpp"
+    "lunaserver_rpc_protocol;${CMAKE_THREAD_LIBS_INIT};${Protobuf_LIBRARIES};${BRPC_LINK_LIBS};${OPENSSL_CRYPTO_LIB}")
   target_include_directories(mail_brpc_client PRIVATE
     ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/runtime/brpc
     ${BRPC_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS} ${OPENSSL_INCLUDE_DIR})
@@ -15,14 +15,14 @@ endif()
 
 if(ENABLE_GAME_PROTOBUF)
   lunaserver_add_test(game_tcp_smoke_client
-    "client/game_tcp_smoke_client.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
-    "${CMAKE_THREAD_LIBS_INIT};${Protobuf_LIBRARIES}")
+    "client/game_tcp_smoke_client.cpp"
+    "lunaserver_game_protocol")
   target_include_directories(game_tcp_smoke_client PRIVATE
     ${CMAKE_SOURCE_DIR}/game ${Protobuf_INCLUDE_DIRS})
 
   lunaserver_add_test(game_tcp_e2e_client
-    "client/game_tcp_e2e_client.cpp;game/framing/ProtoFraming.cpp;${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
-    "${CMAKE_THREAD_LIBS_INIT};${Protobuf_LIBRARIES}")
+    "client/game_tcp_e2e_client.cpp"
+    "lunaserver_game_protocol")
   target_include_directories(game_tcp_e2e_client PRIVATE
     ${CMAKE_SOURCE_DIR}/game ${Protobuf_INCLUDE_DIRS})
 

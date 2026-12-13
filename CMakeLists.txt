@@ -217,8 +217,6 @@ if(ENABLE_GAME_PROTOBUF)
     endforeach()
   endforeach()
   list(APPEND SRC_GAME
-    "${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
-    game/framing/ProtoFraming.cpp
     game/logic/GameLogic.cpp
     game/logic/GameLogicInternal.cpp
     game/logic/GameLogicAuth.cpp
@@ -336,18 +334,14 @@ if(ENABLE_BRPC)
   # 本机 /usr/local/include 里有一份不带 butil 的 brpc 头。deps 路径必须排在它前面。
   include_directories(BEFORE ${BRPC_INCLUDE_DIR})
   list(APPEND SRC_BRPC
-    "${LUNASERVER_PROTO_GEN_DIR}/mail_brpc.pb.cc"
     game/brpc/MailBrpcServiceImpl.cpp
     game/brpc/BrpcGameServer.cpp
-    "${LUNASERVER_PROTO_GEN_DIR}/forward.pb.cc"
     runtime/brpc/BrpcChannelManager.cpp
     runtime/brpc/BrpcTransport.cpp
     runtime/brpc/GameLogicServiceImpl.cpp
     runtime/brpc/GameLogicBrpcServer.cpp
     runtime/brpc/GlobalServiceForwardServiceImpl.cpp
     runtime/brpc/GlobalServiceBrpcServer.cpp
-    "${LUNASERVER_PROTO_GEN_DIR}/session.pb.cc"
-    "${LUNASERVER_PROTO_GEN_DIR}/auth.pb.cc"
     runtime/brpc/AuthServiceImpl.cpp
     runtime/auth/PasswordExec.cpp
     runtime/brpc/AuthTokenStore.cpp
@@ -374,8 +368,6 @@ if(ENABLE_BRPC)
     game/gateway/GatewayEnterMapInternal.cpp
     game/gateway/GatewayEnterMapScene.cpp
     game/gateway/GatewayPortalOrchestrator.cpp
-    "${LUNASERVER_PROTO_GEN_DIR}/gamelogic_rpc.pb.cc"
-    "${LUNASERVER_PROTO_GEN_DIR}/gateway_push.pb.cc"
     game/gateway/GatewayPushServer.cpp
     game/gateway/GatewayPushClient.cpp
     runtime/brpc/GameLogicPush.cpp
@@ -384,7 +376,6 @@ if(ENABLE_BRPC)
     runtime/aoi/AoiRecipientGate.cpp
     runtime/map/MapLineSync.cpp
     runtime/outbox/PushReplayCache.cpp
-    "${LUNASERVER_PROTO_GEN_DIR}/gamedb.pb.cc"
     runtime/brpc/GameDbServiceImpl.cpp
     runtime/brpc/GameDbBrpcServer.cpp
     db/BrpcGameDbRepository.cpp
@@ -492,8 +483,27 @@ foreach(_lua_spec
 endforeach()
 add_custom_target(session_lua_embed DEPENDS ${_LUA_EMBED_OUTS})
 
+# TCP 客户端和服务端共用 game.proto 与帧编解码，不依赖内部 RPC 协议。
+add_library(lunaserver_game_protocol STATIC
+  "${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
+  game/framing/ProtoFraming.cpp)
+lunaserver_apply_compile_options(lunaserver_game_protocol)
+target_link_libraries(lunaserver_game_protocol PUBLIC ${Protobuf_LIBRARIES} ${CMAKE_THREAD_LIBS_INIT})
+
+# 从同一份生成清单取剩余协议。session 与 mail_brpc 引用了 game.proto。
+set(_rpc_proto_sources)
+foreach(_name IN LISTS LUNASERVER_PROTO_NAMES)
+  if(NOT _name STREQUAL "game")
+    list(APPEND _rpc_proto_sources "${LUNASERVER_PROTO_GEN_DIR}/${_name}.pb.cc")
+  endif()
+endforeach()
+add_library(lunaserver_rpc_protocol STATIC ${_rpc_proto_sources})
+lunaserver_apply_compile_options(lunaserver_rpc_protocol)
+target_link_libraries(lunaserver_rpc_protocol PUBLIC lunaserver_game_protocol)
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)
+target_link_libraries(lunaserver_core lunaserver_rpc_protocol)
 lunaserver_apply_target_options(lunaserver_core)
 
 add_executable(server test/http_server.cpp)
