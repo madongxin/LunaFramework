@@ -280,20 +280,14 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   if(NOT HIREDIS_INCLUDE_DIR OR NOT HIREDIS_LIB)
     message(FATAL_ERROR "ENABLE_REDIS=ON but hiredis not found. Install hiredis-devel.")
   endif()
-  list(APPEND SRC_REDIS redis/RedisClient.cpp redis/RedisPool.cpp game/session/SessionStore.cpp
+  list(APPEND SRC_REDIS game/session/SessionStore.cpp
                 game/session/SessionStoreLifecycle.cpp
                 game/session/SessionStoreReconnect.cpp
                 game/session/SessionStoreKick.cpp
                 game/session/SessionStoreSweep.cpp
                 game/session/SessionStoreRoute.cpp
                 game/session/SessionStoreSocial.cpp
-                game/placement/PlacementStore.cpp
-                game/placement/PlacementStoreLine.cpp
-                game/placement/PlacementStoreDungeon.cpp
-                game/placement/PlacementStoreReconcile.cpp
-                game/PushReplayStore.cpp
-                runtime/map/MapLineView.cpp
-                runtime/health/HealthyLogicSnapshot.cpp)
+                runtime/map/MapLineView.cpp)
   message(STATUS "Redis: include=${HIREDIS_INCLUDE_DIR} lib=${HIREDIS_LIB}")
 endif()
 
@@ -376,7 +370,6 @@ if(ENABLE_BRPC)
     runtime/outbox/ReliableOutbox.cpp
     runtime/aoi/AoiRecipientGate.cpp
     runtime/map/MapLineSync.cpp
-    runtime/outbox/PushReplayCache.cpp
     runtime/brpc/GameDbServiceImpl.cpp
     runtime/brpc/GameDbBrpcServer.cpp
     db/BrpcGameDbRepository.cpp
@@ -590,9 +583,44 @@ add_library(lunaserver_player_queue STATIC
 lunaserver_apply_compile_options(lunaserver_player_queue)
 target_link_libraries(lunaserver_player_queue PUBLIC lunaserver_ops_metrics lunaserver_logging)
 
+# 连接池和 Redis 客户端不依赖具体的存储或会话逻辑。
+add_library(lunaserver_redis STATIC
+  redis/RedisClient.cpp
+  redis/RedisPool.cpp)
+lunaserver_apply_compile_options(lunaserver_redis)
+target_link_libraries(lunaserver_redis PUBLIC lunaserver_logging ${HIREDIS_LIB})
+
+# 分线、副本和归属校验共享 PlacementStore 与健康节点快照。
+add_library(lunaserver_placement_store STATIC
+  game/placement/PlacementStore.cpp
+  game/placement/PlacementStoreLine.cpp
+  game/placement/PlacementStoreDungeon.cpp
+  game/placement/PlacementStoreReconcile.cpp
+  runtime/health/HealthyLogicSnapshot.cpp)
+lunaserver_apply_compile_options(lunaserver_placement_store)
+target_link_libraries(lunaserver_placement_store PUBLIC lunaserver_redis)
+
+# 持久化回放依赖 Redis 和嵌入的 Lua 脚本。
+add_library(lunaserver_push_replay_store STATIC
+  game/PushReplayStore.cpp)
+lunaserver_apply_compile_options(lunaserver_push_replay_store)
+target_link_libraries(lunaserver_push_replay_store PUBLIC lunaserver_redis)
+
+# 进程内回放缓存可以独立于 Redis 验证。
+add_library(lunaserver_push_replay_cache STATIC
+  runtime/outbox/PushReplayCache.cpp)
+lunaserver_apply_compile_options(lunaserver_push_replay_cache)
+target_link_libraries(lunaserver_push_replay_cache PUBLIC ${CMAKE_THREAD_LIBS_INIT})
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)
+add_dependencies(lunaserver_placement_store session_lua_embed)
+add_dependencies(lunaserver_push_replay_store session_lua_embed)
 target_link_libraries(lunaserver_core
+  lunaserver_push_replay_cache
+  lunaserver_push_replay_store
+  lunaserver_placement_store
+  lunaserver_redis
   lunaserver_player_queue
   lunaserver_ops_metrics
   lunaserver_aoi_egress

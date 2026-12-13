@@ -120,6 +120,30 @@ foreach(_t IN ITEMS
   lunaserver_add_module_test(${_t} lunaserver_player_queue)
 endforeach()
 
+foreach(_t IN ITEMS
+    redis_pool_shutdown_test
+    redis_pool_acquire_test)
+  lunaserver_add_module_test(${_t} lunaserver_redis)
+endforeach()
+
+foreach(_t IN ITEMS
+    placement_store_test
+    map_line_test
+    map_dungeon_test
+    map_p3_test
+    map_occupancy_test
+    map_lease_drill)
+  lunaserver_add_module_test(${_t} lunaserver_placement_store)
+endforeach()
+
+foreach(_t IN ITEMS
+    push_replay_store_test
+    push_ack_redis_test)
+  lunaserver_add_module_test(${_t} lunaserver_push_replay_store)
+endforeach()
+
+lunaserver_add_module_test(push_replay_cache_test lunaserver_push_replay_cache)
+
 # ---------- 统一链接 lunaserver_core 的测试与压测工具 ----------
 set(_LUNASERVER_CORE_TESTS
   # 邮件与通用基础
@@ -182,23 +206,12 @@ set(_LUNASERVER_CORE_TESTS
   placement_seed_tool
   session_store_test
   player_transfer_test
-  placement_store_test
-  map_line_test
-  map_dungeon_test
-  map_p3_test
-  map_occupancy_test
   placement_recovery_test
   phase3_discovery_test
   healthy_logic_refresh_test
   session_grace_cas_test
   reconnect_transaction_test
-  redis_pool_shutdown_test
-  redis_pool_acquire_test
-  map_lease_drill
-  push_replay_store_test
-  push_ack_redis_test
   push_full_snapshot_test
-  push_replay_cache_test
   auth_token_store_test
   refresh_token_race_test
 
