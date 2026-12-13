@@ -1,6 +1,4 @@
-# 测试与客户端小工具目标。
-# 绝大多数单元测试与集成测试统一链接静态库 lunaserver_core，避免重复编译生产源码、
-# 压缩 Debug 构建体积，并根除拆分源文件后测试目标漏链/漏头的问题。
+# 测试与客户端小工具。单模块测试直接链接所需库，跨模块测试统一使用 lunaserver_core。
 
 # ---------- 客户端工具（轻量独立目标） ----------
 if(ENABLE_BRPC AND ENABLE_GAME_PROTOBUF)
@@ -74,18 +72,13 @@ lunaserver_add_module_test(crash_handler_test lunaserver_common)
 lunaserver_add_module_test(mail_unit_test lunaserver_mail_types)
 lunaserver_add_module_test(aoi_visibility_test lunaserver_aoi)
 lunaserver_add_module_test(aoi_move_policy_test lunaserver_aoi)
-
 lunaserver_add_module_test(map_static_data_test lunaserver_map_data)
-
 lunaserver_add_module_test(map_placement_test lunaserver_map_placement)
-
 lunaserver_add_module_test(log_retention_test lunaserver_logging)
-
 lunaserver_add_module_test(entity_snapshot_writer_test lunaserver_entity_snapshot)
 lunaserver_add_module_test(command_policy_test lunaserver_commands)
 lunaserver_add_module_test(command_route_table_test lunaserver_commands)
 lunaserver_add_module_test(message_route_test lunaserver_commands)
-
 lunaserver_add_module_test(client_protocol_test lunaserver_game_protocol)
 lunaserver_add_module_test(trusted_player_id_test lunaserver_game_protocol)
 
@@ -143,15 +136,10 @@ foreach(_t IN ITEMS
 endforeach()
 
 lunaserver_add_module_test(push_replay_cache_test lunaserver_push_replay_cache)
-
 lunaserver_add_module_test(formal_mysql_boundary_test lunaserver_mysql_pool)
-
 lunaserver_add_module_test(schema_migration_test lunaserver_schema)
-
 lunaserver_add_module_test(mail_store_receipt_test lunaserver_mail_store)
-
 lunaserver_add_module_test(friend_store_test lunaserver_friend_store)
-
 lunaserver_add_module_test(economy_ledger_test lunaserver_economy)
 
 foreach(_t IN ITEMS
@@ -170,15 +158,10 @@ foreach(_t IN ITEMS
 endforeach()
 
 lunaserver_add_module_test(login_admission_test lunaserver_admission)
-
 lunaserver_add_module_test(config_table_center_test lunaserver_config_tables)
-
 lunaserver_add_module_test(trace_context_test lunaserver_trace_context)
-
 lunaserver_add_module_test(protocol_handshake_test lunaserver_handshake)
-
 lunaserver_add_module_test(service_health_test lunaserver_service_health)
-
 lunaserver_add_module_test(metrics_name_snapshot_test ${CMAKE_THREAD_LIBS_INIT})
 
 # ---------- 统一链接 lunaserver_core 的测试与压测工具 ----------
