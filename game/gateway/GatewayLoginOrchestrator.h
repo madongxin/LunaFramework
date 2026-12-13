@@ -48,7 +48,7 @@ bool OrchestrateGatewayRegister(const std::string &request_payload, std::string 
 bool BeginOrchestrateGatewayRegister(const std::string &request_payload, uint64_t shard_key,
                                      GatewayAuthDone done);
 
-/** 同步重连：Session.ReconnectV2 → GameLogic.BindPlayer，写出完整路由。 */
+/** 同步重连：PrepareReconnect → BindPlayer → CommitReconnect，写出完整路由。 */
 bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_t connection_id,
                                  const std::string &request_payload, std::string *response_frame,
                                  GatewayLoginRoute *route_out);
