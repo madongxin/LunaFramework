@@ -244,8 +244,6 @@ if(ENABLE_GAME_PROTOBUF)
     runtime/aoi/AoiEgressBudget.cpp
     game/gateway/GatewayConnRegistry.cpp
     game/gateway/GatewayAuthPolicy.cpp
-    game/command/CommandPolicy.cpp
-    game/command/CommandSpec.cpp
     runtime/outbox/PlayerSerialQueue.cpp
     game/gateway/GatewayDisconnectAsync.cpp
     runtime/transport/InProcessTransport.cpp
@@ -261,7 +259,6 @@ if(ENABLE_GAME_PROTOBUF)
     runtime/map/MapLeaseKeeper.cpp
     runtime/map/PlacementRecoveryScheduler.cpp
     runtime/transport/ForwardMetaContext.cpp
-    runtime/transport/MessageRoute.cpp
     ${MAP_RUNTIME_SRCS}
     ${COMBAT_RUNTIME_SRCS})
   if(ENABLE_MYSQL)
@@ -558,9 +555,25 @@ add_library(lunaserver_map_placement STATIC
 lunaserver_apply_compile_options(lunaserver_map_placement)
 target_link_libraries(lunaserver_map_placement PUBLIC lunaserver_logging)
 
+# 实体到协议的转换独立于 GameLogic 调度、地图实例和推送队列。
+add_library(lunaserver_entity_snapshot STATIC
+  game/logic/EntitySnapshotWriter.cpp)
+lunaserver_apply_compile_options(lunaserver_entity_snapshot)
+target_link_libraries(lunaserver_entity_snapshot PUBLIC lunaserver_game_protocol)
+
+# 命令规格、准入策略和路由表只消费游戏协议。
+add_library(lunaserver_commands STATIC
+  game/command/CommandPolicy.cpp
+  game/command/CommandSpec.cpp
+  runtime/transport/MessageRoute.cpp)
+lunaserver_apply_compile_options(lunaserver_commands)
+target_link_libraries(lunaserver_commands PUBLIC lunaserver_game_protocol)
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)
 target_link_libraries(lunaserver_core
+  lunaserver_commands
+  lunaserver_entity_snapshot
   lunaserver_map_placement
   lunaserver_map_data
   lunaserver_logging

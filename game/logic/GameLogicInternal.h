@@ -7,6 +7,7 @@
  * 仅供 game/GameLogic*.cpp 包含。公开类接口仍在 GameLogic.h。
  */
 
+#include "EntitySnapshotWriter.h"
 #include "GameLogic.h"
 #include "PlacementStore.h"
 
@@ -25,8 +26,6 @@ bool FetchAuthorityPlacement(uint64_t map_instance_id, PlacementRecord *out, std
 bool ValidateLocalAuthorityWrite(const PlacementRecord &auth, uint64_t req_epoch,
                                  uint64_t req_route_ver, std::string *err_code,
                                  bool require_complete_fence);
-void FillEntitySnapshot(const MapEntity &e, game::EntitySnapshot *out);
-void FillMoveSnapshot(const MapEntity &e, game::EntitySnapshot *out);
 uint64_t SessionTokenPlayerId(const game::GameRequest &req);
 bool CommandNeedsSessionToken(game::GameRequest::BodyCase body);
 

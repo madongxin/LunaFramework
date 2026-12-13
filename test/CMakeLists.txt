@@ -81,6 +81,14 @@ lunaserver_add_module_test(map_placement_test lunaserver_map_placement)
 
 lunaserver_add_module_test(log_retention_test lunaserver_logging)
 
+lunaserver_add_module_test(entity_snapshot_writer_test lunaserver_entity_snapshot)
+lunaserver_add_module_test(command_policy_test lunaserver_commands)
+lunaserver_add_module_test(command_route_table_test lunaserver_commands)
+lunaserver_add_module_test(message_route_test lunaserver_commands)
+
+lunaserver_add_module_test(client_protocol_test lunaserver_game_protocol)
+lunaserver_add_module_test(trusted_player_id_test lunaserver_game_protocol)
+
 # ---------- 统一链接 lunaserver_core 的测试与压测工具 ----------
 set(_LUNASERVER_CORE_TESTS
   # 邮件与通用基础
@@ -129,15 +137,10 @@ set(_LUNASERVER_CORE_TESTS
 
   # 协议 / 路由 / Gateway / 编排 / 准入
   login_admission_test
-  message_route_test
   auth_session_boundary_test
   asset_dirty_consistency_test
   phase1_gateway_boundary_test
   phase1_correctness_test
-  trusted_player_id_test
-  command_policy_test
-  command_route_table_test
-  client_protocol_test
   protocol_handshake_test
   gateway_overload_test
   phase2_transfer_snapshot_test
