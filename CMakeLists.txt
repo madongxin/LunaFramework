@@ -327,6 +327,7 @@ if(ENABLE_BRPC)
     game/gateway/GatewaySceneClient.cpp
     game/gateway/GatewayLogicClient.cpp
     game/gateway/GatewayLoginOrchestrator.cpp
+    game/gateway/GatewayLogoutOrchestrator.cpp
     game/gateway/GatewayReconnectOrchestrator.cpp
     runtime/outbox/BotLoginWave.cpp
     runtime/aoi/AoiEvidence.cpp
@@ -487,6 +488,7 @@ if(ENABLE_BRPC)
     game/gateway/GatewaySceneClient.cpp
     game/gateway/GatewayLogicClient.cpp
     game/gateway/GatewayLoginOrchestrator.cpp
+    game/gateway/GatewayLogoutOrchestrator.cpp
     game/gateway/GatewayReconnectOrchestrator.cpp
     game/gateway/GatewayEnterMapOrchestrator.cpp
     game/gateway/GatewayEnterMapInternal.cpp
