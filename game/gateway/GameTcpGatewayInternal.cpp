@@ -456,6 +456,23 @@ void OnLatestMoveCommitted(std::weak_ptr<TcpConnection> weak,
     ApplyMoveCommit(held, live, std::move(ents), committed, bytes);
 }
 
+/** 调用方持有 slot.mu。按当前连接数分摊出口预算，只挑选实体，不在锁内写 socket。 */
+static std::vector<AoiMoveStamp> PickMovesLocked(MoveCoalesceSlot &slot, int64_t now,
+                                                int64_t *wait_ms) {
+    constexpr int kMaxMoveEntities = 200;
+    int64_t conns = GatewayConnRegistry::Instance().BoundPlayerCount();
+    if (conns < 1)
+        conns = OpsMetrics::Instance().gateway_tcp_connections();
+    if (conns < 1)
+        conns = 1;
+    const int per = std::max(1, AoiMoveCoalesceLedger::EgressBudgetBytesPerSec() /
+                                    static_cast<int>(conns));
+    const int event_bytes =
+        AoiExtrapolateEnabled() ? kAoiMoveExtrapEventBytes : kAoiMoveEventBytes;
+    slot.ledger.SetEnforceByteBudget(EgressEnforce() || AoiV2Layers());
+    return slot.ledger.Pick(now, per, event_bytes, kMaxMoveEntities, wait_ms);
+}
+
 /**
  * @brief 从 MoveCoalesceSlot 挑选本轮应发的 AOI 移动实体并打包成单帧写出。
  *
@@ -526,7 +543,6 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
             return;
         }
     }
-    constexpr int kMaxMoveEntities = 200;
     int64_t wait_ms = 0;
     bool leftover = false;
     bool close_for_slow = false;
@@ -588,17 +604,7 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
             ObservePendingMoves(*slot, conn_id, now);
             wait_ms = 200;
         } else {
-            int64_t conns = GatewayConnRegistry::Instance().BoundPlayerCount();
-            if (conns < 1)
-                conns = OpsMetrics::Instance().gateway_tcp_connections();
-            if (conns < 1)
-                conns = 1;
-            const int per = std::max(1, AoiMoveCoalesceLedger::EgressBudgetBytesPerSec() /
-                                            static_cast<int>(conns));
-            const int event_bytes =
-                AoiExtrapolateEnabled() ? kAoiMoveExtrapEventBytes : kAoiMoveEventBytes;
-            slot->ledger.SetEnforceByteBudget(EgressEnforce() || AoiV2Layers());
-            picked = slot->ledger.Pick(now, per, event_bytes, kMaxMoveEntities, &wait_ms);
+            picked = PickMovesLocked(*slot, now, &wait_ms);
             if (!picked.empty()) {
                 delta.set_map_instance_id(slot->map_instance_id);
                 for (const auto &stamp : picked) {
