@@ -4,6 +4,7 @@
  * 2) 本地 Redis fallback（GatewayDisconnectAsync）不得阻塞投递侧
  */
 #include "GatewayAuthClients.h"
+#include "GatewayLogicClient.h"
 #include "GatewayDisconnectAsync.h"
 #include "Logging.h"
 #include "SessionRpcClient.h"
@@ -42,7 +43,7 @@ int main() {
             ureq.set_session_id("s");
             ureq.set_fence_token("tok");
             ureq.set_reason("storm_test");
-            GatewayAuthClients::Instance().UnbindPlayerAsync("gl-dead", ureq);
+            GatewayLogicClient::Instance().UnbindPlayerAsync("gl-dead", ureq);
         }
         const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                             std::chrono::steady_clock::now() - t0)
