@@ -190,6 +190,15 @@ bool AdminHandleMetricsDiagRoutes(const HttpRequest &request, HttpResponse *resp
     return false;
 }
 
+// 仅复用监控 API 的响应格式。各路由仍在原位置判断 GM 会话并立即返回。
+void SendInvalidGmSession(HttpResponse *response) {
+    Json::Value e;
+    e["ok"] = false;
+    e["error_code"] = "PERMISSION_DENIED";
+    e["message"] = "gm_session_invalid";
+    SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
+}
+
 bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *response, bool head_only,
                                  const std::string &url) {
     // ----- 监控页：Prometheus 代理 + DB/GM API -----
@@ -306,11 +315,7 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
     if (url == "/api/gm/mail/deliver" && request.method() == HttpRequest::Method::kPost) {
         const std::string sid = GmSidFromRequest(request);
         if (!GmSessionValid(sid)) {
-            Json::Value e;
-            e["ok"] = false;
-            e["error_code"] = "PERMISSION_DENIED";
-            e["message"] = "gm_session_invalid";
-            SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
+            SendInvalidGmSession(response);
             return true;
         }
         Json::Value root;
@@ -406,11 +411,7 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
             }
             const std::string sid = GmSidFromRequest(request);
             if (!GmSessionValid(sid)) {
-                Json::Value e;
-                e["ok"] = false;
-                e["error_code"] = "PERMISSION_DENIED";
-                e["message"] = "gm_session_invalid";
-                SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
+                SendInvalidGmSession(response);
                 return true;
             }
             Json::Value root;
@@ -485,11 +486,7 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
         }
         const std::string sid = GmSidFromRequest(request);
         if (!GmSessionValid(sid)) {
-            Json::Value e;
-            e["ok"] = false;
-            e["error_code"] = "PERMISSION_DENIED";
-            e["message"] = "gm_session_invalid";
-            SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
+            SendInvalidGmSession(response);
             return true;
         }
         size_t limit = 50;
@@ -546,11 +543,7 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
         }
         const std::string sid = GmSidFromRequest(request);
         if (!GmSessionValid(sid)) {
-            Json::Value e;
-            e["ok"] = false;
-            e["error_code"] = "PERMISSION_DENIED";
-            e["message"] = "gm_session_invalid";
-            SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
+            SendInvalidGmSession(response);
             return true;
         }
         std::string err;
@@ -593,11 +586,7 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
         }
         const std::string sid = GmSidFromRequest(request);
         if (!GmSessionValid(sid)) {
-            Json::Value e;
-            e["ok"] = false;
-            e["error_code"] = "PERMISSION_DENIED";
-            e["message"] = "gm_session_invalid";
-            SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
+            SendInvalidGmSession(response);
             return true;
         }
         size_t limit = 50;
@@ -653,11 +642,7 @@ bool AdminHandleMonitorApiRoutes(const HttpRequest &request, HttpResponse *respo
             }
             const std::string sid = GmSidFromRequest(request);
             if (!GmSessionValid(sid)) {
-                Json::Value e;
-                e["ok"] = false;
-                e["error_code"] = "PERMISSION_DENIED";
-                e["message"] = "gm_session_invalid";
-                SendJson(response, e, HttpResponse::HttpStatusCode::k403Forbidden);
+                SendInvalidGmSession(response);
                 return true;
             }
             Json::Value root;

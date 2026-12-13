@@ -4,6 +4,7 @@
  */
 
 #include "ConnectionPool.h"
+#include "bootstrap/AdminHttpRouter.h"
 #include "GmAuditLog.h"
 #include "MaintenanceGate.h"
 #include "PublicError.h"
@@ -136,6 +137,21 @@ void TestGmAuditLog() {
 
 int main() {
     ConnectionPool::ForbidInit("maintenance_gm_audit_test unit isolation");
+    // 在进程内验证错误响应，不连接管理端口。
+    HttpRequest request;
+    request.SetMethod("POST");
+    request.SetUrl("/api/gm/mail/deliver");
+    HttpResponse response(false);
+    HttpResponseCallback(request, &response);
+    const std::string wire = response.message();
+    const auto split = wire.find("\r\n\r\n");
+    Json::Value error;
+    Json::Reader reader;
+    if (wire.find("HTTP/1.1 403 ") != 0 || split == std::string::npos ||
+        !reader.parse(wire.substr(split + 4), error) || !error["ok"].isBool() ||
+        error["ok"].asBool() || error["error_code"].asString() != "PERMISSION_DENIED" ||
+        error["message"].asString() != "gm_session_invalid")
+        return 1;
     TestMaintenanceGate();
     TestGmAuditLog();
     std::cout << "maintenance_gm_audit_test PASS\n";
