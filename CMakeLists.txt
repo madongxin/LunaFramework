@@ -62,9 +62,12 @@ execute_process(
 if(NOT LUNASERVER_GIT_SHA)
   set(LUNASERVER_GIT_SHA "unknown")
 endif()
-# 通过 configure_file 生成独立头 build_info_gen.h，仅由 BuildInfo.cpp 与独立客户端包含，
-# 不改写 flags.make，确保换 commit 后仅重编 1 个文件而非全仓 150+ 源文件。
+# 客户端只使用协议摘要。提交号变化只更新 BuildInfo.cpp 包含的版本头。
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/generated")
+configure_file(
+  "${CMAKE_SOURCE_DIR}/cmake/build_schema_gen.h.in"
+  "${CMAKE_BINARY_DIR}/generated/build_schema_gen.h"
+  @ONLY)
 configure_file(
   "${CMAKE_SOURCE_DIR}/cmake/build_info_gen.h.in"
   "${CMAKE_BINARY_DIR}/generated/build_info_gen.h"
@@ -121,6 +124,23 @@ if(LUNASERVER_COVERAGE)
   set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} --coverage")
 endif()
 
+# 小内存开发机即使串行构建，GNU ld 也可能因缓存符号表而耗尽内存。
+# 仅在主机内存不超过 4 GiB 且链接器支持时默认启用，可通过 CMake 选项关闭。
+set(_low_memory_link_default OFF)
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  cmake_host_system_information(RESULT _host_mb QUERY TOTAL_PHYSICAL_MEMORY)
+  if(_host_mb LESS_EQUAL 4096)
+    execute_process(COMMAND "${CMAKE_LINKER}" --help OUTPUT_VARIABLE _ld_help ERROR_QUIET)
+    if(_ld_help MATCHES "--no-keep-memory")
+      set(_low_memory_link_default ON)
+    endif()
+  endif()
+endif()
+option(LUNASERVER_LOW_MEMORY_LINK "Reduce GNU ld memory use in Debug builds" ${_low_memory_link_default})
+if(LUNASERVER_LOW_MEMORY_LINK)
+  set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG} -Wl,--no-keep-memory")
+endif()
+
 # 随 -B 构建目录变化，避免 build-asan 等污染默认 build/test
 set(EXECUTABLE_OUTPUT_PATH ${CMAKE_BINARY_DIR}/test/)
 
@@ -133,6 +153,9 @@ endif()
 message(STATUS "OpenSSL crypto: include=${OPENSSL_INCLUDE_DIR} lib=${OPENSSL_CRYPTO_LIB}")
 
 aux_source_directory(base SRC_LIST1)
+# 独立归档，避免提交号变化更新整个核心库，导致所有测试重新链接。
+list(FILTER SRC_LIST1 EXCLUDE REGEX "(^|/)BuildInfo[.]cpp$")
+add_library(lunaserver_build_info STATIC base/BuildInfo.cpp)
 aux_source_directory(tcp SRC_LIST2)
 aux_source_directory(http SRC_LIST3)
 aux_source_directory(timer SRC_LIST4)
@@ -462,7 +485,7 @@ add_dependencies(lunaserver_core session_lua_embed)
 lunaserver_apply_target_options(lunaserver_core)
 
 add_executable(server test/http_server.cpp)
-target_link_libraries(server lunaserver_core)
+target_link_libraries(server lunaserver_core lunaserver_build_info)
 lunaserver_apply_target_options(server)
 
 if(ENABLE_BRPC)
@@ -471,11 +494,11 @@ if(ENABLE_BRPC)
   add_executable(globalservice apps/globalservice_main.cpp)
   add_executable(session apps/session_main.cpp)
   add_executable(gamedb apps/gamedb_main.cpp)
-  target_link_libraries(gateway lunaserver_core)
-  target_link_libraries(gamelogic lunaserver_core)
-  target_link_libraries(globalservice lunaserver_core)
-  target_link_libraries(session lunaserver_core)
-  target_link_libraries(gamedb lunaserver_core)
+  target_link_libraries(gateway lunaserver_core lunaserver_build_info)
+  target_link_libraries(gamelogic lunaserver_core lunaserver_build_info)
+  target_link_libraries(globalservice lunaserver_core lunaserver_build_info)
+  target_link_libraries(session lunaserver_core lunaserver_build_info)
+  target_link_libraries(gamedb lunaserver_core lunaserver_build_info)
   lunaserver_apply_target_options(gateway)
   lunaserver_apply_target_options(gamelogic)
   lunaserver_apply_target_options(globalservice)

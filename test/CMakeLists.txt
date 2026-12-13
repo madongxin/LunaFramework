@@ -174,3 +174,11 @@ set(_LUNASERVER_CORE_TESTS
 foreach(_t ${_LUNASERVER_CORE_TESTS})
   lunaserver_add_core_test(${_t})
 endforeach()
+
+# 仅直接使用 BuildInfo 或经握手、服务健康检查间接使用版本信息的测试需要该库。
+# 不把版本库作为 core 的传递依赖，否则每次提交仍会触发所有目标重新链接。
+foreach(_t IN ITEMS
+    maintenance_gm_audit_test node_drain_and_failover_test ops_polish_test
+    protocol_handshake_test recv_policy_test service_health_test)
+  target_link_libraries(${_t} lunaserver_build_info)
+endforeach()
