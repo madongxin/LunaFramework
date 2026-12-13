@@ -7,6 +7,9 @@
 #include "ConfigTableCenter.h"
 #include "ConnectionPool.h"
 #include "GameLogic.h"
+#include "OpsMetrics.h"
+#include "ServerStats.h"
+#include <sstream>
 #include "LogEnvConfig.h"
 #include "game.pb.h"
 
@@ -113,6 +116,17 @@ void TestSkillHotReloadCooldown() {
 
 int main() {
     ConnectionPool::ForbidInit("ops_polish_test unit isolation");
+    // 固定一个采样值，检查输出格式和三个直方图的相对顺序。
+    const auto previous = ServerStats::db_wait_le_1.exchange(17);
+    std::ostringstream metrics;
+    OpsMetrics::Instance().AppendPrometheusRuntimeMisc(metrics);
+    ServerStats::db_wait_le_1.store(previous);
+    const auto text = metrics.str();
+    const auto db = text.find("lunaserver_db_pool_wait_ms_bucket{le=\"1\"} 17\n");
+    const auto redis = text.find("# TYPE lunaserver_redis_acquire_wait_ms histogram\n");
+    const auto session = text.find("# TYPE lunaserver_session_acquire_ms histogram\n");
+    if (!(db < redis && redis < session && session != std::string::npos))
+        return 1;
     TestBuildInfo();
     TestStderrEchoEnvPolicy();
     TestSkillHotReloadCooldown();

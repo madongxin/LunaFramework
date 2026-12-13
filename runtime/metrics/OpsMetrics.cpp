@@ -597,15 +597,9 @@ void OpsMetrics::AppendPrometheusAoiPush(std::ostringstream &os) const {
         ServerStats::aoi_move_commit_callbacks.load(std::memory_order_relaxed));
 }
 
-void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
-    auto ctr = [&](const char *name, const char *help, uint64_t v) {
-        os << "# HELP " << name << " " << help << "\n# TYPE " << name << " counter\n"
-           << name << " " << v << "\n\n";
-    };
-    auto gauge = [&](const char *name, const char *help, int64_t v) {
-        os << "# HELP " << name << " " << help << "\n# TYPE " << name << " gauge\n"
-           << name << " " << v << "\n\n";
-    };
+namespace {
+
+void AppendEgressBudget(std::ostringstream &os) {
     const int64_t budget = ServerStats::egress_budget_bytes_per_sec.load(std::memory_order_relaxed);
     if (budget > 0) {
         os << "# HELP lunaserver_egress_budget_bytes_per_sec Configured game egress budget. Unit: bytes per second.\n"
@@ -617,6 +611,9 @@ void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
               "lunaserver_egress_admitted_bytes_total "
            << ServerStats::egress_admitted_bytes.load(std::memory_order_relaxed) << "\n";
     }
+}
+
+void AppendSilenceSamples(std::ostringstream &os) {
     if (g_aoi_silence_sampler) {
         std::vector<int64_t> near;
         std::vector<int64_t> far;
@@ -675,6 +672,9 @@ void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
             os << "lunaserver_aoi_move_conn_silence_ms{quantile=\"1\"} " << per_conn.back() << "\n";
         }
     }
+}
+
+void AppendMotionSamples(std::ostringstream &os) {
     if (g_aoi_motion_sampler) {
         int64_t moving = 0;
         int64_t stationary = 0;
@@ -705,13 +705,9 @@ void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
             os << "lunaserver_aoi_entity_event_hz{quantile=\"1\"} " << at(1.0) << "\n";
         }
     }
-    {
-        const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
-                                std::chrono::steady_clock::now().time_since_epoch())
-                                .count();
-        ParkProbe::WritePrometheus(os, now);
-        AoiEvidenceWritePrometheus(os);
-    }
+}
+
+void AppendRecentGatewaySamples(std::ostringstream &os) {
     auto emit_recent = [&](const char *name, const char *unit, RecentSamples &samples) {
         if (samples.Empty())
             return;
@@ -734,6 +730,90 @@ void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
                 OnMessageUsSamples());
     emit_recent("lunaserver_gateway_batch_frames", "Frames observed in one OnMessage call.",
                 BatchFramesSamples());
+}
+
+void AppendDbWaitHistogram(std::ostringstream &os) {
+    os << "# HELP lunaserver_db_pool_wait_ms MySQL connection checkout latency.\n"
+          "# TYPE lunaserver_db_pool_wait_ms histogram\n";
+    auto bucket = [&](const char *le, uint64_t v) {
+        os << "lunaserver_db_pool_wait_ms_bucket{le=\"" << le << "\"} " << v << "\n";
+    };
+    bucket("1", ServerStats::db_wait_le_1.load(std::memory_order_relaxed));
+    bucket("5", ServerStats::db_wait_le_5.load(std::memory_order_relaxed));
+    bucket("10", ServerStats::db_wait_le_10.load(std::memory_order_relaxed));
+    bucket("50", ServerStats::db_wait_le_50.load(std::memory_order_relaxed));
+    bucket("100", ServerStats::db_wait_le_100.load(std::memory_order_relaxed));
+    bucket("500", ServerStats::db_wait_le_500.load(std::memory_order_relaxed));
+    bucket("1000", ServerStats::db_wait_le_1000.load(std::memory_order_relaxed));
+    bucket("+Inf", ServerStats::db_wait_le_inf.load(std::memory_order_relaxed));
+    os << "lunaserver_db_pool_wait_ms_sum "
+       << ServerStats::db_pool_wait_sum_ms.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_db_pool_wait_ms_count "
+       << ServerStats::db_pool_wait_count.load(std::memory_order_relaxed) << "\n\n";
+}
+
+void AppendRedisWaitHistogram(std::ostringstream &os) {
+    os << "# HELP lunaserver_redis_acquire_wait_ms Time spent waiting for a free Redis connection. Milliseconds.\n"
+          "# TYPE lunaserver_redis_acquire_wait_ms histogram\n";
+    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"1\"} "
+       << ServerStats::redis_wait_le_1.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"5\"} "
+       << ServerStats::redis_wait_le_5.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"20\"} "
+       << ServerStats::redis_wait_le_20.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"100\"} "
+       << ServerStats::redis_wait_le_100.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"500\"} "
+       << ServerStats::redis_wait_le_500.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"+Inf\"} "
+       << ServerStats::redis_wait_le_inf.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_sum "
+       << ServerStats::redis_wait_sum_ms.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_redis_acquire_wait_ms_count "
+       << ServerStats::redis_wait_count.load(std::memory_order_relaxed) << "\n";
+}
+
+void AppendSessionAcquireHistogram(std::ostringstream &os) {
+    os << "# HELP lunaserver_session_acquire_ms AcquireSession latency. Milliseconds. Cumulative since process start.\n"
+          "# TYPE lunaserver_session_acquire_ms histogram\n";
+    os << "lunaserver_session_acquire_ms_bucket{le=\"5\"} "
+       << ServerStats::session_acquire_le_5.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_session_acquire_ms_bucket{le=\"20\"} "
+       << ServerStats::session_acquire_le_20.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_session_acquire_ms_bucket{le=\"100\"} "
+       << ServerStats::session_acquire_le_100.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_session_acquire_ms_bucket{le=\"500\"} "
+       << ServerStats::session_acquire_le_500.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_session_acquire_ms_bucket{le=\"+Inf\"} "
+       << ServerStats::session_acquire_le_inf.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_session_acquire_ms_sum "
+       << ServerStats::session_acquire_sum_ms.load(std::memory_order_relaxed) << "\n";
+    os << "lunaserver_session_acquire_ms_count "
+       << ServerStats::session_acquire_count.load(std::memory_order_relaxed) << "\n";
+}
+
+}  // namespace
+
+void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
+    auto ctr = [&](const char *name, const char *help, uint64_t v) {
+        os << "# HELP " << name << " " << help << "\n# TYPE " << name << " counter\n"
+           << name << " " << v << "\n\n";
+    };
+    auto gauge = [&](const char *name, const char *help, int64_t v) {
+        os << "# HELP " << name << " " << help << "\n# TYPE " << name << " gauge\n"
+           << name << " " << v << "\n\n";
+    };
+    AppendEgressBudget(os);
+    AppendSilenceSamples(os);
+    AppendMotionSamples(os);
+    {
+        const int64_t now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                std::chrono::steady_clock::now().time_since_epoch())
+                                .count();
+        ParkProbe::WritePrometheus(os, now);
+        AoiEvidenceWritePrometheus(os);
+    }
+    AppendRecentGatewaySamples(os);
     ctr("lunaserver_tcp_eagain_total", "TCP writes that returned EAGAIN or EWOULDBLOCK.",
         ServerStats::tcp_eagain.load(std::memory_order_relaxed));
     ctr("lunaserver_tcp_write_error_total", "TCP writes that failed and closed the connection.",
@@ -830,23 +910,7 @@ void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
        << ServerStats::friend_online_batch_latency_count.load(std::memory_order_relaxed) << "\n";
     ctr("lunaserver_db_pool_exhausted_total", "MySQL pool wait timed out with no connection.",
         ServerStats::db_pool_exhausted.load(std::memory_order_relaxed));
-    os << "# HELP lunaserver_db_pool_wait_ms MySQL connection checkout latency.\n"
-          "# TYPE lunaserver_db_pool_wait_ms histogram\n";
-    auto bucket = [&](const char *le, uint64_t v) {
-        os << "lunaserver_db_pool_wait_ms_bucket{le=\"" << le << "\"} " << v << "\n";
-    };
-    bucket("1", ServerStats::db_wait_le_1.load(std::memory_order_relaxed));
-    bucket("5", ServerStats::db_wait_le_5.load(std::memory_order_relaxed));
-    bucket("10", ServerStats::db_wait_le_10.load(std::memory_order_relaxed));
-    bucket("50", ServerStats::db_wait_le_50.load(std::memory_order_relaxed));
-    bucket("100", ServerStats::db_wait_le_100.load(std::memory_order_relaxed));
-    bucket("500", ServerStats::db_wait_le_500.load(std::memory_order_relaxed));
-    bucket("1000", ServerStats::db_wait_le_1000.load(std::memory_order_relaxed));
-    bucket("+Inf", ServerStats::db_wait_le_inf.load(std::memory_order_relaxed));
-    os << "lunaserver_db_pool_wait_ms_sum "
-       << ServerStats::db_pool_wait_sum_ms.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_db_pool_wait_ms_count "
-       << ServerStats::db_pool_wait_count.load(std::memory_order_relaxed) << "\n\n";
+    AppendDbWaitHistogram(os);
     if (g_map_entity_count)
         ServerStats::map_entities.store(g_map_entity_count(), std::memory_order_relaxed);
     gauge("lunaserver_map_entities", "Entities currently placed on map instances in this process.",
@@ -857,43 +921,11 @@ void OpsMetrics::AppendPrometheusRuntimeMisc(std::ostringstream &os) const {
           ServerStats::redis_pool_free.load(std::memory_order_relaxed));
     ctr("lunaserver_redis_acquire_timeout_total", "Redis pool borrows that gave up waiting.",
         ServerStats::redis_acquire_timeout.load(std::memory_order_relaxed));
-    os << "# HELP lunaserver_redis_acquire_wait_ms Time spent waiting for a free Redis connection. Milliseconds.\n"
-          "# TYPE lunaserver_redis_acquire_wait_ms histogram\n";
-    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"1\"} "
-       << ServerStats::redis_wait_le_1.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"5\"} "
-       << ServerStats::redis_wait_le_5.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"20\"} "
-       << ServerStats::redis_wait_le_20.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"100\"} "
-       << ServerStats::redis_wait_le_100.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"500\"} "
-       << ServerStats::redis_wait_le_500.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_bucket{le=\"+Inf\"} "
-       << ServerStats::redis_wait_le_inf.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_sum "
-       << ServerStats::redis_wait_sum_ms.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_redis_acquire_wait_ms_count "
-       << ServerStats::redis_wait_count.load(std::memory_order_relaxed) << "\n";
+    AppendRedisWaitHistogram(os);
     ctr("lunaserver_session_fence_reject_total",
         "Acquire/validate calls rejected because the session token did not match.",
         ServerStats::session_fence_reject.load(std::memory_order_relaxed));
-    os << "# HELP lunaserver_session_acquire_ms AcquireSession latency. Milliseconds. Cumulative since process start.\n"
-          "# TYPE lunaserver_session_acquire_ms histogram\n";
-    os << "lunaserver_session_acquire_ms_bucket{le=\"5\"} "
-       << ServerStats::session_acquire_le_5.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_session_acquire_ms_bucket{le=\"20\"} "
-       << ServerStats::session_acquire_le_20.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_session_acquire_ms_bucket{le=\"100\"} "
-       << ServerStats::session_acquire_le_100.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_session_acquire_ms_bucket{le=\"500\"} "
-       << ServerStats::session_acquire_le_500.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_session_acquire_ms_bucket{le=\"+Inf\"} "
-       << ServerStats::session_acquire_le_inf.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_session_acquire_ms_sum "
-       << ServerStats::session_acquire_sum_ms.load(std::memory_order_relaxed) << "\n";
-    os << "lunaserver_session_acquire_ms_count "
-       << ServerStats::session_acquire_count.load(std::memory_order_relaxed) << "\n";
+    AppendSessionAcquireHistogram(os);
     ctr("lunaserver_gamedb_idempotent_hit_total",
         "Asset mutations that reused an existing idempotency row.",
         ServerStats::gamedb_idempotent_hit.load(std::memory_order_relaxed));
