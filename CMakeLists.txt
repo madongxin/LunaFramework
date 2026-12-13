@@ -171,16 +171,28 @@ if(ENABLE_GAME_PROTOBUF)
     list(APPEND LUNASERVER_PROTO_INPUTS "${CMAKE_SOURCE_DIR}/proto/${_proto_name}.proto")
   endforeach()
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${LUNASERVER_PROTO_INPUTS})
+  # protoc 会重写所有输出。先在构建目录暂存，成功后只更新内容变化的文件，
+  # 避免无关的协议头时间戳变化触发大量 C++ 重编译。
+  set(_proto_stage "${CMAKE_BINARY_DIR}/generated/proto-stage")
+  file(MAKE_DIRECTORY "${_proto_stage}")
   execute_process(
     COMMAND ${Protobuf_PROTOC_EXECUTABLE}
             -I "${CMAKE_SOURCE_DIR}/proto"
-            --cpp_out "${LUNASERVER_PROTO_GEN_DIR}"
+            --cpp_out "${_proto_stage}"
             ${LUNASERVER_PROTO_INPUTS}
     RESULT_VARIABLE _lunaserver_proto_rc
   )
   if(NOT _lunaserver_proto_rc EQUAL 0)
-    message(FATAL_ERROR "protoc failed while writing ${LUNASERVER_PROTO_GEN_DIR}")
+    message(FATAL_ERROR "protoc failed while writing ${_proto_stage}")
   endif()
+  foreach(_proto_name IN LISTS LUNASERVER_PROTO_NAMES)
+    foreach(_suffix IN ITEMS pb.h pb.cc)
+      configure_file(
+        "${_proto_stage}/${_proto_name}.${_suffix}"
+        "${LUNASERVER_PROTO_GEN_DIR}/${_proto_name}.${_suffix}"
+        COPYONLY)
+    endforeach()
+  endforeach()
   list(APPEND SRC_GAME
     "${LUNASERVER_PROTO_GEN_DIR}/game.pb.cc"
     game/framing/ProtoFraming.cpp
