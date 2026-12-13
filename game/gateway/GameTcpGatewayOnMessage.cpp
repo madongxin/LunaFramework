@@ -767,6 +767,28 @@ struct HandlerSpan {
 // StopWake：这一帧把连接关掉了，本轮后面的帧不再处理。
 enum class FrameStep { Next, StopWake };
 
+/** 已绑定连接只信任注册表；未绑定的白名单请求仅提取玩家编号。 */
+SessionHandle BuildDispatchHandle(uint64_t connection_id, bool bound,
+                                  const GatewayConnRegistry::Bind &sticky,
+                                  const std::string &frame) {
+    SessionHandle handle;
+    handle.connection_id = connection_id;
+    if (bound) {
+        handle.player_id = sticky.player_id;
+        handle.session_id = sticky.session_id;
+        handle.fence_token = sticky.token;
+        handle.generation = sticky.generation;
+        handle.gamelogic_instance_id = sticky.gamelogic_instance_id;
+        handle.map_instance_id = sticky.map_instance_id;
+        handle.owner_epoch = sticky.map_owner_epoch;
+        handle.route_version = sticky.route_version;
+    } else {
+        // 能走到这里的未绑定帧只剩注册白名单。player_id 从请求里取，后面没有粘性路由。
+        handle.player_id = gameproto::ExtractPlayerIdFromRequestPayload(frame);
+    }
+    return handle;
+}
+
 // 一帧的关卡。顺序不能换：限速和长度在解析业务之前；Hello 在登录之前；
 // 未绑定的业务帧在鉴权编排之前拒绝；鉴权帧不进入命令策略和 GameLogic。
 FrameStep DispatchOneFrame(const std::shared_ptr<TcpConnection> &conn, InboundFrame &item) {
@@ -896,21 +918,7 @@ FrameStep DispatchOneFrame(const std::shared_ptr<TcpConnection> &conn, InboundFr
     }
 
     // 12. 组装转发用的会话。已绑定的身份以连接表为准，不用客户端自己填的 player_id 和路由。
-    SessionHandle handle;
-    handle.connection_id = conn->id();
-    if (bound) {
-        handle.player_id = sticky.player_id;
-        handle.session_id = sticky.session_id;
-        handle.fence_token = sticky.token;
-        handle.generation = sticky.generation;
-        handle.gamelogic_instance_id = sticky.gamelogic_instance_id;
-        handle.map_instance_id = sticky.map_instance_id;
-        handle.owner_epoch = sticky.map_owner_epoch;
-        handle.route_version = sticky.route_version;
-    } else {
-        // 能走到这里的未绑定帧只剩注册白名单。player_id 从请求里取，后面没有粘性路由。
-        handle.player_id = gameproto::ExtractPlayerIdFromRequestPayload(frame);
-    }
+    SessionHandle handle = BuildDispatchHandle(conn->id(), bound, sticky, frame);
 
     // 13. 已绑定：PushAck 裁剪回放；进图、切线、传送门、副本、排队、查分线走地图编排。
     if (bound) {
