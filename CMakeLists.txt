@@ -232,6 +232,7 @@ if(ENABLE_GAME_PROTOBUF)
   list(APPEND SRC_GAME
     game/logic/GameLogic.cpp
     game/logic/GameLogicInternal.cpp
+    game/logic/GameLogicAoiPublisher.cpp
     game/logic/GameLogicAuth.cpp
     game/logic/GameLogicAssets.cpp
     game/logic/GameLogicCombat.cpp
