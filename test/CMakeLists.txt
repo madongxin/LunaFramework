@@ -169,16 +169,24 @@ foreach(_t IN ITEMS
   lunaserver_add_module_test(${_t} lunaserver_asset_store)
 endforeach()
 
+lunaserver_add_module_test(login_admission_test lunaserver_admission)
+
+lunaserver_add_module_test(config_table_center_test lunaserver_config_tables)
+
+lunaserver_add_module_test(trace_context_test lunaserver_trace_context)
+
+lunaserver_add_module_test(protocol_handshake_test lunaserver_handshake)
+
+lunaserver_add_module_test(service_health_test lunaserver_service_health)
+
+lunaserver_add_module_test(metrics_name_snapshot_test ${CMAKE_THREAD_LIBS_INIT})
+
 # ---------- 统一链接 lunaserver_core 的测试与压测工具 ----------
 set(_LUNASERVER_CORE_TESTS
   # 邮件与通用基础
   event_loop_signal_quit_test
-  metrics_name_snapshot_test
-  service_health_test
   formal_failpoint_gate_test
   maintenance_gm_audit_test
-  trace_context_test
-  config_table_center_test
   node_drain_and_failover_test
   ops_polish_test
   detach_join_test
@@ -200,12 +208,10 @@ set(_LUNASERVER_CORE_TESTS
   leave_pending_audit_test
 
   # 协议 / 路由 / Gateway / 编排 / 准入
-  login_admission_test
   auth_session_boundary_test
   asset_dirty_consistency_test
   phase1_gateway_boundary_test
   phase1_correctness_test
-  protocol_handshake_test
   phase2_transfer_snapshot_test
   world_snapshot_test
   phase1_channel_hold_test
@@ -246,10 +252,9 @@ foreach(_t ${_LUNASERVER_CORE_TESTS})
   lunaserver_add_core_test(${_t})
 endforeach()
 
-# 仅直接使用 BuildInfo 或经握手、服务健康检查间接使用版本信息的测试需要该库。
-# 不把版本库作为 core 的传递依赖，否则每次提交仍会触发所有目标重新链接。
+# 其余核心库测试不需要握手或健康响应，提交号更新时无需重新链接。
 foreach(_t IN ITEMS
     maintenance_gm_audit_test node_drain_and_failover_test ops_polish_test
-    protocol_handshake_test recv_policy_test service_health_test)
-  target_link_libraries(${_t} lunaserver_build_info)
+    recv_policy_test)
+  target_link_libraries(${_t} lunaserver_versioned_runtime)
 endforeach()

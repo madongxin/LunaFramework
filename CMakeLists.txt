@@ -252,10 +252,7 @@ if(ENABLE_GAME_PROTOBUF)
     runtime/transport/TcpReplySink.cpp
     runtime/transport/ReplyStage.cpp
     runtime/outbox/ControlResponseOutbox.cpp
-    runtime/protocol/PublicError.cpp
-    runtime/protocol/ProtocolHandshake.cpp
     game/gateway/GatewayConnGuard.cpp
-    runtime/auth/LoginAdmission.cpp
     runtime/transport/GameRequestPlayerId.cpp
     runtime/transport/GameRequestTransport.cpp
     runtime/map/MapLeaseKeeper.cpp
@@ -392,9 +389,8 @@ set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
     apps/bootstrap/PeriodicTasks.cpp
     apps/bootstrap/GameTcpStart.cpp
     apps/bootstrap/GracefulShutdown.cpp
-    runtime/health/ServiceHealth.cpp runtime/health/MaintenanceGate.cpp
+    runtime/health/MaintenanceGate.cpp
     runtime/health/NodeDrainController.cpp runtime/health/LogicFailoverGuard.cpp
-    runtime/config/ConfigTableCenter.cpp runtime/transport/TraceContext.cpp
     runtime/auth/GmAuditLog.cpp
     game/gateway/GatewayIdentity.cpp game/gateway/GatewayAuthFlow.cpp
     runtime/metrics/PrometheusMetrics.cpp
@@ -656,11 +652,56 @@ add_library(lunaserver_asset_store STATIC
 lunaserver_apply_compile_options(lunaserver_asset_store)
 target_link_libraries(lunaserver_asset_store PUBLIC lunaserver_economy lunaserver_ops_metrics)
 
+# 登录准入独立于账号认证与会话管理。
+add_library(lunaserver_admission STATIC
+  runtime/auth/LoginAdmission.cpp)
+lunaserver_apply_compile_options(lunaserver_admission)
+target_link_libraries(lunaserver_admission PUBLIC ${CMAKE_THREAD_LIBS_INIT})
+
+# 配置表解析只依赖文件校验、日志和 JSON。
+add_library(lunaserver_config_tables STATIC
+  runtime/config/ConfigTableCenter.cpp)
+lunaserver_apply_compile_options(lunaserver_config_tables)
+target_link_libraries(lunaserver_config_tables PUBLIC lunaserver_crypto lunaserver_logging ${JSONCPP_LIBRARIES})
+
+# 链路上下文只依赖日志实现。
+add_library(lunaserver_trace_context STATIC
+  runtime/transport/TraceContext.cpp)
+lunaserver_apply_compile_options(lunaserver_trace_context)
+target_link_libraries(lunaserver_trace_context PUBLIC lunaserver_logging)
+
+# 错误响应和计数不读取构建版本。
+add_library(lunaserver_public_error STATIC
+  runtime/protocol/PublicError.cpp)
+lunaserver_apply_compile_options(lunaserver_public_error)
+target_link_libraries(lunaserver_public_error PUBLIC lunaserver_game_protocol lunaserver_ops_metrics lunaserver_logging)
+
+# 握手响应读取协议摘要和提交号。
+add_library(lunaserver_handshake STATIC
+  runtime/protocol/ProtocolHandshake.cpp)
+lunaserver_apply_compile_options(lunaserver_handshake)
+target_link_libraries(lunaserver_handshake PUBLIC lunaserver_public_error lunaserver_build_info)
+
+# 健康响应读取构建时间和提交号。
+add_library(lunaserver_service_health STATIC
+  runtime/health/ServiceHealth.cpp)
+lunaserver_apply_compile_options(lunaserver_service_health)
+target_link_libraries(lunaserver_service_health PUBLIC ${CMAKE_THREAD_LIBS_INIT} lunaserver_build_info)
+
+# 只有使用握手或健康响应的程序才需要构建版本。不要将此目标传递给全部核心库测试。
+add_library(lunaserver_versioned_runtime INTERFACE)
+target_link_libraries(lunaserver_versioned_runtime INTERFACE
+  lunaserver_handshake lunaserver_service_health)
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)
 add_dependencies(lunaserver_placement_store session_lua_embed)
 add_dependencies(lunaserver_push_replay_store session_lua_embed)
 target_link_libraries(lunaserver_core
+  lunaserver_public_error
+  lunaserver_trace_context
+  lunaserver_config_tables
+  lunaserver_admission
   lunaserver_asset_store
   lunaserver_economy
   lunaserver_mail_store
@@ -690,7 +731,7 @@ target_link_libraries(lunaserver_core
 lunaserver_apply_target_options(lunaserver_core)
 
 add_executable(server test/http_server.cpp)
-target_link_libraries(server lunaserver_core lunaserver_build_info)
+target_link_libraries(server lunaserver_core lunaserver_versioned_runtime)
 lunaserver_apply_target_options(server)
 
 if(ENABLE_BRPC)
@@ -699,11 +740,11 @@ if(ENABLE_BRPC)
   add_executable(globalservice apps/globalservice_main.cpp)
   add_executable(session apps/session_main.cpp)
   add_executable(gamedb apps/gamedb_main.cpp)
-  target_link_libraries(gateway lunaserver_core lunaserver_build_info)
-  target_link_libraries(gamelogic lunaserver_core lunaserver_build_info)
-  target_link_libraries(globalservice lunaserver_core lunaserver_build_info)
-  target_link_libraries(session lunaserver_core lunaserver_build_info)
-  target_link_libraries(gamedb lunaserver_core lunaserver_build_info)
+  target_link_libraries(gateway lunaserver_core lunaserver_versioned_runtime)
+  target_link_libraries(gamelogic lunaserver_core lunaserver_versioned_runtime)
+  target_link_libraries(globalservice lunaserver_core lunaserver_versioned_runtime)
+  target_link_libraries(session lunaserver_core lunaserver_versioned_runtime)
+  target_link_libraries(gamedb lunaserver_core lunaserver_versioned_runtime)
   lunaserver_apply_target_options(gateway)
   lunaserver_apply_target_options(gamelogic)
   lunaserver_apply_target_options(globalservice)
