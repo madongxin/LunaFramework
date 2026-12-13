@@ -8,12 +8,12 @@
 
 #include "GatewayIdentityLuaEmbed.h"
 #include "GatewayIdentity.h"
+#include "GatewayIdentityConfig.h"
 
 #include "FormalMode.h"
 #include "Logging.h"
 
 #include <cstdlib>
-#include <fstream>
 #include <sstream>
 
 #include "RedisPool.h"
@@ -24,36 +24,10 @@ namespace {
 /** Redis 中 `gw_claim:<instance_id>` 键的默认租约时长（秒），需周期性 RenewClaim 续约。 */
 constexpr int kClaimTtlSec = 120;
 
-/** 去除配置项首尾空白（含行尾 `\r`/`\n`/空格 与行首空格/tab），与 ConfigLineTrim 略有差异。 */
-std::string Trim(std::string s) {
-    while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' '))
-        s.pop_back();
-    size_t i = 0;
-    while (i < s.size() && (s[i] == ' ' || s[i] == '\t'))
-        ++i;
-    return s.substr(i);
-}
-
 /** 依次尝试读取 `../config/gateway.cnf` 与 `config/gateway.cnf` 中的 `gateway_instance_id`。 */
 std::string ReadGatewayCnfInstanceId() {
     const char *paths[] = {"../config/gateway.cnf", "config/gateway.cnf", nullptr};
-    for (int i = 0; paths[i]; ++i) {
-        std::ifstream in(paths[i]);
-        if (!in)
-            continue;
-        std::string line;
-        while (std::getline(in, line)) {
-            if (line.empty() || line[0] == '#')
-                continue;
-            const auto eq = line.find('=');
-            if (eq == std::string::npos)
-                continue;
-            if (Trim(line.substr(0, eq)) != "gateway_instance_id")
-                continue;
-            return Trim(line.substr(eq + 1));
-        }
-    }
-    return {};
+    return gateway_identity_config::ReadFirst(paths, "gateway_instance_id", "");
 }
 
 /**
@@ -70,26 +44,10 @@ std::string ReadRedisKeyPrefix() {
         }
     }
     const char *paths[] = {"../config/redis.cnf", "config/redis.cnf", nullptr};
-    for (int i = 0; paths[i]; ++i) {
-        std::ifstream in(paths[i]);
-        if (!in)
-            continue;
-        std::string line;
-        while (std::getline(in, line)) {
-            if (line.empty() || line[0] == '#')
-                continue;
-            const auto eq = line.find('=');
-            if (eq == std::string::npos)
-                continue;
-            if (Trim(line.substr(0, eq)) != "key_prefix")
-                continue;
-            std::string p = Trim(line.substr(eq + 1));
-            if (!p.empty() && p.back() != ':')
-                p.push_back(':');
-            return p;
-        }
-    }
-    return "lunaserver:dev:";
+    std::string p = gateway_identity_config::ReadFirst(paths, "key_prefix", "lunaserver:dev:");
+    if (!p.empty() && p.back() != ':')
+        p.push_back(':');
+    return p;
 }
 
 /** 检查 ID 是否为已废弃的监听地址派生形态（如 `gw:0.0.0.0:8081`），此类 ID 在多机部署下必然冲突。 */
