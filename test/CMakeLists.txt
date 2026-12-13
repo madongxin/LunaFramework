@@ -70,6 +70,7 @@ foreach(_t IN ITEMS file_hash_test secure_random_test password_hash_test)
 endforeach()
 
 lunaserver_add_module_test(combat_calculator_test lunaserver_combat)
+lunaserver_add_module_test(crash_handler_test lunaserver_common)
 
 # ---------- 统一链接 lunaserver_core 的测试与压测工具 ----------
 set(_LUNASERVER_CORE_TESTS
@@ -88,7 +89,6 @@ set(_LUNASERVER_CORE_TESTS
   log_retention_test
   maintenance_gm_audit_test
   trace_context_test
-  crash_handler_test
   config_table_center_test
   economy_ledger_test
   node_drain_and_failover_test

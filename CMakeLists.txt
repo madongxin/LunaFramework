@@ -153,6 +153,16 @@ endif()
 message(STATUS "OpenSSL crypto: include=${OPENSSL_INCLUDE_DIR} lib=${OPENSSL_CRYPTO_LIB}")
 
 aux_source_directory(base SRC_LIST1)
+# 独立的基础组件只编译一次。PacketTiming 和 ResourceWatchdog 仍随核心库构建。
+set(COMMON_BASE_SRCS
+  base/CrashHandler.cpp
+  base/CurrentThread.cpp
+  base/EventLoopMetrics.cpp
+  base/LogicMetrics.cpp
+  base/ProcSelfStats.cpp
+  base/ProcessMetricsSnapshot.cpp
+  base/PrometheusClient.cpp)
+list(REMOVE_ITEM SRC_LIST1 ${COMMON_BASE_SRCS})
 # 独立归档，避免提交号变化更新整个核心库，导致所有测试重新链接。
 list(FILTER SRC_LIST1 EXCLUDE REGEX "(^|/)BuildInfo[.]cpp$")
 # FileHash 与另外两个 OpenSSL 工具统一归档，避免重复加入核心库。
@@ -515,10 +525,15 @@ add_library(lunaserver_combat STATIC
   runtime/combat/BuffRuntime.cpp)
 lunaserver_apply_compile_options(lunaserver_combat)
 
+# 基础诊断与统计不依赖具体业务、日志实现或 Reactor。
+add_library(lunaserver_common STATIC ${COMMON_BASE_SRCS})
+lunaserver_apply_compile_options(lunaserver_common)
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)
 target_link_libraries(lunaserver_core lunaserver_rpc_protocol lunaserver_crypto
-  lunaserver_combat)
+  lunaserver_combat
+  lunaserver_common)
 lunaserver_apply_target_options(lunaserver_core)
 
 add_executable(server test/http_server.cpp)
