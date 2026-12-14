@@ -1,73 +1,20 @@
 /**
- * @file GameLogic.cpp
- * @brief 玩法业务分发与内存态实现（Handle/Bind/AOI/资产同步）
+ * @brief 业务分发入口。保留好友归属检查、会话验证与世界快照的断线例外。
  */
 
-#include "GameLogic.h"
-
-#include "AoiEvidence.h"
-#include "AoiHoldGate.h"
-#include "AoiPublishQueue.h"
-#include "CommandSpec.h"
+#include "GameLogicInternal.h"
 #include "FormalMode.h"
-#include "ForwardMetaContext.h"
-#include "FriendService.h"
 #include "LogicMetrics.h"
-#include "PacketTiming.h"
-#include "MapCatalog.h"
-#include "MapInstanceRegistry.h"
-#include "MapPlacement.h"
-#include "MapRuntime.h"
-#include "MoveSendConfig.h"
-#include "PublicError.h"
-#include "SceneKind.h"
-
-#include "MapLineView.h"
-#include "PlacementAuthority.h"
-#include "PlacementStore.h"
-#include "PushReplayStore.h"
-#include "SessionStore.h"
-#include "AoiRecipientGate.h"
-#include "BrpcGameDbRepository.h"
-#include "GameLogicPush.h"
-#include "GameLogicServiceImpl.h"
-#include "GatewayPushClient.h"
-#include "OpsMetrics.h"
-#include "RpcOffloadPool.h"
-#include "SessionRpcClient.h"
-#include "session.pb.h"
-#include "ConnectionPool.h"
-#include "GameDbAssetStore.h"
-#include "MailService.h"
-#include "PlayerAccountStore.h"
-#include "PlayerItemPersistQueue.h"
-#include "PlayerItemStore.h"
-#include "PlayerProfileStore.h"
-
 #include "Logging.h"
-#include "SocialText.h"
-
-#include <algorithm>
-#include <atomic>
-#include <memory>
-#include <memory>
-#include <chrono>
-#include <cmath>
-#include <condition_variable>
-#include <cstdlib>
-#include <deque>
-#include <mutex>
-#include <thread>
-#include <sstream>
-#include <unordered_map>
-#include <unordered_set>
-#include <unordered_set>
-#include <utility>
-#include <vector>
-#include "GameLogicEnvConfig.h"
+#include "MapRuntime.h"
+#include "PlayerItemPersistQueue.h"
+#include "PublicError.h"
+#include "ServiceCommandDispatch.h"
 #include "SessionTimingConfig.h"
 
-#include "GameLogicInternal.h"
+#include <chrono>
+#include <string>
+#include <vector>
 
 GameLogic &GameLogic::Instance() {
     static GameLogic g;
@@ -96,11 +43,6 @@ void GameLogic::SweepDisconnected() {
         LOG_INFO << "GameLogic expired disconnected entities n=" << n;
 }
 
-/**
- * GameService::HandleFrame 解析出 GameRequest 后的统一入口。
- * 根据 req.body_case()（protobuf oneof）路由到具体 Handler；
- * 游戏类接口（consume / skill / grant）会先 RequireSessionToken 校验 session_token。
- */
 void GameLogic::SetFriendCommandsEnabled(bool enabled) { friend_commands_enabled_ = enabled; }
 
 /** oneof 分发；需 token 的命令先 RequireSessionToken。 */
@@ -117,40 +59,14 @@ bool GameLogic::Handle(const game::GameRequest &req, game::GameResponse *rsp) {
         return false;
     rsp->Clear();
     rsp->set_seq(req.seq());  // 与请求 seq 对齐，便于客户端匹配异步响应
-    // Redis/Session 不可用时拒绝邮件。只有非正式环境显式 LUNASERVER_MAIL_DEV_SKIP_SESSION=1 才放行。
-    auto mail_session = [&](uint64_t player_id) -> bool {
-        if (!MailDevSkipSession()) {
-            if (!SessionRpcClient::Instance().ready()) {
-                if (!SessionStore::Instance().Available()) {
-                    rsp->set_ok(false);
-                    rsp->set_message("session unavailable");
-                    return false;
-                }
-            }
-        }
-        return true;
-    };
-    switch (req.body_case()) {
-    case game::GameRequest::kFriendList:
-    case game::GameRequest::kFriendSearch:
-    case game::GameRequest::kFriendApply:
-    case game::GameRequest::kFriendAccept:
-    case game::GameRequest::kFriendReject:
-    case game::GameRequest::kFriendDelete:
-    case game::GameRequest::kFriendRequestList:
-    case game::GameRequest::kFriendBlock:
-    case game::GameRequest::kFriendUnblock:
-    case game::GameRequest::kFriendBlockList:
-        if (!friend_commands_enabled_) {
-            LOG_WARN << "[friend] gamelogic rejected friend command seq=" << req.seq();
-            rsp->set_ok(false);
-            rsp->set_error_code("ERR_WRONG_ROUTE");
-            rsp->set_message("friend commands are served by world");
-            return false;
-        }
-        break;
-    default:
-        break;
+
+    const auto friend_handler = gamelogic_internal::FindFriendHandler(req.body_case());
+    if (friend_handler && !friend_commands_enabled_) {
+        LOG_WARN << "[friend] gamelogic rejected friend command seq=" << req.seq();
+        rsp->set_ok(false);
+        rsp->set_error_code("ERR_WRONG_ROUTE");
+        rsp->set_message("friend commands are served by world");
+        return false;
     }
     bool token_ok = true;
     if (CommandNeedsSessionToken(req.body_case()) &&
@@ -159,6 +75,31 @@ bool GameLogic::Handle(const game::GameRequest &req, game::GameResponse *rsp) {
         if (!token_ok && req.body_case() != game::GameRequest::kWorldSnapshot)
             return false;
     }
+    if (friend_handler)
+        return friend_handler(req, rsp);
+
+    // 联调投递单独校验接收者，不能走普通邮箱命令的准入路径。
+    if (req.body_case() == game::GameRequest::kMailDeliver) {
+        // TCP 投递仅作联调；Formal/默认拒绝（系统投递走 MailService::Deliver / 内部 brpc）
+        if (!AllowUnsafeDebugCommandsEnv()) {
+            rsp->set_ok(false);
+            rsp->set_message("ERR_COMMAND_FORBIDDEN");
+            return false;
+        }
+        if (!RequireSessionToken(req, req.mail_deliver().receiver_id(), rsp))
+            return false;
+        return gamelogic_internal::DispatchMailDelivery(req, rsp);
+    }
+    if (const auto mailbox = gamelogic_internal::FindMailboxHandler(req.body_case())) {
+        if (!gamelogic_internal::MailboxSessionAvailable(rsp))
+            return false;
+        return mailbox(req, rsp);
+    }
+    return DispatchPlayerCommand(req, rsp, token_ok);
+}
+
+bool GameLogic::DispatchPlayerCommand(const game::GameRequest &req, game::GameResponse *rsp,
+                                      bool token_ok) {
     switch (req.body_case()) {
     case game::GameRequest::kLogin:
         return HandleLogin(req.login(), rsp);
@@ -202,26 +143,6 @@ bool GameLogic::Handle(const game::GameRequest &req, game::GameResponse *rsp) {
         return HandleInteractPortal(req.interact_portal(), rsp);
     case game::GameRequest::kChatSend:
         return HandleChatSend(req.chat_send(), rsp);
-    case game::GameRequest::kFriendList:
-        return HandleFriendList(req.friend_list(), rsp);
-    case game::GameRequest::kFriendSearch:
-        return FriendService::Instance().HandleSearch(req.friend_search(), rsp);
-    case game::GameRequest::kFriendApply:
-        return FriendService::Instance().HandleApply(req.friend_apply(), rsp);
-    case game::GameRequest::kFriendAccept:
-        return FriendService::Instance().HandleAccept(req.friend_accept(), rsp);
-    case game::GameRequest::kFriendReject:
-        return FriendService::Instance().HandleReject(req.friend_reject(), rsp);
-    case game::GameRequest::kFriendDelete:
-        return FriendService::Instance().HandleDelete(req.friend_delete(), rsp);
-    case game::GameRequest::kFriendRequestList:
-        return FriendService::Instance().HandleRequestList(req.friend_request_list(), rsp);
-    case game::GameRequest::kFriendBlock:
-        return FriendService::Instance().HandleBlock(req.friend_block(), rsp);
-    case game::GameRequest::kFriendUnblock:
-        return FriendService::Instance().HandleUnblock(req.friend_unblock(), rsp);
-    case game::GameRequest::kFriendBlockList:
-        return FriendService::Instance().HandleBlockList(req.friend_block_list(), rsp);
     case game::GameRequest::kGetPlayerBrief:
         return HandleGetPlayerBrief(req.get_player_brief(), rsp);
     case game::GameRequest::kQueryOnlineState:
@@ -246,56 +167,6 @@ bool GameLogic::Handle(const game::GameRequest &req, game::GameResponse *rsp) {
         return HandleWorldSnapshot(req.world_snapshot(), rsp);
     case game::GameRequest::kRespawn:
         return HandleRespawn(req.respawn(), rsp);
-    case game::GameRequest::kMailboxSummary:
-        if (!mail_session(req.mailbox_summary().player_id()))
-            return false;
-        return MailService::Instance().HandleMailboxSummary(req.mailbox_summary(), rsp);
-    case game::GameRequest::kMailList:
-        if (!mail_session(req.mail_list().player_id()))
-            return false;
-        return MailService::Instance().HandleMailList(req.mail_list(), rsp);
-    case game::GameRequest::kMailGet:
-        if (!mail_session(req.mail_get().player_id()))
-            return false;
-        return MailService::Instance().HandleMailGet(req.mail_get(), rsp);
-    case game::GameRequest::kMailRead:
-        if (!mail_session(req.mail_read().player_id()))
-            return false;
-        return MailService::Instance().HandleMailRead(req.mail_read(), rsp);
-    case game::GameRequest::kMailClaim:
-        if (!mail_session(req.mail_claim().player_id()))
-            return false;
-        return MailService::Instance().HandleMailClaim(req.mail_claim(), rsp);
-    case game::GameRequest::kMailBatchClaim:
-        if (!mail_session(req.mail_batch_claim().player_id()))
-            return false;
-        return MailService::Instance().HandleMailBatchClaim(req.mail_batch_claim(), rsp);
-    case game::GameRequest::kMailFavorite:
-        if (!mail_session(req.mail_favorite().player_id()))
-            return false;
-        return MailService::Instance().HandleMailFavorite(req.mail_favorite(), rsp);
-    case game::GameRequest::kMailBatchRead:
-        if (!mail_session(req.mail_batch_read().player_id()))
-            return false;
-        return MailService::Instance().HandleMailBatchRead(req.mail_batch_read(), rsp);
-    case game::GameRequest::kMailBatchDelete:
-        if (!mail_session(req.mail_batch_delete().player_id()))
-            return false;
-        return MailService::Instance().HandleMailBatchDelete(req.mail_batch_delete(), rsp);
-    case game::GameRequest::kPlayerMailSend:
-        if (!mail_session(req.player_mail_send().sender_player_id()))
-            return false;
-        return MailService::Instance().HandlePlayerMailSend(req.player_mail_send(), rsp);
-    case game::GameRequest::kMailDeliver:
-        // TCP 投递仅作联调；Formal/默认拒绝（系统投递走 MailService::Deliver / 内部 brpc）
-        if (!AllowUnsafeDebugCommandsEnv()) {
-            rsp->set_ok(false);
-            rsp->set_message("ERR_COMMAND_FORBIDDEN");
-            return false;
-        }
-        if (!RequireSessionToken(req, req.mail_deliver().receiver_id(), rsp))
-            return false;
-        return MailService::Instance().HandleMailDeliver(req.mail_deliver(), rsp);
     default:
         rsp->set_ok(false);
         rsp->set_message("unknown or empty request body");

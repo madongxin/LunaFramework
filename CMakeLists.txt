@@ -233,6 +233,7 @@ if(ENABLE_GAME_PROTOBUF)
   endforeach()
   list(APPEND SRC_GAME
     game/logic/GameLogic.cpp
+    game/logic/ServiceCommandDispatch.cpp
     game/logic/GameLogicInternal.cpp
     game/logic/GameLogicAoiPublisher.cpp
     game/logic/GameLogicAuth.cpp

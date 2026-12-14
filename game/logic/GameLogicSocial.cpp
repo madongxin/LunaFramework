@@ -204,10 +204,6 @@ bool GameLogic::HandleChatSend(const game::ChatSendReq &req, game::GameResponse 
     return true;
 }
 
-bool GameLogic::HandleFriendList(const game::FriendListReq &req, game::GameResponse *rsp) {
-    return FriendService::Instance().HandleList(req, rsp);
-}
-
 static bool FillPublicBrief(uint64_t player_id, const std::string &exact_name,
                             game::PlayerBrief *out, std::string *err_code, std::string *err) {
     if (!out)

@@ -214,7 +214,7 @@ private:
     bool HandleLeaveMap(const game::LeaveMapReq &req, game::GameResponse *rsp);
     bool HandleMapPing(const game::MapPingReq &req, game::GameResponse *rsp);
     bool HandleChatSend(const game::ChatSendReq &req, game::GameResponse *rsp);
-    bool HandleFriendList(const game::FriendListReq &req, game::GameResponse *rsp);
+    bool DispatchPlayerCommand(const game::GameRequest &req, game::GameResponse *rsp, bool token_ok);
     bool HandleGetSelfProfile(const game::GetSelfProfileReq &req, game::GameResponse *rsp);
     bool HandleGetPlayerBrief(const game::GetPlayerBriefReq &req, game::GameResponse *rsp);
     bool HandleQueryOnlineState(const game::QueryOnlineStateReq &req, game::GameResponse *rsp);

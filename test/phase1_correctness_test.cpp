@@ -4,6 +4,7 @@
 #include "ClientSeqGate.h"
 #include "FormalMode.h"
 #include "GameLogic.h"
+#include "ServiceCommandDispatch.h"
 #include "GatewayConnRegistry.h"
 #include "MapCatalog.h"
 #include "MapInstanceRegistry.h"
@@ -132,6 +133,39 @@ void TestTrustedPlayerId() {
     Expect(enter.enter_map().player_id() == 42, "trusted overwrite enter_map");
 }
 
+void TestServiceDispatch() {
+    using Request = game::GameRequest;
+    using gamelogic_internal::FindFriendHandler;
+    using gamelogic_internal::FindMailboxHandler;
+    for (auto body : {Request::kFriendList, Request::kFriendSearch, Request::kFriendApply,
+                      Request::kFriendAccept, Request::kFriendReject, Request::kFriendDelete,
+                      Request::kFriendRequestList, Request::kFriendBlock, Request::kFriendUnblock,
+                      Request::kFriendBlockList}) {
+        Expect(FindFriendHandler(body) && !FindMailboxHandler(body), "friend handler only");
+    }
+    for (auto body : {Request::kMailboxSummary, Request::kMailList, Request::kMailGet,
+                      Request::kMailRead, Request::kMailClaim, Request::kMailBatchClaim,
+                      Request::kMailFavorite, Request::kMailBatchRead, Request::kMailBatchDelete,
+                      Request::kPlayerMailSend}) {
+        Expect(FindMailboxHandler(body) && !FindFriendHandler(body), "mailbox handler only");
+    }
+    for (auto body : {Request::kMailDeliver, Request::kWorldSnapshot, Request::BODY_NOT_SET})
+        Expect(!FindMailboxHandler(body) && !FindFriendHandler(body), "separate dispatch path");
+
+    // 好友归属拒绝必须先于令牌校验。错误响应保留请求序号，不能残留旧响应体。
+    auto &logic = GameLogic::Instance();
+    logic.SetFriendCommandsEnabled(false);
+    Request req;
+    req.set_seq(812);
+    req.mutable_friend_list();
+    game::GameResponse rsp;
+    rsp.mutable_enter_map();
+    Expect(!logic.Handle(req, &rsp) && rsp.error_code() == "ERR_WRONG_ROUTE" &&
+               rsp.seq() == 812 && !rsp.has_enter_map(),
+           "wrong route before token validation");
+    logic.SetFriendCommandsEnabled(true);
+}
+
 void TestLeaseAndFormalNoLocalClaim() {
     auto &reg = MapInstanceRegistry::Instance();
     reg.ClearForTest();
@@ -145,6 +179,15 @@ void TestLeaseAndFormalNoLocalClaim() {
 
     ::setenv("LUNASERVER_FORMAL", "1", 1);
     Expect(FormalModeEnabled(), "formal on");
+    {
+        game::GameRequest delivery;
+        delivery.set_seq(813);
+        delivery.mutable_mail_deliver();
+        game::GameResponse denied;
+        Expect(!GameLogic::Instance().Handle(delivery, &denied) &&
+                   denied.message() == "ERR_COMMAND_FORBIDDEN" && denied.seq() == 813,
+               "formal mail delivery denied before session lookup");
+    }
     reg.SetLocalInstanceId("gl-test");
     MapPlacement::Instance().ConfigureOwners({"gl-test"});
     game::GameRequest req;
@@ -272,6 +315,7 @@ int main() {
     TestSerialQueue100AndParallel();
     TestClientSeq();
     TestTrustedPlayerId();
+    TestServiceDispatch();
     TestLeaseAndFormalNoLocalClaim();
     TestEnterMapHashAndMove();
     TestStickyForget();
