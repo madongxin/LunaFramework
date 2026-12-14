@@ -63,6 +63,10 @@ extern std::atomic<bool> g_tcp_listening;
 /** 周期刷新全局 AOI 待发静默时长与停放等待时长指标（由 Gateway 主循环每秒调用）。 */
 void RefreshLiveAges();
 
+// 发送入口只区分可合并的纯移动帧与需要立即处理的帧。
+bool OfferCoalescedMove(const std::shared_ptr<TcpConnection> &c, const std::string &frame);
+void ForgetUrgentAoiFrame(const std::shared_ptr<TcpConnection> &live, const std::string &frame);
+
 /**
  * @brief 登录或重连成功后登记本机双绑定表，并为 Registry 挂接发送/关闭/定时器回调。
  * @note 内部加 g_bind_mu 写锁，调用方不可在持锁状态下调用。

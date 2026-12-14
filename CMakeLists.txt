@@ -176,6 +176,8 @@ aux_source_directory(log LOG_SRCS)
 set(GAME_TCP_GATEWAY_SRCS
   game/gateway/GameTcpGateway.cpp
   game/gateway/GameTcpGatewayInternal.cpp
+  game/gateway/GameTcpGatewayMoveFlush.cpp
+  game/gateway/GameTcpGatewaySend.cpp
   game/gateway/GameTcpGatewayLifecycle.cpp
   game/gateway/GameTcpGatewayAuthFrames.cpp
   game/gateway/GameTcpGatewayOnMessage.cpp)
