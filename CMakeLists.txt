@@ -246,6 +246,8 @@ if(ENABLE_GAME_PROTOBUF)
     game/logic/GameLogicSnapshot.cpp
     game/logic/GameLogicSocial.cpp
     game/social/FriendService.cpp
+    game/social/FriendDirectory.cpp
+    game/social/FriendPush.cpp
     game/logic/GameService.cpp
     ${GAME_TCP_GATEWAY_SRCS}
     game/gateway/GatewayConnRegistry.cpp
