@@ -5,6 +5,9 @@
 #include "GameTcpGatewayAuthFrames.h"
 
 #include "GameTcpGatewayInternal.h"
+#include "GatewayLoginRoute.h"
+#include "ReplySink.h"
+#include "TcpConnection.h"
 #include "GatewayAuthFlow.h"
 #include "GatewayConnGuard.h"
 #include "GatewayLoginOrchestrator.h"

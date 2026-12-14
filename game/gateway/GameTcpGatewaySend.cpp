@@ -3,17 +3,17 @@
  */
 
 #include "GameTcpGatewayInternal.h"
-#include "GatewayMoveSlot.h"
+#include "GatewayLoginRoute.h"
+#include "ReplySink.h"
+#include "TcpConnection.h"
 #include "AoiEvidence.h"
 #include "AoiStrip.h"
 #include "Buffer.h"
-#include "ControlResponseOutbox.h"
 #include "EventLoop.h"
 #include "GatewayConnRegistry.h"
 #include "Logging.h"
 #include "NetIoEnvConfig.h"
 #include "OpsMetrics.h"
-#include "ReliableOutbox.h"
 #include "SendBufV2.h"
 #include "TcpReplySink.h"
 
@@ -179,22 +179,6 @@ int SendUrgentRaw(const std::weak_ptr<TcpConnection> &weak_conn, const std::stri
     const int pending = app + (unsent > 0 ? unsent : 0);
     OpsMetrics::Instance().NoteReliableSendFailBytes(static_cast<uint64_t>(pending > 0 ? pending : 0));
     return rc == TcpConnection::Closed || live->state() != TcpConnection::Connected ? -1 : 0;
-}
-
-// 这条连接的 drain 回调。控制帧和可靠帧继续写下一条，不必等回包队列先清空。
-void OnBoundConnDrained(const std::weak_ptr<TcpConnection> &weak_conn, uint64_t conn_id) {
-    std::shared_ptr<TcpConnection> c = weak_conn.lock();
-    if (c) {
-        std::shared_ptr<MoveCoalesceSlot> slot = FindMoveSlot(conn_id);
-        if (slot) {
-            std::lock_guard<std::mutex> lk(slot->mu);
-            slot->slow.NoteAnyByteWritten(SteadyMs());
-        }
-    }
-    // 已进入发送流的控制帧不挡住队列里还没写进去的下一条。
-    // ENTER/LEAVE 跟在回包后面继续写，不能等回包队列清空。
-    ControlResponseOutbox::Instance().OnBufferDrained(conn_id);
-    ReliableOutboxHub::Instance().OnBufferDrained(conn_id);
 }
 
 // Registry 的 close_conn。顶号时用来关旧连接，关闭动作回到这条连接自己的路径。

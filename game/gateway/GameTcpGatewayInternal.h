@@ -8,7 +8,9 @@
  * - GameTcpGateway.cpp          ：TcpServer 生命周期、监听启动与停止。
  * - GameTcpGatewayOnMessage.cpp ：入站拆帧、握手/心跳与业务转发。
  * - GameTcpGatewayAuthFrames.cpp：认证帧准入、编排与回包。
- * - GameTcpGatewayInternal.cpp  ：本机绑定表与移动合并写出。
+ * - GameTcpGatewayInternal.cpp  ：本机绑定表、移动槽登记、事件合并与缓冲排空回调。
+ * - GameTcpGatewayMoveFlush.cpp ：移动合帧、慢连接处理与写入确认。
+ * - GameTcpGatewaySend.cpp      ：下行帧写入、跨线程调度和连接绑定。
  * - GameTcpGatewayLifecycle.cpp ：建连、空闲检查与断线补偿。
  *
  * 双绑定表设计（切勿混用）：
@@ -24,10 +26,6 @@
  *   内部都会主动加写锁，调用方严禁在已持有 g_bind_mu 时调用它们，否则会立刻自锁。
  */
 
-#include "GatewayLoginRoute.h"
-#include "ReplySink.h"
-#include "TcpConnection.h"
-
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -35,6 +33,12 @@
 #include <shared_mutex>
 #include <string>
 #include <unordered_map>
+
+class ReplySink;
+class TcpConnection;
+namespace gameproto {
+struct GatewayLoginRoute;
+}
 
 namespace game_tcp_gateway_internal {
 
@@ -62,6 +66,9 @@ extern std::atomic<bool> g_tcp_listening;
 
 /** 周期刷新全局 AOI 待发静默时长与停放等待时长指标（由 Gateway 主循环每秒调用）。 */
 void RefreshLiveAges();
+
+// 连接排空时先更新移动槽，再按原顺序通知控制队列和可靠队列。
+void OnBoundConnDrained(const std::weak_ptr<TcpConnection> &weak_conn, uint64_t conn_id);
 
 // 发送入口只区分可合并的纯移动帧与需要立即处理的帧。
 bool OfferCoalescedMove(const std::shared_ptr<TcpConnection> &c, const std::string &frame);

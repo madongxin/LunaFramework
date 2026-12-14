@@ -3,6 +3,8 @@
  */
 
 #include "GameTcpGatewayInternal.h"
+#include "ReplySink.h"
+#include "TcpConnection.h"
 #include "GatewayMoveSlot.h"
 #include "AoiEvidence.h"
 #include "AoiStrip.h"
@@ -222,7 +224,7 @@ struct RegisterMoveSilence {
 RegisterMoveSilence g_register_move_silence;
 
 /** 只读查找指定连接的移动合并槽（不创建新槽）。 */
-std::shared_ptr<MoveCoalesceSlot> FindMoveSlot(uint64_t conn_id) {
+static std::shared_ptr<MoveCoalesceSlot> FindMoveSlot(uint64_t conn_id) {
     std::shared_lock<std::shared_mutex> lk(g_move_slots_mu);
     auto it = g_move_slots.find(conn_id);
     if (it == g_move_slots.end())
@@ -258,6 +260,22 @@ struct RegisterMoveDiscard {
     }
 };
 RegisterMoveDiscard g_register_move_discard;
+
+// 这条连接的 drain 回调。控制帧和可靠帧继续写下一条，不必等回包队列先清空。
+void OnBoundConnDrained(const std::weak_ptr<TcpConnection> &weak_conn, uint64_t conn_id) {
+    std::shared_ptr<TcpConnection> c = weak_conn.lock();
+    if (c) {
+        std::shared_ptr<MoveCoalesceSlot> slot = FindMoveSlot(conn_id);
+        if (slot) {
+            std::lock_guard<std::mutex> lk(slot->mu);
+            slot->slow.NoteAnyByteWritten(SteadyMs());
+        }
+    }
+    // 已进入发送流的控制帧不挡住队列里还没写进去的下一条。
+    // ENTER/LEAVE 跟在回包后面继续写，不能等回包队列清空。
+    ControlResponseOutbox::Instance().OnBufferDrained(conn_id);
+    ReliableOutboxHub::Instance().OnBufferDrained(conn_id);
+}
 
 // ===========================================================================
 // 纯移动合帧入口（OfferCoalescedMove）与紧急 AOI 去重立墓碑

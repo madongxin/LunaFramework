@@ -1,7 +1,7 @@
 #pragma once
 
 /**
- * @brief 网关移动槽内部状态。仅供合帧、写出和连接排空回调使用。
+ * @brief 网关移动槽内部状态。仅由槽管理和合帧写出单元共享。
  */
 
 #include "AoiMoveCoalesceLedger.h"
@@ -44,7 +44,6 @@ int64_t SteadyMs();
 void PublishHoldAge(uint64_t conn_id, uint64_t age);
 void ObservePendingMoves(const MoveCoalesceSlot &slot, uint64_t conn_id, int64_t now);
 void EraseMoveSlot(uint64_t conn_id);
-std::shared_ptr<MoveCoalesceSlot> FindMoveSlot(uint64_t conn_id);
 void QueueFlushMove(EventLoop *loop, const std::shared_ptr<MoveCoalesceSlot> &slot,
                     const std::weak_ptr<TcpConnection> &weak, uint64_t conn_id);
 

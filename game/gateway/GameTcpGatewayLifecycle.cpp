@@ -3,6 +3,7 @@
  * @brief 连接准入、空闲检测与断线补偿。绑定表仍由 GameTcpGatewayInternal.cpp 持有。
  */
 #include "GameTcpGatewayInternal.h"
+#include "ReplySink.h"
 
 #include "AoiStrip.h"
 #include "Buffer.h"
