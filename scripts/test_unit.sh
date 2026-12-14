@@ -96,6 +96,7 @@ else
   echo "monitor_promql_test NOT_RUN (prometheus :9090 not ready)"
 fi
 python3 "$ROOT/test/prometheus_alert_rules_test.py"
+run_one mail_store_receipt_test
 run_one schema_migration_test
 run_one log_retention_test
 run_one maintenance_gm_audit_test

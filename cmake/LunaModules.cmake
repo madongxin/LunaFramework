@@ -166,7 +166,9 @@ target_link_libraries(lunaserver_friend_store PUBLIC lunaserver_profile_store lu
 
 # 邮件入库不依赖领取与发送服务。
 add_library(lunaserver_mail_store STATIC
-  game/mail/MailStore.cpp)
+  game/mail/MailStore.cpp
+  game/mail/MailStoreQuery.cpp
+  game/mail/MailClaimReceipt.cpp)
 lunaserver_apply_compile_options(lunaserver_mail_store)
 target_link_libraries(lunaserver_mail_store PUBLIC lunaserver_mysql_pool lunaserver_mail_types ${JSONCPP_LIBRARIES})
 
