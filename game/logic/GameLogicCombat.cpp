@@ -6,6 +6,7 @@
 #include "GameLogic.h"
 
 #include "BrpcGameDbRepository.h"
+#include "CombatEventWriter.h"
 #include "CombatTypes.h"
 #include "CombatWorld.h"
 #include "ConfigTableCenter.h"
@@ -41,26 +42,6 @@ combat::CombatStats PlayerAttributesToCombatStats(const game::PlayerAttributes &
     s.attack_speed = p.attack_speed() > 0.0f ? p.attack_speed() : 1.0f;
     s.alive = (p.life_state() != "DEAD" && p.life_state() != "RESPAWNING" && s.hp > 0);
     return s;
-}
-
-void FillMonsterSnapshotProto(const combat::MonsterSnapshot &m, game::EntitySnapshot *out) {
-    if (!out)
-        return;
-    out->set_player_id(m.monster_id);
-    out->set_player_name(m.name);
-    out->mutable_position()->set_x(m.x);
-    out->mutable_position()->set_y(m.y);
-    out->mutable_position()->set_z(m.z);
-    out->set_yaw(m.yaw);
-    out->set_hp(m.hp);
-    out->set_max_hp(m.max_hp);
-    out->set_state_seq(m.state_seq);
-    out->set_vx(m.vx);
-    out->set_vz(m.vz);
-    out->set_move_start_ms(m.move_start_ms);
-    out->set_entity_type(static_cast<uint32_t>(combat::EntityKind::Monster));
-    out->set_template_id(m.template_id);
-    out->set_life_state(m.life_state.empty() ? "ALIVE" : m.life_state);
 }
 
 void DispatchPushToRecipients(const std::vector<MapRuntime::MapRecipient> &recipients,
@@ -352,69 +333,25 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
 
     for (const auto &ev : out.casts) {
         game::GameResponse msg;
-        msg.set_ok(true);
-        msg.set_message("combat_skill_cast");
-        auto *p = msg.mutable_combat_skill_cast();
-        p->set_caster_id(ev.caster_id);
-        p->set_caster_type(static_cast<uint32_t>(ev.caster_kind));
-        p->set_skill_id(ev.skill_id);
-        p->set_target_entity_id(ev.target_entity_id);
-        p->set_origin_x(ev.origin_x);
-        p->set_origin_z(ev.origin_z);
-        p->set_target_x(ev.target_x);
-        p->set_target_z(ev.target_z);
-        p->set_yaw(ev.yaw);
-        p->set_server_time_ms(ev.server_time_ms);
+        gamelogic_internal::WriteCombatEvent(ev, msg);
         DispatchPushToRecipients(recipients, msg, "combat.skill_cast.v1", false, obs);
     }
 
     for (const auto &ev : out.damages) {
         game::GameResponse msg;
-        msg.set_ok(true);
-        msg.set_message("combat_damage");
-        auto *p = msg.mutable_combat_damage();
-        p->set_attacker_id(ev.attacker_id);
-        p->set_attacker_type(static_cast<uint32_t>(ev.attacker_kind));
-        p->set_target_id(ev.target_id);
-        p->set_target_type(static_cast<uint32_t>(ev.target_kind));
-        p->set_skill_id(ev.skill_id);
-        p->set_damage(ev.damage);
-        p->set_is_crit(ev.is_crit);
-        p->set_shield_absorbed(ev.shield_absorbed);
-        p->set_target_hp(ev.target_hp);
-        p->set_target_max_hp(ev.target_max_hp);
-        p->set_target_killed(ev.target_killed);
-        p->set_server_time_ms(ev.server_time_ms);
+        gamelogic_internal::WriteCombatEvent(ev, msg);
         DispatchPushToRecipients(recipients, msg, "combat.damage.v1", ev.target_killed, obs);
     }
 
     for (const auto &ev : out.buffs) {
         game::GameResponse msg;
-        msg.set_ok(true);
-        msg.set_message("combat_buff");
-        auto *p = msg.mutable_combat_buff();
-        p->set_target_id(ev.target_id);
-        p->set_target_type(static_cast<uint32_t>(ev.target_kind));
-        p->set_buff_id(ev.buff_id);
-        p->set_active(ev.active);
-        p->set_expire_at_ms(ev.expire_at_ms);
-        p->set_server_time_ms(ev.server_time_ms);
+        gamelogic_internal::WriteCombatEvent(ev, msg);
         DispatchPushToRecipients(recipients, msg, "combat.buff.v1", false, obs);
     }
 
     for (const auto &ev : out.telegraphs) {
         game::GameResponse msg;
-        msg.set_ok(true);
-        msg.set_message("combat_telegraph");
-        auto *p = msg.mutable_combat_telegraph();
-        p->set_telegraph_id(ev.telegraph_id);
-        p->set_caster_id(ev.caster_id);
-        p->set_skill_id(ev.skill_id);
-        p->set_center_x(ev.center_x);
-        p->set_center_z(ev.center_z);
-        p->set_radius(ev.radius);
-        p->set_trigger_at_ms(ev.trigger_at_ms);
-        p->set_server_time_ms(ev.server_time_ms);
+        gamelogic_internal::WriteCombatEvent(ev, msg);
         DispatchPushToRecipients(recipients, msg, "combat.telegraph.v1", true, obs);
     }
 
@@ -428,7 +365,7 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
         for (const auto &ev : out.monster_aoi) {
             auto *pe = delta->add_events();
             pe->set_op(ev.op);
-            FillMonsterSnapshotProto(ev.snapshot, pe->mutable_entity());
+            gamelogic_internal::FillMonsterSnapshotProto(ev.snapshot, pe->mutable_entity());
             pe->set_server_time_ms(ev.server_time_ms);
             if (ev.op == 1 || ev.op == 3)
                 reliable = true;

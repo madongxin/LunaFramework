@@ -3,6 +3,7 @@
  * @brief 角色全量快照、可见实体与地图归属信息。
  */
 #include "GameLogic.h"
+#include "CombatEventWriter.h"
 
 #include "CombatWorld.h"
 #include "ConfigTableCenter.h"
@@ -35,22 +36,7 @@ void AppendLiveMonstersToSnapshot(uint64_t map_instance_id, uint64_t map_templat
     std::vector<combat::MonsterSnapshot> monsters;
     combat::CombatWorld::Instance().ListLiveMonsters(map_instance_id, &monsters);
     for (const auto &m : monsters) {
-        auto *snap = out->Add();
-        snap->set_player_id(m.monster_id);
-        snap->set_player_name(m.name);
-        snap->mutable_position()->set_x(m.x);
-        snap->mutable_position()->set_y(m.y);
-        snap->mutable_position()->set_z(m.z);
-        snap->set_yaw(m.yaw);
-        snap->set_hp(m.hp);
-        snap->set_max_hp(m.max_hp);
-        snap->set_state_seq(m.state_seq);
-        snap->set_vx(m.vx);
-        snap->set_vz(m.vz);
-        snap->set_move_start_ms(m.move_start_ms);
-        snap->set_entity_type(static_cast<uint32_t>(combat::EntityKind::Monster));
-        snap->set_template_id(m.template_id);
-        snap->set_life_state(m.life_state.empty() ? "ALIVE" : m.life_state);
+        FillMonsterSnapshotProto(m, out->Add());
     }
 }
 

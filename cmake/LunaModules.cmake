@@ -69,7 +69,8 @@ target_link_libraries(lunaserver_map_placement PUBLIC lunaserver_logging)
 
 # 实体到协议的转换独立于 GameLogic 调度、地图实例和推送队列。
 add_library(lunaserver_entity_snapshot STATIC
-  game/logic/EntitySnapshotWriter.cpp)
+  game/logic/EntitySnapshotWriter.cpp
+  game/logic/CombatEventWriter.cpp)
 lunaserver_apply_compile_options(lunaserver_entity_snapshot)
 target_link_libraries(lunaserver_entity_snapshot PUBLIC lunaserver_game_protocol)
 
