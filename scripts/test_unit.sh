@@ -36,6 +36,7 @@ run_one bot_login_wave_test
 run_one player_serial_queue_test
 run_one player_serial_shutdown_test
 run_one secure_random_test
+run_one item_mutation_key_test
 run_one asset_dirty_consistency_test
 run_one auth_session_boundary_test
 run_one phase1_gateway_boundary_test

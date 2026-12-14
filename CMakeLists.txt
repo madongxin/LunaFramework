@@ -235,6 +235,7 @@ if(ENABLE_GAME_PROTOBUF)
     game/logic/GameLogicAoiPublisher.cpp
     game/logic/GameLogicAuth.cpp
     game/logic/GameLogicAssets.cpp
+    game/logic/GameLogicItemCommands.cpp
     game/logic/GameLogicCombat.cpp
     game/logic/GameLogicMap.cpp
     game/logic/GameLogicEnterMap.cpp

@@ -34,6 +34,7 @@ endif()
 # session_lua_embed_test 的生成顺序仍由根目录的 session_lua_embed 依赖保证。
 set(_LUNASERVER_HEADER_TESTS
   aoi_extrapolate_tick_test
+  item_mutation_key_test
   bot_login_wave_test
   gateway_identity_config_test
   gateway_logout_policy_test

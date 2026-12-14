@@ -190,6 +190,14 @@ private:
     bool HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameResponse *rsp);
     /** 发放道具：内存即时生效，MySQL 经 PlayerItemPersistQueue 异步落库 */
     bool HandleGrantItem(const game::GrantItemReq &req, game::GameResponse *rsp);
+    // 入口完成校验后再选择持久化路径，正式模式不回退到本地。
+    bool ConsumeItemViaGameDb(const game::ConsumeItemReq &req, game::GameResponse *rsp);
+    bool ConsumeItemLocally(const game::ConsumeItemReq &req, game::GameResponse *rsp);
+    bool GrantItemViaGameDb(const game::GrantItemReq &req, game::GameResponse *rsp,
+                            uint32_t item_id, game::GrantItemRsp *body);
+    bool GrantItemLocally(const game::GrantItemReq &req, game::GameResponse *rsp,
+                          uint32_t item_id, game::GrantItemRsp *body,
+                          const std::string &grant_idem);
     bool HandleLogin(const game::LoginReq &req, game::GameResponse *rsp);
     bool HandleReconnect(const game::ReconnectReq &req, game::GameResponse *rsp);
     bool HandleValidateSession(const game::ValidateSessionReq &req, game::GameResponse *rsp);
