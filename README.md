@@ -4,6 +4,8 @@
 
 客户端只连公网 Gateway VIP；登录由 Gateway 编排 Auth → Session → GameLogic；权威状态在 GameLogic / GameDB，不经客户端直连 Logic。
 
+[源码阅读路线与 IDE 配置](docs/refactor/code-reading-guide.md)
+
 ## 架构（MVP）
 
 ```

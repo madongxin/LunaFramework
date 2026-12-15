@@ -1,9 +1,6 @@
 CompileFlags:
-  Add:
-    - -std=c++14
-    - -DWEBSERVER_ENABLE_MYSQL
-    - -DWEBSERVER_ENABLE_GAME_PROTOBUF
-    - -DWEBSERVER_ENABLE_REDIS
+  # 依赖宏由 compile_commands.json 提供，不在 IDE 中伪造编译特性。
+  Add: [-std=c++17]
   Remove:
     - -Werror
 
