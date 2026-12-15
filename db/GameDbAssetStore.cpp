@@ -59,6 +59,17 @@ std::string MutationRequestHash(uint64_t player_id, uint64_t expected_version,
     return Fnv1aHex(os.str());
 }
 
+// 旧库补列前探测元数据。查询失败时沿用原有处理，仍尝试执行 ALTER。
+bool HasAssetColumn(Connection *conn, const char *query) {
+    MYSQL_RES *cols = conn->query(query);
+    if (!cols)
+        return false;
+    MYSQL_ROW row = mysql_fetch_row(cols);
+    const bool present = row && row[0] && std::atoi(row[0]) > 0;
+    mysql_free_result(cols);
+    return present;
+}
+
 }  // namespace
 
 bool GameDbAssetStore::ValidateIdempotencyKey(const std::string &key, std::string *err) {
@@ -127,30 +138,14 @@ bool GameDbAssetStore::EnsureTables() {
     available_ = conn->update(meta) && conn->update(idem) && conn->update(bag);
     // 兼容旧表：仅当缺列时补齐（避免重复 ALTER 抢元数据锁）
     {
-        MYSQL_RES *cols = conn->query(
+        if (!HasAssetColumn(conn.get(),
             "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() "
-            "AND TABLE_NAME='player_asset_idem' AND COLUMN_NAME='operation_type'");
-        bool need_op = true;
-        if (cols) {
-            MYSQL_ROW r = mysql_fetch_row(cols);
-            if (r && r[0] && std::atoi(r[0]) > 0)
-                need_op = false;
-            mysql_free_result(cols);
-        }
-        if (need_op)
+            "AND TABLE_NAME='player_asset_idem' AND COLUMN_NAME='operation_type'"))
             conn->update("ALTER TABLE player_asset_idem ADD COLUMN operation_type VARCHAR(32) NOT "
                          "NULL DEFAULT ''");
-        MYSQL_RES *cols2 = conn->query(
+        if (!HasAssetColumn(conn.get(),
             "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() "
-            "AND TABLE_NAME='player_asset_idem' AND COLUMN_NAME='request_hash'");
-        bool need_hash = true;
-        if (cols2) {
-            MYSQL_ROW r = mysql_fetch_row(cols2);
-            if (r && r[0] && std::atoi(r[0]) > 0)
-                need_hash = false;
-            mysql_free_result(cols2);
-        }
-        if (need_hash)
+            "AND TABLE_NAME='player_asset_idem' AND COLUMN_NAME='request_hash'"))
             conn->update("ALTER TABLE player_asset_idem ADD COLUMN request_hash VARCHAR(128) NOT "
                          "NULL DEFAULT ''");
     }
