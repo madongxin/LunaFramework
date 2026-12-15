@@ -231,11 +231,38 @@ add_library(lunaserver_versioned_runtime INTERFACE)
 target_link_libraries(lunaserver_versioned_runtime INTERFACE
   lunaserver_handshake lunaserver_service_health)
 
+# 地图运行时按既有源码清单编译一次，AOI 测试无需拉入 Gateway、RPC 和数据库。
+add_library(lunaserver_map_runtime STATIC ${MAP_RUNTIME_SRCS})
+lunaserver_apply_compile_options(lunaserver_map_runtime)
+target_link_libraries(lunaserver_map_runtime PUBLIC
+  lunaserver_map_data lunaserver_aoi lunaserver_ops_metrics lunaserver_aoi_evidence)
+
+# 会话与账号令牌分别依赖自己的存储实现，不经服务入口或完整核心库。
+add_library(lunaserver_session_store STATIC
+  game/session/SessionStore.cpp
+  game/session/SessionStoreLifecycle.cpp
+  game/session/SessionStoreReconnect.cpp
+  game/session/SessionStoreKick.cpp
+  game/session/SessionStoreSweep.cpp
+  game/session/SessionStoreRoute.cpp
+  game/session/SessionStoreSocial.cpp)
+lunaserver_apply_compile_options(lunaserver_session_store)
+target_link_libraries(lunaserver_session_store PUBLIC
+  lunaserver_placement_store lunaserver_public_error lunaserver_crypto lunaserver_redis)
+
+add_library(lunaserver_auth_token_store STATIC runtime/brpc/AuthTokenStore.cpp)
+lunaserver_apply_compile_options(lunaserver_auth_token_store)
+add_dependencies(lunaserver_auth_token_store session_lua_embed)
+target_link_libraries(lunaserver_auth_token_store PUBLIC lunaserver_crypto lunaserver_redis)
+
 add_library(lunaserver_core STATIC ${LUNASERVER_COMMON_SRCS})
 add_dependencies(lunaserver_core session_lua_embed)
 add_dependencies(lunaserver_placement_store session_lua_embed)
 add_dependencies(lunaserver_push_replay_store session_lua_embed)
 target_link_libraries(lunaserver_core
+  lunaserver_map_runtime
+  lunaserver_session_store
+  lunaserver_auth_token_store
   lunaserver_public_error
   lunaserver_trace_context
   lunaserver_config_tables

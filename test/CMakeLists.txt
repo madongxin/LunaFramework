@@ -74,6 +74,32 @@ lunaserver_add_module_test(mail_unit_test lunaserver_mail_types)
 lunaserver_add_module_test(aoi_visibility_test lunaserver_aoi)
 lunaserver_add_module_test(aoi_move_policy_test lunaserver_aoi)
 lunaserver_add_module_test(map_static_data_test lunaserver_map_data)
+
+# 只使用地图或存储 API 的目标不需要完整核心库。保留原目标名和集成测试标签。
+foreach(_t IN ITEMS
+    map_runtime_aoi_test
+    aoi_present_slice_test
+    aoi_present_batch_reuse_test
+    aoi_subscription_invariant_test
+    aoi_interest_bench
+    aoi200_subscription_test
+    leave_pending_audit_test)
+  lunaserver_add_module_test(${_t} lunaserver_map_runtime)
+endforeach()
+# 这两个用例还会调用发送端的移动预算决策。
+foreach(_t IN ITEMS aoi_fanout_v2_test aoi_client_model_test)
+  lunaserver_add_module_test(${_t} lunaserver_map_runtime lunaserver_aoi_egress)
+endforeach()
+
+foreach(_t IN ITEMS
+    placement_seed_tool session_store_test session_grace_cas_test reconnect_transaction_test)
+  lunaserver_add_module_test(${_t} lunaserver_session_store)
+endforeach()
+foreach(_t IN ITEMS auth_token_store_test refresh_token_race_test)
+  lunaserver_add_module_test(${_t} lunaserver_auth_token_store)
+endforeach()
+lunaserver_add_module_test(push_full_snapshot_test lunaserver_push_replay_store lunaserver_game_protocol)
+
 lunaserver_add_module_test(map_placement_test lunaserver_map_placement)
 lunaserver_add_module_test(log_retention_test lunaserver_logging)
 lunaserver_add_module_test(entity_snapshot_writer_test lunaserver_entity_snapshot)
@@ -181,17 +207,6 @@ set(_LUNASERVER_CORE_TESTS
   reactor_integration_test
   recv_policy_test
 
-  # 地图 / AOI / 移动
-  map_runtime_aoi_test
-  aoi_present_slice_test
-  aoi_present_batch_reuse_test
-  aoi_fanout_v2_test
-  aoi_client_model_test
-  aoi_subscription_invariant_test
-  aoi_interest_bench
-  aoi200_subscription_test
-  leave_pending_audit_test
-
   # 协议 / 路由 / Gateway / 编排 / 准入
   auth_session_boundary_test
   asset_dirty_consistency_test
@@ -215,17 +230,10 @@ set(_LUNASERVER_CORE_TESTS
   monster_ai_fsm_test
 
   # Redis / Session / Placement / Push Replay 集成测试与工具
-  placement_seed_tool
-  session_store_test
   player_transfer_test
   placement_recovery_test
   phase3_discovery_test
   healthy_logic_refresh_test
-  session_grace_cas_test
-  reconnect_transaction_test
-  push_full_snapshot_test
-  auth_token_store_test
-  refresh_token_race_test
 
   # MySQL / GameDB / 好友 / 邮件集成测试
   mail_claim_integration_test

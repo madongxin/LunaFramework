@@ -266,7 +266,6 @@ if(ENABLE_GAME_PROTOBUF)
     runtime/map/MapLeaseKeeper.cpp
     runtime/map/PlacementRecoveryScheduler.cpp
     runtime/transport/ForwardMetaContext.cpp
-    ${MAP_RUNTIME_SRCS}
     ${COMBAT_RUNTIME_SRCS})
   if(ENABLE_MYSQL)
     list(APPEND SRC_GAME
@@ -288,14 +287,7 @@ if(ENABLE_GAME_PROTOBUF AND ENABLE_REDIS)
   if(NOT HIREDIS_INCLUDE_DIR OR NOT HIREDIS_LIB)
     message(FATAL_ERROR "ENABLE_REDIS=ON but hiredis not found. Install hiredis-devel.")
   endif()
-  list(APPEND SRC_REDIS game/session/SessionStore.cpp
-                game/session/SessionStoreLifecycle.cpp
-                game/session/SessionStoreReconnect.cpp
-                game/session/SessionStoreKick.cpp
-                game/session/SessionStoreSweep.cpp
-                game/session/SessionStoreRoute.cpp
-                game/session/SessionStoreSocial.cpp
-                runtime/map/MapLineView.cpp)
+  list(APPEND SRC_REDIS runtime/map/MapLineView.cpp)
   message(STATUS "Redis: include=${HIREDIS_INCLUDE_DIR} lib=${HIREDIS_LIB}")
 endif()
 
@@ -345,7 +337,6 @@ if(ENABLE_BRPC)
     runtime/brpc/GlobalServiceBrpcServer.cpp
     runtime/brpc/AuthServiceImpl.cpp
     runtime/auth/PasswordExec.cpp
-    runtime/brpc/AuthTokenStore.cpp
     runtime/auth/AuthLoginRateLimit.cpp
     runtime/brpc/SessionServiceImpl.cpp
     runtime/brpc/SessionServiceScene.cpp
