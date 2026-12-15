@@ -6,7 +6,7 @@ if(ENABLE_BRPC AND ENABLE_GAME_PROTOBUF)
     "client/mail_brpc_client.cpp"
     "lunaserver_rpc_protocol;${CMAKE_THREAD_LIBS_INIT};${Protobuf_LIBRARIES};${BRPC_LINK_LIBS};${OPENSSL_CRYPTO_LIB}")
   target_include_directories(mail_brpc_client PRIVATE
-    ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/runtime/brpc
+    ${CMAKE_SOURCE_DIR}/game ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/runtime/brpc ${CMAKE_SOURCE_DIR}/runtime/brpc/core
     ${BRPC_INCLUDE_DIR} ${Protobuf_INCLUDE_DIRS} ${OPENSSL_INCLUDE_DIR})
   target_compile_options(mail_brpc_client PRIVATE -faligned-new)
 endif()

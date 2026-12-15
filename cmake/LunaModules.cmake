@@ -255,7 +255,7 @@ lunaserver_apply_compile_options(lunaserver_session_store)
 target_link_libraries(lunaserver_session_store PUBLIC
   lunaserver_placement_store lunaserver_public_error lunaserver_crypto lunaserver_redis)
 
-add_library(lunaserver_auth_token_store STATIC runtime/brpc/AuthTokenStore.cpp)
+add_library(lunaserver_auth_token_store STATIC runtime/auth/AuthTokenStore.cpp)
 lunaserver_apply_compile_options(lunaserver_auth_token_store)
 add_dependencies(lunaserver_auth_token_store session_lua_embed)
 target_link_libraries(lunaserver_auth_token_store PUBLIC lunaserver_crypto lunaserver_redis)

@@ -340,23 +340,23 @@ if(ENABLE_BRPC)
   list(APPEND SRC_BRPC
     game/mail/brpc/MailBrpcServiceImpl.cpp
     game/mail/brpc/BrpcGameServer.cpp
-    runtime/brpc/BrpcChannelManager.cpp
-    runtime/brpc/BrpcTransport.cpp
-    runtime/brpc/GameLogicServiceImpl.cpp
-    runtime/brpc/GameLogicMigration.cpp
-    runtime/brpc/GameLogicDispatch.cpp
-    runtime/brpc/GameLogicPlayerBinding.cpp
-    runtime/brpc/GameLogicBrpcServer.cpp
-    runtime/brpc/GlobalServiceForwardServiceImpl.cpp
-    runtime/brpc/GlobalServiceBrpcServer.cpp
-    runtime/brpc/AuthServiceImpl.cpp
+    runtime/brpc/core/BrpcChannelManager.cpp
+    runtime/brpc/core/BrpcTransport.cpp
+    runtime/brpc/gamelogic/GameLogicServiceImpl.cpp
+    runtime/brpc/gamelogic/GameLogicMigration.cpp
+    runtime/brpc/gamelogic/GameLogicDispatch.cpp
+    runtime/brpc/gamelogic/GameLogicPlayerBinding.cpp
+    runtime/brpc/gamelogic/GameLogicBrpcServer.cpp
+    runtime/brpc/global/GlobalServiceForwardServiceImpl.cpp
+    runtime/brpc/global/GlobalServiceBrpcServer.cpp
+    runtime/brpc/session/AuthServiceImpl.cpp
     runtime/auth/PasswordExec.cpp
     runtime/auth/AuthLoginRateLimit.cpp
-    runtime/brpc/SessionServiceImpl.cpp
-    runtime/brpc/SessionServiceScene.cpp
-    runtime/brpc/SessionServiceRoute.cpp
-    runtime/brpc/SessionBrpcServer.cpp
-    runtime/brpc/SessionRpcClient.cpp
+    runtime/brpc/session/SessionServiceImpl.cpp
+    runtime/brpc/session/SessionServiceScene.cpp
+    runtime/brpc/session/SessionServiceRoute.cpp
+    runtime/brpc/session/SessionBrpcServer.cpp
+    runtime/brpc/session/SessionRpcClient.cpp
     game/gateway/clients/GatewayRpcChannels.cpp
     game/gateway/clients/GatewayAuthClient.cpp
     game/gateway/clients/GatewaySessionClient.cpp
@@ -374,15 +374,15 @@ if(ENABLE_BRPC)
     game/gateway/scene/GatewayPortal.cpp
     game/gateway/push/GatewayPushServer.cpp
     game/gateway/push/GatewayPushClient.cpp
-    runtime/brpc/GameLogicPush.cpp
+    runtime/brpc/gamelogic/GameLogicPush.cpp
     runtime/outbox/PushAdmit.cpp
     runtime/outbox/ReliableOutbox.cpp
     runtime/aoi/AoiRecipientGate.cpp
     runtime/map/MapLineSync.cpp
-    runtime/brpc/GameDbServiceImpl.cpp
-    runtime/brpc/GameDbServiceAssets.cpp
-    runtime/brpc/GameDbServiceProfiles.cpp
-    runtime/brpc/GameDbBrpcServer.cpp
+    runtime/brpc/gamedb/GameDbServiceImpl.cpp
+    runtime/brpc/gamedb/GameDbServiceAssets.cpp
+    runtime/brpc/gamedb/GameDbServiceProfiles.cpp
+    runtime/brpc/gamedb/GameDbBrpcServer.cpp
     db/repo/BrpcGameDbRepository.cpp
     db/repo/BrpcGameDbAssets.cpp
     db/repo/BrpcGameDbProfiles.cpp
@@ -442,6 +442,11 @@ function(lunaserver_apply_compile_options tgt)
     target_compile_definitions(${tgt} PRIVATE WEBSERVER_ENABLE_BRPC)
     target_include_directories(${tgt} PRIVATE ${BRPC_INCLUDE_DIR} ${CMAKE_SOURCE_DIR}/game/mail/brpc
                               ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/runtime/brpc
+                              ${CMAKE_SOURCE_DIR}/runtime/brpc/core
+                              ${CMAKE_SOURCE_DIR}/runtime/brpc/session
+                              ${CMAKE_SOURCE_DIR}/runtime/brpc/gamelogic
+                              ${CMAKE_SOURCE_DIR}/runtime/brpc/gamedb
+                              ${CMAKE_SOURCE_DIR}/runtime/brpc/global
                               ${CMAKE_SOURCE_DIR}/runtime/discovery)
   endif()
 endfunction()
@@ -519,18 +524,18 @@ if(ENABLE_BRPC)
   # brpc::Server 等类型 over-aligned，需 -faligned-new
   set_source_files_properties(
     game/mail/brpc/BrpcGameServer.cpp game/mail/brpc/MailBrpcServiceImpl.cpp
-    runtime/brpc/GameLogicBrpcServer.cpp
-    runtime/brpc/GameLogicServiceImpl.cpp
-    runtime/brpc/GameLogicMigration.cpp
-    runtime/brpc/GameLogicDispatch.cpp
-    runtime/brpc/GameLogicPlayerBinding.cpp
-    runtime/brpc/GlobalServiceBrpcServer.cpp runtime/brpc/GlobalServiceForwardServiceImpl.cpp
-    runtime/brpc/BrpcTransport.cpp runtime/brpc/BrpcChannelManager.cpp
-    runtime/brpc/SessionBrpcServer.cpp runtime/brpc/SessionServiceImpl.cpp
-    runtime/brpc/SessionServiceScene.cpp runtime/brpc/SessionServiceRoute.cpp
-    runtime/brpc/SessionRpcClient.cpp
-    runtime/brpc/AuthServiceImpl.cpp
-    runtime/brpc/AuthTokenStore.cpp
+    runtime/brpc/gamelogic/GameLogicBrpcServer.cpp
+    runtime/brpc/gamelogic/GameLogicServiceImpl.cpp
+    runtime/brpc/gamelogic/GameLogicMigration.cpp
+    runtime/brpc/gamelogic/GameLogicDispatch.cpp
+    runtime/brpc/gamelogic/GameLogicPlayerBinding.cpp
+    runtime/brpc/global/GlobalServiceBrpcServer.cpp runtime/brpc/global/GlobalServiceForwardServiceImpl.cpp
+    runtime/brpc/core/BrpcTransport.cpp runtime/brpc/core/BrpcChannelManager.cpp
+    runtime/brpc/session/SessionBrpcServer.cpp runtime/brpc/session/SessionServiceImpl.cpp
+    runtime/brpc/session/SessionServiceScene.cpp runtime/brpc/session/SessionServiceRoute.cpp
+    runtime/brpc/session/SessionRpcClient.cpp
+    runtime/brpc/session/AuthServiceImpl.cpp
+    runtime/auth/AuthTokenStore.cpp
     game/gateway/clients/GatewayRpcChannels.cpp
     game/gateway/clients/GatewayAuthClient.cpp
     game/gateway/clients/GatewaySessionClient.cpp
@@ -545,11 +550,11 @@ if(ENABLE_BRPC)
     game/gateway/scene/GatewayPortal.cpp
     game/gateway/push/GatewayPushServer.cpp
     game/gateway/push/GatewayPushClient.cpp
-    runtime/brpc/GameLogicPush.cpp
+    runtime/brpc/gamelogic/GameLogicPush.cpp
     runtime/map/MapLineSync.cpp
-    runtime/brpc/GameDbBrpcServer.cpp runtime/brpc/GameDbServiceImpl.cpp
-    runtime/brpc/GameDbServiceAssets.cpp
-    runtime/brpc/GameDbServiceProfiles.cpp
+    runtime/brpc/gamedb/GameDbBrpcServer.cpp runtime/brpc/gamedb/GameDbServiceImpl.cpp
+    runtime/brpc/gamedb/GameDbServiceAssets.cpp
+    runtime/brpc/gamedb/GameDbServiceProfiles.cpp
     db/repo/BrpcGameDbRepository.cpp
     db/repo/BrpcGameDbAssets.cpp
     db/repo/BrpcGameDbProfiles.cpp
