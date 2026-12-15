@@ -142,31 +142,31 @@ target_link_libraries(lunaserver_push_replay_cache PUBLIC ${CMAKE_THREAD_LIBS_IN
 
 # 连接与连接池只依赖日志和 MySQL 客户端，业务仓储单独归档。
 add_library(lunaserver_mysql_pool STATIC
-  db/Connection.cpp
-  db/ConnectionPool.cpp)
+  db/mysql/Connection.cpp
+  db/mysql/ConnectionPool.cpp)
 lunaserver_apply_compile_options(lunaserver_mysql_pool)
 target_link_libraries(lunaserver_mysql_pool PUBLIC lunaserver_logging ${MYSQL_CLIENT_LIB})
 
 # 迁移记录使用文件校验，不依赖玩家数据。
 add_library(lunaserver_schema STATIC
-  db/SchemaMigrationStore.cpp)
+  db/mysql/SchemaMigrationStore.cpp)
 lunaserver_apply_compile_options(lunaserver_schema)
 target_link_libraries(lunaserver_schema PUBLIC lunaserver_mysql_pool lunaserver_crypto)
 
 # 玩家档案、账号和安全位置不依赖 GameDB RPC。
 add_library(lunaserver_profile_store STATIC
-  db/PlayerProfileDefaults.cpp
-  db/PlayerProfileStore.cpp
-  db/PlayerAccountStore.cpp
-  db/LastSafePositionStore.cpp)
+  db/stores/PlayerProfileDefaults.cpp
+  db/stores/PlayerProfileStore.cpp
+  db/stores/PlayerAccountStore.cpp
+  db/stores/LastSafePositionStore.cpp)
 lunaserver_apply_compile_options(lunaserver_profile_store)
 target_link_libraries(lunaserver_profile_store PUBLIC lunaserver_mysql_pool)
 
 # 好友存储同时使用档案和 GameDB 协议类型。
 add_library(lunaserver_friend_store STATIC
-  db/FriendStore.cpp
-  db/FriendRequestStore.cpp
-  db/FriendRelationStore.cpp)
+  db/stores/FriendStore.cpp
+  db/stores/FriendRequestStore.cpp
+  db/stores/FriendRelationStore.cpp)
 lunaserver_apply_compile_options(lunaserver_friend_store)
 target_link_libraries(lunaserver_friend_store PUBLIC lunaserver_profile_store lunaserver_rpc_protocol)
 
@@ -180,17 +180,17 @@ target_link_libraries(lunaserver_mail_store PUBLIC lunaserver_mysql_pool lunaser
 
 # 经济流水与资产事务分层，流水测试不需要资产服务。
 add_library(lunaserver_economy STATIC
-  db/EconomyLedger.cpp)
+  db/audit/EconomyLedger.cpp)
 lunaserver_apply_compile_options(lunaserver_economy)
 target_link_libraries(lunaserver_economy PUBLIC lunaserver_mysql_pool ${JSONCPP_LIBRARIES})
 
 # 资产写入依赖流水、物品存储、事务发件箱及指标。
 add_library(lunaserver_asset_store STATIC
-  db/PlayerItemStore.cpp
-  db/GameDbOutbox.cpp
-  db/GameDbAssetStore.cpp
-  db/GameDbAssetMutation.cpp
-  db/GameDbAssetSnapshot.cpp)
+  db/stores/PlayerItemStore.cpp
+  db/repo/GameDbOutbox.cpp
+  db/stores/GameDbAssetStore.cpp
+  db/stores/GameDbAssetMutation.cpp
+  db/stores/GameDbAssetSnapshot.cpp)
 lunaserver_apply_compile_options(lunaserver_asset_store)
 target_link_libraries(lunaserver_asset_store PUBLIC lunaserver_economy lunaserver_ops_metrics)
 

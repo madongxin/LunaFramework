@@ -14,6 +14,10 @@ set(LUNASERVER_BASE_INCLUDES
     ${CMAKE_SOURCE_DIR}/http
     ${CMAKE_SOURCE_DIR}/timer
     ${CMAKE_SOURCE_DIR}/db
+    ${CMAKE_SOURCE_DIR}/db/mysql
+    ${CMAKE_SOURCE_DIR}/db/repo
+    ${CMAKE_SOURCE_DIR}/db/stores
+    ${CMAKE_SOURCE_DIR}/db/audit
     ${CMAKE_SOURCE_DIR}/redis
     ${CMAKE_SOURCE_DIR}/runtime
     ${CMAKE_SOURCE_DIR}/runtime/aoi
@@ -310,8 +314,8 @@ if(ENABLE_MYSQL)
   if(NOT MYSQL_INCLUDE_DIR OR NOT MYSQL_CLIENT_LIB)
     message(FATAL_ERROR "ENABLE_MYSQL=ON but mysql client not found.")
   endif()
-  list(APPEND SRC_DB db/MetricsDbWriter.cpp db/PlayerItemPersistQueue.cpp
-              db/GameDbRepository.cpp db/AsyncMysqlGameDbRepository.cpp
+  list(APPEND SRC_DB db/audit/MetricsDbWriter.cpp db/stores/PlayerItemPersistQueue.cpp
+              db/repo/GameDbRepository.cpp db/repo/AsyncMysqlGameDbRepository.cpp
               runtime/discovery/NatsThinClient.cpp)
   message(STATUS "MySQL pool: include=${MYSQL_INCLUDE_DIR} lib=${MYSQL_CLIENT_LIB}")
 endif()
@@ -334,8 +338,8 @@ if(ENABLE_BRPC)
   # 本机 /usr/local/include 里有一份不带 butil 的 brpc 头。deps 路径必须排在它前面。
   include_directories(BEFORE ${BRPC_INCLUDE_DIR})
   list(APPEND SRC_BRPC
-    game/brpc/MailBrpcServiceImpl.cpp
-    game/brpc/BrpcGameServer.cpp
+    game/mail/brpc/MailBrpcServiceImpl.cpp
+    game/mail/brpc/BrpcGameServer.cpp
     runtime/brpc/BrpcChannelManager.cpp
     runtime/brpc/BrpcTransport.cpp
     runtime/brpc/GameLogicServiceImpl.cpp
@@ -379,9 +383,9 @@ if(ENABLE_BRPC)
     runtime/brpc/GameDbServiceAssets.cpp
     runtime/brpc/GameDbServiceProfiles.cpp
     runtime/brpc/GameDbBrpcServer.cpp
-    db/BrpcGameDbRepository.cpp
-    db/BrpcGameDbAssets.cpp
-    db/BrpcGameDbProfiles.cpp
+    db/repo/BrpcGameDbRepository.cpp
+    db/repo/BrpcGameDbAssets.cpp
+    db/repo/BrpcGameDbProfiles.cpp
     runtime/discovery/EtcdDiscovery.cpp
     runtime/discovery/IServiceRegistry.cpp
     runtime/discovery/RedisServiceRegistry.cpp
@@ -436,7 +440,7 @@ function(lunaserver_apply_compile_options tgt)
   endif()
   if(ENABLE_BRPC)
     target_compile_definitions(${tgt} PRIVATE WEBSERVER_ENABLE_BRPC)
-    target_include_directories(${tgt} PRIVATE ${BRPC_INCLUDE_DIR} ${CMAKE_SOURCE_DIR}/game/brpc
+    target_include_directories(${tgt} PRIVATE ${BRPC_INCLUDE_DIR} ${CMAKE_SOURCE_DIR}/game/mail/brpc
                               ${CMAKE_SOURCE_DIR}/runtime ${CMAKE_SOURCE_DIR}/runtime/brpc
                               ${CMAKE_SOURCE_DIR}/runtime/discovery)
   endif()
@@ -514,7 +518,7 @@ endif()
 if(ENABLE_BRPC)
   # brpc::Server 等类型 over-aligned，需 -faligned-new
   set_source_files_properties(
-    game/brpc/BrpcGameServer.cpp game/brpc/MailBrpcServiceImpl.cpp
+    game/mail/brpc/BrpcGameServer.cpp game/mail/brpc/MailBrpcServiceImpl.cpp
     runtime/brpc/GameLogicBrpcServer.cpp
     runtime/brpc/GameLogicServiceImpl.cpp
     runtime/brpc/GameLogicMigration.cpp
@@ -546,9 +550,9 @@ if(ENABLE_BRPC)
     runtime/brpc/GameDbBrpcServer.cpp runtime/brpc/GameDbServiceImpl.cpp
     runtime/brpc/GameDbServiceAssets.cpp
     runtime/brpc/GameDbServiceProfiles.cpp
-    db/BrpcGameDbRepository.cpp
-    db/BrpcGameDbAssets.cpp
-    db/BrpcGameDbProfiles.cpp
+    db/repo/BrpcGameDbRepository.cpp
+    db/repo/BrpcGameDbAssets.cpp
+    db/repo/BrpcGameDbProfiles.cpp
     apps/ServerBootstrap.cpp
     apps/bootstrap/StartRoles.cpp
     apps/bootstrap/GracefulShutdown.cpp
