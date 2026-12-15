@@ -244,6 +244,7 @@ target_link_libraries(lunaserver_map_runtime PUBLIC
 # 会话与账号令牌分别依赖自己的存储实现，不经服务入口或完整核心库。
 add_library(lunaserver_session_store STATIC
   game/session/SessionStore.cpp
+  game/session/SessionStoreOperations.cpp
   game/session/SessionStoreLifecycle.cpp
   game/session/SessionStoreReconnect.cpp
   game/session/SessionStoreKick.cpp
