@@ -184,7 +184,9 @@ target_link_libraries(lunaserver_economy PUBLIC lunaserver_mysql_pool ${JSONCPP_
 add_library(lunaserver_asset_store STATIC
   db/PlayerItemStore.cpp
   db/GameDbOutbox.cpp
-  db/GameDbAssetStore.cpp)
+  db/GameDbAssetStore.cpp
+  db/GameDbAssetMutation.cpp
+  db/GameDbAssetSnapshot.cpp)
 lunaserver_apply_compile_options(lunaserver_asset_store)
 target_link_libraries(lunaserver_asset_store PUBLIC lunaserver_economy lunaserver_ops_metrics)
 
