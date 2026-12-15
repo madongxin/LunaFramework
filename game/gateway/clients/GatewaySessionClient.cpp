@@ -4,7 +4,7 @@
  */
 #include "GatewaySessionClient.h"
 
-#include "GatewayAuthClients.h"
+#include "GatewayRpcChannels.h"
 #include "GatewayRpcCall.h"
 #include "Logging.h"
 
@@ -17,15 +17,15 @@ GatewaySessionClient &GatewaySessionClient::Instance() {
     return g;
 }
 
-bool GatewaySessionClient::ready() const { return GatewayAuthClients::Instance().ready(); }
+bool GatewaySessionClient::ready() const { return GatewayRpcChannels::Instance().ready(); }
 
 /** 调用 SessionService.AcquireSession；依赖请求内 `operation_id` 实现多 peer 安全重试。 */
 bool GatewaySessionClient::AcquireSession(const sess::AcquireSessionRequest &req,
                                           sess::AcquireSessionResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
+    auto s = GatewayRpcChannels::Instance().CurrentSnapshot();
     if (!s || !s->session || !rsp)
         return false;
-    const int timeout_ms = GatewayAuthClients::Instance().timeout_ms();
+    const int timeout_ms = GatewayRpcChannels::Instance().timeout_ms();
     // 变更类：框架 max_retry=0；多 peer 时应用层按 peer 数重试（依赖 operation_id 幂等）
     const size_t tries = std::max<size_t>(1, s->session_peer_count);
     for (size_t i = 0; i < tries; ++i) {
@@ -44,10 +44,10 @@ bool GatewaySessionClient::AcquireSession(const sess::AcquireSessionRequest &req
 /** 调用 SessionService.ReconnectV2（支持多 peer 幂等重试）。 */
 bool GatewaySessionClient::ReconnectV2(const sess::ReconnectRequest &req,
                                        sess::ReconnectResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
+    auto s = GatewayRpcChannels::Instance().CurrentSnapshot();
     if (!s || !s->session || !rsp)
         return false;
-    const int timeout_ms = GatewayAuthClients::Instance().timeout_ms();
+    const int timeout_ms = GatewayRpcChannels::Instance().timeout_ms();
     const size_t tries = std::max<size_t>(1, s->session_peer_count);
     for (size_t i = 0; i < tries; ++i) {
         sess::SessionService_Stub stub(s->session.get());
@@ -65,10 +65,10 @@ bool GatewaySessionClient::ReconnectV2(const sess::ReconnectRequest &req,
 /** 调用 SessionService.PrepareReconnect（两阶段重连预占，支持多 peer 重试）。 */
 bool GatewaySessionClient::PrepareReconnect(const sess::PrepareReconnectRequest &req,
                                             sess::PrepareReconnectResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
+    auto s = GatewayRpcChannels::Instance().CurrentSnapshot();
     if (!s || !s->session || !rsp)
         return false;
-    const int timeout_ms = GatewayAuthClients::Instance().timeout_ms();
+    const int timeout_ms = GatewayRpcChannels::Instance().timeout_ms();
     const size_t tries = std::max<size_t>(1, s->session_peer_count);
     for (size_t i = 0; i < tries; ++i) {
         sess::SessionService_Stub stub(s->session.get());
@@ -88,10 +88,10 @@ bool GatewaySessionClient::PrepareReconnect(const sess::PrepareReconnectRequest 
 /** 调用 SessionService.CommitReconnect（两阶段重连提交，支持多 peer 重试）。 */
 bool GatewaySessionClient::CommitReconnect(const sess::CommitReconnectRequest &req,
                                            sess::CommitReconnectResponse *rsp) {
-    auto s = GatewayAuthClients::Instance().CurrentSnapshot();
+    auto s = GatewayRpcChannels::Instance().CurrentSnapshot();
     if (!s || !s->session || !rsp)
         return false;
-    const int timeout_ms = GatewayAuthClients::Instance().timeout_ms();
+    const int timeout_ms = GatewayRpcChannels::Instance().timeout_ms();
     const size_t tries = std::max<size_t>(1, s->session_peer_count);
     for (size_t i = 0; i < tries; ++i) {
         sess::SessionService_Stub stub(s->session.get());

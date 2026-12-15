@@ -4,7 +4,7 @@
  */
 #include "GatewayAuth.h"
 
-#include "GatewayAuthResponse.h"
+#include "GatewayAuthInternal.h"
 #include "GatewayLogicClient.h"
 #include "GatewaySessionClient.h"
 #include "Logging.h"
@@ -68,7 +68,7 @@ bool LogoutUnbindLogic(const GatewayConnRegistry::Bind &bind, uint64_t player_id
 /**
  * @brief 登出第二步：调用 SessionService 销毁 Redis 中的权威会话（非宽限断线）。
  *
- * 优先走 LogoutV2；若 GatewayAuthClients 未就绪则回落到旧版 SessionRpcClient::Logout。
+ * 优先走 LogoutV2；若 GatewaySessionClient 未就绪则回落到旧版 SessionRpcClient::Logout。
  */
 bool LogoutSession(uint64_t player_id, const std::string &session_id, const std::string &fence,
                    game::LogoutRsp *body) {

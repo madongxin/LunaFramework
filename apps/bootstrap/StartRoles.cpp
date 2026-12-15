@@ -23,7 +23,7 @@
 #include "EtcdDiscovery.h"
 #include "GameDbBrpcServer.h"
 #include "GameLogicBrpcServer.h"
-#include "GatewayAuthClients.h"
+#include "GatewayRpcChannels.h"
 #include "GatewayConfigPath.h"
 #include "GatewayIdentity.h"
 #include "GatewayPushClient.h"
@@ -301,7 +301,7 @@ void ScheduleGatewayDiscovery(EventLoop *loop, int timeout_ms) {
         if (!logic_addrs.empty() && logic_key != last_logic) {
             StaticServiceRegistry::Get().SetStaticAddrs("gamelogic", logic_addrs, logic_ids);
             BrpcChannelManager::Instance().ApplySnapshot(logic_addrs, logic_ids);
-            GatewayAuthClients::Instance().InitLogicChannels(logic_addrs, logic_ids, to);
+            GatewayRpcChannels::Instance().InitLogicChannels(logic_addrs, logic_ids, to);
             last_logic = logic_key;
             LOG_INFO << "discovery ApplySnapshot gamelogic n=" << logic_addrs.size();
         }
@@ -345,7 +345,7 @@ void ScheduleGatewayDiscovery(EventLoop *loop, int timeout_ms) {
         if (!sess_addrs.empty() && sess_key != last_sess) {
             StaticServiceRegistry::Get().SetStaticAddrs("session", sess_addrs, sess_ids);
             SessionRpcClient::Instance().Init(sess_addrs, to);
-            GatewayAuthClients::Instance().InitAuthSession(sess_addrs, to);
+            GatewayRpcChannels::Instance().InitAuthSession(sess_addrs, to);
             last_sess = sess_key;
         }
         std::vector<std::string> gdb_addrs;
@@ -412,13 +412,13 @@ int StartRoleGateway(EventLoop *loop, const RoleStartOpts &opts) {
     }
     if (!session_addrs.empty()) {
         SessionRpcClient::Instance().Init(session_addrs, timeout_ms);
-        GatewayAuthClients::Instance().InitAuthSession(session_addrs, timeout_ms);
+        GatewayRpcChannels::Instance().InitAuthSession(session_addrs, timeout_ms);
     } else {
         LOG_INFO << "session_addrs empty; gateway uses local SessionStore";
     }
     // Auth/Session 编排客户端 + Logic Bind/Dispatch Channel（复用，非逐请求创建）
     {
-        GatewayAuthClients::Instance().InitLogicChannels(addrs, ids, timeout_ms);
+        GatewayRpcChannels::Instance().InitLogicChannels(addrs, ids, timeout_ms);
         StaticServiceRegistry::Get().SetStaticAddrs("gamelogic", addrs, ids);
         StaticServiceRegistry::Get().SetStaticAddrs("session", session_addrs, session_ids);
         StaticServiceRegistry::Get().SetStaticAddrs("globalservice", globalservice_addrs);

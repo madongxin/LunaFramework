@@ -7,7 +7,7 @@
  * 供主进图、场景命令与传送门编排共用。
  */
 
-#include "GatewayEnterMapOrchestrator.h"
+#include "GatewayScene.h"
 #include "PlacementStore.h"
 #include "game.pb.h"
 #include "session.pb.h"

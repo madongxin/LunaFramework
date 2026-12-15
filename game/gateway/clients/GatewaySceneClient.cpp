@@ -4,7 +4,7 @@
  */
 #include "GatewaySceneClient.h"
 
-#include "GatewayAuthClients.h"
+#include "GatewayRpcChannels.h"
 #include "GatewayRpcCall.h"
 
 GatewaySceneClient &GatewaySceneClient::Instance() {
@@ -12,7 +12,7 @@ GatewaySceneClient &GatewaySceneClient::Instance() {
     return g;
 }
 
-bool GatewaySceneClient::ready() const { return GatewayAuthClients::Instance().ready(); }
+bool GatewaySceneClient::ready() const { return GatewayRpcChannels::Instance().ready(); }
 
 /** 开启玩家跨 Logic 迁移。 */
 bool GatewaySceneClient::BeginPlayerTransfer(const sess::BeginPlayerTransferRequest &req,

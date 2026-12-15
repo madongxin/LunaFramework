@@ -19,7 +19,7 @@
 #include "ConnectionPool.h"
 #include "AuthServiceImpl.h"
 #include "BrpcGameDbRepository.h"
-#include "GatewayAuthClients.h"
+#include "GatewayRpcChannels.h"
 #include "ServiceHealth.h"
 #include "IServiceRegistry.h"
 
@@ -76,7 +76,7 @@ void HealthProbeStore::Refresh(const std::string &role) {
                             logic->state != HealthyLogicSnapshot::State::kEmpty &&
                             logic->state != HealthyLogicSnapshot::State::kBootstrap;
             if (!logic_ok && role == "gateway") {
-                auto cs = GatewayAuthClients::Instance().CurrentSnapshot();
+                auto cs = GatewayRpcChannels::Instance().CurrentSnapshot();
                 logic_ok = cs && !cs->logic.empty();
             }
             if (!logic_ok) {
@@ -117,7 +117,7 @@ void HealthProbeStore::Refresh(const std::string &role) {
         if (!HealthProbeStore::GatewayTcpListening()) {
             next->ok = false;
             next->detail = "tcp not listening";
-        } else if (!GatewayAuthClients::Instance().ready()) {
+        } else if (!GatewayRpcChannels::Instance().ready()) {
             next->ok = false;
             next->detail = "session rpc channel not ready";
         }

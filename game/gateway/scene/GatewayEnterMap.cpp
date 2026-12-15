@@ -1,5 +1,5 @@
 /**
- * @file GatewayEnterMapOrchestrator.cpp
+ * @file GatewayEnterMap.cpp
  * @brief Gateway 进图（EnterMap）编排主实现：支持同 GameLogic 直接进图与跨 GameLogic 状态迁移。
  *
  * 跨节点迁移状态机（每一步失败均对应精确回滚，杜绝双写或永久冻结）：
@@ -12,7 +12,7 @@
  *
  * 成功后的粘性路由更新由上层 BeginBoundMapOrchestration 调用 ApplyRoute 完成；摘流拦截同样在入站关卡。
  */
-#include "GatewayEnterMapOrchestrator.h"
+#include "GatewayScene.h"
 
 #include "GatewayLogicClient.h"
 #include "GatewaySceneClient.h"
@@ -39,7 +39,19 @@
 
 #include "GatewayEnterMapInternal.h"
 
-namespace gameproto {
+namespace gateway {
+
+using gameproto::DecodeOneFrame;
+using gameproto::EncodeFrame;
+using gameproto::FrameDecodeResult;
+using gameproto::enter_internal::AbortTransfer;
+using gameproto::enter_internal::ApplyEnterMapScenePolicy;
+using gameproto::enter_internal::CopyEnterRoute;
+using gameproto::enter_internal::EncodeErr;
+using gameproto::enter_internal::EnsureEnterReplyFrame;
+using gameproto::enter_internal::FailEnter;
+using gameproto::enter_internal::FrameSeq;
+using gameproto::enter_internal::ResolveTarget;
 
 namespace {
 
@@ -448,7 +460,7 @@ void FinalizeUnbindSource(const SessionHandle &sticky, const std::string &from_l
  *    否则走同节点 UpdateSameOwnerRoute；
  * 4. DispatchEnterMap 进入地图，回刷 route_out，并在跨节点路径完成后通知源节点 FinalizeUnbindSource。
  */
-bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &request_payload,
+bool EnterMap(const SessionHandle &sticky, const std::string &request_payload,
                                 std::string *response_frame, SessionHandle *route_out) {
     if (route_out)
         *route_out = sticky;
@@ -538,8 +550,8 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
  *
  * 完成后调用 EnsureEnterReplyFrame 兜底 seq 回包，直接在工作线程回调 done 并释放 AsyncInFlight。
  */
-bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky,
-                                     const std::string &request_payload, GatewayEnterMapDone done) {
+bool EnterMapAsync(const SessionHandle &sticky,
+                                     const std::string &request_payload, SceneDone done) {
     if (!done)
         return false;
     const uint64_t shard_key = sticky.player_id;
@@ -548,7 +560,7 @@ bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky,
         SessionHandle sticky;
         std::string payload;
         uint64_t shard_key = 0;
-        GatewayEnterMapDone done;
+        SceneDone done;
     };
     auto h = std::make_shared<Holder>();
     h->sticky = sticky;
@@ -559,7 +571,7 @@ bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky,
             std::string out;
             SessionHandle route = h->sticky;
             const auto rpc_t0 = std::chrono::steady_clock::now();
-            const bool ok = OrchestrateGatewayEnterMap(h->sticky, h->payload, &out, &route);
+            const bool ok = EnterMap(h->sticky, h->payload, &out, &route);
             NotePktStage("enter_map", "rpc",
                          std::chrono::duration_cast<std::chrono::milliseconds>(
                              std::chrono::steady_clock::now() - rpc_t0)
@@ -584,4 +596,4 @@ bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky,
     return true;
 }
 
-}  // namespace gameproto
+}  // namespace gateway

@@ -362,7 +362,7 @@ void BrpcTransport::PostPlayerRequest(const SessionHandle &handle, std::string r
     const bool parsed_ok = parsed.ParseFromString(request_payload);
     const bool to_globalservice = parsed_ok && gameproto::IsGlobalServiceRequest(parsed);
 
-    // EnterMap 由 GatewayEnterMapOrchestrator 在 worker 编排；此处禁止 Placement 直改 sticky 后裸 Dispatch
+    // EnterMap 由 GatewayEnterMap 在 worker 编排；此处禁止 Placement 直改 sticky 后裸 Dispatch
     if (parsed_ok && !to_globalservice) {
         if (parsed.body_case() == game::GameRequest::kEnterMap ||
             parsed.body_case() == game::GameRequest::kSwitchLine ||

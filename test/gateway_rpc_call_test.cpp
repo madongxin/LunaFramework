@@ -32,7 +32,7 @@ int main() {
         rsp.calls != 0)
         return 1;
     if (!CallOnce<FakeStub>(&channel, &FakeStub::Invoke, false, &rsp) || rsp.ok ||
-        rsp.calls != 1 || rsp.timeout_ms != GatewayAuthClients::Instance().timeout_ms())
+        rsp.calls != 1 || rsp.timeout_ms != GatewayRpcChannels::Instance().timeout_ms())
         return 2;
     if (CallOnce<FakeStub>(&channel, &FakeStub::Invoke, true, &rsp) || rsp.calls != 2)
         return 3;

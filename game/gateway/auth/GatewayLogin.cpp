@@ -3,9 +3,9 @@
  * @brief Gateway 侧登录（Login）、注册（Register）及异步入口。同步重连和登出各有独立编译单元。
  *
  * 架构与并发模型：
- * - 所有 OrchestrateGateway* 为同步阻塞函数，会依次调用 AuthService / SessionService / GameLogicService
+ * - 所有同步入口（Login/Register/Reconnect/Logout） 为同步阻塞函数，会依次调用 AuthService / SessionService / GameLogicService
  *   的 bRPC 接口；生产路径不得在 EventLoop 线程直接调用。
- * - 对应的 BeginOrchestrateGateway* 先通过 PlayerSerialQueue::MarkAsyncInFlight 占住玩家串行槽位，
+ * - 对应的异步入口（LoginAsync/RegisterAsync/ReconnectAsync） 先通过 PlayerSerialQueue::MarkAsyncInFlight 占住玩家串行槽位，
  *   再投递到 RpcWorkerPool 执行同步编排；完成后在工作线程直接回调 done 写回连接，不回玩家队列。
  * - 三类补偿的语义区分（严禁混用）：
  *   1) RollbackAcquiredSession：登录半成品回滚——有被顶掉的旧会话则恢复旧会话，否则走 CompensateLogout；
@@ -17,7 +17,6 @@
 #include "GatewayLogoutPolicy.h"
 
 #include "GatewayAuthClient.h"
-#include "GatewayAuthResponse.h"
 #include "GatewayLogicClient.h"
 #include "GatewaySessionClient.h"
 #include "GatewayConnRegistry.h"

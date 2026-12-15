@@ -2,7 +2,7 @@
  * @file GatewayEnterMapInternal.cpp
  * @brief 进图与场景编排共用的内部辅助实现：错误帧编码、场景策略填充、目标实例解析、迁移中止与回包兜底。
  */
-#include "GatewayEnterMapOrchestrator.h"
+#include "GatewayScene.h"
 
 #include "GatewaySceneClient.h"
 #include "GatewayIdentity.h"

@@ -68,7 +68,7 @@
 #include <butil/time.h>
 
 #include "SessionStore.h"
-#include "GatewayEnterMapOrchestrator.h"
+#include "GatewayScene.h"
 #include "GatewayAuth.h"
 #include "GatewayLogoutPolicy.h"
 #include "SessionRpcClient.h"
@@ -200,7 +200,7 @@ bool TryHandleBoundMapCommands(const std::shared_ptr<TcpConnection> &conn,
             conn, tcp_sink, handle, frame, seq, pkt_kind, false, false,
             [](const SessionHandle &h, const std::string &payload,
                std::function<void(bool, std::string, SessionHandle)> cb) {
-                return gameproto::BeginOrchestrateGatewayEnqueueMap(h, payload, std::move(cb));
+                return gateway::EnqueueMapAsync(h, payload, std::move(cb));
             });
     }
     if (peek.has_switch_line()) {
@@ -208,7 +208,7 @@ bool TryHandleBoundMapCommands(const std::shared_ptr<TcpConnection> &conn,
             conn, tcp_sink, handle, frame, seq, pkt_kind, true, true,
             [](const SessionHandle &h, const std::string &payload,
                std::function<void(bool, std::string, SessionHandle)> cb) {
-                return gameproto::BeginOrchestrateGatewaySwitchLine(h, payload, std::move(cb));
+                return gateway::SwitchLineAsync(h, payload, std::move(cb));
             });
     }
     if (peek.has_create_dungeon()) {
@@ -216,7 +216,7 @@ bool TryHandleBoundMapCommands(const std::shared_ptr<TcpConnection> &conn,
             conn, tcp_sink, handle, frame, seq, pkt_kind, false, false,
             [](const SessionHandle &h, const std::string &payload,
                std::function<void(bool, std::string, SessionHandle)> cb) {
-                return gameproto::BeginOrchestrateGatewayCreateDungeon(h, payload, std::move(cb));
+                return gateway::CreateDungeonAsync(h, payload, std::move(cb));
             });
     }
     if (peek.has_interact_portal()) {
@@ -224,7 +224,7 @@ bool TryHandleBoundMapCommands(const std::shared_ptr<TcpConnection> &conn,
             conn, tcp_sink, handle, frame, seq, pkt_kind, true, true,
             [](const SessionHandle &h, const std::string &payload,
                std::function<void(bool, std::string, SessionHandle)> cb) {
-                return gameproto::BeginOrchestrateGatewayInteractPortal(h, payload, std::move(cb));
+                return gateway::InteractPortalAsync(h, payload, std::move(cb));
             });
     }
     if (peek.has_query_map_lines()) {
@@ -232,7 +232,7 @@ bool TryHandleBoundMapCommands(const std::shared_ptr<TcpConnection> &conn,
             conn, tcp_sink, handle, frame, seq, pkt_kind, false, false,
             [](const SessionHandle &h, const std::string &payload,
                std::function<void(bool, std::string, SessionHandle)> cb) {
-                return gameproto::BeginOrchestrateGatewayQueryMapLines(h, payload, std::move(cb));
+                return gateway::QueryMapLinesAsync(h, payload, std::move(cb));
             });
     }
     if (peek.has_enter_map()) {
@@ -240,7 +240,7 @@ bool TryHandleBoundMapCommands(const std::shared_ptr<TcpConnection> &conn,
             conn, tcp_sink, handle, frame, seq, pkt_kind, true, true,
             [](const SessionHandle &h, const std::string &payload,
                std::function<void(bool, std::string, SessionHandle)> cb) {
-                return gameproto::BeginOrchestrateGatewayEnterMap(h, payload, std::move(cb));
+                return gateway::EnterMapAsync(h, payload, std::move(cb));
             });
     }
     return false;

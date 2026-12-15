@@ -1,5 +1,5 @@
 /**
- * @file GatewayEnterMapScene.cpp
+ * @file GatewaySceneActions.cpp
  * @brief Gateway 场景扩展命令编排：查分线（QueryMapLines）、建副本（CreateDungeon）、切分线（SwitchLine）、
  *        满员排队（EnqueueMap）与传送门切图（InteractPortal）。
  *
@@ -9,7 +9,7 @@
  *   完成回调经 PlayerSerialQueue::CompleteAsyncInFlight 回到玩家串行队列后再写连接，确保顺序语义；
  * - 是否在摘流期拒绝以及成功后是否更新粘性路由，统一由入站 BeginBoundMapOrchestration 决定。
  */
-#include "GatewayEnterMapOrchestrator.h"
+#include "GatewayScene.h"
 
 #include "GatewayLogicClient.h"
 #include "GatewaySceneClient.h"
@@ -36,7 +36,19 @@
 
 #include "GatewayEnterMapInternal.h"
 
-namespace gameproto {
+namespace gateway {
+
+using gameproto::DecodeOneFrame;
+using gameproto::EncodeFrame;
+using gameproto::FrameDecodeResult;
+using gameproto::enter_internal::AbortTransfer;
+using gameproto::enter_internal::ApplyEnterMapScenePolicy;
+using gameproto::enter_internal::CopyEnterRoute;
+using gameproto::enter_internal::EncodeErr;
+using gameproto::enter_internal::EnsureEnterReplyFrame;
+using gameproto::enter_internal::FailEnter;
+using gameproto::enter_internal::FrameSeq;
+using gameproto::enter_internal::ResolveTarget;
 
 namespace {
 
@@ -45,7 +57,7 @@ struct SceneRpcTaskHolder {
     SessionHandle sticky;      ///< 发起命令时的连接粘性路由快照
     std::string payload;       ///< 原始入站请求 protobuf 载荷
     uint64_t shard_key = 0;    ///< 玩家串行队列分片键（player_id）
-    GatewayEnterMapDone done;  ///< 最终在玩家串行队列中触发的完成回调
+    SceneDone done;  ///< 最终在玩家串行队列中触发的完成回调
 };
 
 /**
@@ -55,7 +67,7 @@ struct SceneRpcTaskHolder {
  */
 template <typename Work>
 bool LaunchSceneRpcThenSerialDone(const SessionHandle &sticky, const std::string &request_payload,
-                                      GatewayEnterMapDone done, Work work) {
+                                      SceneDone done, Work work) {
     if (!done)
         return false;
     const uint64_t shard_key = sticky.player_id;
@@ -93,7 +105,7 @@ bool LaunchSceneRpcThenSerialDone(const SessionHandle &sticky, const std::string
  * @brief 同步查询地图分线列表（优先 Session RPC，不可用时回落本地 PlacementStore）。
  * @note 只读查询，不修改玩家粘性路由。
  */
-bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
+bool QueryMapLines(const SessionHandle &sticky,
                                      const std::string &request_payload,
                                      std::string *response_frame) {
     game::GameRequest req;
@@ -156,14 +168,14 @@ bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
 }
 
 /** 异步查分线入口：在工作线程执行并记录 RPC 耗时，随后经玩家串行队列回调 done。 */
-bool BeginOrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
+bool QueryMapLinesAsync(const SessionHandle &sticky,
                                           const std::string &request_payload,
-                                          GatewayEnterMapDone done) {
+                                          SceneDone done) {
     return LaunchSceneRpcThenSerialDone(
         sticky, request_payload, std::move(done),
         [](const SessionHandle &who, const std::string &payload, std::string *out, SessionHandle *) {
             const std::chrono::steady_clock::time_point rpc_t0 = std::chrono::steady_clock::now();
-            const bool ok = OrchestrateGatewayQueryMapLines(who, payload, out);
+            const bool ok = QueryMapLines(who, payload, out);
             NotePktStage("query_lines", "rpc",
                          std::chrono::duration_cast<std::chrono::milliseconds>(
                              std::chrono::steady_clock::now() - rpc_t0)
@@ -183,7 +195,7 @@ bool BeginOrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
  * 若请求设置了 preferred_keep_logic，则尽量分配到玩家当前所在的 GameLogic 以减少跨节点迁移；
  * 本步骤只建实例不改粘性路由，玩家实际进入副本需后续再发 EnterMap。
  */
-bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
+bool CreateDungeon(const SessionHandle &sticky,
                                      const std::string &request_payload,
                                      std::string *response_frame) {
     game::GameRequest req;
@@ -284,13 +296,13 @@ bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
 }
 
 /** 异步建副本入口：工作线程执行后经玩家串行队列回调 done。 */
-bool BeginOrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
+bool CreateDungeonAsync(const SessionHandle &sticky,
                                           const std::string &request_payload,
-                                          GatewayEnterMapDone done) {
+                                          SceneDone done) {
     return LaunchSceneRpcThenSerialDone(
         sticky, request_payload, std::move(done),
         [](const SessionHandle &who, const std::string &payload, std::string *out, SessionHandle *) {
-            return OrchestrateGatewayCreateDungeon(who, payload, out);
+            return CreateDungeon(who, payload, out);
         });
 }
 
@@ -304,7 +316,7 @@ bool BeginOrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
  * 失败补偿：若目标分线进图失败，调用 PlacementStore::ReleaseByPlayer 释放新分线占位防止名额泄漏；
  * 成功时通过 route_out 返回最新 Logic/Map 路由，由调用方写回 GatewayConnRegistry。
  */
-bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string &request_payload,
+bool SwitchLine(const SessionHandle &sticky, const std::string &request_payload,
                                   std::string *response_frame, SessionHandle *route_out) {
     if (route_out)
         *route_out = sticky;
@@ -398,7 +410,7 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
              << " -> inst=" << srsp.placement().map_instance_id()
              << " owner=" << srsp.placement().owner_logic_server_id();
 
-    // 步骤 2：复用 OrchestrateGatewayEnterMap 完成跨 Logic 迁移或同 Logic 切图。
+    // 步骤 2：复用 EnterMap 完成跨 Logic 迁移或同 Logic 切图。
     game::GameRequest enter;
     enter.set_seq(req.seq());
     enter.set_session_token(req.session_token());
@@ -424,7 +436,7 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
     enter_sticky.route_version = 0;
     SessionHandle route = enter_sticky;
     const bool entered =
-        OrchestrateGatewayEnterMap(enter_sticky, enter_payload, &enter_frame, &route);
+        EnterMap(enter_sticky, enter_payload, &enter_frame, &route);
     if (route_out)
         *route_out = route;
 
@@ -442,7 +454,7 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
         auto *body = out.mutable_switch_line();
         if (gr.has_enter_map()) {
             const auto &em = gr.enter_map();
-            enter_internal::CopyEnterRoute(em, body);
+            CopyEnterRoute(em, body);
             body->set_kind(em.kind().empty() ? srsp.placement().kind() : em.kind());
             body->set_line_no(em.line_no() != 0 ? em.line_no() : srsp.placement().line_no());
             body->set_occupancy(em.occupancy() != 0 ? em.occupancy() : srsp.occupancy());
@@ -484,14 +496,14 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
 }
 
 /** 异步切分线入口：工作线程执行后经玩家串行队列回调 done，成功由上层写回粘性路由。 */
-bool BeginOrchestrateGatewaySwitchLine(const SessionHandle &sticky,
+bool SwitchLineAsync(const SessionHandle &sticky,
                                        const std::string &request_payload,
-                                       GatewayEnterMapDone done) {
+                                       SceneDone done) {
     return LaunchSceneRpcThenSerialDone(
         sticky, request_payload, std::move(done),
         [](const SessionHandle &who, const std::string &payload, std::string *out,
            SessionHandle *route) {
-            return OrchestrateGatewaySwitchLine(who, payload, out, route);
+            return SwitchLine(who, payload, out, route);
         });
 }
 
@@ -500,7 +512,7 @@ bool BeginOrchestrateGatewaySwitchLine(const SessionHandle &sticky,
 // ===========================================================================
 
 /** 同步满员排队编排：向 Session/Placement 取号或查询排位状态，不改变玩家粘性路由。 */
-bool OrchestrateGatewayEnqueueMap(const SessionHandle &sticky, const std::string &request_payload,
+bool EnqueueMap(const SessionHandle &sticky, const std::string &request_payload,
                                   std::string *response_frame) {
     game::GameRequest req;
     if (!req.ParseFromString(request_payload) || !req.has_enqueue_map()) {
@@ -574,26 +586,26 @@ bool OrchestrateGatewayEnqueueMap(const SessionHandle &sticky, const std::string
 }
 
 /** 异步满员排队入口：工作线程执行后经玩家串行队列回调 done。 */
-bool BeginOrchestrateGatewayEnqueueMap(const SessionHandle &sticky,
+bool EnqueueMapAsync(const SessionHandle &sticky,
                                        const std::string &request_payload,
-                                       GatewayEnterMapDone done) {
+                                       SceneDone done) {
     return LaunchSceneRpcThenSerialDone(
         sticky, request_payload, std::move(done),
         [](const SessionHandle &who, const std::string &payload, std::string *out, SessionHandle *) {
-            return OrchestrateGatewayEnqueueMap(who, payload, out);
+            return EnqueueMap(who, payload, out);
         });
 }
 
 /** 异步传送门切图入口：工作线程执行后经玩家串行队列回调 done，成功由上层写回粘性路由。 */
-bool BeginOrchestrateGatewayInteractPortal(const SessionHandle &sticky,
+bool InteractPortalAsync(const SessionHandle &sticky,
                                            const std::string &request_payload,
-                                           GatewayEnterMapDone done) {
+                                           SceneDone done) {
     return LaunchSceneRpcThenSerialDone(
         sticky, request_payload, std::move(done),
         [](const SessionHandle &who, const std::string &payload, std::string *out,
            SessionHandle *route) {
-            return OrchestrateGatewayInteractPortal(who, payload, out, route);
+            return InteractPortal(who, payload, out, route);
         });
 }
 
-}  // namespace gameproto
+}  // namespace gateway

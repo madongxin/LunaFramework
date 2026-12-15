@@ -1,5 +1,5 @@
 /**
- * @file GatewayPortalOrchestrator.cpp
+ * @file GatewayPortal.cpp
  * @brief 校验传送门、解析目标地图并复用入图编排。异步入口与其他场景命令共用异步投递逻辑。
  */
 #include "GatewayEnterMapInternal.h"
@@ -13,16 +13,28 @@
 #include "PublicError.h"
 #include "SceneKind.h"
 
-namespace gameproto {
+namespace gateway {
+
+using gameproto::DecodeOneFrame;
+using gameproto::EncodeFrame;
+using gameproto::FrameDecodeResult;
+using gameproto::enter_internal::AbortTransfer;
+using gameproto::enter_internal::ApplyEnterMapScenePolicy;
+using gameproto::enter_internal::CopyEnterRoute;
+using gameproto::enter_internal::EncodeErr;
+using gameproto::enter_internal::EnsureEnterReplyFrame;
+using gameproto::enter_internal::FailEnter;
+using gameproto::enter_internal::FrameSeq;
+using gameproto::enter_internal::ResolveTarget;
 
 /**
  * @brief 同步传送门切图编排：
  *   1. 将 interact_portal 转发到玩家当前 GameLogic，校验玩家是否在图、传送门存在且距离合法，并取出目标模板 ID；
  *   2. 若目标地图是 Dungeon 类型，先调用 CreateDungeon 分配独立副本实例；
- *   3. 释放原地图占位（ReleaseByPlayer），构造 EnterMapReq 复用 OrchestrateGatewayEnterMap 进入目标图；
+ *   3. 释放原地图占位（ReleaseByPlayer），构造 EnterMapReq 复用 EnterMap 进入目标图；
  *   4. 将 EnterMapRsp 转换包装为 InteractPortalRsp，并通过 route_out 返回最新路由。
  */
-bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
+bool InteractPortal(const SessionHandle &sticky,
                                       const std::string &request_payload,
                                       std::string *response_frame, SessionHandle *route_out) {
     if (route_out)
@@ -163,7 +175,7 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
             return fail("create dungeon missing instance", gameproto::kErrInternal);
     }
 
-    // 步骤 3：释放旧图占位并复用 OrchestrateGatewayEnterMap 进入目标地图。
+    // 步骤 3：释放旧图占位并复用 EnterMap 进入目标地图。
     if (PlacementStore::Instance().Available())
         PlacementStore::Instance().ReleaseByPlayer(sticky.player_id);
 
@@ -195,7 +207,7 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
     SessionHandle route = enter_sticky;
     std::string enter_frame;
     const bool entered =
-        OrchestrateGatewayEnterMap(enter_sticky, enter_payload, &enter_frame, &route);
+        EnterMap(enter_sticky, enter_payload, &enter_frame, &route);
     if (route_out)
         *route_out = route;
 
@@ -215,7 +227,7 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
         body->set_from_map_template_id(from_tpl);
         if (gr.has_enter_map()) {
             const auto &em = gr.enter_map();
-            enter_internal::CopyEnterRoute(em, body);
+            CopyEnterRoute(em, body);
             *body->mutable_spawn_position() = em.spawn_position();
             body->set_spawn_yaw(em.spawn_yaw());
             body->set_map_data_version(em.map_data_version());
@@ -246,4 +258,4 @@ bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
                 entered ? gameproto::kErrInternal : gameproto::kErrDependencyUnavailable);
 }
 
-}  // namespace gameproto
+}  // namespace gateway

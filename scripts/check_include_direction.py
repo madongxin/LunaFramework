@@ -86,7 +86,7 @@ GRANDFATHER = {
     ("map", "game", "SessionStore.h"),
     ("health", "game", "PlacementStore.h"),
     ("health", "game", "SessionStore.h"),
-    ("health", "game", "GatewayAuthClients.h"),
+    ("health", "game", "GatewayRpcChannels.h"),
     ("runtime", "game", "CommandSpec.h"),
     ("runtime", "game", "GameLogic.h"),
     ("runtime", "game", "GameService.h"),

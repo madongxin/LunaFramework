@@ -5,7 +5,6 @@
 #include "GatewayAuth.h"
 #include "GatewayAuthInternal.h"
 
-#include "GatewayAuthResponse.h"
 #include "GatewayLogicClient.h"
 #include "GatewaySessionClient.h"
 #include "Logging.h"

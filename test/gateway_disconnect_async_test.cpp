@@ -3,7 +3,7 @@
  * 1) MarkDisconnectedAsync / UnbindPlayerAsync 不得阻塞调用线程
  * 2) 本地 Redis fallback（GatewayDisconnectAsync）不得阻塞投递侧
  */
-#include "GatewayAuthClients.h"
+#include "GatewayRpcChannels.h"
 #include "GatewayLogicClient.h"
 #include "GatewayDisconnectAsync.h"
 #include "Logging.h"
@@ -25,10 +25,10 @@ int main() {
         std::printf("FAIL SessionRpcClient Init\n");
         return 1;
     }
-    if (!GatewayAuthClients::Instance().InitAuthSession("127.0.0.1:1", timeout_ms) ||
-        !GatewayAuthClients::Instance().InitLogicChannels({"127.0.0.1:1"}, {"gl-dead"},
+    if (!GatewayRpcChannels::Instance().InitAuthSession("127.0.0.1:1", timeout_ms) ||
+        !GatewayRpcChannels::Instance().InitLogicChannels({"127.0.0.1:1"}, {"gl-dead"},
                                                           timeout_ms)) {
-        std::printf("FAIL GatewayAuthClients Init\n");
+        std::printf("FAIL GatewayRpcChannels Init\n");
         return 1;
     }
 

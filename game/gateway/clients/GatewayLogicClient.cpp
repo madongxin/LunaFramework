@@ -4,7 +4,7 @@
  */
 #include "GatewayLogicClient.h"
 
-#include "GatewayAuthClients.h"
+#include "GatewayRpcChannels.h"
 #include "GatewayRpcCall.h"
 #include "Logging.h"
 
@@ -26,10 +26,10 @@ GatewayLogicClient &GatewayLogicClient::Instance() {
 bool GatewayLogicClient::BindPlayer(const std::string &logic_instance_id,
                                     const glrpc::BindPlayerRequest &req,
                                     glrpc::BindPlayerResponse *rsp) {
-    auto ch = GatewayAuthClients::Instance().SharedLogicChannel(logic_instance_id);
+    auto ch = GatewayRpcChannels::Instance().SharedLogicChannel(logic_instance_id);
     if (!ch || !rsp)
         return false;
-    const int timeout_ms = GatewayAuthClients::Instance().timeout_ms();
+    const int timeout_ms = GatewayRpcChannels::Instance().timeout_ms();
     for (int attempt = 0; attempt < 4; ++attempt) {
         glrpc::GameLogicService_Stub stub(ch.get());
         brpc::Controller cntl;
@@ -53,7 +53,7 @@ bool GatewayLogicClient::BindPlayer(const std::string &logic_instance_id,
 bool GatewayLogicClient::UnbindPlayer(const std::string &logic_instance_id,
                                       const glrpc::UnbindPlayerRequest &req,
                                       glrpc::UnbindPlayerResponse *rsp) {
-    auto ch = GatewayAuthClients::Instance().SharedLogicChannel(logic_instance_id);
+    auto ch = GatewayRpcChannels::Instance().SharedLogicChannel(logic_instance_id);
     return gateway_rpc::CallOnce<glrpc::GameLogicService_Stub>(
                ch.get(), &glrpc::GameLogicService_Stub::UnbindPlayer, req, rsp);
 }
@@ -65,7 +65,7 @@ bool GatewayLogicClient::UnbindPlayer(const std::string &logic_instance_id,
  */
 void GatewayLogicClient::UnbindPlayerAsync(const std::string &logic_instance_id,
                                            const glrpc::UnbindPlayerRequest &req) {
-    auto ch = GatewayAuthClients::Instance().SharedLogicChannel(logic_instance_id);
+    auto ch = GatewayRpcChannels::Instance().SharedLogicChannel(logic_instance_id);
     if (!ch)
         return;
     struct UnbindCtx {
@@ -82,7 +82,7 @@ void GatewayLogicClient::UnbindPlayerAsync(const std::string &logic_instance_id,
     ctx->logic_id = logic_instance_id;
     ctx->player_id = req.player_id();
     ctx->req = req;
-    ctx->cntl.set_timeout_ms(GatewayAuthClients::Instance().timeout_ms());
+    ctx->cntl.set_timeout_ms(GatewayRpcChannels::Instance().timeout_ms());
     glrpc::GameLogicService_Stub stub(ch.get());
     stub.UnbindPlayer(&ctx->cntl, &ctx->req, &ctx->rsp,
                       brpc::NewCallback(
@@ -102,7 +102,7 @@ void GatewayLogicClient::UnbindPlayerAsync(const std::string &logic_instance_id,
 bool GatewayLogicClient::FreezePlayer(const std::string &logic_instance_id,
                                       const glrpc::FreezePlayerRequest &req,
                                       glrpc::FreezePlayerResponse *rsp) {
-    auto ch = GatewayAuthClients::Instance().SharedLogicChannel(logic_instance_id);
+    auto ch = GatewayRpcChannels::Instance().SharedLogicChannel(logic_instance_id);
     return gateway_rpc::CallOnce<glrpc::GameLogicService_Stub>(
                ch.get(), &glrpc::GameLogicService_Stub::FreezePlayer, req, rsp) &&
            rsp->ok();
@@ -112,7 +112,7 @@ bool GatewayLogicClient::FreezePlayer(const std::string &logic_instance_id,
 bool GatewayLogicClient::ExportPlayerSnapshot(const std::string &logic_instance_id,
                                               const glrpc::ExportPlayerSnapshotRequest &req,
                                               glrpc::ExportPlayerSnapshotResponse *rsp) {
-    auto ch = GatewayAuthClients::Instance().SharedLogicChannel(logic_instance_id);
+    auto ch = GatewayRpcChannels::Instance().SharedLogicChannel(logic_instance_id);
     return gateway_rpc::CallOnce<glrpc::GameLogicService_Stub>(
                ch.get(), &glrpc::GameLogicService_Stub::ExportPlayerSnapshot, req, rsp) &&
            rsp->ok();
@@ -122,7 +122,7 @@ bool GatewayLogicClient::ExportPlayerSnapshot(const std::string &logic_instance_
 bool GatewayLogicClient::ImportPlayerSnapshot(const std::string &logic_instance_id,
                                               const glrpc::ImportPlayerSnapshotRequest &req,
                                               glrpc::ImportPlayerSnapshotResponse *rsp) {
-    auto ch = GatewayAuthClients::Instance().SharedLogicChannel(logic_instance_id);
+    auto ch = GatewayRpcChannels::Instance().SharedLogicChannel(logic_instance_id);
     return gateway_rpc::CallOnce<glrpc::GameLogicService_Stub>(
                ch.get(), &glrpc::GameLogicService_Stub::ImportPlayerSnapshot, req, rsp) &&
            rsp->ok();
@@ -131,7 +131,7 @@ bool GatewayLogicClient::ImportPlayerSnapshot(const std::string &logic_instance_
 /** 向指定 GameLogic 分发已鉴权玩家的正式业务指令。 */
 bool GatewayLogicClient::Dispatch(const std::string &logic_instance_id,
                                   const glrpc::ClientCommand &req, glrpc::CommandResult *rsp) {
-    auto ch = GatewayAuthClients::Instance().SharedLogicChannel(logic_instance_id);
+    auto ch = GatewayRpcChannels::Instance().SharedLogicChannel(logic_instance_id);
     return gateway_rpc::CallOnce<glrpc::GameLogicService_Stub>(
                ch.get(), &glrpc::GameLogicService_Stub::Dispatch, req, rsp);
 }

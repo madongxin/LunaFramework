@@ -4,7 +4,7 @@
  * @file GatewayAuthClient.h
  * @brief Gateway 侧 AuthService RPC 客户端（账号认证与注册，不触碰 Session 或 GameLogic）。
  *
- * 底层复用 GatewayAuthClients 维护的 RCU Session/Auth Channel 快照（同进程部署、proto 独立）。
+ * 底层复用 GatewayRpcChannels 维护的 RCU Session/Auth Channel 快照（同进程部署、proto 独立）。
  * 未来若将 AuthService 拆成独立进程，只需调整本客户端使用的 Channel，无需改动上层编排逻辑。
  */
 #include "auth.pb.h"
