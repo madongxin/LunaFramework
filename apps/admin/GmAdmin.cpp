@@ -2,7 +2,7 @@
  * GM 会话 Cookie、危险调试命令与崩溃触发器。
  * 路由层须 LUNASERVER_ENABLE_ADMIN=1；勿对公网开放。
  */
-#include "bootstrap/GmAdmin.h"
+#include "admin/GmAdmin.h"
 
 #include "MaintenanceGate.h"
 #include "ProcSelfStats.h"

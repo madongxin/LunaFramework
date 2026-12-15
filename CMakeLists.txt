@@ -378,12 +378,14 @@ if(ENABLE_BRPC)
 endif()
 
 set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
-    apps/bootstrap/AdminHttpUtil.cpp
-    apps/bootstrap/ClusterMonitor.cpp
-    apps/bootstrap/ClusterMonitorInventory.cpp
-    apps/bootstrap/ClusterMonitorScrape.cpp
-    apps/bootstrap/GmAdmin.cpp
-    apps/bootstrap/AdminHttpRouter.cpp
+    apps/admin/AdminHttpUtil.cpp
+    apps/admin/ClusterMonitor.cpp
+    apps/admin/ClusterMonitorInventory.cpp
+    apps/admin/ClusterMonitorScrape.cpp
+    apps/admin/GmAdmin.cpp
+    apps/admin/AdminHttpRouter.cpp
+    apps/admin/MonitorApiRoutes.cpp
+    apps/admin/AdminOperations.cpp
     apps/bootstrap/LocalRegistry.cpp
     apps/bootstrap/ConfigKv.cpp
     apps/bootstrap/StartDeps.cpp
@@ -396,7 +398,7 @@ set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
     runtime/auth/GmAuditLog.cpp
     game/gateway/GatewayIdentity.cpp game/gateway/GatewayAuthFlow.cpp
     runtime/metrics/PrometheusMetrics.cpp
-    runtime/health/HealthDeps.cpp runtime/health/HealthProbe.cpp runtime/transport/RpcOffloadPool.cpp)
+    runtime/health/HealthDeps.cpp runtime/health/HealthProbe.cpp runtime/transport/RpcWorkerPool.cpp)
 set(LUNASERVER_COMMON_SRCS
   ${SRC_LIST1} ${SRC_LIST2} ${SRC_LIST3} ${SRC_LIST4}
   ${SRC_DB} ${SRC_GAME} ${SRC_REDIS} ${SRC_BRPC} ${SRC_BOOTSTRAP})

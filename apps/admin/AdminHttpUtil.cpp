@@ -2,7 +2,7 @@
  * 管理 HTTP 响应拼装与 URL 参数工具实现。
  * 不负责鉴权（见 HttpServer）与路由（见 AdminHttpRouter）。
  */
-#include "bootstrap/AdminHttpUtil.h"
+#include "admin/AdminHttpUtil.h"
 
 #include <cctype>
 #include <fstream>

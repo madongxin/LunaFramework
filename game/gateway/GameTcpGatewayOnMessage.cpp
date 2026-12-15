@@ -57,7 +57,7 @@
 #include "ReplyStage.h"
 
 #include <sys/ioctl.h>
-#include "RpcOffloadPool.h"
+#include "RpcWorkerPool.h"
 #include "SceneKind.h"
 #include "ServiceHealth.h"
 #include "SessionHandle.h"
@@ -595,7 +595,7 @@ FrameStep DispatchOneFrame(const std::shared_ptr<TcpConnection> &conn, InboundFr
     // 2. 读背压打开且 RPC 线程池饱和时，业务帧（rank > 1）先回 busy，留给下一轮。
     //    Hello、心跳、登录类的 rank 是 0 或 1，不在这里跳过。
     const size_t cap = static_cast<size_t>(bound ? FrameCapLogin() : FrameCapPreLogin());
-    if (ReadBackpressureEnabled() && item.rank > 1 && RpcOffloadPool::Instance().Saturated()) {
+    if (ReadBackpressureEnabled() && item.rank > 1 && RpcWorkerPool::Instance().Saturated()) {
         ServerStats::gateway_busy_replies.fetch_add(1, std::memory_order_relaxed);
         if (GatewayConnGuard::Instance().AllowRateError(conn->id()))
             SendPublicErr(tcp_sink, conn->id(), 0, gameproto::kErrOverloaded, "busy");
@@ -663,7 +663,7 @@ FrameStep DispatchOneFrame(const std::shared_ptr<TcpConnection> &conn, InboundFr
         return FrameStep::Next;
     }
 
-    // 9. Login / Register / Reconnect 走 RpcOffloadPool；只有 Logout 走 PlayerSerialQueue。都不转发 GameLogic。
+    // 9. Login / Register / Reconnect 走 RpcWorkerPool；只有 Logout 走 PlayerSerialQueue。都不转发 GameLogic。
     if (gameproto::IsGatewayOwnedAuthPayload(frame)) {
         HandleGatewayAuthPayload(conn, tcp_sink, bound, sticky, frame, pkt_kind);
         return FrameStep::Next;

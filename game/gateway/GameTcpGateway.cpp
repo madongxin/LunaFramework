@@ -21,7 +21,7 @@
 #include "Logging.h"
 #include "MoveSendConfig.h"
 #include "NetIoEnvConfig.h"
-#include "RpcOffloadPool.h"
+#include "RpcWorkerPool.h"
 #include "TcpConnection.h"
 #include "TcpServer.h"
 
@@ -84,15 +84,15 @@ void GameTcpGateway::RequestQuit() {
  * @brief Gateway 后台线程主入口：拉起配套后台池 → 启动 TcpServer → 运行 EventLoop → 优雅停机。
  *
  * 启动与关闭顺序：
- * 1. 先启 InProcessTransport（单进程兼容）、RpcOffloadPool（登录/进图异步卸载）与
+ * 1. 先启 InProcessTransport（单进程兼容）、RpcWorkerPool（登录/进图异步工作线程池）与
  *    GatewayDisconnectAsync（断线补偿队列）；
  * 2. 在本线程栈上创建 EventLoop + TcpServer，设置子 IO 线程数、建连/消息/断线回调与 1s 巡检定时器；
  * 3. 打印并校验出口带宽预算（egress budget）配置，置 g_tcp_listening=true 并进入 loop.Loop()；
- * 4. 退出循环后先摘除监听状态与原子指针，再依次排空 GatewayDisconnectAsync（最多 2s）与 RpcOffloadPool。
+ * 4. 退出循环后先摘除监听状态与原子指针，再依次排空 GatewayDisconnectAsync（最多 2s）与 RpcWorkerPool。
  */
 void GameTcpGateway::Run() {
     InProcessTransport::Instance().EnsureStarted(0);
-    RpcOffloadPool::Instance().Start(0);
+    RpcWorkerPool::Instance().Start(0);
     GatewayDisconnectAsync::Instance().Start(4096);
 
     EventLoop loop;
@@ -148,11 +148,11 @@ void GameTcpGateway::Run() {
     HealthProbeStore::SetGatewayTcpListening(true);
     server->Start();  // 启动子 IO 线程；本线程随后在 loop.Loop() 中负责 accept 与定时任务
     loop.Loop();
-    // 停机收尾：先标记下线并置空跨线程可见指针，再排空异步断线与卸载线程池。
+    // 停机收尾：先标记下线并置空跨线程可见指针，再排空异步断线与 RPC 工作线程池。
     g_tcp_listening.store(false, std::memory_order_release);
     HealthProbeStore::SetGatewayTcpListening(false);
     server_.store(nullptr);
     loop_.store(nullptr);
     GatewayDisconnectAsync::Instance().Stop(std::chrono::milliseconds(2000));
-    RpcOffloadPool::Instance().Stop();
+    RpcWorkerPool::Instance().Stop();
 }

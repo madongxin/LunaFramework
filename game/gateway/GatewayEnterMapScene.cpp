@@ -4,8 +4,8 @@
  *        满员排队（EnqueueMap）与传送门切图（InteractPortal）。
  *
  * 执行模型：
- * - 同步编排函数运行在 RpcOffloadPool 线程；
- * - 与主 EnterMap 不同，本文件所有异步入口均通过 LaunchSceneOffloadThenSerialDone 驱动，
+ * - 同步编排函数运行在 RpcWorkerPool 线程；
+ * - 与主 EnterMap 不同，本文件所有异步入口均通过 LaunchSceneRpcThenSerialDone 驱动，
  *   完成回调经 PlayerSerialQueue::CompleteAsyncInFlight 回到玩家串行队列后再写连接，确保顺序语义；
  * - 是否在摘流期拒绝以及成功后是否更新粘性路由，统一由入站 BeginBoundMapOrchestration 决定。
  */
@@ -23,7 +23,7 @@
 #include "PlayerSerialQueue.h"
 #include "ProtoFraming.h"
 #include "PublicError.h"
-#include "RpcOffloadPool.h"
+#include "RpcWorkerPool.h"
 #include "SceneKind.h"
 #include "SessionStore.h"
 #include "game.pb.h"
@@ -40,8 +40,8 @@ namespace gameproto {
 
 namespace {
 
-/// 场景类异步卸载任务上下文载体。
-struct SceneOffloadHolder {
+/// 场景类异步 RPC 任务上下文载体。
+struct SceneRpcTaskHolder {
     SessionHandle sticky;      ///< 发起命令时的连接粘性路由快照
     std::string payload;       ///< 原始入站请求 protobuf 载荷
     uint64_t shard_key = 0;    ///< 玩家串行队列分片键（player_id）
@@ -49,23 +49,23 @@ struct SceneOffloadHolder {
 };
 
 /**
- * @brief 通用场景卸载模板：占住玩家串行槽位 → 在 RpcOffloadPool 跑 work → 回到玩家串行队列触发 done。
+ * @brief 通用场景异步投递模板：占住玩家串行槽位 → 在 RpcWorkerPool 跑 work → 回到玩家串行队列触发 done。
  *
- * 若 RpcOffloadPool 队列已满，立即 ClearAsyncInFlight 并返回 false（由调用方回 Overloaded）。
+ * 若 RpcWorkerPool 队列已满，立即 ClearAsyncInFlight 并返回 false（由调用方回 Overloaded）。
  */
 template <typename Work>
-bool LaunchSceneOffloadThenSerialDone(const SessionHandle &sticky, const std::string &request_payload,
+bool LaunchSceneRpcThenSerialDone(const SessionHandle &sticky, const std::string &request_payload,
                                       GatewayEnterMapDone done, Work work) {
     if (!done)
         return false;
     const uint64_t shard_key = sticky.player_id;
     PlayerSerialQueue::Instance().MarkAsyncInFlight(shard_key);
-    std::shared_ptr<SceneOffloadHolder> h = std::make_shared<SceneOffloadHolder>();
+    std::shared_ptr<SceneRpcTaskHolder> h = std::make_shared<SceneRpcTaskHolder>();
     h->sticky = sticky;
     h->payload = request_payload;
     h->shard_key = shard_key;
     h->done = std::move(done);
-    if (!RpcOffloadPool::Instance().TryPost([h, work]() {
+    if (!RpcWorkerPool::Instance().TryPost([h, work]() {
             std::string out;
             SessionHandle route = h->sticky;
             const bool ok = work(h->sticky, h->payload, &out, &route);
@@ -155,11 +155,11 @@ bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
     return rsp.SerializeToString(&raw) && EncodeFrame(raw, response_frame);
 }
 
-/** 异步查分线入口：在 offload 执行并记录 RPC 耗时，随后经玩家串行队列回调 done。 */
+/** 异步查分线入口：在工作线程执行并记录 RPC 耗时，随后经玩家串行队列回调 done。 */
 bool BeginOrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
                                           const std::string &request_payload,
                                           GatewayEnterMapDone done) {
-    return LaunchSceneOffloadThenSerialDone(
+    return LaunchSceneRpcThenSerialDone(
         sticky, request_payload, std::move(done),
         [](const SessionHandle &who, const std::string &payload, std::string *out, SessionHandle *) {
             const std::chrono::steady_clock::time_point rpc_t0 = std::chrono::steady_clock::now();
@@ -283,11 +283,11 @@ bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
     return rsp.SerializeToString(&raw) && EncodeFrame(raw, response_frame);
 }
 
-/** 异步建副本入口：offload 执行后经玩家串行队列回调 done。 */
+/** 异步建副本入口：工作线程执行后经玩家串行队列回调 done。 */
 bool BeginOrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
                                           const std::string &request_payload,
                                           GatewayEnterMapDone done) {
-    return LaunchSceneOffloadThenSerialDone(
+    return LaunchSceneRpcThenSerialDone(
         sticky, request_payload, std::move(done),
         [](const SessionHandle &who, const std::string &payload, std::string *out, SessionHandle *) {
             return OrchestrateGatewayCreateDungeon(who, payload, out);
@@ -483,11 +483,11 @@ bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string
                 entered ? gameproto::kErrInternal : gameproto::kErrDependencyUnavailable);
 }
 
-/** 异步切分线入口：offload 执行后经玩家串行队列回调 done，成功由上层写回粘性路由。 */
+/** 异步切分线入口：工作线程执行后经玩家串行队列回调 done，成功由上层写回粘性路由。 */
 bool BeginOrchestrateGatewaySwitchLine(const SessionHandle &sticky,
                                        const std::string &request_payload,
                                        GatewayEnterMapDone done) {
-    return LaunchSceneOffloadThenSerialDone(
+    return LaunchSceneRpcThenSerialDone(
         sticky, request_payload, std::move(done),
         [](const SessionHandle &who, const std::string &payload, std::string *out,
            SessionHandle *route) {
@@ -573,22 +573,22 @@ bool OrchestrateGatewayEnqueueMap(const SessionHandle &sticky, const std::string
     return rsp.SerializeToString(&raw) && EncodeFrame(raw, response_frame);
 }
 
-/** 异步满员排队入口：offload 执行后经玩家串行队列回调 done。 */
+/** 异步满员排队入口：工作线程执行后经玩家串行队列回调 done。 */
 bool BeginOrchestrateGatewayEnqueueMap(const SessionHandle &sticky,
                                        const std::string &request_payload,
                                        GatewayEnterMapDone done) {
-    return LaunchSceneOffloadThenSerialDone(
+    return LaunchSceneRpcThenSerialDone(
         sticky, request_payload, std::move(done),
         [](const SessionHandle &who, const std::string &payload, std::string *out, SessionHandle *) {
             return OrchestrateGatewayEnqueueMap(who, payload, out);
         });
 }
 
-/** 异步传送门切图入口：offload 执行后经玩家串行队列回调 done，成功由上层写回粘性路由。 */
+/** 异步传送门切图入口：工作线程执行后经玩家串行队列回调 done，成功由上层写回粘性路由。 */
 bool BeginOrchestrateGatewayInteractPortal(const SessionHandle &sticky,
                                            const std::string &request_payload,
                                            GatewayEnterMapDone done) {
-    return LaunchSceneOffloadThenSerialDone(
+    return LaunchSceneRpcThenSerialDone(
         sticky, request_payload, std::move(done),
         [](const SessionHandle &who, const std::string &payload, std::string *out,
            SessionHandle *route) {

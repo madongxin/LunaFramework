@@ -2,7 +2,7 @@
  * @file ClusterMonitorScrape.cpp
  * @brief 本机 /metrics 抓取与 Prometheus 文本聚合。
  */
-#include "bootstrap/ClusterMonitor.h"
+#include "admin/ClusterMonitor.h"
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>

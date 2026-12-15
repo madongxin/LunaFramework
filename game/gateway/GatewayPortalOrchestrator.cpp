@@ -1,6 +1,6 @@
 /**
  * @file GatewayPortalOrchestrator.cpp
- * @brief 校验传送门、解析目标地图并复用入图编排。异步入口与其他场景命令共用卸载逻辑。
+ * @brief 校验传送门、解析目标地图并复用入图编排。异步入口与其他场景命令共用异步投递逻辑。
  */
 #include "GatewayEnterMapInternal.h"
 #include "GatewayLogicClient.h"

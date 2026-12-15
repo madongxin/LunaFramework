@@ -26,7 +26,7 @@
 #include "PlayerSerialQueue.h"
 #include "ProtoFraming.h"
 #include "PublicError.h"
-#include "RpcOffloadPool.h"
+#include "RpcWorkerPool.h"
 #include "SceneKind.h"
 #include "SessionStore.h"
 #include "game.pb.h"
@@ -440,7 +440,7 @@ void FinalizeUnbindSource(const SessionHandle &sticky, const std::string &from_l
 }  // namespace
 
 /**
- * @brief 同步进图编排主流程（在 RpcOffloadPool 工作线程中运行）。
+ * @brief 同步进图编排主流程（在 RpcWorkerPool 工作线程中运行）。
  *
  * 1. 校验请求、已绑定身份与 LoginAdmission::Stage::Enter 准入配额；
  * 2. ResolveTarget 向 Session/Placement 解析目标地图实例与归属 GameLogic；
@@ -534,9 +534,9 @@ bool OrchestrateGatewayEnterMap(const SessionHandle &sticky, const std::string &
 }
 
 /**
- * @brief 异步进图入口：占住玩家串行队列槽位后卸载到 RpcOffloadPool 执行。
+ * @brief 异步进图入口：占住玩家串行队列槽位后投递到 RpcWorkerPool 执行。
  *
- * 完成后调用 EnsureEnterReplyFrame 兜底 seq 回包，直接在 offload 线程回调 done 并释放 AsyncInFlight。
+ * 完成后调用 EnsureEnterReplyFrame 兜底 seq 回包，直接在工作线程回调 done 并释放 AsyncInFlight。
  */
 bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky,
                                      const std::string &request_payload, GatewayEnterMapDone done) {
@@ -555,7 +555,7 @@ bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky,
     h->payload = request_payload;
     h->shard_key = shard_key;
     h->done = std::move(done);
-    if (!RpcOffloadPool::Instance().TryPost([h]() {
+    if (!RpcWorkerPool::Instance().TryPost([h]() {
             std::string out;
             SessionHandle route = h->sticky;
             const auto rpc_t0 = std::chrono::steady_clock::now();

@@ -6,7 +6,7 @@
  * - 所有 OrchestrateGateway* 为同步阻塞函数，会依次调用 AuthService / SessionService / GameLogicService
  *   的 bRPC 接口；生产路径不得在 EventLoop 线程直接调用。
  * - 对应的 BeginOrchestrateGateway* 先通过 PlayerSerialQueue::MarkAsyncInFlight 占住玩家串行槽位，
- *   再卸载到 RpcOffloadPool 执行同步编排；完成后在 offload 线程直接回调 done 写回连接，不回玩家队列。
+ *   再投递到 RpcWorkerPool 执行同步编排；完成后在工作线程直接回调 done 写回连接，不回玩家队列。
  * - 三类补偿的语义区分（严禁混用）：
  *   1) RollbackAcquiredSession：登录半成品回滚——有被顶掉的旧会话则恢复旧会话，否则走 CompensateLogout；
  *   2) CompensateLogout：真登出，直接销毁 Redis 中刚创建的半成品会话（不留宽限期）；
@@ -29,7 +29,7 @@
 #include "PlayerSerialQueue.h"
 #include "ProtoFraming.h"
 #include "PublicError.h"
-#include "RpcOffloadPool.h"
+#include "RpcWorkerPool.h"
 #include "SessionRpcClient.h"
 #include "game.pb.h"
 
@@ -318,7 +318,7 @@ bool BindAndFinishLogin(const std::string &gateway_instance_id, uint64_t connect
  *   6. 填回路由信息与 LoginRsp，编码为完整 TCP 响应帧。
  *
  * 线程与职责边界：
- * - 本函数会同步阻塞调用线程，生产路径由 BeginOrchestrateGatewayLogin 卸载到 RpcOffloadPool 执行。
+ * - 本函数会同步阻塞调用线程，生产路径由 BeginOrchestrateGatewayLogin 投递到 RpcWorkerPool 执行。
  * - Auth 失败不会创建 Session；AcquireSession 之后若未分配 Logic 或 BindPlayer 失败，
  *   由 RollbackAcquiredSession 恢复被顶掉的旧会话（或 CompensateLogout 销毁新建会话）。
  * - 本函数只通过 route_out 输出登录路由，不直接写 Gateway 本地绑定表；
@@ -462,16 +462,16 @@ namespace
 {
 
     /**
-     * @brief 将同步认证/重连编排安全卸载到 RpcOffloadPool 执行。
+     * @brief 将同步认证/重连编排安全投递到 RpcWorkerPool 执行。
      *
      * 先在 PlayerSerialQueue 上调用 MarkAsyncInFlight 占住该 shard_key，避免同玩家的 Logout 或其他
      * 串行命令与本次登录/重连并发交错；若线程池投递失败则立即 ClearAsyncInFlight 释放槽位。
      */
-    template <typename Fn> bool LaunchRpcOffload(uint64_t shard_key, Fn fn) 
+    template <typename Fn> bool LaunchRpcWork(uint64_t shard_key, Fn fn) 
     {
         PlayerSerialQueue::Instance().MarkAsyncInFlight(shard_key);
         auto heap = std::make_shared<Fn>(std::move(fn));
-        if (!RpcOffloadPool::Instance().TryPostFast([heap]() { (*heap)(); })) 
+        if (!RpcWorkerPool::Instance().TryPostFast([heap]() { (*heap)(); })) 
         {
             PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
             return false;
@@ -482,9 +482,9 @@ namespace
 }  // namespace
 
 /**
- * @brief 异步登录入口：将 OrchestrateGatewayLogin 卸载到 RpcOffloadPool 执行。
+ * @brief 异步登录入口：将 OrchestrateGatewayLogin 投递到 RpcWorkerPool 执行。
  *
- * 返回 true 仅表示任务已成功入池；编排完成后在 offload 线程直接调用 done 写回连接并清理
+ * 返回 true 仅表示任务已成功入池；编排完成后在工作线程直接调用 done 写回连接并清理
  * AsyncInFlight（回包不再绕回 PlayerSerialQueue，避免高并发登录/重连排队超时）。
  */
 bool BeginOrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t connection_id,
@@ -493,7 +493,7 @@ bool BeginOrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64
 {
     if (!done)
         return false;
-    return LaunchRpcOffload(shard_key, [gateway_instance_id, connection_id, request_payload,shard_key, done = std::move(done)]() mutable 
+    return LaunchRpcWork(shard_key, [gateway_instance_id, connection_id, request_payload,shard_key, done = std::move(done)]() mutable 
         {
             std::string out;
             GatewayLoginRoute route;
@@ -520,15 +520,15 @@ bool BeginOrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64
 }
 
 /**
- * @brief 异步注册入口：将 OrchestrateGatewayRegister 卸载到 RpcOffloadPool 执行。
+ * @brief 异步注册入口：将 OrchestrateGatewayRegister 投递到 RpcWorkerPool 执行。
  *
- * 不占 Login/Reconnect 的 GatewayAuthFlow 槽位，完成后在同一 offload 线程直接回调 done。
+ * 不占 Login/Reconnect 的 GatewayAuthFlow 槽位，完成后在同一工作线程直接回调 done。
  */
 bool BeginOrchestrateGatewayRegister(const std::string &request_payload, uint64_t shard_key,
                                      GatewayAuthDone done) {
     if (!done)
         return false;
-    return LaunchRpcOffload(shard_key,
+    return LaunchRpcWork(shard_key,
                             [request_payload, shard_key, done = std::move(done)]() mutable {
                                 std::string out;
                                 const auto rpc_t0 = std::chrono::steady_clock::now();
@@ -544,9 +544,9 @@ bool BeginOrchestrateGatewayRegister(const std::string &request_payload, uint64_
 }
 
 /**
- * @brief 异步重连入口：将 OrchestrateGatewayReconnect 卸载到 RpcOffloadPool 执行。
+ * @brief 异步重连入口：将 OrchestrateGatewayReconnect 投递到 RpcWorkerPool 执行。
  *
- * 与登录一致：在 offload 线程直接回调 done（先发 ReconnectRsp，再补发 pending_push_payloads），
+ * 与登录一致：在工作线程直接回调 done（先发 ReconnectRsp，再补发 pending_push_payloads），
  * 随后释放 PlayerSerialQueue 的 AsyncInFlight 标记。
  */
 bool BeginOrchestrateGatewayReconnect(const std::string &gateway_instance_id,
@@ -554,7 +554,7 @@ bool BeginOrchestrateGatewayReconnect(const std::string &gateway_instance_id,
                                       uint64_t shard_key, GatewayAuthDone done) {
     if (!done)
         return false;
-    return LaunchRpcOffload(shard_key, [gateway_instance_id, connection_id, request_payload,
+    return LaunchRpcWork(shard_key, [gateway_instance_id, connection_id, request_payload,
                                         shard_key, done = std::move(done)]() mutable {
         std::string out;
         GatewayLoginRoute route;

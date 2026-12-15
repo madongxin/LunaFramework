@@ -38,7 +38,7 @@
 #include "GameLogicServiceImpl.h"
 #include "GatewayPushClient.h"
 #include "OpsMetrics.h"
-#include "RpcOffloadPool.h"
+#include "RpcWorkerPool.h"
 #include "SessionRpcClient.h"
 #include "session.pb.h"
 #include "ConnectionPool.h"

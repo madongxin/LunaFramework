@@ -1,9 +1,9 @@
 /**
- * @file RpcOffloadPool.cpp
- * @brief RpcOffloadPool 实现：RPC 卸载线程池
+ * @file RpcWorkerPool.cpp
+ * @brief RpcWorkerPool 实现：RPC 工作线程池
  */
 
-#include "RpcOffloadPool.h"
+#include "RpcWorkerPool.h"
 
 #include "Logging.h"
 #include "OpsMetrics.h"
@@ -45,7 +45,7 @@ public:
         for (int i = 0; i < kFastWorkers; ++i)
             fast_workers_.emplace_back([this]() { Worker(true); });
         started_.store(true, std::memory_order_release);
-        LOG_INFO << "RpcOffloadPool started workers=" << n << " fast=" << kFastWorkers;
+        LOG_INFO << "RpcWorkerPool started workers=" << n << " fast=" << kFastWorkers;
     }
 
     void Stop() {
@@ -74,7 +74,7 @@ public:
         }
         OpsMetrics::Instance().SetRpcOffloadPending(0, 0);
         started_.store(false, std::memory_order_release);
-        LOG_INFO << "RpcOffloadPool stopped";
+        LOG_INFO << "RpcWorkerPool stopped";
     }
 
     bool TryPost(std::function<void()> fn) { return Enqueue(false, std::move(fn)); }
@@ -143,7 +143,7 @@ private:
                 if (fn)
                     fn();
             } catch (...) {
-                LOG_ERROR << "RpcOffloadPool: task threw";
+                LOG_ERROR << "RpcWorkerPool: task threw";
             }
         }
     }
@@ -161,25 +161,25 @@ private:
 
 }  // namespace
 
-RpcOffloadPool &RpcOffloadPool::Instance() {
-    static RpcOffloadPool g;
+RpcWorkerPool &RpcWorkerPool::Instance() {
+    static RpcWorkerPool g;
     return g;
 }
 
-RpcOffloadPool::~RpcOffloadPool() = default;
+RpcWorkerPool::~RpcWorkerPool() = default;
 
-void RpcOffloadPool::Start(int n) { Pool::Get().Start(n); }
+void RpcWorkerPool::Start(int n) { Pool::Get().Start(n); }
 
-void RpcOffloadPool::Stop() { Pool::Get().Stop(); }
+void RpcWorkerPool::Stop() { Pool::Get().Stop(); }
 
-bool RpcOffloadPool::TryPost(std::function<void()> fn) {
+bool RpcWorkerPool::TryPost(std::function<void()> fn) {
     return Pool::Get().TryPost(std::move(fn));
 }
 
-bool RpcOffloadPool::TryPostFast(std::function<void()> fn) {
+bool RpcWorkerPool::TryPostFast(std::function<void()> fn) {
     return Pool::Get().TryPostFast(std::move(fn));
 }
 
-bool RpcOffloadPool::started() const { return Pool::Get().started(); }
+bool RpcWorkerPool::started() const { return Pool::Get().started(); }
 
-bool RpcOffloadPool::Saturated() { return Pool::Get().Saturated(); }
+bool RpcWorkerPool::Saturated() { return Pool::Get().Saturated(); }

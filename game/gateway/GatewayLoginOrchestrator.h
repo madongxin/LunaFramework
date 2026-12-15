@@ -19,7 +19,7 @@ namespace gameproto {
 /**
  * 同步登录编排：Auth.Login → Session.AcquireSession → GameLogic.BindPlayer。
  * Auth 失败不创建 Session；Bind 失败回滚 Session。会阻塞调用线程；
- * 生产路径请用 BeginOrchestrateGatewayLogin（RpcOffloadPool + 回投队列）。
+ * 生产路径请用 BeginOrchestrateGatewayLogin（RpcWorkerPool + 回投队列）。
  */
 bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t connection_id,
                              const std::string &request_payload, std::string *response_frame,
@@ -35,7 +35,7 @@ using GatewayAuthDone =
     std::function<void(bool ok, std::string response_frame, GatewayLoginRoute route)>;
 
 /**
- * 异步登录：RPC 在 offload/bthread 执行，完成后经 done 回投。
+ * 异步登录：RPC 在 RpcWorkerPool/bthread 执行，完成后经 done 回投。
  * 过载或无法占预算时返回 false；成功仅表示已受理。
  */
 bool BeginOrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t connection_id,

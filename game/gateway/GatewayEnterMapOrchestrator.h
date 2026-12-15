@@ -33,8 +33,8 @@ using GatewayEnterMapDone =
     std::function<void(bool ok, std::string response_frame, SessionHandle route)>;
 
 /**
- * @brief 异步进图入口：占住玩家串行槽位后在 RpcOffloadPool 执行 OrchestrateGatewayEnterMap。
- * @note 完成回调 done 直接在 offload 线程执行（不回玩家队列），避免高并发时回包排队超时。
+ * @brief 异步进图入口：占住玩家串行槽位后在 RpcWorkerPool 执行 OrchestrateGatewayEnterMap。
+ * @note 完成回调 done 直接在工作线程执行（不回玩家队列），避免高并发时回包排队超时。
  */
 bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky,
                                      const std::string &request_payload, GatewayEnterMapDone done);
@@ -43,7 +43,7 @@ bool BeginOrchestrateGatewayEnterMap(const SessionHandle &sticky,
 bool OrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
                                      const std::string &request_payload,
                                      std::string *response_frame);
-/** 异步查询分线列表（offload 执行，done 经 PlayerSerialQueue::CompleteAsyncInFlight 回调）。 */
+/** 异步查询分线列表（工作线程执行，done 经 PlayerSerialQueue::CompleteAsyncInFlight 回调）。 */
 bool BeginOrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
                                           const std::string &request_payload,
                                           GatewayEnterMapDone done);
@@ -52,7 +52,7 @@ bool BeginOrchestrateGatewayQueryMapLines(const SessionHandle &sticky,
 bool OrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
                                      const std::string &request_payload,
                                      std::string *response_frame);
-/** 异步创建副本实例（offload 执行，done 经玩家串行队列回调）。 */
+/** 异步创建副本实例（工作线程执行，done 经玩家串行队列回调）。 */
 bool BeginOrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
                                           const std::string &request_payload,
                                           GatewayEnterMapDone done);
@@ -60,7 +60,7 @@ bool BeginOrchestrateGatewayCreateDungeon(const SessionHandle &sticky,
 /** 同步切分线（Placement SwitchLine 占位后直接编排进目标分线，成功后通过 route_out 返回新路由）。 */
 bool OrchestrateGatewaySwitchLine(const SessionHandle &sticky, const std::string &request_payload,
                                   std::string *response_frame, SessionHandle *route_out);
-/** 异步切分线（offload 执行，done 经玩家串行队列回调并由调用方 ApplyRoute）。 */
+/** 异步切分线（工作线程执行，done 经玩家串行队列回调并由调用方 ApplyRoute）。 */
 bool BeginOrchestrateGatewaySwitchLine(const SessionHandle &sticky,
                                        const std::string &request_payload,
                                        GatewayEnterMapDone done);
@@ -68,7 +68,7 @@ bool BeginOrchestrateGatewaySwitchLine(const SessionHandle &sticky,
 /** 同步满员排队（申请或轮询 queue_token 位置与就绪态，不修改粘性路由）。 */
 bool OrchestrateGatewayEnqueueMap(const SessionHandle &sticky, const std::string &request_payload,
                                   std::string *response_frame);
-/** 异步满员排队（offload 执行，done 经玩家串行队列回调）。 */
+/** 异步满员排队（工作线程执行，done 经玩家串行队列回调）。 */
 bool BeginOrchestrateGatewayEnqueueMap(const SessionHandle &sticky,
                                        const std::string &request_payload,
                                        GatewayEnterMapDone done);
@@ -77,7 +77,7 @@ bool BeginOrchestrateGatewayEnqueueMap(const SessionHandle &sticky,
 bool OrchestrateGatewayInteractPortal(const SessionHandle &sticky,
                                       const std::string &request_payload,
                                       std::string *response_frame, SessionHandle *route_out);
-/** 异步传送门切图（offload 执行，done 经玩家串行队列回调并由调用方 ApplyRoute）。 */
+/** 异步传送门切图（工作线程执行，done 经玩家串行队列回调并由调用方 ApplyRoute）。 */
 bool BeginOrchestrateGatewayInteractPortal(const SessionHandle &sticky,
                                            const std::string &request_payload,
                                            GatewayEnterMapDone done);

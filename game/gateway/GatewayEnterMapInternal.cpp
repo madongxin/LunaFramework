@@ -15,7 +15,7 @@
 #include "PlayerSerialQueue.h"
 #include "ProtoFraming.h"
 #include "PublicError.h"
-#include "RpcOffloadPool.h"
+#include "RpcWorkerPool.h"
 #include "SceneKind.h"
 #include "SessionStore.h"
 #include "game.pb.h"

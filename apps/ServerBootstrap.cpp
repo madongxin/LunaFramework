@@ -5,7 +5,7 @@
 
 #include "ServerBootstrap.h"
 
-#include "bootstrap/AdminHttpRouter.h"
+#include "admin/AdminHttpRouter.h"
 #include "bootstrap/BootstrapState.h"
 #include "bootstrap/GameTcpStart.h"
 #include "bootstrap/GracefulShutdown.h"

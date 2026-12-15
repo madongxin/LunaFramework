@@ -2,8 +2,8 @@
  * @file ClusterMonitor.cpp
  * @brief Prometheus 查询代理。清单与抓取在同目录的另外两个翻译单元。
  */
-#include "bootstrap/ClusterMonitor.h"
-#include "bootstrap/AdminHttpUtil.h"
+#include "admin/ClusterMonitor.h"
+#include "admin/AdminHttpUtil.h"
 #include "PrometheusClient.h"
 #include <atomic>
 #include <string>

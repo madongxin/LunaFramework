@@ -4,7 +4,7 @@
  * @file LoginAdmission.h
  * @brief 登录/重连进程级并发准入（inflight 总预算 + 分阶段预算）
  *
- * 坐落在 auth-flow 单连接互斥与 offload 队列之前：限制全进程同时进行的
+ * 坐落在 auth-flow 单连接互斥与 RpcWorkerPool 队列之前：限制全进程同时进行的
  * Login/Reconnect 数量。重连可使用预算尾部预留（reconnect_reserve），新登录不可占用预留。
  * 分阶段（Auth/Session/Bind/Enter）预算与外层 login slot 独立，默认与总 cap 相同。
  * 不替代 GatewayConnGuard 的 per-IP 建连限流。

@@ -19,7 +19,7 @@
 #include "FriendService.h"
 #include "GameLogic.h"
 #include "GameTcpGateway.h"
-#include "RpcOffloadPool.h"
+#include "RpcWorkerPool.h"
 #include "GameDbBrpcServer.h"
 #include "GameLogicBrpcServer.h"
 #include "GatewayPushServer.h"
@@ -56,7 +56,7 @@ void BootstrapGracefulShutdown(const std::string &role,
     if (RoleIn(role, {Role::Gamelogic, Role::All})) {
         GameLogic::Instance().FlushAllLastSafe("graceful_shutdown");
         GameLogic::Instance().StopAoiPublisher();
-        RpcOffloadPool::Instance().Stop();
+        RpcWorkerPool::Instance().Stop();
     }
     // 按角色停对应 brpc；role=all 全停
     if (RoleIn(role, {Role::Session, Role::All}))
@@ -69,7 +69,7 @@ void BootstrapGracefulShutdown(const std::string &role,
         GameDbBrpcServer::Instance().Stop();
     if (RoleIn(role, {Role::Gateway, Role::All}))
         GatewayPushServer::Instance().Stop();
-    // Game TCP 析构会 join 线程；gateway 侧 RpcOffload 在 Run 末尾停
+    // Game TCP 析构会 join 线程；gateway 侧 RpcWorkerPool 在 Run 末尾停
     BootstrapStopGameTcp(game_tcp_gw);
     LOG_INFO << "graceful shutdown done role=" << role;
 }

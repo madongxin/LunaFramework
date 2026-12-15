@@ -12,7 +12,7 @@
 #include "MapRuntime.h"
 #include "MapStaticData.h"
 #include "OpsMetrics.h"
-#include "RpcOffloadPool.h"
+#include "RpcWorkerPool.h"
 
 #include <algorithm>
 #include <cmath>
@@ -54,9 +54,9 @@ void GameLogic::MaybePersistLastSafe(uint64_t player_id, const MapEntity &e,
         mem = slot;
     }
     (void)mem;
-    // 权威坐标已经写进 MapRuntime。节流落库走卸载池，避免同步 GameDB 占住这条线的 MoveRsp。
+    // 权威坐标已经写进 MapRuntime。节流落库走 RPC 工作线程池，避免同步 GameDB 占住这条线的 MoveRsp。
     if (!force) {
-        if (RpcOffloadPool::Instance().TryPost([player_id] {
+        if (RpcWorkerPool::Instance().TryPost([player_id] {
                 GameLogic::Instance().FlushLastSafe(player_id, "throttle");
             })) {
             OpsMetrics::Instance().IncSafePosDeferred();

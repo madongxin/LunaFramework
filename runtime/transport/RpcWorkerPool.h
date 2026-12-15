@@ -1,8 +1,8 @@
 #pragma once
 
 /**
- * @file RpcOffloadPool.h
- * @brief RPC/慢调用卸载线程池（slow/fast 队列）
+ * @file RpcWorkerPool.h
+ * @brief RPC/阻塞任务工作线程池（slow/fast 双队列）
  *
  * 避免在 brpc/reactor 线程跑阻塞 IO；Stop 须 join。
  */
@@ -10,12 +10,12 @@
 #include <functional>
 
 /**
- * 有界、可停止的 RPC 卸载线程池。禁止 detach。
+ * 有界、可停止的 RPC 工作线程池。禁止 detach。
  * 用于 Gateway Login/Reconnect/EnterMap，避免阻塞 PlayerSerialQueue shard。
  */
-class RpcOffloadPool {
+class RpcWorkerPool {
 public:
-    static RpcOffloadPool &Instance();
+    static RpcWorkerPool &Instance();
 
     /** n<=0 时按硬件并发估算（至少 2） */
     void Start(int n = 0);
@@ -35,8 +35,8 @@ public:
     bool Saturated();
 
 private:
-    RpcOffloadPool() = default;
-    ~RpcOffloadPool();
-    RpcOffloadPool(const RpcOffloadPool &) = delete;
-    RpcOffloadPool &operator=(const RpcOffloadPool &) = delete;
+    RpcWorkerPool() = default;
+    ~RpcWorkerPool();
+    RpcWorkerPool(const RpcWorkerPool &) = delete;
+    RpcWorkerPool &operator=(const RpcWorkerPool &) = delete;
 };

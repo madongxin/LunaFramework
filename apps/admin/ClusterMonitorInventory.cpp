@@ -2,8 +2,8 @@
  * @file ClusterMonitorInventory.cpp
  * @brief 进程清单、本机探活与 /api/cluster JSON。
  */
-#include "bootstrap/ClusterMonitor.h"
-#include "bootstrap/AdminHttpUtil.h"
+#include "admin/ClusterMonitor.h"
+#include "admin/AdminHttpUtil.h"
 #include "FormalMode.h"
 #include "HealthDeps.h"
 #include "LunaServerPaths.h"

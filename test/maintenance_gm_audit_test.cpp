@@ -4,7 +4,7 @@
  */
 
 #include "ConnectionPool.h"
-#include "bootstrap/AdminHttpRouter.h"
+#include "admin/AdminHttpRouter.h"
 #include "GmAuditLog.h"
 #include "MaintenanceGate.h"
 #include "PublicError.h"
@@ -152,6 +152,22 @@ int main() {
         error["ok"].asBool() || error["error_code"].asString() != "PERMISSION_DENIED" ||
         error["message"].asString() != "gm_session_invalid")
         return 1;
+    // 验证拆分后的只读分支仍能命中，不连接数据库或正式管理端口。
+    for (const char *path : {"/api/admin/maintenance", "/api/admin/drain", "/api/version"}) {
+        HttpRequest get;
+        get.SetMethod("GET");
+        get.SetUrl(path);
+        HttpResponse reply(false);
+        HttpResponseCallback(get, &reply);
+        const std::string data = reply.message();
+        const auto pos = data.find("\r\n\r\n");
+        Json::Value json;
+        if (data.find("HTTP/1.1 200 ") != 0 || pos == std::string::npos ||
+            !reader.parse(data.substr(pos + 4), json) || !json.isObject()) {
+            std::cerr << "unexpected response for " << path << std::endl;
+            return 1;
+        }
+    }
     TestMaintenanceGate();
     TestGmAuditLog();
     std::cout << "maintenance_gm_audit_test PASS\n";
