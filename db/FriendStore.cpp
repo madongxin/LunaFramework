@@ -47,6 +47,12 @@ void Fail(gdb::FriendOpRsp *rsp, const char *code, const char *msg) {
     rsp->set_message(msg);
 }
 
+// 只合并连续的回滚与错误填充。是否记录幂等结果仍由各业务分支决定。
+void RollbackAndFail(Connection *conn, gdb::FriendOpRsp *rsp, const char *code, const char *msg) {
+    conn->rollback();
+    Fail(rsp, code, msg);
+}
+
 void Ok(gdb::FriendOpRsp *rsp) {
     rsp->set_ok(true);
     rsp->set_error_code("OK");
@@ -518,8 +524,7 @@ void FriendStore::Apply(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
             rollback();
             return;
         }
-        rollback();
-        Fail(rsp, "ERR_PLAYER_NOT_FOUND", "not found");
+        RollbackAndFail(conn.get(), rsp, "ERR_PLAYER_NOT_FOUND", "not found");
         if (b != 0)
             rsp->set_peer_player_id(b);
         PersistIdem(conn.get(), req.actor_player_id(), req.idempotency_key(), "APPLY", rsp,
@@ -551,21 +556,18 @@ void FriendStore::Apply(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
     const uint64_t a = req.actor_player_id();
     rsp->set_peer_player_id(b);
     if (a == b) {
-        rollback();
-        Fail(rsp, "ERR_CANNOT_ADD_SELF", "self");
+        RollbackAndFail(conn.get(), rsp, "ERR_CANNOT_ADD_SELF", "self");
         PersistIdem(conn.get(), a, req.idempotency_key(), "APPLY", rsp, name_fp);
         return;
     }
     const SqlBool self_block = Blocked(conn.get(), a, b);
     const SqlBool peer_block = Blocked(conn.get(), b, a);
     if (self_block == SqlBool::Error || peer_block == SqlBool::Error) {
-        rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
         return;
     }
     if (self_block == SqlBool::Yes) {
-        rollback();
-        Fail(rsp, "ERR_ALREADY_BLOCKED", "blocked");
+        RollbackAndFail(conn.get(), rsp, "ERR_ALREADY_BLOCKED", "blocked");
         PersistIdem(conn.get(), a, req.idempotency_key(), "APPLY", rsp, name_fp);
         return;
     }
@@ -580,39 +582,33 @@ void FriendStore::Apply(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
     }
     const SqlBool already = IsFriend(conn.get(), a, b);
     if (already == SqlBool::Error) {
-        rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
         return;
     }
     if (already == SqlBool::Yes) {
-        rollback();
-        Fail(rsp, "ERR_ALREADY_FRIEND", "already friend");
+        RollbackAndFail(conn.get(), rsp, "ERR_ALREADY_FRIEND", "already friend");
         PersistIdem(conn.get(), a, req.idempotency_key(), "APPLY", rsp, name_fp);
         return;
     }
     const int64_t now = NowUnix();
     const int64_t sent = PendingId(conn.get(), a, b, now, true);
     if (sent < 0) {
-        rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
         return;
     }
     if (sent > 0) {
-        rollback();
-        Fail(rsp, "ERR_REQUEST_ALREADY_SENT", "already sent");
+        RollbackAndFail(conn.get(), rsp, "ERR_REQUEST_ALREADY_SENT", "already sent");
         rsp->set_request_id(static_cast<uint64_t>(sent));
         PersistIdem(conn.get(), a, req.idempotency_key(), "APPLY", rsp, name_fp);
         return;
     }
     const int64_t incoming = PendingId(conn.get(), b, a, now, true);
     if (incoming < 0) {
-        rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
         return;
     }
     if (incoming > 0) {
-        rollback();
-        Fail(rsp, "ERR_INCOMING_REQUEST_EXISTS", "incoming exists");
+        RollbackAndFail(conn.get(), rsp, "ERR_INCOMING_REQUEST_EXISTS", "incoming exists");
         rsp->set_request_id(static_cast<uint64_t>(incoming));
         PersistIdem(conn.get(), a, req.idempotency_key(), "APPLY", rsp, name_fp);
         return;
@@ -622,19 +618,16 @@ void FriendStore::Apply(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
     const int64_t bc = CountSql(
         conn.get(), "SELECT COUNT(*) FROM friend_relation WHERE player_id=" + std::to_string(b));
     if (ac < 0 || bc < 0) {
-        rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "count failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "count failed");
         return;
     }
     if (ac >= FriendCap()) {
-        rollback();
-        Fail(rsp, "ERR_FRIEND_LIMIT", "self cap");
+        RollbackAndFail(conn.get(), rsp, "ERR_FRIEND_LIMIT", "self cap");
         PersistIdem(conn.get(), a, req.idempotency_key(), "APPLY", rsp, name_fp);
         return;
     }
     if (bc >= FriendCap()) {
-        rollback();
-        Fail(rsp, "ERR_TARGET_FRIEND_LIMIT", "target cap");
+        RollbackAndFail(conn.get(), rsp, "ERR_TARGET_FRIEND_LIMIT", "target cap");
         PersistIdem(conn.get(), a, req.idempotency_key(), "APPLY", rsp, name_fp);
         return;
     }
@@ -646,13 +639,11 @@ void FriendStore::Apply(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
                  "SELECT COUNT(*) FROM friend_request WHERE from_player_id=" + std::to_string(a) +
                      " AND status=0 AND expire_at>=" + std::to_string(now));
     if (inbox < 0 || outbox < 0) {
-        rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "count failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "count failed");
         return;
     }
     if (inbox >= PendingCap() || outbox >= PendingCap()) {
-        rollback();
-        Fail(rsp, "ERR_PENDING_LIMIT", "pending cap");
+        RollbackAndFail(conn.get(), rsp, "ERR_PENDING_LIMIT", "pending cap");
         PersistIdem(conn.get(), a, req.idempotency_key(), "APPLY", rsp, name_fp);
         return;
     }
@@ -671,8 +662,7 @@ void FriendStore::Apply(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
             CountSql(conn.get(),
                      "SELECT COUNT(*) FROM friend_request WHERE request_id=" + std::to_string(rid));
         if (used < 0) {
-            rollback();
-            Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "count failed");
+            RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "count failed");
             return;
         }
         if (used > 0)
@@ -685,8 +675,7 @@ void FriendStore::Apply(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         inserted = conn->update(ins.str());
     }
     if (!inserted) {
-        rollback();
-        Fail(rsp, "ERR_RELATION_CONFLICT", "insert conflict");
+        RollbackAndFail(conn.get(), rsp, "ERR_RELATION_CONFLICT", "insert conflict");
         return;
     }
     *rsp->mutable_player() = target;
@@ -704,13 +693,11 @@ void FriendStore::Apply(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
     *rq->mutable_applicant() = actor;
     Ok(rsp);
     if (!SaveIdempotency(conn.get(), a, req.idempotency_key(), "APPLY", *rsp, name_fp)) {
-        rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "idempotency save failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "idempotency save failed");
         return;
     }
     if (!conn->commit()) {
-        rollback();
-        Fail(rsp, "ERR_INTERNAL", "commit failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_INTERNAL", "commit failed");
     }
 }
 
@@ -784,15 +771,13 @@ void FriendStore::Accept(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         << req.request_id() << " FOR UPDATE";
     MYSQL_RES *res = conn->query(sel.str());
     if (!res) {
-        conn->rollback();
-        Fail(rsp, "ERR_INTERNAL", "select failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_INTERNAL", "select failed");
         return;
     }
     MYSQL_ROW row = mysql_fetch_row(res);
     if (!row) {
         mysql_free_result(res);
-        conn->rollback();
-        Fail(rsp, "ERR_REQUEST_NOT_FOUND", "not found");
+        RollbackAndFail(conn.get(), rsp, "ERR_REQUEST_NOT_FOUND", "not found");
         rsp->set_request_id(req.request_id());
         PersistIdem(conn.get(), req.actor_player_id(), req.idempotency_key(), "ACCEPT", rsp);
         return;
@@ -803,15 +788,13 @@ void FriendStore::Accept(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
     const int64_t expire = row[4] ? static_cast<int64_t>(ParseU64(row[4])) : 0;
     mysql_free_result(res);
     if (to != req.actor_player_id()) {
-        conn->rollback();
-        Fail(rsp, "ERR_REQUEST_NOT_FOUND", "not recipient");
+        RollbackAndFail(conn.get(), rsp, "ERR_REQUEST_NOT_FOUND", "not recipient");
         SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "ACCEPT", *rsp);
         return;
     }
     const SqlBool already_friends = IsFriend(conn.get(), to, from);
     if (already_friends == SqlBool::Error) {
-        conn->rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
         return;
     }
     if (status == kAccepted && already_friends == SqlBool::Yes) {
@@ -827,8 +810,7 @@ void FriendStore::Accept(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         return;
     }
     if (status != kPending) {
-        conn->rollback();
-        Fail(rsp, "ERR_REQUEST_NOT_FOUND", "not pending");
+        RollbackAndFail(conn.get(), rsp, "ERR_REQUEST_NOT_FOUND", "not pending");
         SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "ACCEPT", *rsp);
         return;
     }
@@ -848,13 +830,11 @@ void FriendStore::Accept(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
     const SqlBool blocked_by_self = Blocked(conn.get(), to, from);
     const SqlBool blocked_by_peer = Blocked(conn.get(), from, to);
     if (blocked_by_self == SqlBool::Error || blocked_by_peer == SqlBool::Error) {
-        conn->rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
         return;
     }
     if (blocked_by_self == SqlBool::Yes || blocked_by_peer == SqlBool::Yes) {
-        conn->rollback();
-        Fail(rsp, "ERR_RELATION_CONFLICT", "blocked");
+        RollbackAndFail(conn.get(), rsp, "ERR_RELATION_CONFLICT", "blocked");
         SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "ACCEPT", *rsp);
         return;
     }
@@ -863,19 +843,16 @@ void FriendStore::Accept(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
     const int64_t bc = CountSql(
         conn.get(), "SELECT COUNT(*) FROM friend_relation WHERE player_id=" + std::to_string(from));
     if (ac < 0 || bc < 0) {
-        conn->rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "count failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "count failed");
         return;
     }
     if (ac >= FriendCap()) {
-        conn->rollback();
-        Fail(rsp, "ERR_FRIEND_LIMIT", "self cap");
+        RollbackAndFail(conn.get(), rsp, "ERR_FRIEND_LIMIT", "self cap");
         SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "ACCEPT", *rsp);
         return;
     }
     if (bc >= FriendCap()) {
-        conn->rollback();
-        Fail(rsp, "ERR_TARGET_FRIEND_LIMIT", "target cap");
+        RollbackAndFail(conn.get(), rsp, "ERR_TARGET_FRIEND_LIMIT", "target cap");
         SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "ACCEPT", *rsp);
         return;
     }
@@ -886,8 +863,7 @@ void FriendStore::Accept(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         << to << "," << from << ",'',0," << now << "," << now << "),(" << from << "," << to
         << ",'',0," << now << "," << now << ")";
     if (!conn->update(ins.str())) {
-        conn->rollback();
-        Fail(rsp, "ERR_RELATION_CONFLICT", "insert friend failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_RELATION_CONFLICT", "insert friend failed");
         return;
     }
     if (!ExecSql(conn.get(),
@@ -902,8 +878,7 @@ void FriendStore::Accept(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
                      " AND to_player_id=" + std::to_string(from) + ")) AND request_id<>" +
                      std::to_string(req.request_id()),
                  false)) {
-        conn->rollback();
-        Fail(rsp, "ERR_INTERNAL", "accept update failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_INTERNAL", "accept update failed");
         return;
     }
     gdb::FriendBriefDb brief;
@@ -920,13 +895,11 @@ void FriendStore::Accept(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
     Ok(rsp);
     if (!SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "ACCEPT",
                          *rsp)) {
-        conn->rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "idempotency save failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "idempotency save failed");
         return;
     }
     if (!conn->commit()) {
-        conn->rollback();
-        Fail(rsp, "ERR_INTERNAL", "commit failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_INTERNAL", "commit failed");
     }
 }
 
@@ -952,15 +925,13 @@ void FriendStore::Reject(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         << " FOR UPDATE";
     MYSQL_RES *res = conn->query(sel.str());
     if (!res) {
-        conn->rollback();
-        Fail(rsp, "ERR_INTERNAL", "select failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_INTERNAL", "select failed");
         return;
     }
     MYSQL_ROW row = mysql_fetch_row(res);
     if (!row) {
         mysql_free_result(res);
-        conn->rollback();
-        Fail(rsp, "ERR_REQUEST_NOT_FOUND", "not found");
+        RollbackAndFail(conn.get(), rsp, "ERR_REQUEST_NOT_FOUND", "not found");
         SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "REJECT", *rsp);
         return;
     }
@@ -968,8 +939,7 @@ void FriendStore::Reject(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
     const int status = row[1] ? std::atoi(row[1]) : 0;
     mysql_free_result(res);
     if (to != req.actor_player_id()) {
-        conn->rollback();
-        Fail(rsp, "ERR_REQUEST_NOT_FOUND", "not recipient");
+        RollbackAndFail(conn.get(), rsp, "ERR_REQUEST_NOT_FOUND", "not recipient");
         SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "REJECT", *rsp);
         return;
     }
@@ -982,8 +952,7 @@ void FriendStore::Reject(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         return;
     }
     if (status != kPending) {
-        conn->rollback();
-        Fail(rsp, "ERR_REQUEST_NOT_FOUND", "not pending");
+        RollbackAndFail(conn.get(), rsp, "ERR_REQUEST_NOT_FOUND", "not pending");
         SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "REJECT", *rsp);
         return;
     }
@@ -992,21 +961,18 @@ void FriendStore::Reject(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
                      ",updated_at=" + std::to_string(NowUnix()) +
                      " WHERE request_id=" + std::to_string(req.request_id()),
                  true)) {
-        conn->rollback();
-        Fail(rsp, "ERR_INTERNAL", "reject update failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_INTERNAL", "reject update failed");
         return;
     }
     rsp->set_request_id(req.request_id());
     Ok(rsp);
     if (!SaveIdempotency(conn.get(), req.actor_player_id(), req.idempotency_key(), "REJECT",
                          *rsp)) {
-        conn->rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "idempotency save failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "idempotency save failed");
         return;
     }
     if (!conn->commit()) {
-        conn->rollback();
-        Fail(rsp, "ERR_INTERNAL", "commit failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_INTERNAL", "commit failed");
     }
 }
 
@@ -1031,13 +997,11 @@ void FriendStore::DeleteFriend(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rs
     }
     const SqlBool was = IsFriend(conn.get(), a, b);
     if (was == SqlBool::Error) {
-        conn->rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
         return;
     }
     if (was == SqlBool::No) {
-        conn->rollback();
-        Fail(rsp, "ERR_NOT_FRIEND", "not friend");
+        RollbackAndFail(conn.get(), rsp, "ERR_NOT_FRIEND", "not friend");
         rsp->set_peer_player_id(b);
         PersistIdem(conn.get(), a, req.idempotency_key(), "DELETE", rsp);
         return;
@@ -1047,21 +1011,18 @@ void FriendStore::DeleteFriend(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rs
                      " AND friend_player_id=" + std::to_string(b) + ") OR (player_id=" +
                      std::to_string(b) + " AND friend_player_id=" + std::to_string(a) + ")",
                  true)) {
-        conn->rollback();
-        Fail(rsp, "ERR_INTERNAL", "delete failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_INTERNAL", "delete failed");
         return;
     }
     rsp->set_peer_player_id(b);
     rsp->set_notify_kind("removed");
     Ok(rsp);
     if (!SaveIdempotency(conn.get(), a, req.idempotency_key(), "DELETE", *rsp)) {
-        conn->rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "idempotency save failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "idempotency save failed");
         return;
     }
     if (!conn->commit()) {
-        conn->rollback();
-        Fail(rsp, "ERR_INTERNAL", "commit failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_INTERNAL", "commit failed");
     }
 }
 
@@ -1126,13 +1087,11 @@ void FriendStore::Block(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
     const SqlBool already = Blocked(conn.get(), a, b);
     const SqlBool was_friend = IsFriend(conn.get(), a, b);
     if (n < 0 || already == SqlBool::Error || was_friend == SqlBool::Error) {
-        conn->rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "lookup failed");
         return;
     }
     if (already == SqlBool::No && n >= BlockCap()) {
-        conn->rollback();
-        Fail(rsp, "ERR_PENDING_LIMIT", "block cap");
+        RollbackAndFail(conn.get(), rsp, "ERR_PENDING_LIMIT", "block cap");
         rsp->set_peer_player_id(b);
         PersistIdem(conn.get(), a, req.idempotency_key(), "BLOCK", rsp);
         return;
@@ -1154,8 +1113,7 @@ void FriendStore::Block(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
                      std::to_string(b) + ") OR (from_player_id=" + std::to_string(b) +
                      " AND to_player_id=" + std::to_string(a) + "))",
                  false)) {
-        conn->rollback();
-        Fail(rsp, "ERR_INTERNAL", "block update failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_INTERNAL", "block update failed");
         return;
     }
     rsp->set_peer_player_id(b);
@@ -1163,13 +1121,11 @@ void FriendStore::Block(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
         rsp->set_notify_kind("removed");
     Ok(rsp);
     if (!SaveIdempotency(conn.get(), a, req.idempotency_key(), "BLOCK", *rsp)) {
-        conn->rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "idempotency save failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "idempotency save failed");
         return;
     }
     if (!conn->commit()) {
-        conn->rollback();
-        Fail(rsp, "ERR_INTERNAL", "commit failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_INTERNAL", "commit failed");
     }
 }
 
@@ -1196,16 +1152,14 @@ void FriendStore::Unblock(const gdb::FriendOpReq &req, gdb::FriendOpRsp *rsp) {
                  "DELETE FROM friend_block WHERE player_id=" + std::to_string(a) +
                      " AND blocked_player_id=" + std::to_string(b),
                  false)) {
-        conn->rollback();
-        Fail(rsp, "ERR_INTERNAL", "unblock failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_INTERNAL", "unblock failed");
         return;
     }
     rsp->set_peer_player_id(b);
     Ok(rsp);
     if (!SaveIdempotency(conn.get(), a, req.idempotency_key(), "UNBLOCK", *rsp) ||
         !conn->commit()) {
-        conn->rollback();
-        Fail(rsp, "ERR_DEPENDENCY_UNAVAILABLE", "unblock commit failed");
+        RollbackAndFail(conn.get(), rsp, "ERR_DEPENDENCY_UNAVAILABLE", "unblock commit failed");
     }
 }
 
