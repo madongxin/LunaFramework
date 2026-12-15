@@ -97,7 +97,9 @@ target_link_libraries(lunaserver_aoi_egress PUBLIC lunaserver_aoi lunaserver_aoi
 
 # 指标聚合只消费 AOI 统计，不依赖 HTTP 管理接口或业务处理器。
 add_library(lunaserver_ops_metrics STATIC
-  runtime/metrics/OpsMetrics.cpp)
+  runtime/metrics/OpsMetrics.cpp
+  runtime/metrics/OpsMetricsAoi.cpp
+  runtime/metrics/OpsMetricsRuntime.cpp)
 lunaserver_apply_compile_options(lunaserver_ops_metrics)
 target_link_libraries(lunaserver_ops_metrics PUBLIC lunaserver_aoi_evidence)
 

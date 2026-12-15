@@ -14,6 +14,8 @@ PROM = "http://127.0.0.1:9090"
 METRIC_SOURCES = [
     ROOT / "runtime" / "metrics" / "PrometheusMetrics.cpp",
     ROOT / "runtime" / "metrics" / "OpsMetrics.cpp",
+    ROOT / "runtime" / "metrics" / "OpsMetricsAoi.cpp",
+    ROOT / "runtime" / "metrics" / "OpsMetricsRuntime.cpp",
     ROOT / "runtime" / "outbox" / "ControlResponseOutbox.cpp",
     ROOT / "runtime" / "transport" / "ReplyStage.cpp",
     ROOT / "runtime" / "aoi" / "AoiEvidencePrometheus.cpp",

@@ -278,6 +278,14 @@ public:
 
 private:
     OpsMetrics() = default;
+    void AppendConnections(std::ostringstream &os) const;
+    void AppendReliablePush(std::ostringstream &os) const;
+    void AppendReplies(std::ostringstream &os) const;
+    void AppendOnlineAndQueues(std::ostringstream &os) const;
+    void AppendPushBatch(std::ostringstream &os) const;
+    void AppendGatewayTraffic(std::ostringstream &os) const;
+    void AppendMovement(std::ostringstream &os) const;
+
     std::atomic<uint64_t> tcp_connect_{0};
     std::atomic<uint64_t> tcp_disconnect_{0};
     std::atomic<uint64_t> illegal_frame_{0};
