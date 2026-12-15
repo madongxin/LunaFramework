@@ -1,5 +1,4 @@
 /** 会话操作记录。只管理 operation_id 占位、结果缓存及失效，重连事务仍由 SessionStoreReconnect.cpp 处理。 */
-#include "SessionFnLuaEmbed.h"
 #include "SessionStore.h"
 #include "RedisClient.h"
 #include "RedisPool.h"

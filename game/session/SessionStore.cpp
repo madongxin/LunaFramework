@@ -42,7 +42,6 @@
 #include <unordered_map>
 #include <vector>
 #include "FriendEnvConfig.h"
-#include "SessionStoreLua.h"
 
 namespace {
 
@@ -90,8 +89,6 @@ bool ParseConfig(const std::string &path, std::string *host, int *port, std::str
     }
     return true;
 }
-
-using namespace session_store_lua;
 
 /** 将十进制字符串宽松解析为 int64_t。 */
 int64_t ParseI64(const std::string &s) {
