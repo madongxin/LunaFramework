@@ -107,7 +107,7 @@
 | `test_final_e2e.sh` | 编排最终 E2E；`--start-cluster` 会先起 `run_e2e_cluster.sh` | `test_e2e_20x.sh` |
 | `test_e2e_20x.sh` | 把最终 E2E 重复跑 | `stable_gate.sh` |
 | `e2e_inventory.sh` | 被多个 E2E 脚本 source，查端口和 pid | 多个 `test_*e2e*`、`kill_*` |
-| `run_version.sh` | 只打印 git sha、构建类型和二进制是否存在，不启动进程 | `AGENTS.md`、`PHASE0_STATUS.md`、`PHASE1_STATUS.md` |
+| `run_version.sh` | 对照 HEAD、配置 SHA 和各二进制的版本标记，不启动进程 | `AGENTS.md`、`PHASE0_STATUS.md`、`PHASE1_STATUS.md` |
 | `test_hello_heartbeat.sh` | 心跳 | `client_ready_gate.sh` |
 | `test_map_capacity.sh` | 地图容量 | `client_ready_gate.sh` |
 | `test_player_mail_e2e.sh` | 邮件联调 | `client_ready_gate.sh` |
@@ -138,7 +138,10 @@
 - `run_cluster_local.sh` 调用 `start_formal.sh`，目录默认 `run/cluster`，然后再单独 nohup 一个 `sess-1`（HTTP 默认 8096，游戏口默认 8402）。注释写 gateway 的 `session_addrs` 含双 Session。
 - `stop_formal.sh` 读 pid 文件发 TERM，一秒后仍在的发 KILL，并尽量恢复 config 备份。
 - `stop_cluster.sh` 也按 pid 文件停，但等待循环最多约 10 秒，默认目录同样是 `run/formal`。它不恢复 config 备份。
-- `run_version.sh` 只打印版本和二进制时间，不启动进程。
+- `run_version.sh` 只读检查本地构建目录。默认使用 `build`，可用 `LUNASERVER_BUILD_DIR` 指定其他目录。
+  `revision` 比较当前 HEAD 和配置阶段的 SHA，`tracked` 单列已跟踪文件的变化，不含未跟踪文件。
+  `configured_sha=present` 表示该文件含配置时的 SHA 字符串。它不能证明构建时工作区干净，也不能代表正在运行的版本。
+  先测试再提交会暂时出现 `different`。发布前在最终提交上重新构建、验证并复查。
 - `run_version_local.sh` 用 29080 一段端口自己起停一套多开进程，并跑注册登录。
 - `run_midterm_local.sh` 用另一段端口起单份 session、gamedb、globalservice、gamelogic、gateway，只做 Login 冒烟。两套冒烟的端口表不一样，进程数量也不一样。
 - `run_e2e_cluster.sh` 用 19080 一段端口，目录 `run/e2e`，实验开关默认关。`stop_e2e_cluster.sh` 把目录指到 `run/e2e` 后转给 `stop_formal.sh`。
