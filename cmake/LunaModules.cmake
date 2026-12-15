@@ -160,7 +160,9 @@ target_link_libraries(lunaserver_profile_store PUBLIC lunaserver_mysql_pool)
 
 # 好友存储同时使用档案和 GameDB 协议类型。
 add_library(lunaserver_friend_store STATIC
-  db/FriendStore.cpp)
+  db/FriendStore.cpp
+  db/FriendRequestStore.cpp
+  db/FriendRelationStore.cpp)
 lunaserver_apply_compile_options(lunaserver_friend_store)
 target_link_libraries(lunaserver_friend_store PUBLIC lunaserver_profile_store lunaserver_rpc_protocol)
 
