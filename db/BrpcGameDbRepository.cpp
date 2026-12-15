@@ -682,6 +682,15 @@ bool BrpcGameDbRepository::ApplyAssetMutation(uint64_t player_id,
         !trace_id.empty() ? trace_id : std::string(GetLogTraceId() ? GetLogTraceId() : "");
     req.set_trace_id(eff_trace);
 
+    // 只处理已查到的幂等结果。查询时机和是否继续尝试下一个节点仍由调用处决定。
+    const auto finishRecoveredMutation = [out]() {
+        if (out->unknown_result) {
+            OpsMetrics::Instance().IncGamedbUnknownResult();
+            return false;
+        }
+        return out->ok;
+    };
+
     bool saw_rpc_fail = false;
     std::string last_rpc_err;
     for (size_t i = 0; i < n; ++i) {
@@ -697,11 +706,7 @@ bool BrpcGameDbRepository::ApplyAssetMutation(uint64_t player_id,
             last_rpc_err = cntl.ErrorText();
             // 未知结果：先查幂等记录再决定是否换节点重试
             if (FillMutationFromQuery(player_id, idempotency_key, mutation_type, out)) {
-                if (out->unknown_result) {
-                    OpsMetrics::Instance().IncGamedbUnknownResult();
-                    return false;
-                }
-                return out->ok;
+                return finishRecoveredMutation();
             }
             continue;
         }
@@ -715,11 +720,7 @@ bool BrpcGameDbRepository::ApplyAssetMutation(uint64_t player_id,
     }
 
     if (saw_rpc_fail && FillMutationFromQuery(player_id, idempotency_key, mutation_type, out)) {
-        if (out->unknown_result) {
-            OpsMetrics::Instance().IncGamedbUnknownResult();
-            return false;
-        }
-        return out->ok;
+        return finishRecoveredMutation();
     }
 
     out->unknown_result = saw_rpc_fail;
