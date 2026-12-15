@@ -35,6 +35,15 @@
 - [AoiEvidence](../../runtime/aoi/AoiEvidence.cpp) 保留通用计数、追踪和测试重置。连接拥塞样本看 [AoiSocketEvidence](../../runtime/aoi/AoiSocketEvidence.cpp)，离场失败、恢复与放弃记录看 [AoiLeaveEvidence](../../runtime/aoi/AoiLeaveEvidence.cpp)。共享状态声明仅供 runtime/aoi 内部实现使用。
 - 从 [OpsMetrics](../../runtime/metrics/OpsMetrics.cpp) 的 PrometheusText 查看输出顺序。AOI 投递和背压看 OpsMetricsAoi，采样回调、好友指标和存储直方图看 OpsMetricsRuntime。ops_metrics_golden_test 检查名称集合和连接计数递增，告警规则另由 prometheus_alert_rules_test.py 检查。
 
+## 检查业务目录依赖
+
+运行 [包含方向检查](../../scripts/check_include_direction.py)，在 game_submodule_edges 查看不同业务目录之间的直接引用次数。检查覆盖双引号形式的本地头文件，无法推断间接依赖或运行时调用。目录移动后也要检查 [阅读路线](code-reading-guide.md) 的链接。
+
+- Session 不直接包含 Logic 头，GameDB 不直接包含 Gateway 头。
+- Gateway 的 tcp 子目录限本模块使用，其他模块可使用推送客户端。
+- 跨模块禁止引入 rpc 或 brpc 下以 Impl、Internal、Server 结尾的实现头。推送接口等公开头按原路径使用。
+- [隔离测试](../../test/game_include_direction_test.py) 校验允许和禁止的引用，违规时检查脚本会报告源文件、行号和目标路径并返回非零。
+
 ## 本轮暂缓的变更
 
 | 范围 | 保持的约束 | 重新评估的条件 |

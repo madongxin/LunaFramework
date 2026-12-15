@@ -102,7 +102,7 @@ GRANDFATHER = {
     ("timer", "tcp", "Channel.h"),
     ("timer", "tcp", "EventLoop.h"),
 }
-INC = re.compile(r'^\s*#include\s+"([^"]+)"')
+INC = re.compile(r'^\s*#\s*include\s*"([^"]+)"')
 
 
 def module_of_rel(rel):
@@ -114,7 +114,7 @@ def module_of_rel(rel):
     return None
 
 
-def build_index(root):
+def build_index(root, game_headers):
     # basename -> 所在模块。头文件进入索引，供被 include 时归类。
     # aoi/map/health 在 runtime/ 子目录里，不作为顶层目录去 walk。
     index = {}
@@ -127,10 +127,12 @@ def build_index(root):
             for name in files:
                 if not name.endswith((".h", ".hpp")):
                     continue
-                rel = os.path.relpath(os.path.join(dirpath, name), root)
+                rel = os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/")
                 owner = module_of_rel(rel)
                 if owner:
                     index.setdefault(name, set()).add(owner)
+                    if owner == "game":
+                        game_headers.setdefault(name, set()).add(rel)
     return index
 
 
@@ -161,6 +163,45 @@ def dest_module(include, index):
     return None
 
 
+def game_boundary(src, dst):
+    # 共享头可放在 game 根目录。各服务的入口、内部实现和 Gateway TCP 细节留在所属模块。
+    a, b = src.split("/"), dst.split("/")
+    if len(b) < 3 or (len(a) >= 3 and a[1] == b[1]):
+        return None
+    if dst.startswith("game/gateway/tcp/"):
+        return "Gateway TCP implementation"
+    if len(b) >= 4 and b[2] in ("rpc", "brpc") and b[-1].endswith(
+            ("Impl.h", "Internal.h", "Server.h", "Impl.hpp", "Internal.hpp", "Server.hpp")):
+        return "private RPC implementation"
+    if len(a) >= 3 and (a[1], b[1]) in {("session", "logic"), ("gamedb", "gateway")}:
+        return "forbidden service dependency"
+    return None
+
+
+def check_game_include(src, include, game_headers, edges):
+    # 先匹配相对路径或仓库路径，再解析仅写头文件名的常用形式。
+    candidates = game_headers.get(os.path.basename(include), set())
+    relative = os.path.normpath(os.path.join(os.path.dirname(src), include)).replace(os.sep, "/")
+    if relative in candidates:
+        dst = relative
+    elif include in candidates:
+        dst = include
+    elif len(candidates) == 1:
+        dst = next(iter(candidates))
+    elif candidates:
+        return "ambiguous game header %s (%s)" % (include, ", ".join(sorted(candidates)))
+    else:
+        return None
+    a, b = src.split("/"), dst.split("/")
+    if len(a) >= 3 and len(b) >= 3 and a[1] != b[1]:
+        key = (a[1], b[1])
+        edges[key] = edges.get(key, 0) + 1
+    reason = game_boundary(src, dst)
+    if reason:
+        return "-> %s (%s)" % (dst, reason)
+    return None
+
+
 def banned(src, base):
     if src == "base" and base in ("MapInstanceRegistry.h", "MapLineView.h", "OpsMetrics.h"):
         return True
@@ -172,7 +213,9 @@ def banned(src, base):
 
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else "."
-    index = build_index(root)
+    game_headers = {}
+    index = build_index(root, game_headers)
+    game_edges = {}
     edges = {}
     grandfather_hits = {}
     violations = []
@@ -184,12 +227,12 @@ def main():
             continue
         for dirpath, _, files in os.walk(base_dir):
             for name in files:
-                if not name.endswith((".h", ".cpp", ".cc")):
+                if not name.endswith((".h", ".hpp", ".cpp", ".cc")):
                     continue
                 if name.endswith(".pb.h") or name.endswith(".pb.cc"):
                     continue
                 path = os.path.join(dirpath, name)
-                rel = os.path.relpath(path, root)
+                rel = os.path.relpath(path, root).replace(os.sep, "/")
                 src = module_of_rel(rel)
                 if src is None:
                     continue
@@ -207,6 +250,10 @@ def main():
                     if dst is None:
                         unresolved[include] = unresolved.get(include, 0) + 1
                         continue
+                    if src == dst == "game":
+                        issue = check_game_include(rel, include, game_headers, game_edges)
+                        if issue:
+                            violations.append("%s:%d %s" % (rel, lineno, issue))
                     if dst == src:
                         continue
                     key = (src, dst)
@@ -224,6 +271,9 @@ def main():
     for (src, dst) in sorted(edges):
         kind = "allow" if dst in ALLOW.get(src, set()) else "grandfather"
         print("  %s %s -> %s %d" % (kind, src, dst, edges[(src, dst)]))
+    print("game_submodule_edges")
+    for (src, dst), count in sorted(game_edges.items()):
+        print("  game/%s -> game/%s %d" % (src, dst, count))
     print("grandfather_edges")
     for (src, dst) in sorted(grandfather_hits):
         print("  %s -> %s %d" % (src, dst, grandfather_hits[(src, dst)]))
