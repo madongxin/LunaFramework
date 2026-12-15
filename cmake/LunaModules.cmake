@@ -85,6 +85,8 @@ target_link_libraries(lunaserver_commands PUBLIC lunaserver_game_protocol)
 # 只收集与导出 AOI 统计。依赖帧解析和在线地图的采样逻辑仍在核心库。
 add_library(lunaserver_aoi_evidence STATIC
   runtime/aoi/AoiEvidence.cpp
+  runtime/aoi/AoiSocketEvidence.cpp
+  runtime/aoi/AoiLeaveEvidence.cpp
   runtime/aoi/AoiEvidencePrometheus.cpp)
 lunaserver_apply_compile_options(lunaserver_aoi_evidence)
 target_link_libraries(lunaserver_aoi_evidence PUBLIC ${CMAKE_THREAD_LIBS_INIT})

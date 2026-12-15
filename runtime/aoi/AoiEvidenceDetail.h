@@ -2,7 +2,7 @@
 
 /**
  * @file AoiEvidenceDetail.h
- * @brief AoiEvidence 两个实现文件共用的计数器和采样缓冲。
+ * @brief AoiEvidence 实现文件共用的计数器和采样缓冲。
  * 只给 runtime/aoi 里的实现包含。公开入口仍在 AoiEvidence.h。
  */
 
@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include <netinet/in.h>
@@ -107,6 +108,8 @@ extern std::atomic<uint64_t> g_busy_with_enter;
 extern std::atomic<uint64_t> g_busy_with_snapshot;
 extern std::atomic<uint64_t> g_busy_tcp_ok;
 extern std::mutex g_mu;
+extern std::atomic<int64_t> g_now_override;
+void KeepTail(std::vector<int64_t> *v, size_t cap);
 extern std::unordered_map<PairKey, int64_t, PairHash> g_leave_fail_since;
 extern std::unordered_map<uint64_t, ConnAcc> g_conn;
 extern std::unordered_map<uint64_t, Stall> g_stall;
@@ -134,3 +137,7 @@ void EmitQuantiles(std::ostream &os, const char *name, const char *help, std::ve
 }  // namespace aoi_evidence_detail
 
 int64_t EvidenceNowMs();
+
+// 测试重置与连接采样共用同一份状态，访问时须持有 g_mu。
+extern std::unordered_set<uint64_t> g_stalled_seen;
+void MarkHotLocked();
