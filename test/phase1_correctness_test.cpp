@@ -2,8 +2,10 @@
  * 阶段一 §八 专项：串行队列、client_seq、可信身份、lease、Formal 禁本地 Claim、Channel 快照
  */
 #include "ClientSeqGate.h"
+#include "CommandContract.h"
 #include "FormalMode.h"
 #include "GameLogic.h"
+#include "GameLogicInternal.h"
 #include "ServiceCommandDispatch.h"
 #include "GatewayConnRegistry.h"
 #include "MapCatalog.h"
@@ -133,25 +135,77 @@ void TestTrustedPlayerId() {
     Expect(enter.enter_map().player_id() == 42, "trusted overwrite enter_map");
 }
 
-void TestServiceDispatch() {
-    using Request = game::GameRequest;
+// 通过协议描述符直接写入身份，避免生产代码的读写映射同时出错时测试仍通过。
+void TestCommandIdentityAndDispatch() {
+    using namespace command_test;
     using gamelogic_internal::FindFriendHandler;
     using gamelogic_internal::FindMailboxHandler;
-    for (auto body : {Request::kFriendList, Request::kFriendSearch, Request::kFriendApply,
-                      Request::kFriendAccept, Request::kFriendReject, Request::kFriendDelete,
-                      Request::kFriendRequestList, Request::kFriendBlock, Request::kFriendUnblock,
-                      Request::kFriendBlockList}) {
-        Expect(FindFriendHandler(body) && !FindMailboxHandler(body), "friend handler only");
+    using Field = google::protobuf::FieldDescriptor;
+    constexpr uint64_t reported = (uint64_t{1} << 40) + 17;
+    constexpr uint64_t trusted = reported + 1;
+    constexpr uint64_t recipient = reported + 2;
+    int checked = 0;
+    const auto *body = Request::descriptor()->FindOneofByName("body");
+    if (!body) {
+        Expect(false, "missing GameRequest.body");
+        return;
     }
-    for (auto body : {Request::kMailboxSummary, Request::kMailList, Request::kMailGet,
-                      Request::kMailRead, Request::kMailClaim, Request::kMailBatchClaim,
-                      Request::kMailFavorite, Request::kMailBatchRead, Request::kMailBatchDelete,
-                      Request::kPlayerMailSend}) {
-        Expect(FindMailboxHandler(body) && !FindFriendHandler(body), "mailbox handler only");
-    }
-    for (auto body : {Request::kMailDeliver, Request::kWorldSnapshot, Request::BODY_NOT_SET})
-        Expect(!FindMailboxHandler(body) && !FindFriendHandler(body), "separate dispatch path");
+    for (const auto &c : kCommands) {
+        const auto *field = Request::descriptor()->FindFieldByNumber(c.body);
+        if (!field || field->containing_oneof() != body || field->cpp_type() != Field::CPPTYPE_MESSAGE) {
+            Expect(false, "invalid GameRequest contract");
+            continue;
+        }
+        const auto check = [&](bool ok, const char *rule) {
+            if (!ok)
+                Expect(false, (field->name() + " " + rule).c_str());
+        };
+        Request req;
+        auto *payload = req.GetReflection()->MutableMessage(&req, field);
+        check(CommandNeedsSessionToken(c.body) == (c.token != Token::None), "token policy");
+        check((FindFriendHandler(c.body) != nullptr) == (c.route == Route::Friend), "friend route");
+        check((FindMailboxHandler(c.body) != nullptr) == (c.route == Route::Mailbox), "mail route");
+        check(SessionTokenPlayerId(req) == 0, "empty identity");
+        ++checked;
 
+        // 联调投递单独校验 receiver_id，不能进入普通邮箱或通用 player_id 提取路径。
+        if (c.token == Token::Receiver) {
+            req.mutable_mail_deliver()->set_receiver_id(recipient);
+            check(req.body_case() == c.body && SessionTokenPlayerId(req) == 0, "delivery identity");
+            check(ApplyTrustedPlayerId(&req, trusted) == TrustedPlayerIdResult::NoPlayerField &&
+                      req.mail_deliver().receiver_id() == recipient, "delivery receiver changed");
+            continue;
+        }
+
+        const bool sender = c.token == Token::Sender;
+        const char *id_name = sender ? "sender_player_id" : "player_id";
+        const auto *id = payload->GetDescriptor()->FindFieldByName(id_name);
+        if (id && !id->is_repeated() && id->cpp_type() == Field::CPPTYPE_UINT64)
+            payload->GetReflection()->SetUInt64(payload, id, reported);
+        if (c.token == Token::None) {
+            check(SessionTokenPlayerId(req) == 0, "unexpected token identity");
+            continue;
+        }
+        if (sender)
+            req.mutable_player_mail_send()->set_receiver_player_id(recipient);
+        check(req.body_case() == c.body && SessionTokenPlayerId(req) == reported, "reported id");
+        check(ApplyTrustedPlayerId(&req, trusted) == TrustedPlayerIdResult::Mismatch,
+              "mismatched id not rejected");
+        check(SessionTokenPlayerId(req) == trusted, "trusted id not used for token");
+        check(ApplyTrustedPlayerId(&req, trusted) == TrustedPlayerIdResult::Applied,
+              "matching id rejected");
+        if (sender)
+            check(req.player_mail_send().receiver_player_id() == recipient, "mail receiver changed");
+    }
+    Expect(checked == body->field_count(), "all command identities checked");
+    Expect(!FindMailboxHandler(Request::BODY_NOT_SET) && !FindFriendHandler(Request::BODY_NOT_SET) &&
+               !CommandNeedsSessionToken(Request::BODY_NOT_SET) && SessionTokenPlayerId(Request{}) == 0,
+           "empty request has no service handler or token identity");
+    std::printf("command identity and dispatch cases=%d\n", checked);
+}
+
+void TestServiceDispatch() {
+    using Request = game::GameRequest;
     // 好友归属拒绝必须先于令牌校验。错误响应保留请求序号，不能残留旧响应体。
     auto &logic = GameLogic::Instance();
     logic.SetFriendCommandsEnabled(false);
@@ -315,6 +369,7 @@ int main() {
     TestSerialQueue100AndParallel();
     TestClientSeq();
     TestTrustedPlayerId();
+    TestCommandIdentityAndDispatch();
     TestServiceDispatch();
     TestLeaseAndFormalNoLocalClaim();
     TestEnterMapHashAndMove();
