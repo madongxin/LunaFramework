@@ -10,7 +10,7 @@
 #include "TcpConnection.h"
 #include "GatewayAuthFlow.h"
 #include "GatewayConnGuard.h"
-#include "GatewayLoginOrchestrator.h"
+#include "GatewayAuth.h"
 #include "GatewayLogoutPolicy.h"
 #include "Logging.h"
 #include "LoginAdmission.h"
@@ -71,7 +71,7 @@ bool MaybeRememberBindOrCompensate(GatewayAuthKind kind, const std::shared_ptr<R
                      route.generation, sink, &route);
         return true;
     }
-    gameproto::CompensateGatewaySession(route.player_id, route.session_id, route.fence_token,
+    gateway::CompensateSession(route.player_id, route.session_id, route.fence_token,
                                         route.generation);
     if (kind == GatewayAuthKind::Login) {
         LOG_WARN << "login bind skipped (stale flow/conn) player=" << route.player_id
@@ -161,7 +161,7 @@ void PostGatewayLogout(const std::string &gw, uint64_t conn_id, const std::strin
         lr.session_ok = true;
         lr.logic_ok = true;
     } else {
-        (void)gameproto::OrchestrateGatewayLogout(gw, conn_id, payload, &out, &lr);
+        (void)gateway::Logout(gw, conn_id, payload, &out, &lr);
         if (lr.clear_bind)
             MarkAuthoritativeLogout(conn_id);
     }
@@ -211,7 +211,7 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
     bool started = false;
     ReplyStage::Inc(pkt_kind, ReplyStage::LogicDispatchStarted);
     if (peek.has_login()) {
-        started = gameproto::BeginOrchestrateGatewayLogin(
+        started = gateway::LoginAsync(
             gw, conn_id, payload, shard_key,
             [sink, conn_id, flow_gen, needs_flow](bool ok, std::string out,
                                                   gameproto::GatewayLoginRoute route) {
@@ -219,7 +219,7 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
                                   sink, conn_id, flow_gen, needs_flow);
             });
     } else if (peek.has_register_()) {
-        started = gameproto::BeginOrchestrateGatewayRegister(
+        started = gateway::RegisterAsync(
             payload, shard_key,
             [sink, conn_id, flow_gen, needs_flow](bool ok, std::string out,
                                                   gameproto::GatewayLoginRoute route) {
@@ -227,7 +227,7 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
                                   sink, conn_id, flow_gen, needs_flow);
             });
     } else if (peek.has_reconnect()) {
-        started = gameproto::BeginOrchestrateGatewayReconnect(
+        started = gateway::ReconnectAsync(
             gw, conn_id, payload, shard_key,
             [sink, conn_id, flow_gen, needs_flow](bool ok, std::string out,
                                                   gameproto::GatewayLoginRoute route) {

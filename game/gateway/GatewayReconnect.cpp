@@ -1,8 +1,9 @@
 /**
- * @file GatewayReconnectOrchestrator.cpp
+ * @file GatewayReconnect.cpp
  * @brief 两阶段重连、可靠推送回放与全量快照补发。
  */
-#include "GatewayLoginOrchestrator.h"
+#include "GatewayAuth.h"
+#include "GatewayAuthInternal.h"
 
 #include "GatewayAuthResponse.h"
 #include "GatewayLogicClient.h"
@@ -16,10 +17,14 @@
 #include "PushReplayStore.h"
 #include "TraceContext.h"
 
+#include <chrono>
 #include <utility>
 #include <vector>
 
-namespace gameproto {
+namespace gateway {
+
+using gameproto::EncodeGatewayAuthResponse;
+using gameproto::GatewayLoginRoute;
 namespace {
 
 /** 构造统一的重连失败响应并编码为协议帧（error_code 非空时一并写入外层错误码）。 */
@@ -303,7 +308,7 @@ void FillReconnectSuccessBody(game::ReconnectRsp *body, const sess::CommitReconn
  * 注：本函数只写出 route_out（含 pending_push_payloads），真正的 RememberBind 与刷出补发由
  *     调用方 FinishGatewayAuth 执行。
  */
-bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_t connection_id,
+bool Reconnect(const std::string &gateway_instance_id, uint64_t connection_id,
                                  const std::string &request_payload, std::string *response_frame,
                                  GatewayLoginRoute *route_out) {
     if (route_out)
@@ -432,4 +437,32 @@ bool OrchestrateGatewayReconnect(const std::string &gateway_instance_id, uint64_
     return EncodeGatewayAuthResponse(rsp, response_frame);
 }
 
-}  // namespace gameproto
+/**
+ * @brief 异步重连入口：将 Reconnect 投递到 RpcWorkerPool 执行。
+ *
+ * 与登录一致：在工作线程直接回调 done（先发 ReconnectRsp，再补发 pending_push_payloads），
+ * 随后释放 PlayerSerialQueue 的 AsyncInFlight 标记。
+ */
+bool ReconnectAsync(const std::string &gateway_instance_id, uint64_t connection_id,
+                    const std::string &request_payload, uint64_t shard_key, AuthDone done) {
+    if (!done)
+        return false;
+    return internal::LaunchRpcWork(
+        shard_key, [gateway_instance_id, connection_id, request_payload, shard_key,
+                    done = std::move(done)]() mutable {
+            std::string out;
+            GatewayLoginRoute route;
+            const auto rpc_t0 = std::chrono::steady_clock::now();
+            const bool ok =
+                Reconnect(gateway_instance_id, connection_id, request_payload, &out, &route);
+            NotePktStage("reconnect", "rpc",
+                         std::chrono::duration_cast<std::chrono::milliseconds>(
+                             std::chrono::steady_clock::now() - rpc_t0)
+                             .count(),
+                         connection_id, 0, 0, 0, 0);
+            done(ok, std::move(out), std::move(route));
+            PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
+        });
+}
+
+}  // namespace gateway

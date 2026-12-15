@@ -69,7 +69,7 @@
 
 #include "SessionStore.h"
 #include "GatewayEnterMapOrchestrator.h"
-#include "GatewayLoginOrchestrator.h"
+#include "GatewayAuth.h"
 #include "GatewayLogoutPolicy.h"
 #include "SessionRpcClient.h"
 

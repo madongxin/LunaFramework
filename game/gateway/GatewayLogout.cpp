@@ -1,8 +1,8 @@
 /**
- * @file GatewayLogoutOrchestrator.cpp
+ * @file GatewayLogout.cpp
  * @brief 主动登出先解绑 Logic，再销毁 Session，最后判定是否清理本机绑定。
  */
-#include "GatewayLoginOrchestrator.h"
+#include "GatewayAuth.h"
 
 #include "GatewayAuthResponse.h"
 #include "GatewayLogicClient.h"
@@ -12,7 +12,11 @@
 #include "GatewayConnRegistry.h"
 #include "GatewayLogoutPolicy.h"
 
-namespace gameproto {
+namespace gateway {
+
+using gameproto::EncodeGatewayAuthResponse;
+using gameproto::GatewayLogoutResult;
+using gameproto::LogoutAuthoritativeOk;
 namespace {
 
 /**
@@ -105,7 +109,7 @@ bool LogoutSession(uint64_t player_id, const std::string &session_id, const std:
  *   4. 只有当 logic_ok && session_ok（LogoutAuthoritativeOk）同时成立时，result->clear_bind 才为 true，
  *      调用方据此标记该连接已权威下线，防止半失败状态被误判为已登出。
  */
-bool OrchestrateGatewayLogout(const std::string &gateway_instance_id, uint64_t connection_id,
+bool Logout(const std::string &gateway_instance_id, uint64_t connection_id,
                               const std::string &request_payload, std::string *response_frame,
                               GatewayLogoutResult *result) {
     (void)gateway_instance_id;
@@ -183,4 +187,4 @@ bool OrchestrateGatewayLogout(const std::string &gateway_instance_id, uint64_t c
     return finish(rsp);
 }
 
-}  // namespace gameproto
+}  // namespace gateway

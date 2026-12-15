@@ -8,7 +8,7 @@
  * AcceptCallback(connection_id, flow_gen)：连接仍存活且代次匹配，防止断线/重入后
  * 迟到回调写脏绑定。与 LoginAdmission（进程级预算）正交：本类管单连接互斥与代次。
  *
- * 协作：GatewayLoginOrchestrator 在开编排时 TryBegin，结束/失败时 End；
+ * 协作：GatewayAuth (GatewayLogin/GatewayReconnect) 在开编排时 TryBegin，结束/失败时 End；
  * OnConnected/OnDisconnected 由 Gateway 连接生命周期驱动。
  */
 

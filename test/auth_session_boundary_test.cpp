@@ -3,7 +3,7 @@
  */
 #include "GameLogic.h"
 #include "GatewayConnRegistry.h"
-#include "GatewayLoginOrchestrator.h"
+#include "GatewayAuth.h"
 #include "ProtoFraming.h"
 #include "IServiceRegistry.h"
 #include "MapInstanceRegistry.h"
@@ -35,7 +35,7 @@ int main() {
         route.player_id = 7;
         route.session_id = "stale";
         std::string frame;
-        gameproto::OrchestrateGatewayLogin("gw-test", 17, request.SerializeAsString(), &frame,
+        gateway::Login("gw-test", 17, request.SerializeAsString(), &frame,
                                          &route);
         std::string body;
         game::GameResponse response;

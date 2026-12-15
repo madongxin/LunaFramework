@@ -1,5 +1,5 @@
 /**
- * @file GatewayLoginOrchestrator.cpp
+ * @file GatewayLogin.cpp
  * @brief Gateway 侧登录（Login）、注册（Register）及异步入口。同步重连和登出各有独立编译单元。
  *
  * 架构与并发模型：
@@ -10,9 +10,10 @@
  * - 三类补偿的语义区分（严禁混用）：
  *   1) RollbackAcquiredSession：登录半成品回滚——有被顶掉的旧会话则恢复旧会话，否则走 CompensateLogout；
  *   2) CompensateLogout：真登出，直接销毁 Redis 中刚创建的半成品会话（不留宽限期）；
- *   3) CompensateGatewaySession：Bind 已成功但连接/flow 已失效——只发 MarkDisconnected，保留重连宽限期。
+ *   3) CompensateSession：Bind 已成功但连接/flow 已失效——只发 MarkDisconnected，保留重连宽限期。
  */
-#include "GatewayLoginOrchestrator.h"
+#include "GatewayAuth.h"
+#include "GatewayAuthInternal.h"
 #include "GatewayLogoutPolicy.h"
 
 #include "GatewayAuthClient.h"
@@ -41,7 +42,10 @@
 #include <utility>
 #include <vector>
 
-namespace gameproto {
+namespace gateway {
+
+using gameproto::EncodeGatewayAuthResponse;
+using gameproto::GatewayLoginRoute;
 
 /**
  * @brief 登录半成品销毁补偿：当 AcquireSession 成功但后续 Bind 失败且无旧会话可恢复时调用。
@@ -75,7 +79,7 @@ static void CompensateLogout(uint64_t player_id, const std::string &session_id,
  *
  * 只调用 MarkDisconnected 进入断线宽限期（允许客户端立刻重连），严禁走 Logout 销毁会话。
  */
-void CompensateGatewaySession(uint64_t player_id, const std::string &session_id,
+void CompensateSession(uint64_t player_id, const std::string &session_id,
                               const std::string &fence_token, uint64_t generation) {
     sess::MarkDisconnectedRequest req;
     req.set_player_id(player_id);
@@ -318,7 +322,7 @@ bool BindAndFinishLogin(const std::string &gateway_instance_id, uint64_t connect
  *   6. 填回路由信息与 LoginRsp，编码为完整 TCP 响应帧。
  *
  * 线程与职责边界：
- * - 本函数会同步阻塞调用线程，生产路径由 BeginOrchestrateGatewayLogin 投递到 RpcWorkerPool 执行。
+ * - 本函数会同步阻塞调用线程，生产路径由 LoginAsync 投递到 RpcWorkerPool 执行。
  * - Auth 失败不会创建 Session；AcquireSession 之后若未分配 Logic 或 BindPlayer 失败，
  *   由 RollbackAcquiredSession 恢复被顶掉的旧会话（或 CompensateLogout 销毁新建会话）。
  * - 本函数只通过 route_out 输出登录路由，不直接写 Gateway 本地绑定表；
@@ -331,7 +335,7 @@ bool BindAndFinishLogin(const std::string &gateway_instance_id, uint64_t connect
  * @param route_out           [out] 可空；登录成功时写入玩家路由与会话凭据，供调用方 RememberBind
  * @return true 表示响应帧编码成功（业务成功与否以响应内 ok 字段和 route_out 为准）；false 表示编码失败
  */
-bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t connection_id,
+bool Login(const std::string &gateway_instance_id, uint64_t connection_id,
                              const std::string &request_payload, std::string *response_frame,
                              GatewayLoginRoute *route_out) {
     // 每次调用先清空输出路由，避免失败路径残留脏路由被调用方误绑定。
@@ -417,7 +421,7 @@ bool OrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t co
  * 仅转发到 AuthService.Register（由 Auth → GameDB 落库）；
  * 注册成功后不会自动 AcquireSession，也不会绑定当前 TCP 连接，客户端需随后发起 Login。
  */
-bool OrchestrateGatewayRegister(const std::string &request_payload, std::string *response_frame) {
+bool Register(const std::string &request_payload, std::string *response_frame) {
     game::GameRequest req;
     game::GameResponse rsp;
     if (!req.ParseFromString(request_payload) || !req.has_register_()) {
@@ -458,42 +462,20 @@ bool OrchestrateGatewayRegister(const std::string &request_payload, std::string 
     return EncodeGatewayAuthResponse(rsp, response_frame);
 }
 
-namespace 
-{
-
-    /**
-     * @brief 将同步认证/重连编排安全投递到 RpcWorkerPool 执行。
-     *
-     * 先在 PlayerSerialQueue 上调用 MarkAsyncInFlight 占住该 shard_key，避免同玩家的 Logout 或其他
-     * 串行命令与本次登录/重连并发交错；若线程池投递失败则立即 ClearAsyncInFlight 释放槽位。
-     */
-    template <typename Fn> bool LaunchRpcWork(uint64_t shard_key, Fn fn) 
-    {
-        PlayerSerialQueue::Instance().MarkAsyncInFlight(shard_key);
-        auto heap = std::make_shared<Fn>(std::move(fn));
-        if (!RpcWorkerPool::Instance().TryPostFast([heap]() { (*heap)(); })) 
-        {
-            PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
-            return false;
-        }
-        return true;
-    }
-
-}  // namespace
 
 /**
- * @brief 异步登录入口：将 OrchestrateGatewayLogin 投递到 RpcWorkerPool 执行。
+ * @brief 异步登录入口：将 Login 投递到 RpcWorkerPool 执行。
  *
  * 返回 true 仅表示任务已成功入池；编排完成后在工作线程直接调用 done 写回连接并清理
  * AsyncInFlight（回包不再绕回 PlayerSerialQueue，避免高并发登录/重连排队超时）。
  */
-bool BeginOrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64_t connection_id,
+bool LoginAsync(const std::string &gateway_instance_id, uint64_t connection_id,
                                   const std::string &request_payload, uint64_t shard_key,
-                                  GatewayAuthDone done) 
+                                  AuthDone done) 
 {
     if (!done)
         return false;
-    return LaunchRpcWork(shard_key, [gateway_instance_id, connection_id, request_payload,shard_key, done = std::move(done)]() mutable 
+    return internal::LaunchRpcWork(shard_key, [gateway_instance_id, connection_id, request_payload,shard_key, done = std::move(done)]() mutable 
         {
             std::string out;
             GatewayLoginRoute route;
@@ -504,7 +486,7 @@ bool BeginOrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64
                 device_id = wave_req.login().device_id();
             NoteLoadTestBotLogin(device_id, BotLoginWaveEvent::Start);
             const auto rpc_t0 = std::chrono::steady_clock::now();
-            const bool ok = OrchestrateGatewayLogin(gateway_instance_id, connection_id, request_payload,
+            const bool ok = Login(gateway_instance_id, connection_id, request_payload,
                                                     &out, &route);
             NoteLoadTestBotLogin(device_id,
                                  ok ? BotLoginWaveEvent::FinishOk : BotLoginWaveEvent::FinishFail);
@@ -520,19 +502,19 @@ bool BeginOrchestrateGatewayLogin(const std::string &gateway_instance_id, uint64
 }
 
 /**
- * @brief 异步注册入口：将 OrchestrateGatewayRegister 投递到 RpcWorkerPool 执行。
+ * @brief 异步注册入口：将 Register 投递到 RpcWorkerPool 执行。
  *
  * 不占 Login/Reconnect 的 GatewayAuthFlow 槽位，完成后在同一工作线程直接回调 done。
  */
-bool BeginOrchestrateGatewayRegister(const std::string &request_payload, uint64_t shard_key,
-                                     GatewayAuthDone done) {
+bool RegisterAsync(const std::string &request_payload, uint64_t shard_key,
+                                     AuthDone done) {
     if (!done)
         return false;
-    return LaunchRpcWork(shard_key,
+    return internal::LaunchRpcWork(shard_key,
                             [request_payload, shard_key, done = std::move(done)]() mutable {
                                 std::string out;
                                 const auto rpc_t0 = std::chrono::steady_clock::now();
-                                const bool ok = OrchestrateGatewayRegister(request_payload, &out);
+                                const bool ok = Register(request_payload, &out);
                                 NotePktStage("register", "rpc",
                                              std::chrono::duration_cast<std::chrono::milliseconds>(
                                                  std::chrono::steady_clock::now() - rpc_t0)
@@ -543,32 +525,4 @@ bool BeginOrchestrateGatewayRegister(const std::string &request_payload, uint64_
                             });
 }
 
-/**
- * @brief 异步重连入口：将 OrchestrateGatewayReconnect 投递到 RpcWorkerPool 执行。
- *
- * 与登录一致：在工作线程直接回调 done（先发 ReconnectRsp，再补发 pending_push_payloads），
- * 随后释放 PlayerSerialQueue 的 AsyncInFlight 标记。
- */
-bool BeginOrchestrateGatewayReconnect(const std::string &gateway_instance_id,
-                                      uint64_t connection_id, const std::string &request_payload,
-                                      uint64_t shard_key, GatewayAuthDone done) {
-    if (!done)
-        return false;
-    return LaunchRpcWork(shard_key, [gateway_instance_id, connection_id, request_payload,
-                                        shard_key, done = std::move(done)]() mutable {
-        std::string out;
-        GatewayLoginRoute route;
-        const auto rpc_t0 = std::chrono::steady_clock::now();
-        const bool ok = OrchestrateGatewayReconnect(gateway_instance_id, connection_id,
-                                                    request_payload, &out, &route);
-        NotePktStage("reconnect", "rpc",
-                     std::chrono::duration_cast<std::chrono::milliseconds>(
-                         std::chrono::steady_clock::now() - rpc_t0)
-                         .count(),
-                     connection_id, 0, 0, 0, 0);
-        done(ok, std::move(out), std::move(route));
-        PlayerSerialQueue::Instance().ClearAsyncInFlight(shard_key);
-    });
-}
-
-}  // namespace gameproto
+}  // namespace gateway
