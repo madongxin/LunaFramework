@@ -37,6 +37,8 @@
 #include "MapLineSync.h"
 #include "PlacementRecoveryScheduler.h"
 #include "PlacementStore.h"
+#include "AuthServiceImpl.h"
+#include "SessionRpcClient.h"
 #include "SessionStore.h"
 #include "GameDbOutbox.h"
 #include "FriendStore.h"
@@ -105,6 +107,13 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
         if (PlacementStore::Instance().Available())
             lease_sec = static_cast<uint32_t>(PlacementStore::Instance().default_lease_sec());
         MapLeaseKeeper::Instance().SetLeaseSec(lease_sec);
+        MapLeaseKeeper::Instance().SetRemoteHeartbeat(
+            []() { return SessionRpcClient::Instance().ready(); },
+            [](uint64_t map_id, const std::string &owner, uint64_t epoch,
+               uint32_t lease_s, int64_t *until) {
+                return SessionRpcClient::Instance().HeartbeatOwner(map_id, owner, epoch,
+                                                                   lease_s, until);
+            });
         const double hb = std::max(5.0, static_cast<double>(lease_sec) / 3.0);
         loop->RunEvery(hb, []() { MapLeaseKeeper::Instance().Tick(); });
         loop->RunEvery(kPresentAdvanceSec, []() {
@@ -194,6 +203,8 @@ void BootstrapInstallPeriodicTasks(EventLoop *loop, const std::string &role) {
     // EventLoop 心跳：刷新 /health/live
     loop->RunEvery(kAliveSec, []() { ServiceHealth::Instance().MarkAlive(); });
     loop->RunEvery(kPacketWindowSec, []() { PacketTimingLogWindow(); });
+    if (role == "session")
+        HealthProbeStore::SetAuthGameDbProbe(&AuthGameDbReachable);
     loop->RunEvery(kHealthProbeSec, [role]() { HealthProbeStore::Instance().Refresh(role); });
     HealthProbeStore::Instance().Refresh(role);
     if (RoleIn(role, {Role::GameDb, Role::All})) {

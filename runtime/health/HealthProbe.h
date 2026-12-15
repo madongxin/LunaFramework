@@ -12,6 +12,7 @@
  */
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -38,6 +39,10 @@ public:
     /** Gateway：TCP 监听是否已 Start（与 deps 并列影响 ready）。 */
     static void SetGatewayTcpListening(bool v);
     static bool GatewayTcpListening();
+
+    /** Session：注入 Auth -> GameDB 探活回调，解耦 runtime/health 与业务 RPC。 */
+    using AuthGameDbProbeFn = std::function<bool(int timeout_ms)>;
+    static void SetAuthGameDbProbe(AuthGameDbProbeFn fn);
 
 private:
     HealthProbeStore() = default;

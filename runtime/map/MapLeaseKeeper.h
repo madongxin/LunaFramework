@@ -11,6 +11,9 @@
  */
 
 #include <cstdint>
+#include <functional>
+#include <mutex>
+#include <string>
 
 /**
  * GameLogic 侧 Owner lease 续租器。
@@ -19,6 +22,12 @@
 class MapLeaseKeeper {
 public:
     static MapLeaseKeeper &Instance();
+
+    /** 注入远程 Session 续租回调（解耦 runtime/map 与 SessionRpcClient）。 */
+    using RemoteReadyFn = std::function<bool()>;
+    using RemoteHeartbeatFn =
+        std::function<bool(uint64_t, const std::string &, uint64_t, uint32_t, int64_t *)>;
+    void SetRemoteHeartbeat(RemoteReadyFn ready_fn, RemoteHeartbeatFn heartbeat_fn);
 
     /** 期望租约时长（秒）；Tick 内传给 HeartbeatOwner。 */
     void SetLeaseSec(uint32_t sec);
@@ -30,4 +39,7 @@ public:
 private:
     MapLeaseKeeper() = default;
     uint32_t lease_sec_ = 30;
+    std::mutex remote_mu_;
+    RemoteReadyFn remote_ready_;
+    RemoteHeartbeatFn remote_heartbeat_;
 };

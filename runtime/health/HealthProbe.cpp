@@ -12,12 +12,12 @@
 
 #include <atomic>
 #include <chrono>
+#include <mutex>
 
 #include "HealthyLogicSnapshot.h"
 #include "RedisPool.h"
 #include "Connection.h"
 #include "ConnectionPool.h"
-#include "AuthServiceImpl.h"
 #include "BrpcGameDbRepository.h"
 #include "GatewayRpcChannels.h"
 #include "ServiceHealth.h"
@@ -32,6 +32,8 @@ HealthProbeStore &HealthProbeStore::Instance() {
 
 namespace {
 std::atomic<bool> g_gw_tcp_listening{false};
+std::mutex g_auth_probe_mu;
+HealthProbeStore::AuthGameDbProbeFn g_auth_gamedb_probe;
 }
 
 void HealthProbeStore::SetGatewayTcpListening(bool v) {
@@ -40,6 +42,11 @@ void HealthProbeStore::SetGatewayTcpListening(bool v) {
 
 bool HealthProbeStore::GatewayTcpListening() {
     return g_gw_tcp_listening.load(std::memory_order_acquire);
+}
+
+void HealthProbeStore::SetAuthGameDbProbe(AuthGameDbProbeFn fn) {
+    std::lock_guard<std::mutex> lk(g_auth_probe_mu);
+    g_auth_gamedb_probe = std::move(fn);
 }
 
 std::shared_ptr<const HealthProbeSnapshot> HealthProbeStore::Current() const {
@@ -130,7 +137,12 @@ void HealthProbeStore::Refresh(const std::string &role) {
         }
     }
     if (next->ok && role == "session") {
-        if (!AuthGameDbReachable(800)) {
+        AuthGameDbProbeFn probe;
+        {
+            std::lock_guard<std::mutex> lk(g_auth_probe_mu);
+            probe = g_auth_gamedb_probe;
+        }
+        if (!probe || !probe(800)) {
             next->ok = false;
             next->detail = "auth gamedb unreachable";
         }

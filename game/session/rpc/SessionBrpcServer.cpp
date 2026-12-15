@@ -11,6 +11,7 @@
 #include "BrpcSslUtil.h"
 #include "LunaServerPaths.h"
 #include "Logging.h"
+#include "HealthProbe.h"
 #include "OpsMetrics.h"
 #include "PlacementStore.h"
 #include "SessionServiceImpl.h"
@@ -141,6 +142,7 @@ bool SessionBrpcServer::Start(const std::string &listen_addr, int idle_timeout_s
     }
     listen_addr_ = listen_addr;
     running_ = true;
+    HealthProbeStore::SetAuthGameDbProbe(&AuthGameDbReachable);
     OpsMetrics::Instance().SetBrpcWorkerThreads(bthread_getconcurrency());
     LOG_INFO << "SessionBrpcServer(+Auth) listening on " << listen_addr_;
     return true;
