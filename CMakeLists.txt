@@ -336,6 +336,7 @@ if(ENABLE_BRPC)
     runtime/brpc/BrpcTransport.cpp
     runtime/brpc/GameLogicServiceImpl.cpp
     runtime/brpc/GameLogicMigration.cpp
+    runtime/brpc/GameLogicDispatch.cpp
     runtime/brpc/GameLogicBrpcServer.cpp
     runtime/brpc/GlobalServiceForwardServiceImpl.cpp
     runtime/brpc/GlobalServiceBrpcServer.cpp
@@ -507,6 +508,7 @@ if(ENABLE_BRPC)
     runtime/brpc/GameLogicBrpcServer.cpp
     runtime/brpc/GameLogicServiceImpl.cpp
     runtime/brpc/GameLogicMigration.cpp
+    runtime/brpc/GameLogicDispatch.cpp
     runtime/brpc/GlobalServiceBrpcServer.cpp runtime/brpc/GlobalServiceForwardServiceImpl.cpp
     runtime/brpc/BrpcTransport.cpp runtime/brpc/BrpcChannelManager.cpp
     runtime/brpc/SessionBrpcServer.cpp runtime/brpc/SessionServiceImpl.cpp
