@@ -195,7 +195,9 @@ set(MAP_RUNTIME_SRCS
 
 set(COMBAT_RUNTIME_SRCS
   runtime/combat/MonsterAiFsm.cpp
-  runtime/combat/CombatWorld.cpp)
+  runtime/combat/CombatWorld.cpp
+  runtime/combat/CombatWorldSkills.cpp
+  runtime/combat/CombatWorldTick.cpp)
 
 set(SRC_GAME "")
 if(ENABLE_GAME_PROTOBUF)
