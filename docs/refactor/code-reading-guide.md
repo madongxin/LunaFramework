@@ -21,24 +21,24 @@
 dirname "$(g++ -print-file-name=include)"
 ```
 
-只在当前工作区配置该路径。切换工具链后重新检查。打开 [好友申请](../../db/FriendRequestStore.cpp)，从 `ConnectionPool` 跳转到定义，确认诊断列表没有头文件错误。若 `clangd --check` 仅在 `ExtractFunction` 上提示选区缺少循环上下文，单独查看具体诊断，避免把含有 `break` 或 `continue` 的片段脱离循环提取。
+只在当前工作区配置该路径。切换工具链后重新检查。打开 [好友申请](../../db/stores/FriendRequestStore.cpp)，从 `ConnectionPool` 跳转到定义，确认诊断列表没有头文件错误。若 `clangd --check` 仅在 `ExtractFunction` 上提示选区缺少循环上下文，单独查看具体诊断，避免把含有 `break` 或 `continue` 的片段脱离循环提取。
 
 ## 从入口跟到状态
 
 | 想看什么 | 阅读顺序 | 重点 |
 |---|---|---|
 | 进程启动 | [ServerBootstrap](../../apps/ServerBootstrap.cpp) → [StartRoles](../../apps/bootstrap/StartRoles.cpp) | 从 `RunServer` 进入 `BootstrapStartRoleServices`，区分角色启动和公共初始化 |
-| 登录 | [GatewayLoginOrchestrator](../../game/gateway/GatewayLoginOrchestrator.cpp) → [GatewaySessionClient](../../game/gateway/GatewaySessionClient.cpp) → [GameLogicPlayerBinding](../../runtime/brpc/GameLogicPlayerBinding.cpp) | Gateway 依次编排 AuthService.Login、SessionService.AcquireSession、GameLogic.BindPlayer。Auth 与 Session 共进程，GameLogic 不接收账号凭证 |
-| 消息分发 | [OnMessage](../../game/gateway/GameTcpGatewayOnMessage.cpp) → [命令规格](../../game/command/CommandSpec.cpp) → [RPC 调度](../../runtime/brpc/GameLogicDispatch.cpp) → [玩法入口](../../game/logic/GameLogic.cpp) | 先区分 Gateway 本地、GlobalService 和 GameLogic 路径。进入调度后看 Fence、序号窗口和串行队列 |
-| 移动与同步 | [MapRuntimeMove](../../runtime/map/MapRuntimeMove.cpp) → [可见集合](../../runtime/map/MapRuntimeInterest.cpp) → [待发事件](../../runtime/map/MapRuntimeAoiPending.cpp) → [GameLogicPush](../../runtime/brpc/GameLogicPush.cpp) | 区分地图状态与下发目标。PushBatch 按 gateway_instance_id 定向发送 |
-| 断线和迁移 | [绑定与解绑](../../runtime/brpc/GameLogicPlayerBinding.cpp) → [会话重连](../../game/session/SessionStoreReconnect.cpp) → [迁移快照](../../runtime/brpc/GameLogicMigration.cpp) | 断线进入宽限期。对照解绑原因及迁移冻结状态，避免把 MarkDisconnected 当成 Logout |
+| 登录 | [gateway::Login](../../game/gateway/auth/GatewayLogin.cpp) → [GatewayAuthClient](../../game/gateway/clients/GatewayAuthClient.cpp) → [GatewaySessionClient](../../game/gateway/clients/GatewaySessionClient.cpp) → [GatewayLogicClient](../../game/gateway/clients/GatewayLogicClient.cpp) → [GameLogicPlayerBinding](../../game/logic/rpc/GameLogicPlayerBinding.cpp) | Gateway 依次编排 AuthService.Login、SessionService.AcquireSession、GameLogic.BindPlayer。Auth 与 Session 共进程，GameLogic 不接收账号凭证 |
+| 消息分发 | [OnMessage](../../game/gateway/tcp/GameTcpGatewayOnMessage.cpp) → [命令规格](../../game/command/CommandSpec.cpp) → [RPC 调度](../../game/logic/rpc/GameLogicDispatch.cpp) → [玩法入口](../../game/logic/GameLogic.cpp) | 先区分 Gateway 本地、GlobalService 和 GameLogic 路径。进入调度后看 Fence、序号窗口和串行队列 |
+| 移动与同步 | [MapRuntimeMove](../../runtime/map/MapRuntimeMove.cpp) → [可见集合](../../runtime/map/MapRuntimeInterest.cpp) → [待发事件](../../runtime/map/MapRuntimeAoiPending.cpp) → [GameLogicPush](../../game/logic/rpc/GameLogicPush.cpp) | 区分地图状态与下发目标。PushBatch 按 gateway_instance_id 定向发送 |
+| 断线和迁移 | [绑定与解绑](../../game/logic/rpc/GameLogicPlayerBinding.cpp) → [会话重连](../../game/session/SessionStoreReconnect.cpp) → [迁移快照](../../game/logic/rpc/GameLogicMigration.cpp) | 断线进入宽限期。对照解绑原因及迁移冻结状态，避免把 MarkDisconnected 当成 Logout |
 | 战斗 | [GameLogicCombat](../../game/logic/GameLogicCombat.cpp) → [技能结算](../../runtime/combat/CombatWorldSkills.cpp) → [周期更新](../../runtime/combat/CombatWorldTick.cpp) | 从 CastPlayerSkill 和 Tick 两个入口分别追踪伤害、掉落和回写。共享状态仍在同一个 CombatWorld 中 |
 
 ## 从业务追到存储
 
-- 好友申请从 [服务处理器](../../game/logic/ServiceCommandDispatch.cpp) 的 `FindFriendHandler` 开始。进入 GameDB 后，从 [FriendStore::Execute](../../db/FriendStore.cpp) 分别跳到[申请处理](../../db/FriendRequestStore.cpp)和[好友关系维护](../../db/FriendRelationStore.cpp)。对照同一操作中回滚、错误填充和幂等记录的顺序。
-- 邮件领取同时检查 [RPC 调度](../../runtime/brpc/GameLogicDispatch.cpp) 的异步分支和 [MailServiceClaim](../../game/mail/MailServiceClaim.cpp)。检查领取回执时看 [MailClaimReceipt](../../game/mail/MailClaimReceipt.cpp)。
-- 资产从 [GameDbAssetStore](../../db/GameDbAssetStore.cpp) 看查询，从 [GameDbAssetMutation](../../db/GameDbAssetMutation.cpp) 看变更，从 [GameDbAssetSnapshot](../../db/GameDbAssetSnapshot.cpp) 看整包保存。注意 `GrantItemsOnConnection` 复用外部事务，不要把不同操作的提交失败处理视为同一种策略。
+- 好友申请从 [服务处理器](../../game/logic/ServiceCommandDispatch.cpp) 的 `FindFriendHandler` 开始。进入 GameDB 后，从 [FriendStore::Execute](../../db/stores/FriendStore.cpp) 分别跳到[申请处理](../../db/stores/FriendRequestStore.cpp)和[好友关系维护](../../db/stores/FriendRelationStore.cpp)。对照同一操作中回滚、错误填充和幂等记录的顺序。
+- 邮件领取同时检查 [RPC 调度](../../game/logic/rpc/GameLogicDispatch.cpp) 的异步分支和 [MailServiceClaim](../../game/mail/MailServiceClaim.cpp)。检查领取回执时看 [MailClaimReceipt](../../game/mail/MailClaimReceipt.cpp)。
+- 资产从 [GameDbAssetStore](../../db/stores/GameDbAssetStore.cpp) 看查询，从 [GameDbAssetMutation](../../db/stores/GameDbAssetMutation.cpp) 看变更，从 [GameDbAssetSnapshot](../../db/stores/GameDbAssetSnapshot.cpp) 看整包保存。注意 `GrantItemsOnConnection` 复用外部事务，不要把不同操作的提交失败处理视为同一种策略。
 
 ## 修改前后如何核对
 

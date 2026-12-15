@@ -8,9 +8,15 @@
 | --- | --- | --- |
 | 服务何时启动、退出 | [apps/bootstrap](../../apps/bootstrap/) | StartRoles 负责角色装配，GracefulShutdown 协调退出。HTTP 路由和监控采集归 [apps/admin](../../apps/admin/) |
 | 管理请求如何处理 | [AdminHttpRouter](../../apps/admin/AdminHttpRouter.cpp) | 监控 API 看 MonitorApiRoutes，运维操作看 AdminOperations，采集与实例清单看 ClusterMonitorScrape 和 ClusterMonitorInventory |
-| 一帧在哪儿处理 | [GameTcpGatewayOnMessage](../../game/gateway/GameTcpGatewayOnMessage.cpp) | DispatchOneFrame 决定分流顺序。握手、心跳、推送确认看 [ControlFrames](../../game/gateway/GameTcpGatewayControlFrames.cpp)，认证帧看 [AuthFrames](../../game/gateway/GameTcpGatewayAuthFrames.cpp) |
+| 一帧在哪儿处理 | [GameTcpGatewayOnMessage](../../game/gateway/tcp/GameTcpGatewayOnMessage.cpp) | DispatchOneFrame 决定分流顺序。握手、心跳、推送确认看 [ControlFrames](../../game/gateway/tcp/GameTcpGatewayControlFrames.cpp)，认证帧看 [AuthFrames](../../game/gateway/tcp/GameTcpGatewayAuthFrames.cpp) |
 | 如何查操作结果 | [SessionStoreOperations](../../game/session/SessionStoreOperations.cpp) | 按 operation_id 查占位和结果。重连事务在 SessionStoreReconnect，宽限期到期判断在 SessionStore |
 | 如何定位邮件请求 | [game/mail](../../game/mail/) | 查询看 MailServiceQuery，单封状态看 MailServiceFlags，批处理看 MailServiceBatch，领取与发送分别看 MailServiceClaim 和 MailServiceSend |
+
+## 按目录定位请求
+
+- [Gateway](../../game/gateway/) 的 tcp 负责拆帧和分流，conn 管理连接状态，auth 编排认证与重连，scene 编排地图操作，clients 管理下游调用，push 处理定向推送。先从 [GatewayAuth.h](../../game/gateway/auth/GatewayAuth.h) 找入口，再到 [GatewayLogin.cpp](../../game/gateway/auth/GatewayLogin.cpp) 看登录各阶段。
+- 服务端入口分别在 [Session 与 Auth](../../game/session/rpc/)、[GameLogic](../../game/logic/rpc/)、[GlobalService](../../game/global/rpc/)、[GameDB](../../game/gamedb/rpc/) 和 [邮件](../../game/mail/brpc/)。Auth 与 Session 使用独立服务接口。通道与命名工具在 [runtime/brpc](../../runtime/brpc/)。
+- [db/mysql](../../db/mysql/) 管理数据库连接，[db/repo](../../db/repo/) 提供仓储实现，[db/stores](../../db/stores/) 处理业务数据，[db/audit](../../db/audit/) 记录审计信息。
 
 ## 同一个 GameDB 请求的两端
 
@@ -18,10 +24,10 @@
 
 | 请求 | 客户端 | 服务端 |
 | --- | --- | --- |
-| 资产、库存、操作结果和快照 | [BrpcGameDbAssets](../../db/BrpcGameDbAssets.cpp) | [GameDbServiceAssets](../../runtime/brpc/GameDbServiceAssets.cpp) |
-| 玩家档案、摘要和安全位置 | [BrpcGameDbProfiles](../../db/BrpcGameDbProfiles.cpp) | [GameDbServiceProfiles](../../runtime/brpc/GameDbServiceProfiles.cpp) |
-| 账号查询和注册 | [AuthServiceImpl](../../runtime/brpc/AuthServiceImpl.cpp) | [GameDbServiceImpl](../../runtime/brpc/GameDbServiceImpl.cpp) |
-| 邮件附件领取和好友请求 | [BrpcGameDbRepository](../../db/BrpcGameDbRepository.cpp) | [GameDbServiceImpl](../../runtime/brpc/GameDbServiceImpl.cpp) |
+| 资产、库存、操作结果和快照 | [BrpcGameDbAssets](../../db/repo/BrpcGameDbAssets.cpp) | [GameDbServiceAssets](../../game/gamedb/rpc/GameDbServiceAssets.cpp) |
+| 玩家档案、摘要和安全位置 | [BrpcGameDbProfiles](../../db/repo/BrpcGameDbProfiles.cpp) | [GameDbServiceProfiles](../../game/gamedb/rpc/GameDbServiceProfiles.cpp) |
+| 账号查询和注册 | [AuthServiceImpl](../../game/session/rpc/AuthServiceImpl.cpp) | [GameDbServiceImpl](../../game/gamedb/rpc/GameDbServiceImpl.cpp) |
+| 邮件附件领取和好友请求 | [BrpcGameDbRepository](../../db/repo/BrpcGameDbRepository.cpp) | [GameDbServiceImpl](../../game/gamedb/rpc/GameDbServiceImpl.cpp) |
 
 ## 地图呈现与可观测性
 
