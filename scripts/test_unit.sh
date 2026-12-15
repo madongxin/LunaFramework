@@ -47,6 +47,7 @@ run_one placement_formal_fence_test
 run_one entity_snapshot_writer_test
 run_one combat_event_writer_test
 run_one command_policy_test
+run_one command_route_table_test
 run_one client_protocol_test
 # 协议导出：未改 proto 时 game.proto SHA-256 稳定；与已发布 descriptor 兼容
 proto_a="$(mktemp -d)"
