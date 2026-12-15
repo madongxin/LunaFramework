@@ -273,6 +273,8 @@ if(ENABLE_GAME_PROTOBUF)
       game/mail/MailService.cpp
       game/mail/MailServiceInternal.cpp
       game/mail/MailServiceQuery.cpp
+      game/mail/MailServiceFlags.cpp
+      game/mail/MailServiceBatch.cpp
       game/mail/MailServiceClaim.cpp
       game/mail/MailServiceSend.cpp
       game/mail/MailExpireScanner.cpp)
