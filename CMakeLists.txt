@@ -368,8 +368,12 @@ if(ENABLE_BRPC)
     runtime/aoi/AoiRecipientGate.cpp
     runtime/map/MapLineSync.cpp
     runtime/brpc/GameDbServiceImpl.cpp
+    runtime/brpc/GameDbServiceAssets.cpp
+    runtime/brpc/GameDbServiceProfiles.cpp
     runtime/brpc/GameDbBrpcServer.cpp
     db/BrpcGameDbRepository.cpp
+    db/BrpcGameDbAssets.cpp
+    db/BrpcGameDbProfiles.cpp
     runtime/discovery/EtcdDiscovery.cpp
     runtime/discovery/IServiceRegistry.cpp
     runtime/discovery/RedisServiceRegistry.cpp
@@ -532,7 +536,11 @@ if(ENABLE_BRPC)
     runtime/brpc/GameLogicPush.cpp
     runtime/map/MapLineSync.cpp
     runtime/brpc/GameDbBrpcServer.cpp runtime/brpc/GameDbServiceImpl.cpp
+    runtime/brpc/GameDbServiceAssets.cpp
+    runtime/brpc/GameDbServiceProfiles.cpp
     db/BrpcGameDbRepository.cpp
+    db/BrpcGameDbAssets.cpp
+    db/BrpcGameDbProfiles.cpp
     apps/ServerBootstrap.cpp
     apps/bootstrap/StartRoles.cpp
     apps/bootstrap/GracefulShutdown.cpp
