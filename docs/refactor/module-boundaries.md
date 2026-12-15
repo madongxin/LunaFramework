@@ -35,6 +35,17 @@
 - [AoiEvidence](../../runtime/aoi/AoiEvidence.cpp) 保留通用计数、追踪和测试重置。连接拥塞样本看 [AoiSocketEvidence](../../runtime/aoi/AoiSocketEvidence.cpp)，离场失败、恢复与放弃记录看 [AoiLeaveEvidence](../../runtime/aoi/AoiLeaveEvidence.cpp)。共享状态声明仅供 runtime/aoi 内部实现使用。
 - 从 [OpsMetrics](../../runtime/metrics/OpsMetrics.cpp) 的 PrometheusText 查看输出顺序。AOI 投递和背压看 OpsMetricsAoi，采样回调、好友指标和存储直方图看 OpsMetricsRuntime。ops_metrics_golden_test 检查名称集合和连接计数递增，告警规则另由 prometheus_alert_rules_test.py 检查。
 
+## RPC 传输与业务边界
+
+| 组件 | 调用方和职责 | 当前归属与后续处理 |
+| --- | --- | --- |
+| [BrpcTransport](../../game/gateway/clients/BrpcTransport.cpp) | [StartRoles](../../apps/bootstrap/StartRoles.cpp) 初始化传输实现。PostPlayerRequest 依据粘性路由转发到 GameLogic 或 GlobalService，回调更新 Gateway 连接绑定 | 随 Gateway 客户端维护，继续实现 ITransport。跨进程转发仍由 [GameRequestTransport](../../runtime/transport/GameRequestTransport.h) 暴露给调用方 |
+| [SessionRpcClient](../../runtime/brpc/SessionRpcClient.cpp) | Gateway 绑定与断线通知、Logic 路由更新、Mail 收件人路由查询、地图租约续期共用 | 保留在共享目录。迁移前需逐一核对各进程的初始化、旧 RPC 兼容路径和会话幂等约束，避免并入仅供 Gateway 使用的客户端 |
+| [HealthProbe](../../runtime/health/HealthProbe.cpp) | Auth 的 GameDB 探测通过回调接入，网关就绪检查仍直接读取 GatewayRpcChannels | 现有依赖保留。以后调整回调时先覆盖启动阶段探针未安装和下游不可用两种场景 |
+| [MapLeaseKeeper](../../runtime/map/MapLeaseKeeper.cpp) | [PeriodicTasks](../../apps/bootstrap/PeriodicTasks.cpp) 安装远程心跳回调，续租还需读取 PlacementStore | 保持既有远端和本地分支，变更前需验证所有权变化、续租失败和空地图释放 |
+
+依赖报告还显示 Logic 与 Mail 双向引用。Logic 分发邮件请求，Mail 领取涉及玩家资产，发送使用 GameLogicPush 定向通知。后续如需分离，先覆盖领取回执、资产版本冲突和离线通知场景，保留事务与投递顺序。
+
 ## 检查业务目录依赖
 
 运行 [包含方向检查](../../scripts/check_include_direction.py)，在 game_submodule_edges 查看不同业务目录之间的直接引用次数。检查覆盖双引号形式的本地头文件，无法推断间接依赖或运行时调用。目录移动后也要检查 [阅读路线](code-reading-guide.md) 的链接。

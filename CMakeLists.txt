@@ -341,7 +341,7 @@ if(ENABLE_BRPC)
     game/mail/brpc/MailBrpcServiceImpl.cpp
     game/mail/brpc/BrpcGameServer.cpp
     runtime/brpc/BrpcChannelManager.cpp
-    runtime/brpc/BrpcTransport.cpp
+    game/gateway/clients/BrpcTransport.cpp
     game/logic/rpc/GameLogicServiceImpl.cpp
     game/logic/rpc/GameLogicMigration.cpp
     game/logic/rpc/GameLogicDispatch.cpp
@@ -529,7 +529,7 @@ if(ENABLE_BRPC)
     game/logic/rpc/GameLogicDispatch.cpp
     game/logic/rpc/GameLogicPlayerBinding.cpp
     game/global/rpc/GlobalServiceBrpcServer.cpp game/global/rpc/GlobalServiceForwardServiceImpl.cpp
-    runtime/brpc/BrpcTransport.cpp runtime/brpc/BrpcChannelManager.cpp
+    game/gateway/clients/BrpcTransport.cpp runtime/brpc/BrpcChannelManager.cpp
     game/session/rpc/SessionBrpcServer.cpp game/session/rpc/SessionServiceImpl.cpp
     game/session/rpc/SessionServiceScene.cpp game/session/rpc/SessionServiceRoute.cpp
     runtime/brpc/SessionRpcClient.cpp
