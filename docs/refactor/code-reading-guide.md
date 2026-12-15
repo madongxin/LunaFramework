@@ -2,6 +2,8 @@
 
 先用一个请求串起入口、执行线程和状态归属。涉及登录或断线时，对照[拓扑与会话约束](../mmo-migration/topology-auth-session.md)。涉及分线和副本时，先看[场景建设说明](../mmo-migration/scene-management-construction.md)。
 
+按职责找文件、核对调用方向和本轮暂缓事项时，参见[模块边界与变更范围](module-boundaries.md)。
+
 ## 配置代码跳转
 
 用 VS Code Remote - SSH 打开 Linux 仓库根目录。clangd 使用 Linux 上的 GCC、系统头文件和生成的 protobuf 头。项目的 [.clangd](../../.clangd) 指定与工程一致的 C++17，模块宏和头文件搜索路径从编译数据库读取。请只启用一个 C++ 语义引擎。
