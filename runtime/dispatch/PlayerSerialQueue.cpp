@@ -57,8 +57,28 @@ void PlayerSerialQueue::FinishAsyncLevelLocked(Shard *shard, uint64_t player_id)
     }
     // 按 submit_seq 把 deferred 插回该玩家尚未执行 External 的正确位置，
     // 禁止 push_back 与主队列里尚未扫描的同玩家任务倒置（夹心调度）。
-    std::deque<TaskEntry> merged;
     auto &def = dit->second;
+    if (shard->q.empty()) {
+        shard->q.swap(def);
+        shard->deferred.erase(dit);
+        return;
+    }
+    // 没有需要插队的同玩家任务时直接追加，避免在分片锁内搬移其他玩家的任务。
+    bool interleaved = false;
+    for (const auto &t : shard->q) {
+        if (t.kind == TaskKind::kExternal && t.player_id == player_id &&
+            def.front().submit_seq < t.submit_seq) {
+            interleaved = true;
+            break;
+        }
+    }
+    if (!interleaved) {
+        for (auto &entry : def)
+            shard->q.push_back(std::move(entry));
+        shard->deferred.erase(dit);
+        return;
+    }
+    std::deque<TaskEntry> merged;
     for (auto &t : shard->q) {
         while (!def.empty() && t.kind == TaskKind::kExternal && t.player_id == player_id &&
                def.front().submit_seq < t.submit_seq) {

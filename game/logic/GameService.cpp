@@ -27,6 +27,12 @@ bool HandleFrame(const std::string &request_payload, std::string *response_frame
         return false;
     }
 
+    return HandleParsedFrame(req, response_frame);
+}
+
+bool HandleParsedFrame(game::GameRequest &req, std::string *response_frame) {
+    if (!response_frame)
+        return false;
     if (const ForwardRouteMeta *meta = ForwardMetaContext::Get()) {
         if (meta->player_id != 0) {
             const TrustedPlayerIdResult tr = ApplyTrustedPlayerId(&req, meta->player_id);

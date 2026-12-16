@@ -11,7 +11,12 @@
 
 #include <string>
 
+namespace game { class GameRequest; }
+
 namespace gameproto {
+
+// 复用派发线程已经解析的请求，仍在执行线程按 ForwardMeta 检查可信身份。
+bool HandleParsedFrame(game::GameRequest &req, std::string *response_frame);
 
 /**
  * 处理单帧业务请求并编码带长度头的响应。

@@ -83,7 +83,8 @@ void CommitClientSeq(uint64_t player_id, uint64_t client_seq, const std::string 
     it->second.last_response_frame = frame;
 }
 
-void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *response) {
+void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *response,
+                     game::GameRequest *parsed) {
     response->Clear();
     std::string err;
     if (!LocalLogicOk(request.gamelogic_instance_id(), &err)) {
@@ -183,6 +184,12 @@ void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *
     meta.generation = request.generation();
     std::string out_frame;
     bool ok = false;
+    // 地图任务结束后才唤醒等待者，parsed 的生命周期与同一栈上的 out_frame 一致。
+    // 解析失败走原错误路径，避免绕过前置校验或改变错误返回顺序。
+    auto handle = [&]() {
+        return parsed ? gameproto::HandleParsedFrame(*parsed, &out_frame)
+                      : gameproto::HandleFrame(request.payload(), &out_frame);
+    };
     const uint64_t map_key = request.map_instance_id();
     if (map_key != 0 && PlayerSerialQueue::MapMailbox().started()) {
         // 同一条线的 Move 堆在邮箱里时，继续排只会在客户端丢掉序号之后才回。
@@ -203,7 +210,7 @@ void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *
         std::function<void()> task =
             [&, ev, guard = std::shared_ptr<void>(nullptr, [ev](void *) { ev->signal(); })]() {
                 ForwardMetaContext::Set(meta);
-                ok = gameproto::HandleFrame(request.payload(), &out_frame);
+                ok = handle();
                 ForwardMetaContext::Clear();
                 ran.store(true, std::memory_order_release);
             };
@@ -226,7 +233,7 @@ void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *
         }
     } else {
         ForwardMetaContext::Set(meta);
-        ok = gameproto::HandleFrame(request.payload(), &out_frame);
+        ok = handle();
         ForwardMetaContext::Clear();
     }
     response->set_ok(ok);
@@ -344,7 +351,7 @@ void GameLogicServiceImpl::Dispatch(::google::protobuf::RpcController *controlle
                 return;
             }
             brpc::ClosureGuard g(closure);
-            ExecuteDispatch(*cmd, rsp);
+            ExecuteDispatch(*cmd, rsp, parsed ? &greq : nullptr);
         });
     if (!posted) {
         brpc::ClosureGuard g(closure);
