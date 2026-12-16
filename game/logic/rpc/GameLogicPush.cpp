@@ -182,7 +182,12 @@ bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t
             for (uint32_t i = 0; i < rsp.accepted(); ++i)
                 OpsMetrics::Instance().IncPushAccepted();
         }
-        if (rsp.rejected() > 0) {
+        // 单纯发送失败时限制重复摘要，避免拥塞把日志盘一并打满。
+        // 全量计数、按条采样、身份/路由异常及回放告警保持原样。
+        static std::atomic<uint64_t> send_only{0};
+        if (rsp.rejected() > 0 &&
+            (by_reason[static_cast<size_t>(PushAdmitReason::SendFailed)] != rsp.rejected() ||
+             send_only.fetch_add(1, std::memory_order_relaxed) % 64 == 0)) {
             LOG_INFO << "PushBatch rejected=" << rsp.rejected() << " accepted=" << rsp.accepted()
                      << " messages=" << bucket.size()
                      << " no_session=" << by_reason[static_cast<size_t>(PushAdmitReason::NoSession)]

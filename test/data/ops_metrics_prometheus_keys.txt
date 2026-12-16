@@ -78,6 +78,7 @@
 # HELP lunaserver_friend_transaction_conflict_total
 # HELP lunaserver_gamedb_idempotent_hit_total
 # HELP lunaserver_gamedb_unknown_result_total
+# HELP lunaserver_gateway_push_rejected_total
 # HELP lunaserver_gateway_rx_bytes_total
 # HELP lunaserver_gateway_rx_frames_total
 # HELP lunaserver_gateway_tcp_connections
@@ -167,6 +168,7 @@
 # HELP lunaserver_session_replace_notify_failed_total
 # HELP lunaserver_session_replace_total
 # HELP lunaserver_slow_reply_total
+# HELP lunaserver_socket_refused_total
 # HELP lunaserver_stalled_conn_total
 # HELP lunaserver_stalled_conns
 # HELP lunaserver_tcp_conn_sendq_max_bytes
@@ -260,6 +262,7 @@
 # TYPE lunaserver_friend_transaction_conflict_total
 # TYPE lunaserver_gamedb_idempotent_hit_total
 # TYPE lunaserver_gamedb_unknown_result_total
+# TYPE lunaserver_gateway_push_rejected_total
 # TYPE lunaserver_gateway_rx_bytes_total
 # TYPE lunaserver_gateway_rx_frames_total
 # TYPE lunaserver_gateway_tcp_connections
@@ -349,6 +352,7 @@
 # TYPE lunaserver_session_replace_notify_failed_total
 # TYPE lunaserver_session_replace_total
 # TYPE lunaserver_slow_reply_total
+# TYPE lunaserver_socket_refused_total
 # TYPE lunaserver_stalled_conn_total
 # TYPE lunaserver_stalled_conns
 # TYPE lunaserver_tcp_conn_sendq_max_bytes
@@ -448,6 +452,7 @@ lunaserver_friend_request_total
 lunaserver_friend_transaction_conflict_total
 lunaserver_gamedb_idempotent_hit_total
 lunaserver_gamedb_unknown_result_total
+lunaserver_gateway_push_rejected_total
 lunaserver_gateway_rx_bytes_total
 lunaserver_gateway_rx_frames_total
 lunaserver_gateway_tcp_connections
@@ -542,6 +547,7 @@ lunaserver_session_online_players
 lunaserver_session_replace_notify_failed_total
 lunaserver_session_replace_total
 lunaserver_slow_reply_total
+lunaserver_socket_refused_total
 lunaserver_stalled_conn_total
 lunaserver_stalled_conns
 lunaserver_tcp_conn_sendq_max_bytes

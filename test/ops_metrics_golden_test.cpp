@@ -4,6 +4,7 @@
  */
 #include "OpsMetrics.h"
 #include "CombatMetrics.h"
+#include "SendPressure.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -84,9 +85,15 @@ int main(int argc, char **argv) {
         std::printf("FAIL missing lunaserver_tcp_connect_total\n");
         return 1;
     }
+    if (send_pressure::Refuse(send_pressure::NormalCap))
+        return 1;
+    send_pressure::Reject(true, false);
     metrics.IncTcpConnect();
     combat_metrics::skill_requests.fetch_add(2, std::memory_order_relaxed);
     const std::string after = metrics.PrometheusText();
+    if (after.find("socket_refused_total{reason=\"normal_cap\"} 1\n") == std::string::npos ||
+        after.find("gateway_push_rejected_total{reliable=\"1\",aoi=\"0\"} 1\n") == std::string::npos)
+        return 1;
     uint64_t requests = 0;
     if (!ValueOf(after, "lunaserver_combat_skill_requests_total", &requests) || requests != 2)
         return 1;

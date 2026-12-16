@@ -11,6 +11,7 @@
 #include "ProtoFraming.h"
 #include "PublicError.h"
 #include "PushAdmit.h"
+#include "SendPressure.h"
 #include "PushReplayCache.h"
 #include "ReliableOutbox.h"
 #include "game.pb.h"
@@ -81,6 +82,7 @@ void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *contro
             auto *row = response->add_results();
             row->set_player_id(m.player_id());
             row->set_reason(gwpush::GATEWAY_MISMATCH);
+            send_pressure::Reject(m.reliable(), m.message_type() == "aoi.delta.v1");
             OpsMetrics::Instance().IncReliablePushReject(
                 static_cast<int>(PushAdmitReason::GatewayMismatch));
         }
@@ -194,6 +196,7 @@ void GatewayPushServiceImpl::PushBatch(::google::protobuf::RpcController *contro
             continue;
         }
         ++rejected;
+        send_pressure::Reject(reliable, message_type == "aoi.delta.v1");
         OpsMetrics::Instance().IncReliablePushReject(static_cast<int>(decision.reason));
     }
     response->set_ok(true);

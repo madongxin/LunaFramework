@@ -3,6 +3,7 @@
 #include "CombatMetrics.h"
 #include "OpsMetricText.h"
 #include "ServerStats.h"
+#include "SendPressure.h"
 #include "AoiLeaveReason.h"
 #include "PushAdmit.h"
 
@@ -229,6 +230,7 @@ void OpsMetrics::AppendOnlineAndQueues(std::ostringstream &os) const {
     Counter(os, "lunaserver_aoi_move_shed_total",
         "AOI MOVE events dropped because the publish queue exceeded its cap. Cumulative events.",
         aoi_move_shed_.load(std::memory_order_relaxed));
+    send_pressure::Export(os);
     Counter(os, "lunaserver_combat_skill_requests_total",
             "Player skill requests entering GameLogic.",
             combat_metrics::skill_requests.load(std::memory_order_relaxed));

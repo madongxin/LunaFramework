@@ -14,6 +14,7 @@
 #include "ParkProbe.h"
 #include "RecentSamples.h"
 #include "ServerStats.h"
+#include "SendPressure.h"
 #include "TimeStamp.h"
 #include "Logging.h"
 #include <sys/sendfile.h>
@@ -381,7 +382,7 @@ bool TcpConnection::TrySend(const std::string &msg) {
 bool TcpConnection::TrySend(const char *msg, int len) {
     outbound_cls_ = static_cast<int>(OutboundClass::Reliable);
     if (DeferBulkWhileKernelParked(send_hold_move_ && UnsentBytes() > kLatestMoveKernelBudget, len))
-        return false;
+        return send_pressure::Refuse(send_pressure::ParkedBulk);
     return SendInternal(msg, len, true);
 }
 
@@ -392,7 +393,7 @@ bool TcpConnection::TrySendUrgent(const std::string &msg) {
 bool TcpConnection::TrySendUrgent(const char *msg, int len) {
     outbound_cls_ = static_cast<int>(OutboundClass::Snapshot);
     if (DeferBulkWhileKernelParked(send_hold_move_ && UnsentBytes() > kLatestMoveKernelBudget, len))
-        return false;
+        return send_pressure::Refuse(send_pressure::ParkedBulk);
     // soft_drop=true 且 urgent：SendInternal 用 90% 水位。
     return SendInternal(msg, len, true, true);
 }
@@ -811,7 +812,7 @@ bool TcpConnection::SendInternal(const char *msg, int len, bool soft_drop, bool 
     // 已经交给写路径的移动帧留在末尾。回包始终插在它前面，不能因为这帧还没进内核就把回包拒到队列里。
     const int control_cap = control_over_cap ? (256 * 1024) : (64 * 1024);
     if (control && send_buf_ && send_buf_->readablebytes() > control_cap)
-        return false;
+        return send_pressure::Refuse(send_pressure::ControlCap);
 
     if (control && send_buf_ && send_buf_->readablebytes() > 0 && len > 0) {
         const std::string raw = send_buf_->PeekAllAsString();
@@ -844,12 +845,12 @@ bool TcpConnection::SendInternal(const char *msg, int len, bool soft_drop, bool 
     if (!control && soft_drop && send_buf_) {
         if (ignore_unsent_cap) {
             if (send_buf_->readablebytes() > 64 * 1024)
-                return false;
+                return send_pressure::Refuse(send_pressure::MoveCap);
         } else {
             const int pending = UnsentBytes() + send_buf_->readablebytes();
             const int cap = urgent ? (32 * 1024) : (8 * 1024);
             if (pending > 0 && pending + len > cap)
-                return false;
+                return send_pressure::Refuse(urgent ? send_pressure::UrgentCap : send_pressure::NormalCap);
         }
     }
 
@@ -870,7 +871,7 @@ bool TcpConnection::SendInternal(const char *msg, int len, bool soft_drop, bool 
         } else {
             LOG_ERROR << "TcpConnection::Send write error id#" << connid_;
             HandleClose();
-            return false;
+            return send_pressure::Refuse(send_pressure::WriteError);
         }
     }
 
@@ -885,7 +886,7 @@ bool TcpConnection::SendInternal(const char *msg, int len, bool soft_drop, bool 
             limit) {
             // 软丢和最新移动都不关连接。人还在图上时拆连接，客户端就停在最后一帧。
             if (soft_drop || ignore_unsent_cap)
-                return false;
+                return send_pressure::Refuse(send_pressure::BufferLimit);
             CloseForBackpressure("send_queue_limit");
             return false;
         }
