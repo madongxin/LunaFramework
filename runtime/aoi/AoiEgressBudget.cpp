@@ -71,6 +71,7 @@ int AoiMoveCoalesceLedger::DecideMoveBudgetLimit(int64_t now, int per_conn_budge
         const int floor_percent = enforce_budget_ ? EgressMoveFloorPercent() : 0;
         const int remain = aoi::RemainingMoveBytes(ceiling, budget_bytes_, control_bytes_,
                                                    budget, floor_percent, enforce_budget_);
+        pick_wire_limit_ = enforce_budget_ && !legacy_ ? remain : -1;
         int limit = aoi::MoveEventLimit(remain, est_bytes, max_n, legacy_, oldest,
                                         kOnWireHeaderBytes);
         // 字节预算不够时也不能把已经走出约 200ms 的人留在槽里。客户端只播收到的坐标，

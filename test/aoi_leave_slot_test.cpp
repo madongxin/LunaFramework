@@ -1,3 +1,4 @@
+#include "../game/gateway/tcp/MoveFrameBudget.h"
 #include "AoiHoldGate.h"
 #include "AoiOutboundOrder.h"
 #include "AoiStrip.h"
@@ -147,6 +148,18 @@ void TestHoldOrder() {
 }  // namespace
 
 int main() {
+    game::GameResponse frame;
+    frame.set_ok(true);
+    frame.set_message("aoi");
+    auto *d = frame.mutable_aoi_delta();
+    d->add_events()->mutable_entity()->set_player_id(123456);
+    d->add_events()->mutable_entity()->set_player_id(234567);
+    const int exact = static_cast<int>(frame.ByteSizeLong()) + 4 + 66;
+    Expect(FitMoveFrame(frame, -1, 66) == 2, "disabled");
+    Expect(FitMoveFrame(frame, exact, 66) == 2, "exact wire limit");
+    Expect(FitMoveFrame(frame, exact - 1, 66) == 1, "defer suffix");
+    Expect(FitMoveFrame(frame, 1, 66) == 1, "singleton keeps progress");
+    Expect(d->events(0).entity().player_id() == 123456, "keep first");
     TestSlotAndTombstone();
     TestMixedFrame();
     TestEnterFailDoesNotKeepTombstone();

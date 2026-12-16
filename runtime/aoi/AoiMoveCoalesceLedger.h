@@ -73,7 +73,8 @@ public:
         auto it = entities_.find(id);
         return it == entities_.end() ? 0 : it->second.unwritten_attempts;
     }
-    int64_t PendingSinceForTest(uint64_t id) const {
+    int64_t PendingSinceForTest(uint64_t id) const { return PendingSince(id); }
+    int64_t PendingSince(uint64_t id) const {
         auto it = entities_.find(id);
         return it == entities_.end() ? 0 : it->second.pending_since_ms;
     }
@@ -108,6 +109,8 @@ public:
             scale = 8;
         far_interval_scale_ = scale;
     }
+    // 仅对紧邻 Pick 的本批次有效。负数表示未开启强制预算。
+    int PickWireLimit() const { return pick_wire_limit_; }
     int charged_total() const { return charged_total_; }
     void ClearPending() {
         for (auto &kv : entities_) {
@@ -387,6 +390,7 @@ private:
     int far_interval_scale_ = 1;
     int coalesce_interval_ms_ = 200;
     int quota_numerator_ = 100;
+    int pick_wire_limit_ = -1;
     int window_budget_ = 0;
     int over_reported_ = 0;
     int charged_total_ = 0;

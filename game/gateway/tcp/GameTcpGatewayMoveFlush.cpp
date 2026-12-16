@@ -10,6 +10,7 @@
 #include "GatewayConnRegistry.h"
 #include "Logging.h"
 #include "MoveSendConfig.h"
+#include "MoveFrameBudget.h"
 #include "OpsMetrics.h"
 #include "PacketTiming.h"
 #include "ProtoFraming.h"
@@ -307,8 +308,8 @@ static void FinishAcceptedMove(const std::shared_ptr<MoveCoalesceSlot> &slot,
 static void SendPickedMoves(const std::shared_ptr<MoveCoalesceSlot> &slot,
                             const std::shared_ptr<TcpConnection> &live,
                             const std::weak_ptr<TcpConnection> &weak, uint64_t conn_id,
-                            const game::AoiDelta &delta, const std::vector<AoiMoveStamp> &picked) {
-    const int event_n = delta.events_size();
+                            const game::GameResponse &notify, const std::vector<AoiMoveStamp> &picked) {
+    const int event_n = notify.aoi_delta().events_size();
     // 回包或可靠帧还在等发送时，这一帧不能进内核。人留在槽里，等待时间不重置。
     if (ReliableOutboxHub::Instance().Depth(conn_id) > 0 ||
         ControlResponseOutbox::Instance().BlocksMove(conn_id)) {
@@ -320,10 +321,6 @@ static void SendPickedMoves(const std::shared_ptr<MoveCoalesceSlot> &slot,
     const size_t overwritten = DropQueuedAoiMoveFrames(live.get(), false);
     if (overwritten != 0)
         ServerStats::aoi_move_overwritten.fetch_add(overwritten, std::memory_order_relaxed);
-    game::GameResponse notify;
-    notify.set_ok(true);
-    notify.set_message("aoi");
-    *notify.mutable_aoi_delta() = delta;
     std::string body;
     std::string frame;
     if (!notify.SerializeToString(&body) || !gameproto::EncodeFrame(body, &frame)) {
@@ -405,7 +402,10 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
         return;
     int64_t wait_ms = 0;
     bool close_for_slow = false;
-    game::AoiDelta delta;
+    game::GameResponse notify;
+    notify.set_ok(true);
+    notify.set_message("aoi");
+    auto &delta = *notify.mutable_aoi_delta();
     std::vector<AoiMoveStamp> picked;
     {
         std::lock_guard<std::mutex> lk(slot->mu);
@@ -421,12 +421,30 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
             picked = PickMovesLocked(*slot, now, &wait_ms);
             if (!picked.empty()) {
                 delta.set_map_instance_id(slot->map_instance_id);
+                size_t valid = 0;
                 for (const auto &stamp : picked) {
                     auto it = slot->by_entity.find(stamp.entity_id);
                     if (it == slot->by_entity.end())
                         continue;
                     *delta.add_events() = it->second;
+                    picked[valid++] = stamp;
                 }
+                // 估算配额可能容纳两人而真实帧只够一人。先保留超时最久的候选。
+                const int limit = slot->ledger.PickWireLimit();
+                if (limit >= 0 && valid > 1 &&
+                    notify.ByteSizeLong() + sizeof(uint32_t) + kOnWireHeaderBytes >
+                        static_cast<size_t>(limit)) {
+                    size_t first = 0;
+                    for (size_t i = 1; i < valid; ++i) {
+                        if (slot->ledger.PendingSince(picked[i].entity_id) <
+                            slot->ledger.PendingSince(picked[first].entity_id))
+                            first = i;
+                    }
+                    std::swap(picked[0], picked[first]);
+                    delta.mutable_events()->SwapElements(0, static_cast<int>(first));
+                    valid = FitMoveFrame(notify, limit, kOnWireHeaderBytes);
+                }
+                picked.resize(valid);
                 slot->ledger.NoteParked(picked);
                 slot->scheduled = !slot->by_entity.empty();
             }
@@ -456,7 +474,7 @@ void FlushMoveSlot(const std::shared_ptr<MoveCoalesceSlot> &slot,
             ScheduleFlushMove(live->loop(), slot, weak, conn_id, 0.2);
         return;
     }
-    SendPickedMoves(slot, live, weak, conn_id, delta, picked);
+    SendPickedMoves(slot, live, weak, conn_id, notify, picked);
 }
 
 }  // namespace game_tcp_gateway_internal
