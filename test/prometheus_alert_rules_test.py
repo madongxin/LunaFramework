@@ -17,7 +17,7 @@ METRIC_SOURCES = [
     ROOT / "runtime" / "metrics" / "OpsMetricsAoi.cpp",
     ROOT / "runtime" / "metrics" / "OpsMetricsRuntime.cpp",
     ROOT / "runtime" / "outbox" / "ControlResponseOutbox.cpp",
-    ROOT / "runtime" / "transport" / "ReplyStage.cpp",
+    ROOT / "runtime" / "metrics" / "ReplyStage.cpp",
     ROOT / "runtime" / "aoi" / "AoiEvidencePrometheus.cpp",
     ROOT / "base" / "PacketTiming.cpp",
 ]

@@ -78,7 +78,7 @@ target_link_libraries(lunaserver_entity_snapshot PUBLIC lunaserver_game_protocol
 add_library(lunaserver_commands STATIC
   game/command/CommandPolicy.cpp
   game/command/CommandSpec.cpp
-  runtime/transport/MessageRoute.cpp)
+  runtime/dispatch/MessageRoute.cpp)
 lunaserver_apply_compile_options(lunaserver_commands)
 target_link_libraries(lunaserver_commands PUBLIC lunaserver_game_protocol)
 
@@ -107,7 +107,7 @@ target_link_libraries(lunaserver_ops_metrics PUBLIC lunaserver_aoi_evidence)
 
 # 玩家串行队列不依赖具体的 GameLogic 请求处理器。
 add_library(lunaserver_player_queue STATIC
-  runtime/transport/PlayerSerialQueue.cpp)
+  runtime/dispatch/PlayerSerialQueue.cpp)
 lunaserver_apply_compile_options(lunaserver_player_queue)
 target_link_libraries(lunaserver_player_queue PUBLIC lunaserver_ops_metrics lunaserver_logging)
 
@@ -208,7 +208,7 @@ target_link_libraries(lunaserver_config_tables PUBLIC lunaserver_crypto lunaserv
 
 # 链路上下文只依赖日志实现。
 add_library(lunaserver_trace_context STATIC
-  runtime/transport/TraceContext.cpp)
+  runtime/dispatch/TraceContext.cpp)
 lunaserver_apply_compile_options(lunaserver_trace_context)
 target_link_libraries(lunaserver_trace_context PUBLIC lunaserver_logging)
 

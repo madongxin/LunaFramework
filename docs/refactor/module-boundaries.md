@@ -39,7 +39,7 @@
 
 | 组件 | 调用方和职责 | 当前归属与后续处理 |
 | --- | --- | --- |
-| [BrpcTransport](../../game/gateway/clients/BrpcTransport.cpp) | [StartRoles](../../apps/bootstrap/StartRoles.cpp) 初始化传输实现。PostPlayerRequest 依据粘性路由转发到 GameLogic 或 GlobalService，回调更新 Gateway 连接绑定 | 随 Gateway 客户端维护，继续实现 ITransport。跨进程转发仍由 [GameRequestTransport](../../runtime/transport/GameRequestTransport.h) 暴露给调用方 |
+| [BrpcTransport](../../game/gateway/clients/BrpcTransport.cpp) | [StartRoles](../../apps/bootstrap/StartRoles.cpp) 初始化传输实现。PostPlayerRequest 依据粘性路由转发到 GameLogic 或 GlobalService，回调更新 Gateway 连接绑定 | 随 Gateway 客户端维护，继续实现 ITransport。跨进程转发仍由 [GameRequestTransport](../../runtime/dispatch/GameRequestTransport.h) 暴露给调用方 |
 | [SessionRpcClient](../../runtime/brpc/SessionRpcClient.cpp) | Gateway 绑定与断线通知、Logic 路由更新、Mail 收件人路由查询、地图租约续期共用 | 保留在共享目录。迁移前需逐一核对各进程的初始化、旧 RPC 兼容路径和会话幂等约束，避免并入仅供 Gateway 使用的客户端 |
 | [HealthProbe](../../runtime/health/HealthProbe.cpp) | Auth 的 GameDB 探测通过回调接入，网关就绪检查仍直接读取 GatewayRpcChannels | 现有依赖保留。以后调整回调时先覆盖启动阶段探针未安装和下游不可用两种场景 |
 | [MapLeaseKeeper](../../runtime/map/MapLeaseKeeper.cpp) | [PeriodicTasks](../../apps/bootstrap/PeriodicTasks.cpp) 安装远程心跳回调，续租还需读取 PlacementStore | 保持既有远端和本地分支，变更前需验证所有权变化、续租失败和空地图释放 |

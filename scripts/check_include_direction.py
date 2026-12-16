@@ -27,7 +27,7 @@ ROOTS = [
     "runtime",
     "tcp",
     "timer",
-    "transport",
+    "dispatch",
 ]
 # 这些名字在 runtime/ 下面，按子目录识别，不再并进 runtime。
 RUNTIME_PARTS = {
@@ -40,7 +40,7 @@ RUNTIME_PARTS = {
     "metrics",
     "outbox",
     "protocol",
-    "transport",
+    "dispatch",
 }
 # 左边可以 include 右边。同一模块内的引用不记。
 # 运行时子目录可以互相引用，也可以引用 runtime 根和底层模块，不能新增对 game 的依赖。
@@ -88,10 +88,10 @@ GRANDFATHER = {
     ("health", "game", "GatewayRpcChannels.h"),
     ("tcp", "config", "MoveSendConfig.h"),
     ("tcp", "config", "NetIoEnvConfig.h"),
-    ("transport", "game", "CommandSpec.h"),
-    ("transport", "game", "GameService.h"),
-    ("transport", "game", "GatewayConnRegistry.h"),
-    ("transport", "game", "ProtoFraming.h"),
+    ("dispatch", "game", "CommandSpec.h"),
+    ("dispatch", "game", "GameService.h"),
+    ("dispatch", "game", "GatewayConnRegistry.h"),
+    ("dispatch", "game", "ProtoFraming.h"),
     ("protocol", "game", "ProtoFraming.h"),
     ("outbox", "game", "GatewayConnRegistry.h"),
     ("timer", "tcp", "Channel.h"),

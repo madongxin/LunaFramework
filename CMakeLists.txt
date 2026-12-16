@@ -25,7 +25,7 @@ set(LUNASERVER_BASE_INCLUDES
     ${CMAKE_SOURCE_DIR}/runtime/map
     ${CMAKE_SOURCE_DIR}/runtime/health
     ${CMAKE_SOURCE_DIR}/runtime/config
-    ${CMAKE_SOURCE_DIR}/runtime/transport
+    ${CMAKE_SOURCE_DIR}/runtime/dispatch
     ${CMAKE_SOURCE_DIR}/runtime/outbox
     ${CMAKE_SOURCE_DIR}/runtime/auth
     ${CMAKE_SOURCE_DIR}/runtime/protocol
@@ -268,16 +268,16 @@ if(ENABLE_GAME_PROTOBUF)
     game/gateway/conn/GatewayConnRegistry.cpp
     game/gateway/auth/GatewayAuthPolicy.cpp
     game/gateway/conn/GatewayDisconnectAsync.cpp
-    runtime/transport/InProcessTransport.cpp
-    runtime/transport/TcpReplySink.cpp
+    runtime/dispatch/InProcessTransport.cpp
+    runtime/dispatch/TcpReplySink.cpp
     runtime/metrics/ReplyStage.cpp
     runtime/outbox/ControlResponseOutbox.cpp
     game/gateway/conn/GatewayConnGuard.cpp
-    runtime/transport/GameRequestPlayerId.cpp
-    runtime/transport/GameRequestTransport.cpp
+    runtime/dispatch/GameRequestPlayerId.cpp
+    runtime/dispatch/GameRequestTransport.cpp
     runtime/map/MapLeaseKeeper.cpp
     runtime/map/PlacementRecoveryScheduler.cpp
-    runtime/transport/ForwardMetaContext.cpp
+    runtime/dispatch/ForwardMetaContext.cpp
     ${COMBAT_RUNTIME_SRCS})
   if(ENABLE_MYSQL)
     list(APPEND SRC_GAME
@@ -416,7 +416,7 @@ set(SRC_BOOTSTRAP apps/ServerBootstrap.cpp
     runtime/auth/GmAuditLog.cpp
     game/gateway/conn/GatewayIdentity.cpp game/gateway/auth/GatewayAuthFlow.cpp
     runtime/metrics/PrometheusMetrics.cpp
-    runtime/health/HealthDeps.cpp runtime/health/HealthProbe.cpp runtime/transport/RpcWorkerPool.cpp)
+    runtime/health/HealthDeps.cpp runtime/health/HealthProbe.cpp runtime/dispatch/RpcWorkerPool.cpp)
 set(LUNASERVER_COMMON_SRCS
   ${SRC_LIST1} ${SRC_LIST2} ${SRC_LIST3} ${SRC_LIST4}
   ${SRC_DB} ${SRC_GAME} ${SRC_REDIS} ${SRC_BRPC} ${SRC_BOOTSTRAP})
