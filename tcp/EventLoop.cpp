@@ -71,9 +71,9 @@ void EventLoop::Loop() {
         if (quit_)
             break;
         using clock = std::chrono::steady_clock;
-        const auto t0 = clock::now();
-
         const std::vector<Channel *> active = poller_->Poll(kPollTimeoutMs);
+        // 只统计醒来后的事件派发与跨线程任务处理耗时，不把空闲 epoll_wait(1000ms) 算成卡顿尖峰
+        const auto t0 = clock::now();
         for (Channel *ch : active)
             ch->HandleEvent();
 

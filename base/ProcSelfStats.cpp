@@ -16,6 +16,7 @@
 #include <fcntl.h>
 #include <linux/sockios.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace {
@@ -130,28 +131,35 @@ void FillMapsSummary(ProcResourceSnapshot *out) {
 void SumSocketQueues(pid_t pid, uint64_t *send_sum, uint64_t *recv_sum) {
     *send_sum = 0;
     *recv_sum = 0;
-    const std::string base = ProcPath(pid, "fd");
+    // Linux 上无法直接 open("/proc/<pid>/fd/<socket>")（会返回 ENXIO），
+    // 且对普通文件调用 SIOCINQ（与 FIONREAD 同号）会误把日志文件剩余字节数算进接收队列。
+    // 仅对本进程的真实 socket fd（S_ISSOCK）直接做 ioctl。
+    if (pid != 0 && pid != ::getpid())
+        return;
+    const std::string base = ProcPath(0, "fd");
     DIR *dir = ::opendir(base.c_str());
     if (!dir)
         return;
+    const int dir_fd = ::dirfd(dir);
     while (struct dirent *ent = ::readdir(dir)) {
         if (ent->d_name[0] == '.')
             continue;
         char *endptr = nullptr;
-        (void)std::strtol(ent->d_name, &endptr, 10);
-        if (endptr == ent->d_name || *endptr != '\0')
+        const long fd_long = std::strtol(ent->d_name, &endptr, 10);
+        if (endptr == ent->d_name || *endptr != '\0' || fd_long < 0)
             continue;
-        const std::string path = base + "/" + ent->d_name;
-        const int dupfd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
-        if (dupfd < 0)
+        const int fd = static_cast<int>(fd_long);
+        if (fd == dir_fd)
+            continue;
+        struct stat st {};
+        if (::fstat(fd, &st) != 0 || !S_ISSOCK(st.st_mode))
             continue;
         int q = 0;
-        if (::ioctl(dupfd, SIOCOUTQ, &q) == 0 && q > 0)
+        if (::ioctl(fd, SIOCOUTQ, &q) == 0 && q > 0)
             *send_sum += static_cast<unsigned>(q);
         int rq = 0;
-        if (::ioctl(dupfd, SIOCINQ, &rq) == 0 && rq > 0)
+        if (::ioctl(fd, SIOCINQ, &rq) == 0 && rq > 0)
             *recv_sum += static_cast<unsigned>(rq);
-        ::close(dupfd);
     }
     ::closedir(dir);
 }

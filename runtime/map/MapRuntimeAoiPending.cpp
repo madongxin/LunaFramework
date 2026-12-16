@@ -399,6 +399,8 @@ void MapRuntime::NoteAoiWrite(uint64_t viewer_id, uint64_t subject_id, int op, b
     auto inst = LockInst(st);
     if (!st || st->unloaded)
         return;
+    auto vit = st->entities.find(viewer_id);
+    const bool viewer_online = (vit != st->entities.end() && vit->second.connected);
     if (op == 3) {
         if (ok) {
             st->leave_backoff.erase(viewer_id);
@@ -414,6 +416,11 @@ void MapRuntime::NoteAoiWrite(uint64_t viewer_id, uint64_t subject_id, int op, b
                 AoiCountLeaveDrop(AoiLeaveDropReason::Acked);
             }
         } else {
+            // viewer 已离线时，迟到的异步写失败回调不应重新写入孤儿待补发记录或退避状态
+            if (!viewer_online) {
+                AoiCountLeaveDrop(AoiLeaveDropReason::ViewerOffline);
+                return;
+            }
             AoiNoteLeaveWriteFail(viewer_id, subject_id, NowMs());
             auto &b = st->leave_backoff[viewer_id];
             if (b.streak < 16)
@@ -435,6 +442,8 @@ void MapRuntime::NoteAoiWrite(uint64_t viewer_id, uint64_t subject_id, int op, b
             if (AoiTakeLeaveFail(viewer_id, subject_id, NowMs(), false))
                 AoiCountLeaveDrop(AoiLeaveDropReason::BackInWindow);
         } else {
+            if (!viewer_online)
+                return;
             const bool older = st->enter_again[subject_id].count(viewer_id) != 0 &&
                                st->enter_again[subject_id][viewer_id].version > version;
             if (!older) {

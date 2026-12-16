@@ -486,6 +486,20 @@ void TestOldestSplit() {
     AoiSetViewerOnlineFn(nullptr);
 }
 
+void TestLateLeaveFailAfterDisconnectDoesNotLeakPending(
+    const std::shared_ptr<const MapStaticData> &data) {
+    auto &rt = MapRuntime::Instance();
+    uint64_t ver = 0;
+    Expect(FailOneLeave(&rt, data, 9000000, &ver), "late-fail setup");
+    Expect(ver != 0, "late-fail version");
+    AoiPushBatch disc;
+    Expect(rt.Disconnect(1, &disc), "late-fail disconnect");
+    Expect(AoiLeavePendingForViewer(1) == 0, "disconnect cleared pending");
+    // 模拟断线之后迟到的异步 LEAVE 写失败回调：不得产生永久离线孤儿记录
+    rt.NoteAoiWrite(1, 2, 3, false, ver);
+    Expect(AoiLeavePendingForViewer(1) == 0, "late fail after disconnect stays zero");
+}
+
 }  // namespace
 
 int main() {
@@ -504,6 +518,7 @@ int main() {
     TestEnterAckClearsEvidence(data);
     TestInconsistentGauge(data);
     TestOldestSplit();
+    TestLateLeaveFailAfterDisconnectDoesNotLeakPending(data);
     MapRuntime::SetNowMsForTest(0);
     AoiSetEvidenceNowMsForTest(0);
     AoiSetViewerOnlineFn(nullptr);
