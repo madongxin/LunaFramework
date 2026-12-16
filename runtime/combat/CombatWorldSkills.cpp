@@ -173,6 +173,24 @@ bool CombatWorld::CastPlayerSkill(const SkillCastInput &in, CombatStats *caster_
     cast_ev.server_time_ms = in.now_ms;
     out->casts.push_back(cast_ev);
 
+    // 护盾类 Buff（如 1003 HolyShield）施加于施法者自身，而不是命中怪物
+    const BuffTableRow *skill_buff =
+        (skill->buff_id != 0 && cfg) ? cfg->FindBuff(skill->buff_id) : nullptr;
+    const bool is_self_shield_buff = (skill_buff != nullptr && skill_buff->kind == "SHIELD");
+    if (is_self_shield_buff) {
+        int64_t expire_at = 0;
+        BuffRuntime::ApplyOrRefresh(&player_buffs_[in.player_id], *skill_buff, in.player_id,
+                                    EntityKind::Player, in.now_ms, &expire_at);
+        CombatBuffEvent be;
+        be.target_id = in.player_id;
+        be.target_kind = EntityKind::Player;
+        be.buff_id = skill_buff->buff_id;
+        be.active = true;
+        be.expire_at_ms = expire_at;
+        be.server_time_ms = in.now_ms;
+        out->buffs.push_back(std::move(be));
+    }
+
     if (mit == maps_.end() || (skill->base_damage <= 0 && skill->power_scale <= 0.0f))
         return true;
 
@@ -227,20 +245,18 @@ bool CombatWorld::CastPlayerSkill(const SkillCastInput &in, CombatStats *caster_
         dev.server_time_ms = in.now_ms;
         out->damages.push_back(dev);
 
-        if (!killed && skill->buff_id != 0 && cfg) {
-            if (const BuffTableRow *btpl = cfg->FindBuff(skill->buff_id)) {
-                int64_t expire_at = 0;
-                BuffRuntime::ApplyOrRefresh(&m.buffs, *btpl, in.player_id, EntityKind::Player,
-                                            in.now_ms, &expire_at);
-                CombatBuffEvent be;
-                be.target_id = m.monster_id;
-                be.target_kind = EntityKind::Monster;
-                be.buff_id = btpl->buff_id;
-                be.active = true;
-                be.expire_at_ms = expire_at;
-                be.server_time_ms = in.now_ms;
-                out->buffs.push_back(std::move(be));
-            }
+        if (!killed && skill_buff != nullptr && !is_self_shield_buff) {
+            int64_t expire_at = 0;
+            BuffRuntime::ApplyOrRefresh(&m.buffs, *skill_buff, in.player_id, EntityKind::Player,
+                                        in.now_ms, &expire_at);
+            CombatBuffEvent be;
+            be.target_id = m.monster_id;
+            be.target_kind = EntityKind::Monster;
+            be.buff_id = skill_buff->buff_id;
+            be.active = true;
+            be.expire_at_ms = expire_at;
+            be.server_time_ms = in.now_ms;
+            out->buffs.push_back(std::move(be));
         }
 
         if (killed) {

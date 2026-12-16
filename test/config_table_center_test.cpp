@@ -59,6 +59,24 @@ void TestLoadRepoTablesAndCombatSchemas() {
     assert(whirl->target_type == "SELF_AOE");
     assert(whirl->buff_id == 1001);
 
+    const auto *thunder = snap->FindSkill(105);
+    assert(thunder != nullptr);
+    assert(thunder->target_type == "SELF_AOE");
+    assert(thunder->buff_id == 1001);
+    assert(thunder->base_damage > 0);
+
+    const auto *soul = snap->FindSkill(106);
+    assert(soul != nullptr);
+    assert(soul->target_type == "CIRCLE");
+    assert(soul->buff_id == 1002);
+    assert(soul->base_damage > 0);
+
+    const auto *radiant = snap->FindSkill(107);
+    assert(radiant != nullptr);
+    assert(radiant->target_type == "CIRCLE");
+    assert(radiant->buff_id == 1003);
+    assert(radiant->base_damage > 0);
+
     const auto *frost = snap->FindBuff(1001);
     assert(frost != nullptr);
     assert(frost->kind == "MOVE_SPEED_MOD");

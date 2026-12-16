@@ -223,6 +223,54 @@ void TestCombatEndToEndFlow() {
     assert(after_respawn.mp() == after_respawn.max_mp());
     std::cout << "PASS: Dead cast block & Respawn full HP/MP recovery\n";
 
+    // 8) 验证 105/106/107 技能均具备真实范围伤害，且 107 圣盾 Buff 1003 加在玩家自身而非怪物
+    MonsterTableRow pack_slime = *slime_tpl;
+    pack_slime.max_hp = 500;
+    const uint64_t aoe_m1 = combat::CombatWorld::Instance().SpawnMonsterForTest(
+        mid, pack_slime, self_pos.x() + 2.0f, self_pos.y(), self_pos.z() + 2.0f);
+    const uint64_t aoe_m2 = combat::CombatWorld::Instance().SpawnMonsterForTest(
+        mid, pack_slime, self_pos.x() - 2.0f, self_pos.y(), self_pos.z() + 2.0f);
+
+    for (uint32_t sid : {105u, 106u, 107u}) {
+        observed.clear();
+        game::GameRequest creq;
+        creq.set_seq(sid);
+        auto *sk = creq.mutable_release_skill();
+        sk->set_player_id(pid);
+        sk->set_skill_id(sid);
+        sk->set_target_x(self_pos.x());
+        sk->set_target_z(self_pos.z() + 2.0f);
+        sk->set_map_instance_id(mid);
+        game::GameResponse crsp;
+        assert(GameLogic::Instance().Handle(creq, &crsp));
+        assert(crsp.ok() && crsp.release_skill().ok());
+
+        bool hit1 = false;
+        bool hit2 = false;
+        bool self_shield = false;
+        bool monster_shield = false;
+        for (const auto &p : observed) {
+            if (p.has_combat_damage()) {
+                if (p.combat_damage().target_id() == aoe_m1 && p.combat_damage().damage() > 0)
+                    hit1 = true;
+                if (p.combat_damage().target_id() == aoe_m2 && p.combat_damage().damage() > 0)
+                    hit2 = true;
+            }
+            if (p.has_combat_buff() && p.combat_buff().buff_id() == 1003 &&
+                p.combat_buff().active()) {
+                if (p.combat_buff().target_id() == pid && p.combat_buff().target_type() == 0)
+                    self_shield = true;
+                if (p.combat_buff().target_type() == 1)
+                    monster_shield = true;
+            }
+        }
+        assert(hit1 && hit2);
+        if (sid == 107u) {
+            assert(self_shield && !monster_shield);
+        }
+    }
+    std::cout << "PASS: 105/106/107 AoE multi-target damage & 107 HolyShield self-buff\n";
+
     GameLogic::Instance().SetCombatPushObserverForTest(nullptr);
     combat::CombatWorld::Instance().ResetForTest();
     MapRuntime::Instance().ClearForTest();
