@@ -8,10 +8,45 @@
 #include <condition_variable>
 #include <cstdio>
 #include <mutex>
+#include <future>
 #include <thread>
 #include <vector>
 
 namespace {
+
+// 只在测试中模拟地图异步完成。门闩保证地图任务未返回时 B 先跑，A2 仍须等 A1。
+bool ProbeMailboxCompletion() {
+    using namespace std::chrono_literals;
+    auto &players = PlayerSerialQueue::Instance();
+    auto &maps = PlayerSerialQueue::MapMailbox();
+    players.Start(1);
+    maps.Start(1);
+    std::promise<void> started, release, other;
+    auto gate = release.get_future().share();
+    std::vector<int> order;  // 只在玩家 worker 中写，Stop 回收线程后读
+    std::atomic<bool> posted{false};
+    const bool first = players.TryPost(11, [&] {
+        players.MarkAsyncInFlight(11);
+        if (!maps.TryPost(101, [&] {
+                started.set_value();
+                gate.wait();
+                posted.store(players.CompleteAsyncInFlight(11, [&] { order.push_back(1); }));
+            }))
+            players.ClearAsyncInFlight(11);
+    });
+    const bool running = started.get_future().wait_for(2s) == std::future_status::ready;
+    const bool next = players.TryPost(11, [&] { order.push_back(2); });
+    const bool independent = players.TryPost(22, [&] {
+        order.push_back(0);
+        other.set_value();
+    });
+    const bool advanced = other.get_future().wait_for(2s) == std::future_status::ready;
+    release.set_value();
+    maps.Stop();
+    players.Stop();
+    return first && running && next && independent && advanced && posted.load() &&
+           order == std::vector<int>({0, 1, 2});
+}
 
 int RunSandwichOnce() {
     auto &q = PlayerSerialQueue::Instance();
@@ -125,6 +160,10 @@ int RunSandwichOnce() {
 }  // namespace
 
 int main() {
+    if (!ProbeMailboxCompletion()) {
+        std::printf("FAIL mailbox completion ordering\n");
+        return 1;
+    }
     for (int i = 0; i < 100; ++i) {
         if (RunSandwichOnce() != 0) {
             std::printf("FAIL sandwich iter=%d\n", i);
