@@ -296,6 +296,12 @@ std::shared_ptr<Connection> ConnectionPool::getConnection() {
             std::lock_guard<std::mutex> locker(_queueMutex);
             if (stop_.load(std::memory_order_acquire)) {
                 destroy = true;
+            } else if (!conn->Reusable()) {
+                destroy = true;
+                _connectionCnt.fetch_sub(1, std::memory_order_acq_rel);
+                ServerStats::mysql_pool_in_use.store(
+                    _connectionCnt.load() - static_cast<int>(_connectionQue.size()),
+                    std::memory_order_relaxed);
             } else {
                 conn->refreshAliveTime();
                 _connectionQue.push(conn);
@@ -306,10 +312,8 @@ std::shared_ptr<Connection> ConnectionPool::getConnection() {
                     std::memory_order_relaxed);
             }
         }
-        if (destroy) {
+        if (destroy)
             delete conn;
-            return;
-        }
         cv.notify_all();  // 唤醒等待借连接的线程
     });
 

@@ -112,7 +112,9 @@ bool GameDbOutbox::ClaimUnpublished(int limit, std::vector<GameDbOutboxRow> *out
     auto conn = ConnectionPool::getconnectionPool()->getConnection();
     if (!conn)
         return false;
-    if (!conn->begin())
+    // 双发布者可能同时持有 published_at 的间隙锁，又互等迁移到 -1 的插入意向。
+    // 只对认领读使用 READ COMMITTED，仍在同一事务里锁行、标记和提交。
+    if (!conn->BeginReadCommitted())
         return false;
     std::ostringstream sql;
     sql << "SELECT id,event_type,aggregate_type,aggregate_id,idempotency_key,payload,created_at,"

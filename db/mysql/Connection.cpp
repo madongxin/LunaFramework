@@ -207,6 +207,15 @@ std::string Connection::EscapeSql(const std::string &s) const {
 
 bool Connection::begin() { return update("START TRANSACTION"); }
 
+bool Connection::BeginReadCommitted() {
+    // 不使用 SESSION。SET 成功但 START 失败时，未消费的一次性设置不能留给下一位借用者。
+    reusable_ = false;
+    if (!update("SET TRANSACTION ISOLATION LEVEL READ COMMITTED") || !begin())
+        return false;
+    reusable_ = true;
+    return true;
+}
+
 bool Connection::commit() { return update("COMMIT"); }
 
 bool Connection::rollback() { return update("ROLLBACK"); }

@@ -80,13 +80,16 @@ int main() {
 
     std::atomic<int> claimed{0};
     std::atomic<int> overlap{0};
+    std::atomic<int> claim_failures{0};
     std::mutex seen_mu;
     std::vector<uint64_t> seen;
     auto worker = [&]() {
         for (int i = 0; i < 20; ++i) {
             std::vector<GameDbOutboxRow> rows;
-            if (!GameDbOutbox::Instance().ClaimUnpublished(10, &rows))
+            if (!GameDbOutbox::Instance().ClaimUnpublished(1, &rows)) {
+                claim_failures.fetch_add(1);
                 continue;
+            }
             for (const auto &row : rows) {
                 claimed.fetch_add(1);
                 {
@@ -109,6 +112,7 @@ int main() {
     std::thread t2(worker);
     t1.join();
     t2.join();
+    Expect(claim_failures.load() == 0, "all claim transactions succeeded");
     Expect(overlap.load() == 0, "dual publisher no overlap claims");
     Expect(claimed.load() >= 1, "claimed at least one outbox row");
 

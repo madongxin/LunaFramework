@@ -38,6 +38,9 @@ public:
 
     /** 显式事务（Outbox SKIP LOCKED claim 等） */
     bool begin();
+    /** 只影响紧接着的一次事务；启动过程失败时这条连接不能再借出。 */
+    bool BeginReadCommitted();
+    bool Reusable() const { return reusable_; }
     bool commit();
     bool rollback();
 
@@ -53,5 +56,6 @@ public:
 
 private:
     MYSQL *_conn = nullptr;
+    bool reusable_ = true;
     std::chrono::steady_clock::time_point _alivetime{};
 };
