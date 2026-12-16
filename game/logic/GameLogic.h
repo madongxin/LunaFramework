@@ -12,6 +12,7 @@
 
 #include "game.pb.h"
 #include "IGameDbRepository.h"
+#include "SafePositionThrottle.h"
 
 struct ForwardRouteMeta;
 struct MapPlacementRecord;
@@ -251,7 +252,9 @@ private:
         float z = 0;
         float yaw = 0;
         uint64_t position_version = 0;
-        int64_t last_flush_ms = 0;
+        SafePositionThrottle throttle;
+        // 只有同一玩家的数据库写入互斥。等待期间不持有全局玩法锁。
+        std::shared_ptr<std::mutex> writer;
         bool dirty = false;
         std::string respawn_op;
     };

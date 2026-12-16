@@ -248,7 +248,8 @@ bool GameLogic::EnterMapApplySpawn(const game::EnterMapReq &req, const MapPlacem
         slot.yaw = self.yaw;
         slot.dirty = true;
         // 清掉节流时间，让下面这次异步落库一定会发出。不能在地图线程里同步写库。
-        slot.last_flush_ms = 0;
+        ++slot.throttle.revision;
+        slot.throttle.last_flush_ms = 0;
     }
     MaybePersistLastSafe(req.player_id(), self, place.map_instance_id, false);
     static std::atomic<uint32_t> enter_recovery_logs{0};

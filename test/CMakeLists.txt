@@ -36,6 +36,7 @@ set(_LUNASERVER_HEADER_TESTS
   aoi_extrapolate_tick_test
   item_mutation_key_test
   bot_login_wave_test
+  safe_position_throttle_test
   gateway_identity_config_test
   gateway_logout_policy_test
   http_admin_access_test

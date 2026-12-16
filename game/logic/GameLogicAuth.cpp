@@ -418,6 +418,7 @@ bool GameLogic::BindAuthenticatedPlayer(uint64_t player_id, std::string *err,
             slot.y = pos.y;
             slot.z = pos.z;
             slot.yaw = pos.yaw;
+            ++slot.throttle.revision;
             slot.position_version = pos.position_version;
             slot.dirty = false;
         }

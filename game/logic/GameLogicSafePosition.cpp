@@ -31,7 +31,8 @@ void GameLogic::MaybePersistLastSafe(uint64_t player_id, const MapEntity &e,
     float flush_dist = 4.f;
     SafePosFlushMsFromEnv(&flush_ms);
     SafePosFlushDistFromEnv(&flush_dist);
-    LastSafeMem mem;
+    // 0 恢复原距离触发策略。正常移动即使跨过距离阈值也要满足最小间隔。
+    const int64_t minimum = EnvBoundedInt("LUNASERVER_SAFE_POS_MIN_MS", 2000, 0, 120000);
     {
         std::lock_guard<std::mutex> lk(mu_);
         auto &slot = last_safe_[player_id];
@@ -45,32 +46,51 @@ void GameLogic::MaybePersistLastSafe(uint64_t player_id, const MapEntity &e,
         slot.z = e.z;
         slot.yaw = e.yaw;
         slot.dirty = true;
-        const int64_t now = NowMs();
-        if (!force && slot.last_flush_ms != 0 && (now - slot.last_flush_ms) < flush_ms &&
-            dist < flush_dist)
+        ++slot.throttle.revision;
+        if (!force && !slot.throttle.Reserve(NowMs(), flush_ms, minimum, dist >= flush_dist))
             return;
-        if (!force)
-            slot.last_flush_ms = now;
-        mem = slot;
     }
-    (void)mem;
     // 权威坐标已经写进 MapRuntime。节流落库走 RPC 工作线程池，避免同步 GameDB 占住这条线的 MoveRsp。
     if (!force) {
         if (RpcWorkerPool::Instance().TryPost([player_id] {
-                GameLogic::Instance().FlushLastSafe(player_id, "throttle");
+                auto &logic = GameLogic::Instance();
+                for (;;) {
+                    logic.FlushLastSafe(player_id, "throttle");
+                    std::lock_guard<std::mutex> lk(logic.mu_);
+                    auto &slot = logic.last_safe_.at(player_id);
+                    // 在途旧写与进图交错时，进图已把时间置零，补刷新图一次。
+                    if (slot.dirty && slot.throttle.last_flush_ms == 0) {
+                        slot.throttle.last_flush_ms = NowMs();
+                        continue;
+                    }
+                    slot.throttle.queued = false;
+                    break;
+                }
             })) {
             OpsMetrics::Instance().IncSafePosDeferred();
             return;
         }
         OpsMetrics::Instance().IncSafePosDeferFail();
         std::lock_guard<std::mutex> lk(mu_);
-        last_safe_[player_id].last_flush_ms = 0;
+        last_safe_.at(player_id).throttle.Reject();
         return;
     }
-    FlushLastSafe(player_id, force ? "force" : "throttle");
+    FlushLastSafe(player_id, "force");
 }
 
 void GameLogic::FlushLastSafe(uint64_t player_id, const char *reason) {
+    std::shared_ptr<std::mutex> writer;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        auto it = last_safe_.find(player_id);
+        if (it == last_safe_.end())
+            return;
+        if (!it->second.writer)
+            it->second.writer = std::make_shared<std::mutex>();
+        writer = it->second.writer;
+    }
+    // 取到写权后才复制快照，避免迟到的普通任务把强制保存的位置写回旧值。
+    std::lock_guard<std::mutex> serialize(*writer);
     LastSafeMem mem;
     {
         std::lock_guard<std::mutex> lk(mu_);
@@ -95,16 +115,21 @@ void GameLogic::FlushLastSafe(uint64_t player_id, const char *reason) {
             !skipped) {
             std::lock_guard<std::mutex> lk(mu_);
             auto &slot = last_safe_[player_id];
-            slot.position_version = ver;
-            slot.last_flush_ms = NowMs();
-            slot.dirty = false;
+            // RPC 期间可能已有新坐标；历史完成不能清掉新版本的 dirty。
+            if (slot.throttle.CanClear(mem.throttle.revision)) {
+                slot.position_version = ver;
+                slot.throttle.last_flush_ms = NowMs();
+                slot.dirty = false;
+            }
             return;
         }
         if (!err.empty())
             LOG_WARN << "FlushLastSafe failed player=" << player_id << " err=" << err;
     }
     std::lock_guard<std::mutex> lk(mu_);
-    last_safe_[player_id].last_flush_ms = NowMs();
+    auto &slot = last_safe_.at(player_id);
+    if (slot.throttle.CanClear(mem.throttle.revision))
+        slot.throttle.last_flush_ms = NowMs();
 }
 
 void GameLogic::FlushAllLastSafe(const char *reason) {
