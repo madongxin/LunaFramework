@@ -23,6 +23,8 @@ constexpr int64_t kBaseAggroThreat = 10;
 constexpr float kReturnSpeedMultiplier = 1.4f;
 constexpr float kPatrolSpeedMultiplier = 0.45f;
 constexpr float kReturnArriveDist = 0.8f;
+constexpr float kPatrolNotifyRadius = 65.0f;
+constexpr int64_t kPatrolMoveEmitIntervalMs = 600;
 
 CombatStats MonsterStatsOf(const MonsterRuntimeState &m) {
     CombatStats s;
@@ -37,6 +39,19 @@ CombatStats MonsterStatsOf(const MonsterRuntimeState &m) {
     s.move_speed = m.move_speed;
     s.alive = m.alive;
     return s;
+}
+
+bool HasNearbyPlayerForPatrol(const MonsterRuntimeState &m,
+                              const std::unordered_map<uint64_t, PlayerCombatView> *players) {
+    if (!players || players->empty())
+        return true;
+    const float r2 = kPatrolNotifyRadius * kPatrolNotifyRadius;
+    for (const auto &kv : *players) {
+        const auto &p = kv.second;
+        if (CombatCalculator::DistSqXz(m.x, m.z, p.x, p.z) <= r2)
+            return true;
+    }
+    return false;
 }
 
 void EmitMonsterMoveAoi(MonsterRuntimeState *m, int64_t now_ms, CombatTickOutput *out) {
@@ -378,7 +393,7 @@ void MonsterAiFsm::Step(MonsterRuntimeState *m, const MonsterAiTickContext &ctx)
                     m->vx = 0.0f;
                     m->vz = 0.0f;
                     m->next_patrol_ms = ctx.now_ms + 3500;
-                    if (was_moving)
+                    if (was_moving && HasNearbyPlayerForPatrol(*m, ctx.players))
                         EmitMonsterMoveAoi(m, ctx.now_ms, ctx.out);
                 } else {
                     const float eff_speed = m->move_speed * kPatrolSpeedMultiplier *
@@ -389,7 +404,11 @@ void MonsterAiFsm::Step(MonsterRuntimeState *m, const MonsterAiTickContext &ctx)
                         m->has_patrol_target = false;
                         m->next_patrol_ms = ctx.now_ms + 2500;
                     }
-                    if (moved || was_moving)
+                    const bool due =
+                        !was_moving || !moved ||
+                        (ctx.now_ms - m->last_move_ms) >= kPatrolMoveEmitIntervalMs;
+                    if ((moved || was_moving) && due &&
+                        HasNearbyPlayerForPatrol(*m, ctx.players))
                         EmitMonsterMoveAoi(m, ctx.now_ms, ctx.out);
                 }
             }

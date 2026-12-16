@@ -19,6 +19,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <unordered_map>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -44,9 +46,42 @@ combat::CombatStats PlayerAttributesToCombatStats(const game::PlayerAttributes &
     return s;
 }
 
+float CombatAoiRadiusM() {
+    static const float r = []() {
+        if (const char *env = std::getenv("LUNASERVER_COMBAT_AOI_RADIUS_M")) {
+            const float v = std::strtof(env, nullptr);
+            if (v >= 15.0f && v <= 500.0f)
+                return v;
+        }
+        return 55.0f;
+    }();
+    return r;
+}
+
+float DistSqXz(float x1, float z1, float x2, float z2) {
+    const float dx = x1 - x2;
+    const float dz = z1 - z2;
+    return dx * dx + dz * dz;
+}
+
+std::vector<MapRuntime::MapRecipient> FilterRecipientsByRange(
+    const std::vector<MapRuntime::MapRecipient> &recipients, float x, float z,
+    float radius_sq, uint64_t must_pid1 = 0, uint64_t must_pid2 = 0) {
+    std::vector<MapRuntime::MapRecipient> out;
+    out.reserve(recipients.size());
+    for (const auto &r : recipients) {
+        if ((must_pid1 != 0 && r.player_id == must_pid1) ||
+            (must_pid2 != 0 && r.player_id == must_pid2) ||
+            DistSqXz(r.x, r.z, x, z) <= radius_sq) {
+            out.push_back(r);
+        }
+    }
+    return out;
+}
+
 void DispatchPushToRecipients(const std::vector<MapRuntime::MapRecipient> &recipients,
                               const game::GameResponse &msg, const char *message_type,
-                              bool reliable,
+                              bool reliable, bool coalescable,
                               const GameLogic::CombatPushObserver &observer) {
     if (recipients.empty())
         return;
@@ -69,7 +104,67 @@ void DispatchPushToRecipients(const std::vector<MapRuntime::MapRecipient> &recip
         item.message_type = message_type;
         item.payload = payload;
         item.reliable = reliable;
-        item.coalescable = false;
+        item.coalescable = coalescable;
+        items.push_back(std::move(item));
+    }
+    if (!items.empty())
+        GameLogicPush::PushGrouped(std::move(items));
+}
+
+void DispatchMonsterAoiByRange(
+    uint64_t map_instance_id, const std::vector<MapRuntime::MapRecipient> &recipients,
+    const std::vector<const combat::MonsterAoiEvent *> &evs, float radius_sq,
+    bool reliable, bool coalescable, size_t max_events_per_frame,
+    const GameLogic::CombatPushObserver &observer) {
+    if (recipients.empty() || evs.empty())
+        return;
+    std::vector<GameLogicPush::GatewayPushItem> items;
+    items.reserve(recipients.size());
+    std::vector<std::pair<float, const combat::MonsterAoiEvent *>> nearby;
+    nearby.reserve(evs.size());
+    for (const auto &r : recipients) {
+        nearby.clear();
+        for (const auto *ev : evs) {
+            const float d2 = DistSqXz(r.x, r.z, ev->snapshot.x, ev->snapshot.z);
+            if (d2 <= radius_sq)
+                nearby.emplace_back(d2, ev);
+        }
+        if (nearby.empty())
+            continue;
+        if (max_events_per_frame > 0 && nearby.size() > max_events_per_frame) {
+            std::partial_sort(
+                nearby.begin(), nearby.begin() + max_events_per_frame, nearby.end(),
+                [](const auto &a, const auto &b) { return a.first < b.first; });
+            nearby.resize(max_events_per_frame);
+        }
+        game::GameResponse msg;
+        msg.set_ok(true);
+        msg.set_message("aoi");
+        auto *delta = msg.mutable_aoi_delta();
+        delta->set_map_instance_id(map_instance_id);
+        for (const auto &kv : nearby) {
+            const auto *ev = kv.second;
+            auto *pe = delta->add_events();
+            pe->set_op(ev->op);
+            gamelogic_internal::FillMonsterSnapshotProto(ev->snapshot,
+                                                         pe->mutable_entity());
+            pe->set_server_time_ms(ev->server_time_ms);
+        }
+        if (observer)
+            observer(r.player_id, msg);
+        if (r.gateway_instance_id.empty())
+            continue;
+        std::string payload;
+        if (!msg.SerializeToString(&payload))
+            continue;
+        GameLogicPush::GatewayPushItem item;
+        item.gateway_instance_id = r.gateway_instance_id;
+        item.player_id = r.player_id;
+        item.session_id = r.session_id;
+        item.message_type = "aoi.delta.v1";
+        item.payload = std::move(payload);
+        item.reliable = reliable;
+        item.coalescable = coalescable;
         items.push_back(std::move(item));
     }
     if (!items.empty())
@@ -331,46 +426,97 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
         obs = combat_push_observer_for_test_;
     }
 
+    const float combat_r = CombatAoiRadiusM();
+    const float combat_r2 = combat_r * combat_r;
+    const float lifecycle_r = std::max(combat_r, 80.0f);
+    const float lifecycle_r2 = lifecycle_r * lifecycle_r;
+
+    std::unordered_map<uint64_t, std::pair<float, float>> player_pos;
+    if (!out.damages.empty() || !out.buffs.empty()) {
+        player_pos.reserve(recipients.size());
+        for (const auto &r : recipients)
+            player_pos.emplace(r.player_id, std::make_pair(r.x, r.z));
+    }
+
     for (const auto &ev : out.casts) {
+        const uint64_t p1 = ev.caster_kind == combat::EntityKind::Player ? ev.caster_id : 0;
+        const uint64_t p2 = ev.target_entity_id;
+        auto scoped = FilterRecipientsByRange(recipients, ev.origin_x, ev.origin_z,
+                                              combat_r2, p1, p2);
+        if (scoped.empty())
+            continue;
         game::GameResponse msg;
         gamelogic_internal::WriteCombatEvent(ev, msg);
-        DispatchPushToRecipients(recipients, msg, "combat.skill_cast.v1", false, obs);
+        DispatchPushToRecipients(scoped, msg, "combat.skill_cast.v1", false, false, obs);
     }
 
     for (const auto &ev : out.damages) {
+        const uint64_t p1 = ev.attacker_kind == combat::EntityKind::Player ? ev.attacker_id : 0;
+        const uint64_t p2 = ev.target_kind == combat::EntityKind::Player ? ev.target_id : 0;
+        const std::vector<MapRuntime::MapRecipient> *target_rec = &recipients;
+        std::vector<MapRuntime::MapRecipient> scoped;
+        auto it = (p2 != 0) ? player_pos.find(p2) : player_pos.find(p1);
+        if (it == player_pos.end() && p1 != 0)
+            it = player_pos.find(p1);
+        if (it != player_pos.end()) {
+            scoped = FilterRecipientsByRange(recipients, it->second.first, it->second.second,
+                                             combat_r2, p1, p2);
+            target_rec = &scoped;
+        }
+        if (target_rec->empty())
+            continue;
         game::GameResponse msg;
         gamelogic_internal::WriteCombatEvent(ev, msg);
-        DispatchPushToRecipients(recipients, msg, "combat.damage.v1", ev.target_killed, obs);
+        DispatchPushToRecipients(*target_rec, msg, "combat.damage.v1", ev.target_killed,
+                                 false, obs);
     }
 
     for (const auto &ev : out.buffs) {
+        const uint64_t p1 = ev.target_kind == combat::EntityKind::Player ? ev.target_id : 0;
+        const std::vector<MapRuntime::MapRecipient> *target_rec = &recipients;
+        std::vector<MapRuntime::MapRecipient> scoped;
+        auto it = (p1 != 0) ? player_pos.find(p1) : player_pos.end();
+        if (it != player_pos.end()) {
+            scoped = FilterRecipientsByRange(recipients, it->second.first, it->second.second,
+                                             combat_r2, p1, 0);
+            target_rec = &scoped;
+        }
+        if (target_rec->empty())
+            continue;
         game::GameResponse msg;
         gamelogic_internal::WriteCombatEvent(ev, msg);
-        DispatchPushToRecipients(recipients, msg, "combat.buff.v1", false, obs);
+        DispatchPushToRecipients(*target_rec, msg, "combat.buff.v1", false, false, obs);
     }
 
     for (const auto &ev : out.telegraphs) {
+        auto scoped = FilterRecipientsByRange(recipients, ev.center_x, ev.center_z,
+                                              combat_r2);
+        if (scoped.empty())
+            continue;
         game::GameResponse msg;
         gamelogic_internal::WriteCombatEvent(ev, msg);
-        DispatchPushToRecipients(recipients, msg, "combat.telegraph.v1", true, obs);
+        DispatchPushToRecipients(scoped, msg, "combat.telegraph.v1", true, false, obs);
     }
 
     if (!out.monster_aoi.empty()) {
-        game::GameResponse msg;
-        msg.set_ok(true);
-        msg.set_message("aoi");
-        auto *delta = msg.mutable_aoi_delta();
-        delta->set_map_instance_id(out.map_instance_id);
-        bool reliable = false;
+        std::vector<const combat::MonsterAoiEvent *> reliable_evs;
+        std::vector<const combat::MonsterAoiEvent *> move_evs;
+        reliable_evs.reserve(out.monster_aoi.size());
+        move_evs.reserve(out.monster_aoi.size());
         for (const auto &ev : out.monster_aoi) {
-            auto *pe = delta->add_events();
-            pe->set_op(ev.op);
-            gamelogic_internal::FillMonsterSnapshotProto(ev.snapshot, pe->mutable_entity());
-            pe->set_server_time_ms(ev.server_time_ms);
             if (ev.op == 1 || ev.op == 3)
-                reliable = true;
+                reliable_evs.push_back(&ev);
+            else
+                move_evs.push_back(&ev);
         }
-        DispatchPushToRecipients(recipients, msg, "aoi.delta.v1", reliable, obs);
+        // 1) 怪物重生(ENTER)/清尸(LEAVE) 单独走可靠急送，且按 80m 空间裁剪，严禁连坐移动帧
+        DispatchMonsterAoiByRange(out.map_instance_id, recipients, reliable_evs,
+                                  lifecycle_r2, /*reliable=*/true, /*coalescable=*/false,
+                                  /*max_events_per_frame=*/0, obs);
+        // 2) 怪物 MOVE 按 55m 空间裁剪、单帧上限 16 只，并标记 coalescable=true 接入网关合帧与预算
+        DispatchMonsterAoiByRange(out.map_instance_id, recipients, move_evs,
+                                  combat_r2, /*reliable=*/false, /*coalescable=*/true,
+                                  /*max_events_per_frame=*/16, obs);
     }
 }
 
@@ -547,7 +693,7 @@ void GameLogic::TickAutoRespawn(int64_t now_ms) {
                 }
             }
             if (!target.empty()) {
-                DispatchPushToRecipients(target, snap_rsp, "world.snapshot.v1", true, obs);
+                DispatchPushToRecipients(target, snap_rsp, "world.snapshot.v1", true, false, obs);
             }
         }
     }
