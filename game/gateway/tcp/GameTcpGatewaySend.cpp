@@ -7,6 +7,7 @@
 #include "ReplySink.h"
 #include "TcpConnection.h"
 #include "AoiEvidence.h"
+#include "PushBatchEstimate.h"
 #include "AoiStrip.h"
 #include "Buffer.h"
 #include "EventLoop.h"
@@ -18,6 +19,7 @@
 #include "TcpReplySink.h"
 
 #include <atomic>
+#include <chrono>
 #include <bthread/countdown_event.h>
 #include <butil/time.h>
 #include <functional>
@@ -81,6 +83,9 @@ int WriteFrameOnConn(const std::weak_ptr<TcpConnection> &weak_conn, const std::s
     }
     OpsMetrics::Instance().AddGatewayTxBytes(frame.size());
     OpsMetrics::Instance().AddGatewayTxFrames(1);
+    const auto now_us = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+    push_estimate::Observe(live->id(), now_us, frame.size(), urgent);
     AoiNoteFrameWrite(live->id(), frame, true, AoiWriteFailReason::QueueFull, false);
     return 1;
 }

@@ -4,6 +4,7 @@
  */
 
 #include "AoiEvidence.h"
+#include "PushBatchEstimate.h"
 #include "ReplyTraffic.h"
 #include "AoiEvidenceDetail.h"
 #include "ServerStats.h"
@@ -31,6 +32,7 @@ namespace aoi_evidence_detail {
 
 void WritePrometheusAcceptCounters(std::ostream &os) {
     reply_traffic::Export(os);
+    push_estimate::Export(os);
     os << "# HELP lunaserver_write_fail_total Frames that did not enter the connection send buffer. Unit: events.\n"
           "# TYPE lunaserver_write_fail_total counter\n";
     for (int f = 0; f < static_cast<int>(AoiWriteFrame::Count); ++f) {

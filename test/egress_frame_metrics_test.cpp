@@ -1,4 +1,5 @@
 #include "AoiEvidence.h"
+#include "PushBatchEstimate.h"
 
 #include <iostream>
 #include <sstream>
@@ -20,6 +21,15 @@ bool Has(const std::string &s, const char *part) { return s.find(part) != std::s
 }  // namespace
 
 int main() {
+    push_estimate::Window w;
+    Expect(!w.Observe(1, 0, 500, false), "first frame starts group");
+    Expect(w.Observe(1, 500, 500, false), "same connection");
+    Expect(w.Observe(1, 1000, 400, false), "exact time and size");
+    Expect(!w.Observe(1, 1000, 1, false), "capacity");
+    Expect(!w.Observe(2, 1000, 1, false), "different connection");
+    Expect(!w.Observe(2, 2001, 1, false), "deadline");
+    Expect(!w.Observe(2, 2002, 1, true) && !w.Observe(2, 2003, 1, false), "urgent barrier");
+    Expect(!w.Observe(2, 2004, 513, false), "large frame barrier");
     AoiResetEvidenceForTest();
     {
         std::ostringstream empty;

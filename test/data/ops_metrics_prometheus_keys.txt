@@ -122,8 +122,10 @@
 # HELP lunaserver_push_ack_gap_total
 # HELP lunaserver_push_ack_ok_total
 # HELP lunaserver_push_ack_stale_rejected_total
+# HELP lunaserver_push_merge_candidate_total
 # HELP lunaserver_push_rejected_total
 # HELP lunaserver_push_send_deferred_total
+# HELP lunaserver_push_small_total
 # HELP lunaserver_pushbatch_duration_ms
 # HELP lunaserver_pushbatch_last_ms
 # HELP lunaserver_pushbatch_ms_sum
@@ -302,8 +304,10 @@
 # TYPE lunaserver_push_ack_gap_total
 # TYPE lunaserver_push_ack_ok_total
 # TYPE lunaserver_push_ack_stale_rejected_total
+# TYPE lunaserver_push_merge_candidate_total
 # TYPE lunaserver_push_rejected_total
 # TYPE lunaserver_push_send_deferred_total
+# TYPE lunaserver_push_small_total
 # TYPE lunaserver_pushbatch_duration_ms
 # TYPE lunaserver_pushbatch_last_ms
 # TYPE lunaserver_pushbatch_ms_sum
@@ -487,8 +491,10 @@ lunaserver_push_ack_duplicate_total
 lunaserver_push_ack_gap_total
 lunaserver_push_ack_ok_total
 lunaserver_push_ack_stale_rejected_total
+lunaserver_push_merge_candidate_total
 lunaserver_push_rejected_total
 lunaserver_push_send_deferred_total
+lunaserver_push_small_total
 lunaserver_pushbatch_duration_ms_bucket
 lunaserver_pushbatch_duration_ms_count
 lunaserver_pushbatch_duration_ms_sum
