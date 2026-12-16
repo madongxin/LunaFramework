@@ -365,7 +365,7 @@ if(ENABLE_BRPC)
     game/gateway/auth/GatewayLogin.cpp
     game/gateway/auth/GatewayLogout.cpp
     game/gateway/auth/GatewayReconnect.cpp
-    runtime/outbox/BotLoginWave.cpp
+    game/gateway/auth/BotLoginWave.cpp
     runtime/aoi/AoiEvidenceFrame.cpp
     runtime/aoi/AoiEvidenceVisible.cpp
     game/gateway/scene/GatewayEnterMap.cpp

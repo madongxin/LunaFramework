@@ -107,7 +107,7 @@ target_link_libraries(lunaserver_ops_metrics PUBLIC lunaserver_aoi_evidence)
 
 # 玩家串行队列不依赖具体的 GameLogic 请求处理器。
 add_library(lunaserver_player_queue STATIC
-  runtime/outbox/PlayerSerialQueue.cpp)
+  runtime/transport/PlayerSerialQueue.cpp)
 lunaserver_apply_compile_options(lunaserver_player_queue)
 target_link_libraries(lunaserver_player_queue PUBLIC lunaserver_ops_metrics lunaserver_logging)
 
