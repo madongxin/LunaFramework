@@ -34,6 +34,14 @@
 # HELP lunaserver_aoi_unexpected_leave_total
 # HELP lunaserver_aoi_visible_query_us_sum
 # HELP lunaserver_aoi_worker_inflight
+# HELP lunaserver_combat_cast_recipients_total
+# HELP lunaserver_combat_damage_recipients_total
+# HELP lunaserver_combat_skill_damage_events_total
+# HELP lunaserver_combat_skill_rejected_total
+# HELP lunaserver_combat_skill_requests_total
+# HELP lunaserver_combat_skill_success_total
+# HELP lunaserver_combat_tick_microseconds_total
+# HELP lunaserver_combat_ticks_total
 # HELP lunaserver_command_forbidden_total
 # HELP lunaserver_conn_rate_limited_total
 # HELP lunaserver_conn_tx_bytes_count
@@ -203,6 +211,14 @@
 # TYPE lunaserver_aoi_unexpected_leave_total
 # TYPE lunaserver_aoi_visible_query_us_sum
 # TYPE lunaserver_aoi_worker_inflight
+# TYPE lunaserver_combat_cast_recipients_total
+# TYPE lunaserver_combat_damage_recipients_total
+# TYPE lunaserver_combat_skill_damage_events_total
+# TYPE lunaserver_combat_skill_rejected_total
+# TYPE lunaserver_combat_skill_requests_total
+# TYPE lunaserver_combat_skill_success_total
+# TYPE lunaserver_combat_tick_microseconds_total
+# TYPE lunaserver_combat_ticks_total
 # TYPE lunaserver_command_forbidden_total
 # TYPE lunaserver_conn_rate_limited_total
 # TYPE lunaserver_conn_tx_bytes_count
@@ -371,6 +387,14 @@ lunaserver_aoi_tombstone_reject_then_enter_total
 lunaserver_aoi_unexpected_leave_total
 lunaserver_aoi_visible_query_us_sum
 lunaserver_aoi_worker_inflight
+lunaserver_combat_cast_recipients_total
+lunaserver_combat_damage_recipients_total
+lunaserver_combat_skill_damage_events_total
+lunaserver_combat_skill_rejected_total
+lunaserver_combat_skill_requests_total
+lunaserver_combat_skill_success_total
+lunaserver_combat_tick_microseconds_total
+lunaserver_combat_ticks_total
 lunaserver_command_forbidden_total
 lunaserver_conn_rate_limited_total
 lunaserver_conn_tx_bytes_count

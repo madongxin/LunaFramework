@@ -7,6 +7,7 @@
 
 #include "BrpcGameDbRepository.h"
 #include "CombatEventWriter.h"
+#include "CombatMetrics.h"
 #include "CombatTypes.h"
 #include "CombatWorld.h"
 #include "ConfigTableCenter.h"
@@ -18,6 +19,7 @@
 #include "MapRuntime.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <unordered_map>
@@ -184,6 +186,7 @@ bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameR
         (void)EnsurePlayerLoaded(req.player_id(), &load_err);
     }
     const float req_tz = (req.target_z() != 0.0f) ? req.target_z() : req.target_y();
+    combat_metrics::skill_requests.fetch_add(1, std::memory_order_relaxed);
     LOG_INFO << "[release_skill] recv player_id=" << req.player_id()
              << " skill_id=" << req.skill_id() << " target=(" << req.target_x() << "," << req_tz
              << ") target_ent=" << req.target_entity_id();
@@ -225,6 +228,7 @@ bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameR
             body->set_error_code("ERR_PLAYER_DEAD");
             body->set_message("player is dead");
             body->set_remain_mp(profile.mp());
+            combat_metrics::skill_rejected.fetch_add(1, std::memory_order_relaxed);
             return false;
         }
 
@@ -242,6 +246,7 @@ bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameR
             body->set_remain_mp(profile.mp());
             LOG_WARN << "[release_skill] cooldown player_id=" << req.player_id()
                      << " skill_id=" << req.skill_id() << " left_ms=" << left;
+            combat_metrics::skill_rejected.fetch_add(1, std::memory_order_relaxed);
             return false;
         }
 
@@ -274,6 +279,7 @@ bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameR
                 body->set_error_code(rsp->error_code());
                 body->set_message(rsp->error_code());
                 body->set_remain_mp(profile.mp());
+                combat_metrics::skill_rejected.fetch_add(1, std::memory_order_relaxed);
                 return false;
             }
             profile.set_mp(caster_stats.mp);
@@ -292,6 +298,7 @@ bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameR
                         body->set_error_code("ERR_NOT_ENOUGH_MP");
                         body->set_message("not enough mp");
                         body->set_remain_mp(profile.mp());
+                        combat_metrics::skill_rejected.fetch_add(1, std::memory_order_relaxed);
                         return false;
                     }
                     cd = sk->cooldown_ms;
@@ -318,6 +325,9 @@ bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameR
     body->set_message("cast ok");
     body->set_cooldown_ms(static_cast<uint32_t>(std::max(0, cd)));
     body->set_remain_mp(remain_mp);
+    combat_metrics::skill_success.fetch_add(1, std::memory_order_relaxed);
+    combat_metrics::skill_damage_events.fetch_add(combat_out.damages.size(),
+                                                  std::memory_order_relaxed);
     LOG_INFO << "[release_skill] ok player_id=" << req.player_id() << " skill_id=" << req.skill_id()
              << " cooldown_ms=" << cd << " remain_mp=" << remain_mp
              << " hits=" << combat_out.damages.size();
@@ -453,6 +463,7 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
             continue;
         game::GameResponse msg;
         gamelogic_internal::WriteCombatEvent(ev, msg);
+        combat_metrics::cast_recipients.fetch_add(scoped.size(), std::memory_order_relaxed);
         DispatchPushToRecipients(scoped, msg, "combat.skill_cast.v1", false, false, obs);
     }
 
@@ -473,6 +484,7 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
             continue;
         game::GameResponse msg;
         gamelogic_internal::WriteCombatEvent(ev, msg);
+        combat_metrics::damage_recipients.fetch_add(target_rec->size(), std::memory_order_relaxed);
         DispatchPushToRecipients(*target_rec, msg, "combat.damage.v1", ev.target_killed,
                                  false, obs);
     }
@@ -601,7 +613,12 @@ void GameLogic::TickCombat() {
     }
 
     std::vector<combat::CombatTickOutput> outputs;
+    const auto tick_start = std::chrono::steady_clock::now();
     combat::CombatWorld::Instance().Tick(now_ms, players_by_map, cfg, &outputs);
+    const auto tick_us = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - tick_start).count();
+    combat_metrics::ticks.fetch_add(1, std::memory_order_relaxed);
+    combat_metrics::tick_microseconds.fetch_add(tick_us, std::memory_order_relaxed);
 
     // 将权威玩家血量变更与死亡态回写到 GameLogic::profiles_
     bool any_delta = false;

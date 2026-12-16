@@ -1,5 +1,6 @@
 /** 运维计数及连接、会话、推送指标。各分组仍按原有顺序写入同一个输出流。 */
 #include "OpsMetrics.h"
+#include "CombatMetrics.h"
 #include "OpsMetricText.h"
 #include "ServerStats.h"
 #include "AoiLeaveReason.h"
@@ -228,6 +229,30 @@ void OpsMetrics::AppendOnlineAndQueues(std::ostringstream &os) const {
     Counter(os, "lunaserver_aoi_move_shed_total",
         "AOI MOVE events dropped because the publish queue exceeded its cap. Cumulative events.",
         aoi_move_shed_.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_combat_skill_requests_total",
+            "Player skill requests entering GameLogic.",
+            combat_metrics::skill_requests.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_combat_skill_success_total",
+            "Successful player skill responses, including misses.",
+            combat_metrics::skill_success.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_combat_skill_rejected_total",
+            "Player skill requests rejected by GameLogic.",
+            combat_metrics::skill_rejected.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_combat_skill_damage_events_total",
+            "Immediate damage events from successful player skills.",
+            combat_metrics::skill_damage_events.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_combat_cast_recipients_total",
+            "Intended cast recipients after visibility filtering, before delivery.",
+            combat_metrics::cast_recipients.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_combat_damage_recipients_total",
+            "Intended damage recipients before delivery.",
+            combat_metrics::damage_recipients.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_combat_ticks_total",
+            "CombatWorld tick calls.",
+            combat_metrics::ticks.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_combat_tick_microseconds_total",
+            "CombatWorld tick time in microseconds excluding push and persistence.",
+            combat_metrics::tick_microseconds.load(std::memory_order_relaxed));
     Counter(os, "lunaserver_safe_pos_deferred_total",
         "Last-safe flushes posted off the map mailbox. Cumulative.",
         safe_pos_deferred_.load(std::memory_order_relaxed));

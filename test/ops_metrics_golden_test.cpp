@@ -3,6 +3,7 @@
  * 数值不参与对比。另锁住 IncTcpConnect 让 lunaserver_tcp_connect_total 加 1。
  */
 #include "OpsMetrics.h"
+#include "CombatMetrics.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -84,7 +85,11 @@ int main(int argc, char **argv) {
         return 1;
     }
     metrics.IncTcpConnect();
+    combat_metrics::skill_requests.fetch_add(2, std::memory_order_relaxed);
     const std::string after = metrics.PrometheusText();
+    uint64_t requests = 0;
+    if (!ValueOf(after, "lunaserver_combat_skill_requests_total", &requests) || requests != 2)
+        return 1;
     uint64_t next = 0;
     if (!ValueOf(after, "lunaserver_tcp_connect_total", &next) || next != base + 1) {
         std::printf("FAIL tcp_connect %llu -> %llu\n", static_cast<unsigned long long>(base),
