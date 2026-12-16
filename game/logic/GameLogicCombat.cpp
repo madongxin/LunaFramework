@@ -439,10 +439,16 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
     }
 
     for (const auto &ev : out.casts) {
-        const uint64_t p1 = ev.caster_kind == combat::EntityKind::Player ? ev.caster_id : 0;
-        const uint64_t p2 = ev.target_entity_id;
-        auto scoped = FilterRecipientsByRange(recipients, ev.origin_x, ev.origin_z,
-                                              combat_r2, p1, p2);
+        std::vector<MapRuntime::MapRecipient> scoped;
+        if (ev.caster_kind == combat::EntityKind::Player) {
+            // 玩家施法只推给自身与当前 AOI 真正能看见该施法者的观察者，彻底避免“只见特效不见人”并节省出口带宽
+            MapRuntime::Instance().ListEntityWatchers(out.map_instance_id, ev.caster_id, &scoped,
+                                                      true);
+        } else {
+            const uint64_t p2 = ev.target_entity_id;
+            scoped = FilterRecipientsByRange(recipients, ev.origin_x, ev.origin_z, combat_r2, 0,
+                                             p2);
+        }
         if (scoped.empty())
             continue;
         game::GameResponse msg;

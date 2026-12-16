@@ -4,7 +4,7 @@
       "template_id": 1001,
       "name": "Forest Slime",
       "is_boss": false,
-      "max_hp": 100,
+      "max_hp": 360,
       "attack": 12,
       "spell_power": 0,
       "defense": 4,
@@ -20,15 +20,25 @@
       "respawn_sec": 15,
       "loot_top_n": 1,
       "loot": [
-        { "item_id": 1001, "min_count": 5, "max_count": 12, "drop_chance": 1.0 },
-        { "item_id": 2001, "min_count": 1, "max_count": 1, "drop_chance": 0.30 }
+        {
+          "item_id": 1001,
+          "min_count": 5,
+          "max_count": 12,
+          "drop_chance": 1.0
+        },
+        {
+          "item_id": 2001,
+          "min_count": 1,
+          "max_count": 1,
+          "drop_chance": 0.3
+        }
       ]
     },
     {
       "template_id": 1002,
       "name": "Shadow Mage",
       "is_boss": false,
-      "max_hp": 75,
+      "max_hp": 280,
       "attack": 0,
       "spell_power": 14,
       "defense": 2,
@@ -44,15 +54,25 @@
       "respawn_sec": 20,
       "loot_top_n": 1,
       "loot": [
-        { "item_id": 1001, "min_count": 8, "max_count": 15, "drop_chance": 1.0 },
-        { "item_id": 2002, "min_count": 1, "max_count": 1, "drop_chance": 0.30 }
+        {
+          "item_id": 1001,
+          "min_count": 8,
+          "max_count": 15,
+          "drop_chance": 1.0
+        },
+        {
+          "item_id": 2002,
+          "min_count": 1,
+          "max_count": 1,
+          "drop_chance": 0.3
+        }
       ]
     },
     {
       "template_id": 1101,
       "name": "Elite Slime [精英]",
       "is_boss": false,
-      "max_hp": 260,
+      "max_hp": 950,
       "attack": 18,
       "spell_power": 0,
       "defense": 12,
@@ -68,16 +88,31 @@
       "respawn_sec": 25,
       "loot_top_n": 2,
       "loot": [
-        { "item_id": 1001, "min_count": 20, "max_count": 35, "drop_chance": 1.0 },
-        { "item_id": 2001, "min_count": 1, "max_count": 2, "drop_chance": 0.60 },
-        { "item_id": 3001, "min_count": 1, "max_count": 1, "drop_chance": 0.20 }
+        {
+          "item_id": 1001,
+          "min_count": 20,
+          "max_count": 35,
+          "drop_chance": 1.0
+        },
+        {
+          "item_id": 2001,
+          "min_count": 1,
+          "max_count": 2,
+          "drop_chance": 0.6
+        },
+        {
+          "item_id": 3001,
+          "min_count": 1,
+          "max_count": 1,
+          "drop_chance": 0.2
+        }
       ]
     },
     {
       "template_id": 1102,
       "name": "Elite Shadow Mage [精英]",
       "is_boss": false,
-      "max_hp": 210,
+      "max_hp": 800,
       "attack": 0,
       "spell_power": 22,
       "defense": 8,
@@ -93,16 +128,31 @@
       "respawn_sec": 30,
       "loot_top_n": 2,
       "loot": [
-        { "item_id": 1001, "min_count": 24, "max_count": 40, "drop_chance": 1.0 },
-        { "item_id": 2002, "min_count": 1, "max_count": 2, "drop_chance": 0.60 },
-        { "item_id": 3001, "min_count": 1, "max_count": 1, "drop_chance": 0.20 }
+        {
+          "item_id": 1001,
+          "min_count": 24,
+          "max_count": 40,
+          "drop_chance": 1.0
+        },
+        {
+          "item_id": 2002,
+          "min_count": 1,
+          "max_count": 2,
+          "drop_chance": 0.6
+        },
+        {
+          "item_id": 3001,
+          "min_count": 1,
+          "max_count": 1,
+          "drop_chance": 0.2
+        }
       ]
     },
     {
       "template_id": 2001,
       "name": "Ruin Guardian",
       "is_boss": true,
-      "max_hp": 600,
+      "max_hp": 2600,
       "attack": 18,
       "spell_power": 22,
       "defense": 15,
@@ -118,8 +168,18 @@
       "respawn_sec": 0,
       "loot_top_n": 3,
       "loot": [
-        { "item_id": 1001, "min_count": 50, "max_count": 50, "drop_chance": 1.0 },
-        { "item_id": 3001, "min_count": 1, "max_count": 1, "drop_chance": 1.0 }
+        {
+          "item_id": 1001,
+          "min_count": 50,
+          "max_count": 50,
+          "drop_chance": 1.0
+        },
+        {
+          "item_id": 3001,
+          "min_count": 1,
+          "max_count": 1,
+          "drop_chance": 1.0
+        }
       ]
     }
   ]

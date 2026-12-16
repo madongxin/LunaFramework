@@ -85,7 +85,7 @@ void TestLoadRepoTablesAndCombatSchemas() {
     const auto *boss = snap->FindMonster(2001);
     assert(boss != nullptr);
     assert(boss->is_boss);
-    assert(boss->max_hp == 600);
+    assert(boss->max_hp == 2600);
     assert(boss->special_skill_id == 2001);
     assert(boss->respawn_sec == 0);
     assert(boss->loot.size() == 2);

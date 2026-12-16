@@ -208,6 +208,9 @@ public:
     };
     /** 返回当前地图实例所有在线玩家收件路由与坐标（供战斗事件定向推送）。 */
     void ListMapRecipients(uint64_t map_instance_id, std::vector<MapRecipient> *out) const;
+    /** 仅返回当前 AOI 可见集合中包含 entity_id 的在线观察者（可选包含自身），避免不可见施法者广播幽灵特效。 */
+    void ListEntityWatchers(uint64_t map_instance_id, uint64_t entity_id,
+                            std::vector<MapRecipient> *out, bool include_self = true) const;
     uint64_t PlayerMap(uint64_t player_id) const override;
     bool SnapshotView(uint64_t player_id, MapEntity *self_out, std::vector<MapEntity> *aoi_snapshot,
                       uint64_t *map_instance_id) const override;

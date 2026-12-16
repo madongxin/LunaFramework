@@ -327,3 +327,42 @@ void MapRuntime::ListMapRecipients(uint64_t map_instance_id,
         out->push_back(std::move(r));
     }
 }
+
+void MapRuntime::ListEntityWatchers(uint64_t map_instance_id, uint64_t entity_id,
+                                    std::vector<MapRecipient> *out, bool include_self) const {
+    if (!out || map_instance_id == 0 || entity_id == 0)
+        return;
+    std::shared_ptr<InstanceState> st;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        auto it = maps_.find(map_instance_id);
+        if (it == maps_.end() || !it->second)
+            return;
+        st = it->second;
+    }
+    auto inst = LockInst(st);
+    auto push_if_connected = [&](uint64_t pid) {
+        auto eit = st->entities.find(pid);
+        if (eit == st->entities.end() || !eit->second.connected)
+            return;
+        const auto &e = eit->second;
+        MapRecipient r;
+        r.player_id = e.player_id;
+        r.gateway_instance_id = e.gateway_instance_id;
+        r.session_id = e.session_id;
+        r.x = e.x;
+        r.z = e.z;
+        out->push_back(std::move(r));
+    };
+    if (include_self)
+        push_if_connected(entity_id);
+    auto wit = st->watchers.find(entity_id);
+    if (wit != st->watchers.end()) {
+        out->reserve(out->size() + wit->second.size());
+        for (uint64_t viewer_id : wit->second) {
+            if (viewer_id == entity_id)
+                continue;
+            push_if_connected(viewer_id);
+        }
+    }
+}
