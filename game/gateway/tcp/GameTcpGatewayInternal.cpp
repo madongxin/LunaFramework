@@ -11,6 +11,7 @@
 #include "ControlResponseOutbox.h"
 #include "GatewayConnRegistry.h"
 #include "MoveSendConfig.h"
+#include "Logging.h"
 #include "OpsMetrics.h"
 #include "PacketTiming.h"
 #include "ProtoFraming.h"
@@ -94,8 +95,51 @@ void PublishMaxAge(std::unordered_map<uint64_t, uint64_t> &bucket, std::atomic<u
     RecomputeLiveAgeLocked(bucket, gauge, now);
 }
 
+// 仅由主循环调用。先快照连接表，再逐个尝试取槽锁，不与写完成回调反向嵌套。
+static void TraceOldestMove(int64_t now) {
+    static int64_t next_sample = 0;
+    if (now < next_sample)
+        return;
+    next_sample = now + 10000;
+    std::vector<std::pair<uint64_t, std::shared_ptr<MoveCoalesceSlot>>> slots;
+    {
+        std::shared_lock<std::shared_mutex> lk(g_move_slots_mu);
+        slots.assign(g_move_slots.begin(), g_move_slots.end());
+    }
+    AoiMoveCoalesceLedger::PendingInfo oldest;
+    uint64_t conn = 0, map = 0;
+    bool scheduled = false, held = false, present = false;
+    for (const auto &kv : slots) {
+        if (!kv.second)
+            continue;
+        auto &slot = *kv.second;
+        std::unique_lock<std::mutex> lk(slot.mu, std::try_to_lock);
+        if (!lk)
+            continue;
+        const auto item = slot.ledger.OldestPending(now);
+        if (item.age_ms <= oldest.age_ms)
+            continue;
+        oldest = item;
+        conn = kv.first;
+        map = slot.map_instance_id;
+        held = slot.hold_since_ms > 0;
+        scheduled = slot.scheduled;
+        present = slot.by_entity.count(item.id) != 0;
+    }
+    if (oldest.age_ms < 3000)
+        return;
+    LOG_WARN << "[aoi_stall] conn=" << conn << " map=" << map << " entity=" << oldest.id
+             << " seq=" << oldest.seq << " age_ms=" << oldest.age_ms << " layer=" << oldest.layer
+             << " in_flight=" << oldest.in_flight << " attempts=" << oldest.attempts
+             << " present=" << present << " scheduled=" << scheduled << " held=" << held
+             << " reliable_depth=" << ReliableOutboxHub::Instance().Depth(conn)
+             << " control_blocked=" << ControlResponseOutbox::Instance().BlocksMove(conn);
+}
+
 /** 每秒由主循环调用，推动“有待发但暂未触发事件”连接的静默年龄随时间推进。 */
 void RefreshLiveAges() {
+    if (ServerStats::aoi_move_pending_oldest_ms.load(std::memory_order_relaxed) >= 3000)
+        TraceOldestMove(SteadyMs());
     std::lock_guard<std::mutex> lk(g_live_age_mu);
     const int64_t now = SteadyMs();
     RecomputeLiveAgeLocked(g_pending_age, ServerStats::aoi_move_pending_oldest_ms, now);

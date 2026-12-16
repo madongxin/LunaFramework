@@ -338,6 +338,28 @@ public:
         }
     }
 
+    // 调用方持有槽锁。只复制诊断需要的值，离开锁后再记录日志。
+    struct PendingInfo {
+        uint64_t id = 0;
+        uint64_t seq = 0;
+        int64_t age_ms = 0;
+        int layer = -1;
+        int attempts = 0;
+        bool in_flight = false;
+    };
+    PendingInfo OldestPending(int64_t now) const {
+        PendingInfo result;
+        for (const auto &kv : entities_) {
+            const auto &e = kv.second;
+            if (e.pending_since_ms <= 0 || e.pending_since_ms > now)
+                continue;
+            const auto age = now - e.pending_since_ms;
+            if (!result.id || age > result.age_ms || (age == result.age_ms && kv.first < result.id))
+                result = {kv.first, e.state_seq, age, e.layer, e.unwritten_attempts, e.in_flight};
+        }
+        return result;
+    }
+
     int64_t MaxSilenceMs(int64_t now) const {
         int64_t oldest = 0;
         for (const auto &kv : entities_) {
