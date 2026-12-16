@@ -88,8 +88,6 @@ GRANDFATHER = {
     ("health", "game", "GatewayRpcChannels.h"),
     ("tcp", "config", "MoveSendConfig.h"),
     ("tcp", "config", "NetIoEnvConfig.h"),
-    ("tcp", "transport", "ParkProbe.h"),
-    ("tcp", "transport", "SendBufV2.h"),
     ("transport", "game", "CommandSpec.h"),
     ("transport", "game", "GameService.h"),
     ("transport", "game", "GatewayConnRegistry.h"),

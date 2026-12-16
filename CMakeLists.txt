@@ -270,7 +270,7 @@ if(ENABLE_GAME_PROTOBUF)
     game/gateway/conn/GatewayDisconnectAsync.cpp
     runtime/transport/InProcessTransport.cpp
     runtime/transport/TcpReplySink.cpp
-    runtime/transport/ReplyStage.cpp
+    runtime/metrics/ReplyStage.cpp
     runtime/outbox/ControlResponseOutbox.cpp
     game/gateway/conn/GatewayConnGuard.cpp
     runtime/transport/GameRequestPlayerId.cpp
