@@ -42,7 +42,7 @@ namespace game_tcp_gateway_internal {
  *         -1 = 连接已断开或失效。
  */
 int WriteFrameOnConn(const std::weak_ptr<TcpConnection> &weak_conn, const std::string &frame,
-                     bool urgent, uint64_t conn_id) {
+                     bool urgent, uint64_t conn_id, bool batchable) {
     std::shared_ptr<TcpConnection> live = weak_conn.lock();
     if (!live || live->state() != TcpConnection::Connected) {
         AoiNoteFrameWrite(conn_id, frame, false, AoiWriteFailReason::Closed, false);
@@ -58,7 +58,12 @@ int WriteFrameOnConn(const std::weak_ptr<TcpConnection> &weak_conn, const std::s
     } else {
         if (urgent)
             MakeRoomForControl(live.get());
-        ok = urgent ? live->TrySendUrgent(frame) : live->TrySend(frame);
+        if (urgent)
+            ok = live->TrySendUrgent(frame);
+        else if (batchable)
+            ok = live->TrySendSmallPush(frame);
+        else
+            ok = live->TrySend(frame);
     }
     // ENTER/LEAVE 发不出去时丢掉排队的移动包再试一次。不改这一帧的内容。
     if (!ok && urgent) {
@@ -92,6 +97,7 @@ int WriteFrameOnConn(const std::weak_ptr<TcpConnection> &weak_conn, const std::s
 
 /// 跨线程投递到连接 EventLoop 的写任务载体；使用 bthread::CountdownEvent 兼容 bRPC 协程等待。
 struct QueuedFrameWrite {
+    bool batchable = false;
     std::weak_ptr<TcpConnection> weak_conn;
     std::string frame;
     bool urgent = false;
@@ -99,7 +105,7 @@ struct QueuedFrameWrite {
     std::shared_ptr<bthread::CountdownEvent> done;  ///< 写完/入队后 signal，唤醒跨线程调用方
     std::shared_ptr<std::atomic<int>> queued;       ///< 带回 WriteFrameOnConn 的返回码（1/0/-1）
     void operator()() {
-        queued->store(WriteFrameOnConn(weak_conn, frame, urgent, conn_id),
+        queued->store(WriteFrameOnConn(weak_conn, frame, urgent, conn_id, batchable),
                       std::memory_order_release);
         done->signal();
     }
@@ -115,7 +121,7 @@ struct QueuedFrameWrite {
  * 3. 超时后不取消已入队回调：推送序号可能已写入回放存储，取消会在存活连接上制造 server_seq 跳号。
  */
 int TrySendFrame(const std::weak_ptr<TcpConnection> &weak_conn, const std::string &frame,
-                 bool urgent) {
+                 bool urgent, bool batchable) {
     std::shared_ptr<TcpConnection> c = weak_conn.lock();
     if (!c || !c->loop()) {
         AoiNoteFrameWrite(0, frame, false, AoiWriteFailReason::Closed, false);
@@ -123,8 +129,9 @@ int TrySendFrame(const std::weak_ptr<TcpConnection> &weak_conn, const std::strin
     }
     const uint64_t conn_id = c->id();
     if (c->loop()->IsInLoopThread())
-        return WriteFrameOnConn(weak_conn, frame, urgent, conn_id);
+        return WriteFrameOnConn(weak_conn, frame, urgent, conn_id, batchable);
     QueuedFrameWrite job;
+    job.batchable = batchable;
     job.weak_conn = weak_conn;
     job.frame = frame;
     job.urgent = urgent;
@@ -150,9 +157,10 @@ int SendCoalescedOrNow(const std::weak_ptr<TcpConnection> &weak_conn, const std:
     std::shared_ptr<TcpConnection> c = weak_conn.lock();
     if (!c || !c->loop())
         return -1;
-    if (OfferCoalescedMove(c, frame))
+    bool batchable = false;
+    if (OfferCoalescedMove(c, frame, &batchable))
         return 1;
-    return TrySendFrame(weak_conn, frame, false);
+    return TrySendFrame(weak_conn, frame, false, batchable);
 }
 
 // Registry 的 send_urgent_raw。调用方必须已经在这条连接的 EventLoop 上。
@@ -276,7 +284,7 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
     if (sink) {
         std::weak_ptr<TcpConnection> weak_conn = sink->tcp_connection();
         gb.send_frame = std::bind(SendCoalescedOrNow, weak_conn, std::placeholders::_1);
-        gb.send_frame_urgent = std::bind(TrySendFrame, weak_conn, std::placeholders::_1, true);
+        gb.send_frame_urgent = std::bind(TrySendFrame, weak_conn, std::placeholders::_1, true, false);
         gb.send_urgent_raw = std::bind(SendUrgentRaw, weak_conn, std::placeholders::_1);
         std::shared_ptr<TcpConnection> live = weak_conn.lock();
         if (live)

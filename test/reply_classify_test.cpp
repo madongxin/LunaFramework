@@ -22,8 +22,17 @@ int main() {
     AoiResetEvidenceForTest();
     game::GameResponse g;
     g.mutable_combat_damage();
+    Expect(reply_traffic::CanBatch(g), "ordinary damage push");
+    g.mutable_combat_damage()->set_target_killed(true);
+    Expect(!reply_traffic::CanBatch(g), "kill is urgent");
+    g.mutable_combat_damage()->set_target_killed(false);
+    g.set_seq(3);
+    Expect(!reply_traffic::CanBatch(g), "response bypasses batching");
     Expect(reply_traffic::Classify(g) == reply_traffic::Damage, "direct damage");
+    g.set_seq(0);
     g.mutable_server_push()->set_message_type("combat.damage.v1");
+    g.mutable_server_push()->set_reliable(true);
+    Expect(!reply_traffic::CanBatch(g), "reliable envelope bypasses batching");
     reply_traffic::Note(reply_traffic::Classify(g), 42, true);
     reply_traffic::Note(reply_traffic::Classify(g), 80, false);
     g.mutable_server_push()->set_message_type("arbitrary");

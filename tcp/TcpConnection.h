@@ -91,6 +91,8 @@ public:
      * 用于 AOI/分线等可丢弃推送，避免背压杀连接导致 MarkDisconnected 雪崩。
      */
     bool TrySend(const std::string &msg);
+    // 仅由连接所属 EventLoop 调用。上层已排除可靠、控制、击杀和移动帧。
+    bool TrySendSmallPush(const std::string &msg);
     bool TrySend(const char *msg, int len);
     /** 可靠推送（ENTER/LEAVE）：软丢水位更高（约 90%），尽量送达，仍不关连接。 */
     bool TrySendUrgent(const std::string &msg);
@@ -203,6 +205,9 @@ private:
     size_t max_send_buf_bytes_;
     bool force_closed_for_backpressure_;
     bool in_close_;
+    size_t corked_push_bytes_ = 0;
+    bool push_timer_armed_ = false;
+    void FlushSmallPush();
     /** send_buf_ 开头有多少字节属于已经部分写进内核的那一帧。 */
     size_t send_partial_prefix_ = 0;
     /** 半帧前缀本身是控制回包的剩余字节。这段不能再算进 control_run_。 */

@@ -152,6 +152,7 @@ void TcpConnection::set_drain_callback(std::function<void()> fn) { on_drain_ = s
 void TcpConnection::HandleClose() {
     if (state_ == ConnectionState::Disconected || in_close_)
         return;
+    FlushSmallPush();
     ParkProbe::EndEpisode(connid_);
     in_close_ = true;
     DropFileSend();
@@ -373,13 +374,63 @@ void TcpConnection::Send(const std::string &msg) { Send(msg.data(), static_cast<
 
 void TcpConnection::Send(const char *msg) { Send(msg, static_cast<int>(strlen(msg))); }
 
-void TcpConnection::Send(const char *msg, int len) { (void)SendInternal(msg, len, false); }
+void TcpConnection::Send(const char *msg, int len) {
+    FlushSmallPush();
+    (void)SendInternal(msg, len, false);
+}
+
+// TCP_CORK 只合并同一 socket 的内核发送，不拼接应用层缓冲。
+// 准入、部分写、字节记账及回调均逐帧走原路径；定时器只解除合包，不补发。
+void TcpConnection::FlushSmallPush() {
+    if (!corked_push_bytes_)
+        return;
+    const int off = 0;
+    if (connfd_ >= 0 && ::setsockopt(connfd_, IPPROTO_TCP, TCP_CORK, &off, sizeof(off)) != 0 &&
+        state_ == ConnectionState::Connected) {
+        // 保留标记，下次控制帧进入时仍可再次解除。
+        LOG_WARN << "TCP_CORK release failed conn#" << connid_ << " errno=" << errno;
+        return;
+    }
+    corked_push_bytes_ = 0;
+}
+
+bool TcpConnection::TrySendSmallPush(const std::string &msg) {
+    if (msg.empty() || msg.size() > 512 || !loop_ ||
+        state_ != ConnectionState::Connected || in_close_ || !send_buf_ ||
+        send_buf_->readablebytes() || send_hold_move_ || weak_from_this().expired() || !SmallPushBatchEnabled())
+        return TrySend(msg);
+
+    if (corked_push_bytes_ + msg.size() > 1400)
+        FlushSmallPush();
+    if (!corked_push_bytes_) {
+        const int on = 1;
+        if (::setsockopt(connfd_, IPPROTO_TCP, TCP_CORK, &on, sizeof(on)) != 0)
+            return TrySend(msg);
+    }
+    corked_push_bytes_ += msg.size();
+    if (!push_timer_armed_) {
+        push_timer_armed_ = true;
+        // 首帧起算，后续帧不延长窗口。控制帧提前冲刷后，原定时器仍可缩短下一组窗口。
+        loop_->RunAfter(0.001, [weak = weak_from_this()] {
+            if (auto live = weak.lock()) {
+                live->push_timer_armed_ = false;
+                live->FlushSmallPush();
+            }
+        });
+    }
+    outbound_cls_ = static_cast<int>(OutboundClass::Reliable);
+    const bool ok = SendInternal(msg.data(), static_cast<int>(msg.size()), true);
+    if (!ok || corked_push_bytes_ >= 1400 || send_buf_->readablebytes())
+        FlushSmallPush();
+    return ok;
+}
 
 bool TcpConnection::TrySend(const std::string &msg) {
     return TrySend(msg.data(), static_cast<int>(msg.size()));
 }
 
 bool TcpConnection::TrySend(const char *msg, int len) {
+    FlushSmallPush();
     outbound_cls_ = static_cast<int>(OutboundClass::Reliable);
     if (DeferBulkWhileKernelParked(send_hold_move_ && UnsentBytes() > kLatestMoveKernelBudget, len))
         return send_pressure::Refuse(send_pressure::ParkedBulk);
@@ -391,6 +442,7 @@ bool TcpConnection::TrySendUrgent(const std::string &msg) {
 }
 
 bool TcpConnection::TrySendUrgent(const char *msg, int len) {
+    FlushSmallPush();
     outbound_cls_ = static_cast<int>(OutboundClass::Snapshot);
     if (DeferBulkWhileKernelParked(send_hold_move_ && UnsentBytes() > kLatestMoveKernelBudget, len))
         return send_pressure::Refuse(send_pressure::ParkedBulk);
@@ -434,6 +486,7 @@ TcpConnection::ControlSendResult TcpConnection::TrySendControl(const char *msg, 
 TcpConnection::ControlSendResult
 TcpConnection::TrySendControl(const char *msg, int len, bool over_cap,
                               const std::vector<uint64_t> &strip_entities) {
+    FlushSmallPush();
     outbound_cls_ = static_cast<int>(OutboundClass::Control);
     if (state_ != ConnectionState::Connected || in_close_ || !channel_ || !msg || len < 0)
         return Closed;
@@ -730,6 +783,7 @@ void TcpConnection::NoteParkSample() {
 
 bool TcpConnection::TrySendLatestMove(const std::string &msg,
                                       const std::vector<LatestMoveAck> &acks) {
+    FlushSmallPush();
     outbound_cls_ = static_cast<int>(OutboundClass::Move);
     if (state_ != ConnectionState::Connected || in_close_ || !send_buf_ || msg.empty())
         return false;
@@ -1230,6 +1284,7 @@ void TcpConnection::ContinueFileSend() {
 }
 
 void TcpConnection::SendFile(int filefd, int size) {
+    FlushSmallPush();
     if (filefd < 0 || size < 0 || state_ != ConnectionState::Connected || in_close_)
         return;
     DropFileSend();

@@ -15,6 +15,7 @@
 #include <chrono>
 #include <iostream>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <string>
 #include <thread>
 #include <unistd.h>
@@ -160,6 +161,72 @@ void TestLatestMoveSendsWhenIdle() {
     conn->HandleClose();
     conn->ConnectionDestructor();
     ::close(fds[1]);
+}
+
+// 使用真实回环 TCP，检查内核合包开关与接收字节流，不依赖 recv 调用次数。
+void TestSmallPushWindow() {
+    const int listener = ::socket(AF_INET, SOCK_STREAM, 0);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t len = sizeof(addr);
+    if (listener < 0 || ::bind(listener, reinterpret_cast<sockaddr *>(&addr), len) ||
+        ::listen(listener, 1) || ::getsockname(listener, reinterpret_cast<sockaddr *>(&addr), &len)) {
+        Expect(false, "small push loopback listener");
+        if (listener >= 0) ::close(listener);
+        return;
+    }
+    const int fd = ::socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0);
+    if (fd < 0 || (::connect(fd, reinterpret_cast<sockaddr *>(&addr), len) && errno != EINPROGRESS)) {
+        Expect(false, "small push connect");
+        ::close(listener);
+        if (fd >= 0) ::close(fd);
+        return;
+    }
+    const int peer = ::accept(listener, nullptr, nullptr);
+    ::close(listener);
+    if (peer < 0) {
+        Expect(false, "small push accept");
+        ::close(fd);
+        return;
+    }
+    timeval timeout{1, 0};
+    ::setsockopt(peer, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    EventLoop loop;
+    auto conn = std::make_shared<TcpConnection>(&loop, fd, 71);
+    conn->set_close_callback([](const std::shared_ptr<TcpConnection> &) {});
+    conn->set_message_callback([](const std::shared_ptr<TcpConnection> &) {});
+    conn->ConnectionEstablished();
+    auto cork = [fd] {
+        int flag = -1;
+        socklen_t n = sizeof(flag);
+        return ::getsockopt(fd, IPPROTO_TCP, TCP_CORK, &flag, &n) ? -1 : flag;
+    };
+    const std::string a("\0\0\0\1A", 5), b("\0\0\0\1B", 5), ctrl("\0\0\0\1C", 5);
+    const char *key = "LUNASERVER_PUSH_BATCH_SMALL";
+    const bool had = std::getenv(key) != nullptr;
+    const std::string prior = had ? std::getenv(key) : "";
+    ::unsetenv(key);
+    Expect(conn->TrySendSmallPush(a) && cork() == 0, "default off");
+    ::setenv(key, "1", 1);
+    Expect(conn->TrySendSmallPush(a) && conn->TrySendSmallPush(b) && cork() == 1,
+           "two ordinary pushes share one window");
+    const auto rc = conn->TrySendControl(ctrl);
+    Expect((rc == TcpConnection::WrittenDirect || rc == TcpConnection::Buffered) && cork() == 0,
+           "control immediately flushes");
+    Expect(conn->TrySendSmallPush(b) && cork() == 1, "next group");
+    loop.RunAfter(0.03, [&] { loop.Quit(); });
+    loop.Loop();
+    Expect(cork() == 0, "timer flushes without a subsequent write");
+    const std::string expected = a + a + b + ctrl + b;
+    std::string got(expected.size(), '\0');
+    const auto n = ::recv(peer, got.data(), got.size(), MSG_WAITALL);
+    Expect(n == static_cast<ssize_t>(expected.size()) && got == expected, "framing and FIFO");
+    if (had) ::setenv(key, prior.c_str(), 1);
+    else ::unsetenv(key);
+    conn->HandleClose();
+    conn->ConnectionDestructor();
+    ::close(peer);
 }
 
 void TestLatestMoveHeldWhileKernelBusy() {
@@ -809,7 +876,10 @@ void TestSendFileWaitsInsteadOfSpinning() {
     ::unlink(path);
 }
 
-int main() {
+int main(int argc, char **argv) {
+    TestSmallPushWindow();
+    if (argc == 2 && std::strcmp(argv[1], "--small-push") == 0)
+        return g_fail ? 1 : 0;
     TestConnIdWidth();
     TestCleanupOnClose();
     TestSendQueueLimitCloses();

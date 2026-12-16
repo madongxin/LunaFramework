@@ -12,6 +12,13 @@ inline constexpr const char *names[] = {"other", "release_skill", "cast", "damag
                                         "telegraph", "loot", "ack", "social", "mail", "session", "push"};
 static_assert(sizeof(names) / sizeof(*names) == Count);
 
+// 只接纳普通施法、Buff 与非击杀伤害。可靠封装、控制帧和未知类型均立即发送。
+inline bool CanBatch(const game::GameResponse &g) {
+    return g.seq() == 0 && !g.has_server_push() &&
+           (g.has_combat_skill_cast() || g.has_combat_buff() ||
+            (g.has_combat_damage() && !g.combat_damage().target_killed()));
+}
+
 inline Kind Classify(const game::GameResponse &g) {
     if (g.has_server_push()) {
         const auto &type = g.server_push().message_type();

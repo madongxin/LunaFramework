@@ -7,6 +7,7 @@
 #include "TcpConnection.h"
 #include "GatewayMoveSlot.h"
 #include "AoiEvidence.h"
+#include "ReplyTraffic.h"
 #include "AoiStrip.h"
 #include "ControlResponseOutbox.h"
 #include "GatewayConnRegistry.h"
@@ -334,7 +335,10 @@ void OnBoundConnDrained(const std::weak_ptr<TcpConnection> &weak_conn, uint64_t 
  * - 若该连接当前未排期，则向其 EventLoop 立刻投递 QueueFlushMove。
  * 返回 true 表示已被合并接管；返回 false 表示非纯移动帧（如 ENTER/LEAVE/业务推送），应照常立发。
  */
-bool OfferCoalescedMove(const std::shared_ptr<TcpConnection> &c, const std::string &frame) {
+bool OfferCoalescedMove(const std::shared_ptr<TcpConnection> &c, const std::string &frame,
+                        bool *batchable) {
+    if (batchable)
+        *batchable = false;
     if (!c || !c->loop() || frame.empty())
         return false;
     std::string buf = frame;
@@ -342,7 +346,11 @@ bool OfferCoalescedMove(const std::shared_ptr<TcpConnection> &c, const std::stri
     if (gameproto::DecodeOneFrame(&buf, &payload) != gameproto::FrameDecodeResult::Complete)
         return false;
     game::GameResponse gr;
-    if (!gr.ParseFromString(payload) || !IsMoveOnlyAoi(gr))
+    if (!gr.ParseFromString(payload))
+        return false;
+    if (batchable && buf.empty() && frame.size() <= 512)
+        *batchable = reply_traffic::CanBatch(gr);
+    if (!IsMoveOnlyAoi(gr))
         return false;
     std::shared_ptr<MoveCoalesceSlot> slot = GetOrCreateMoveSlot(c->id());
     uint64_t viewer = 0;

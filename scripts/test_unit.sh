@@ -17,6 +17,7 @@ run_one() {
 }
 
 run_one reactor_unit_test
+run_one reactor_integration_test --small-push
 run_one message_route_test
 run_one map_placement_test
 run_one map_static_data_test

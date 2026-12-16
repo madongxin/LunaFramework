@@ -72,7 +72,8 @@ void RefreshLiveAges();
 void OnBoundConnDrained(const std::weak_ptr<TcpConnection> &weak_conn, uint64_t conn_id);
 
 // 发送入口只区分可合并的纯移动帧与需要立即处理的帧。
-bool OfferCoalescedMove(const std::shared_ptr<TcpConnection> &c, const std::string &frame);
+bool OfferCoalescedMove(const std::shared_ptr<TcpConnection> &c, const std::string &frame,
+                        bool *batchable = nullptr);
 void ForgetUrgentAoiFrame(const std::shared_ptr<TcpConnection> &live, const std::string &frame);
 
 /**

@@ -9,6 +9,12 @@
 
 #include <cstdint>
 
+// LUNASERVER_PUSH_BATCH_SMALL=1 才启用同连接普通战斗推送合包实验。默认关闭。
+inline bool SmallPushBatchEnabled() {
+    const char *value = EnvRaw("LUNASERVER_PUSH_BATCH_SMALL");
+    return value && value[0] == '1' && value[1] == 0;
+}
+
 /**
  * 名字: LUNASERVER_SENDBUF_V2
  * 默认: 关（首字符为 '1' 即开，不要求恰好单字符）；作用: 发送缓冲 V2；实验性: 是
