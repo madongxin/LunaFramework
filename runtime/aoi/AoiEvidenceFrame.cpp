@@ -4,6 +4,7 @@
  */
 
 #include "AoiEvidence.h"
+#include "ReplyTraffic.h"
 
 #include "ProtoFraming.h"
 #include "game.pb.h"
@@ -46,6 +47,7 @@ void AoiNoteFrameWrite(uint64_t conn_id, const std::string &frame, bool ok,
     }
     const game::AoiDelta *delta = gr.has_aoi_delta() ? &gr.aoi_delta() : nullptr;
     if (!delta || delta->events_size() == 0) {
+        reply_traffic::Note(reply_traffic::Classify(gr), frame.size(), ok);
         if (ok)
             AoiNoteTxBytes(AoiWriteFrame::Reply, frame.size(), conn_id);
         else

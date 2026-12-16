@@ -117,9 +117,9 @@ foreach(_t IN ITEMS
   lunaserver_add_module_test(${_t} lunaserver_game_protocol)
 endforeach()
 
+lunaserver_add_module_test(reply_classify_test lunaserver_aoi_evidence lunaserver_game_protocol)
 foreach(_t IN ITEMS
     egress_frame_metrics_test
-    reply_classify_test
     stalled_conn_test)
   lunaserver_add_module_test(${_t} lunaserver_aoi_evidence)
 endforeach()

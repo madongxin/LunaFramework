@@ -1,4 +1,5 @@
 #include "AoiEvidence.h"
+#include "ReplyTraffic.h"
 
 #include <cstring>
 #include <iostream>
@@ -18,6 +19,21 @@ void Expect(bool c, const char *m) {
 }  // namespace
 
 int main() {
+    AoiResetEvidenceForTest();
+    game::GameResponse g;
+    g.mutable_combat_damage();
+    Expect(reply_traffic::Classify(g) == reply_traffic::Damage, "direct damage");
+    g.mutable_server_push()->set_message_type("combat.damage.v1");
+    reply_traffic::Note(reply_traffic::Classify(g), 42, true);
+    reply_traffic::Note(reply_traffic::Classify(g), 80, false);
+    g.mutable_server_push()->set_message_type("arbitrary");
+    Expect(reply_traffic::Classify(g) == reply_traffic::Push, "bounded fallback");
+    std::ostringstream check;
+    AoiEvidenceWritePrometheus(check);
+    Expect(check.str().find("reply_bytes_total{kind=\"damage\"} 42\n") != std::string::npos,
+           "do not charge rejected bytes");
+    Expect(check.str().find("reply_failures_total{kind=\"damage\"} 1\n") != std::string::npos,
+           "failed attempt");
     AoiResetEvidenceForTest();
     AoiNoteTxBytes(AoiWriteFrame::MoveReply, 77, 1);
     AoiNoteTxBytes(AoiWriteFrame::Heartbeat, 40, 1);

@@ -12,6 +12,7 @@
 #include "Logging.h"
 #include "OpsMetrics.h"
 #include "AoiEvidence.h"
+#include "ReplyTraffic.h"
 #include "PacketTiming.h"
 #include "ProtoFraming.h"
 #include "ReplyStage.h"
@@ -233,6 +234,7 @@ TcpReplySink::TcpReplySink(const std::shared_ptr<TcpConnection> &conn)
 void TcpReplySink::SendFrame(const std::string &response_frame) {
     uint64_t seq = 0;
     const char *kind = "other";
+    auto business = reply_traffic::Other;
     {
         std::string buf = response_frame;
         std::string payload;
@@ -240,6 +242,7 @@ void TcpReplySink::SendFrame(const std::string &response_frame) {
         if (gameproto::DecodeOneFrame(&buf, &payload) == gameproto::FrameDecodeResult::Complete &&
             gr.ParseFromString(payload)) {
             kind = KindOfResponse(gr);
+            business = reply_traffic::Classify(gr);
             seq = gr.seq();
         }
     }
@@ -254,7 +257,7 @@ void TcpReplySink::SendFrame(const std::string &response_frame) {
     auto weak = conn_;
     const int64_t enqueued_ms = SteadyMs();
     const bool snapshot = FrameHasFullSnapshot(response_frame);
-    loop_->QueueOneFunc([weak, response_frame, enqueued_ms, seq, kind, snapshot]() {
+    loop_->QueueOneFunc([weak, response_frame, enqueued_ms, seq, kind, snapshot, business]() {
         auto c = weak.lock();
         if (!c || c->state() != TcpConnection::Connected) {
             ReplyStage::Inc(kind, ReplyStage::ConnectionClosedBeforeReply);
@@ -298,6 +301,7 @@ void TcpReplySink::SendFrame(const std::string &response_frame) {
         } else if (snapshot) {
             AoiNoteTxBytes(AoiWriteFrame::Snapshot, response_frame.size(), c->id());
         } else {
+            reply_traffic::Note(business, response_frame.size(), true);
             AoiNoteTxBytes(AoiWriteFrame::Reply, response_frame.size(), c->id());
         }
         if (rc < 0 && snapshot) {

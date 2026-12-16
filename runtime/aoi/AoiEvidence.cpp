@@ -4,6 +4,7 @@
  */
 
 #include "AoiEvidence.h"
+#include "ReplyTraffic.h"
 #include "AoiEvidenceDetail.h"
 #include "ServerStats.h"
 
@@ -513,6 +514,7 @@ std::string AoiTraceJson(uint64_t viewer, uint64_t subject, int limit) {
 }
 
 void AoiResetEvidenceForTest() {
+    reply_traffic::Reset();
     {
         std::lock_guard<std::mutex> lk(g_mu);
         g_conn.clear();

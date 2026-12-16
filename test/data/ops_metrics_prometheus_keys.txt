@@ -147,6 +147,9 @@
 # HELP lunaserver_reliable_resend_total
 # HELP lunaserver_reliable_send_fail_buf_bytes_sum
 # HELP lunaserver_reliable_send_fail_buf_count
+# HELP lunaserver_reply_bytes_total
+# HELP lunaserver_reply_failures_total
+# HELP lunaserver_reply_frames_total
 # HELP lunaserver_reply_generated_total
 # HELP lunaserver_reply_queue_accepted_total
 # HELP lunaserver_reply_soft_drop_total
@@ -324,6 +327,9 @@
 # TYPE lunaserver_reliable_resend_total
 # TYPE lunaserver_reliable_send_fail_buf_bytes_sum
 # TYPE lunaserver_reliable_send_fail_buf_count
+# TYPE lunaserver_reply_bytes_total
+# TYPE lunaserver_reply_failures_total
+# TYPE lunaserver_reply_frames_total
 # TYPE lunaserver_reply_generated_total
 # TYPE lunaserver_reply_queue_accepted_total
 # TYPE lunaserver_reply_soft_drop_total
@@ -510,6 +516,9 @@ lunaserver_reliable_replay_pending_total
 lunaserver_reliable_resend_total
 lunaserver_reliable_send_fail_buf_bytes_sum
 lunaserver_reliable_send_fail_buf_count
+lunaserver_reply_bytes_total
+lunaserver_reply_failures_total
+lunaserver_reply_frames_total
 lunaserver_reply_generated_total
 lunaserver_reply_queue_accepted_total
 lunaserver_reply_soft_drop_total
