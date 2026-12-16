@@ -40,6 +40,20 @@ int main() {
         Expect(!Has(text, "lunaserver_move_frame_payload_bytes{quantile="), "empty payload quantile omitted");
         Expect(Has(text, "lunaserver_tx_frames_by_frame{frame=\"move\"} 0"), "move frame counter stays present");
     }
+    for (auto stage : {AoiMoveStage::IngressFence, AoiMoveStage::WorkerFence,
+                       AoiMoveStage::MapQueue, AoiMoveStage::MapHandle,
+                       AoiMoveStage::MapRoundTrip, AoiMoveStage::WorkerBusy}) {
+        AoiNoteMoveStage(stage, 20000, false, false);
+        AoiNoteMoveStage(stage, 20001, false, false);
+    }
+    std::ostringstream stages;
+    AoiEvidenceWritePrometheus(stages);
+    for (const char *name : {"ingress_fence", "worker_fence", "map_queue", "map_handle",
+                             "map_round_trip", "worker_busy"}) {
+        const auto label = std::string("{stage=\"") + name + "\",parked=\"na\"";
+        Expect(stages.str().find(label + ",le=\"20000\"} 1\n") != std::string::npos, name);
+        Expect(stages.str().find(label + "} 2\n") != std::string::npos, name);
+    }
     AoiNoteMoveFrameSample(1, 80);
     AoiNoteMoveFrameSample(1, 82);
     AoiNoteMoveFrameSample(4, 200);

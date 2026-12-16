@@ -83,6 +83,14 @@ void CommitClientSeq(uint64_t player_id, uint64_t client_seq, const std::string 
     it->second.last_response_frame = frame;
 }
 
+// 仅记录 MOVE。总耗时与子阶段存在包含关系，不应把各阶段分位数相加。
+using DispatchClock = std::chrono::steady_clock;
+void RecordMoveStage(AoiMoveStage stage, DispatchClock::time_point start) {
+    const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
+        DispatchClock::now() - start).count();
+    AoiNoteMoveStage(stage, us, false, false);
+}
+
 void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *response,
                      game::GameRequest *parsed) {
     response->Clear();
@@ -93,8 +101,13 @@ void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *
         response->set_message(err);
         return;
     }
-    if (!FenceOk(request.player_id(), request.session_id(), request.fence_token(),
-                 request.generation(), &err)) {
+    const bool measure_move = request.message_type() == "move";
+    const auto fence_start = measure_move ? DispatchClock::now() : DispatchClock::time_point{};
+    const bool fence_ok = FenceOk(request.player_id(), request.session_id(),
+                                  request.fence_token(), request.generation(), &err);
+    if (measure_move)
+        RecordMoveStage(AoiMoveStage::WorkerFence, fence_start);
+    if (!fence_ok) {
         response->set_ok(false);
         response->set_error_code("FENCE_REJECT");
         response->set_message(err);
@@ -207,11 +220,17 @@ void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *
         // 只把信号放在任务对象里：任务跑完或被丢掉时才 signal，等待方让出 worker。
         auto ev = std::make_shared<bthread::CountdownEvent>();
         std::atomic<bool> ran{false};
+        const auto submitted = measure_move ? DispatchClock::now() : DispatchClock::time_point{};
         std::function<void()> task =
             [&, ev, guard = std::shared_ptr<void>(nullptr, [ev](void *) { ev->signal(); })]() {
+                if (measure_move)
+                    RecordMoveStage(AoiMoveStage::MapQueue, submitted);
+                const auto started = measure_move ? DispatchClock::now() : DispatchClock::time_point{};
                 ForwardMetaContext::Set(meta);
                 ok = handle();
                 ForwardMetaContext::Clear();
+                if (measure_move)
+                    RecordMoveStage(AoiMoveStage::MapHandle, started);
                 ran.store(true, std::memory_order_release);
             };
         if (!PlayerSerialQueue::MapMailbox().TryPost(map_key, std::move(task))) {
@@ -223,6 +242,9 @@ void ExecuteDispatch(const glrpc::ClientCommand &request, glrpc::CommandResult *
             return;
         }
         ev->wait();
+        // 包含投递、地图排队、执行与唤醒；已投递但被取消的任务也占用玩家线程。
+        if (measure_move)
+            RecordMoveStage(AoiMoveStage::MapRoundTrip, submitted);
         if (!ran.load(std::memory_order_acquire)) {
             response->set_ok(false);
             response->set_error_code("ERR_OVERLOADED");
@@ -275,8 +297,13 @@ void GameLogicServiceImpl::Dispatch(::google::protobuf::RpcController *controlle
         response->set_message(err);
         return;
     }
-    if (!FenceOk(request->player_id(), request->session_id(), request->fence_token(),
-                 request->generation(), &err)) {
+    const bool measure_move = request->message_type() == "move";
+    const auto fence_start = measure_move ? DispatchClock::now() : DispatchClock::time_point{};
+    const bool fence_ok = FenceOk(request->player_id(), request->session_id(),
+                                  request->fence_token(), request->generation(), &err);
+    if (measure_move)
+        RecordMoveStage(AoiMoveStage::IngressFence, fence_start);
+    if (!fence_ok) {
         response->set_ok(false);
         response->set_error_code("FENCE_REJECT");
         response->set_message(err);
@@ -351,7 +378,11 @@ void GameLogicServiceImpl::Dispatch(::google::protobuf::RpcController *controlle
                 return;
             }
             brpc::ClosureGuard g(closure);
+            const bool move = parsed && greq.has_move();
+            const auto started = move ? DispatchClock::now() : DispatchClock::time_point{};
             ExecuteDispatch(*cmd, rsp, parsed ? &greq : nullptr);
+            if (move)
+                RecordMoveStage(AoiMoveStage::WorkerBusy, started);
         });
     if (!posted) {
         brpc::ClosureGuard g(closure);

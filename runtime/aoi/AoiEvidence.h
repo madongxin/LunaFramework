@@ -50,6 +50,12 @@ enum class AoiMoveStage : int {
     ReplyQueue,
     ReplySend,
     PresentSlice,
+    IngressFence,
+    WorkerFence,
+    MapQueue,
+    MapHandle,
+    MapRoundTrip,
+    WorkerBusy,
     Count
 };
 

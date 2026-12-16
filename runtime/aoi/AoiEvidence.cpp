@@ -222,6 +222,18 @@ const char *AoiMoveStageName(AoiMoveStage stage) {
         return "reply_send";
     case AoiMoveStage::PresentSlice:
         return "present_slice";
+    case AoiMoveStage::IngressFence:
+        return "ingress_fence";
+    case AoiMoveStage::WorkerFence:
+        return "worker_fence";
+    case AoiMoveStage::MapQueue:
+        return "map_queue";
+    case AoiMoveStage::MapHandle:
+        return "map_handle";
+    case AoiMoveStage::MapRoundTrip:
+        return "map_round_trip";
+    case AoiMoveStage::WorkerBusy:
+        return "worker_busy";
     case AoiMoveStage::Count:
         break;
     }
