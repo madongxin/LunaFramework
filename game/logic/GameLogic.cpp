@@ -120,7 +120,7 @@ bool GameLogic::DispatchPlayerCommand(const game::GameRequest &req, game::GameRe
         PlayerItemPersistQueue::Instance().MarkOnline(req.consume_item().player_id());
         return HandleConsumeItem(req.consume_item(), rsp);
     case game::GameRequest::kReleaseSkill:
-        LOG_INFO << "[game] dispatch release_skill seq=" << req.seq();
+        LOG_DEBUG << "[game] dispatch release_skill seq=" << req.seq();
         PlayerItemPersistQueue::Instance().MarkOnline(req.release_skill().player_id());
         return HandleReleaseSkill(req.release_skill(), rsp);
     case game::GameRequest::kGrantItem:

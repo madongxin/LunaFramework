@@ -27,6 +27,10 @@ export LUNASERVER_AOI_V2_FAR_INTERVAL_MS="${LUNASERVER_AOI_V2_FAR_INTERVAL_MS:-1
 # move-trace 热路径默认关（显式 1 才开），避免 logic 日志数十 MB 刷盘。
 export LUNASERVER_MOVE_TRACE="${LUNASERVER_MOVE_TRACE:-0}"
 export LUNASERVER_LOG_JSON="${LUNASERVER_LOG_JSON:-1}"
+# 只读提示，避免因磁盘告警阻断启动；不更改历史归档保留策略。
+if [[ -d log ]]; then
+    python3 scripts/log_capacity.py || echo "WARN: check log capacity and retention" >&2
+fi
 export LUNASERVER_SESSION_REPLACE_GRACE_SEC="${LUNASERVER_SESSION_REPLACE_GRACE_SEC:-3}"
 # 重连风暴：抬高 Login/Reconnect 并发与 reconnect 预留，避免「账在线满却连不回来」。
 export LUNASERVER_LOGIN_INFLIGHT_MAX="${LUNASERVER_LOGIN_INFLIGHT_MAX:-512}"
