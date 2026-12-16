@@ -59,6 +59,11 @@ std::vector<MoveCandidate> PickByLayer(std::vector<MoveCandidate> &near,
     // 近层先取，远层用不完的名额还给近层。层内依次比较尝试次数、静默时间和 id。
     std::vector<MoveCandidate> chosen;
     auto better = [](const MoveCandidate &a, const MoveCandidate &b) {
+        // 超时实体按真正的入槽时间轮转，避免曾经停放的帧被新流量一直挤掉。
+        if (a.hard != b.hard)
+            return a.hard;
+        if (a.hard && a.pending_ms != b.pending_ms)
+            return a.pending_ms > b.pending_ms;
         if (a.attempts != b.attempts)
             return a.attempts < b.attempts;
         if (a.gap != b.gap)
@@ -82,6 +87,15 @@ std::vector<MoveCandidate> PickByLayer(std::vector<MoveCandidate> &near,
     } else {
         near_take = 0;
         far_take = std::min(limit, static_cast<int>(far.size()));
+    }
+    // 只有一个名额时，近层最低配额会永久吃掉远层。借用一个已有名额，不追加字节。
+    if (far_take == 0 && near_take > 0 && !far.empty()) {
+        const auto &oldest_far = *std::min_element(far.begin(), far.end(), better);
+        const auto &oldest_near = *std::min_element(near.begin(), near.end(), better);
+        if (oldest_far.hard && (near_take > 1 || better(oldest_far, oldest_near))) {
+            --near_take;
+            ++far_take;
+        }
     }
     if (near_take > 0) {
         std::partial_sort(near.begin(), near.begin() + near_take, near.end(), better);

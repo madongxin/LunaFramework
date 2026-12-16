@@ -410,6 +410,8 @@ void ForgetUrgentAoiFrame(const std::shared_ptr<TcpConnection> &live, const std:
                 AoiNoteTombstoneEnter(el.second);
             ids.push_back(el.second);
         }
+        // 最后一个待发实体被 ENTER/LEAVE 清除后，可能再也没有写完成回调。
+        ObservePendingMoves(*slot, live->id(), now);
     }
     FilterQueuedAoiEntities(live.get(), ids);
 }

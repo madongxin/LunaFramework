@@ -17,6 +17,7 @@ struct MoveCandidate {
     int attempts = 0;
     int layer = -1;
     bool hard = false;
+    int64_t pending_ms = 0;
 };
 
 // 调用方已筛掉不满足发送间隔的对象。部分排序会改写候选顺序，名额必须为正。

@@ -233,6 +233,7 @@ static bool EvaluateSlowClientLocked(const std::shared_ptr<MoveCoalesceSlot> &sl
             slot->resync.push_back(kv.second);
         slot->by_entity.clear();
         slot->ledger.ClearPending();
+        ObservePendingMoves(*slot, conn_id, now);
         ServerStats::aoi_move_slow_clear.fetch_add(1, std::memory_order_relaxed);
         LOG_INFO << "slow client clear slot conn#" << conn_id
                  << " entities=" << slot->resync.size();

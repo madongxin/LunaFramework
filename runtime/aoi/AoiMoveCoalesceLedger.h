@@ -193,6 +193,7 @@ public:
                 const int64_t pend = it == entities_.end() ? 0 : it->second.pending_since_ms;
                 const int64_t age = pend > 0 ? now - pend : 0;
                 c.layer = layer;
+                c.pending_ms = age;
                 c.hard = layer == 1 ? age >= NearHardSilenceMs() : age >= FarHardSilenceMs();
                 if (far_interval_scale_ > 1 && layer != 1 && !c.hard) {
                     const int64_t need =

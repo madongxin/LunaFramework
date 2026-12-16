@@ -22,6 +22,7 @@ run_one map_placement_test
 run_one map_static_data_test
 run_one aoi_visibility_test
 run_one aoi_move_policy_test
+run_one aoi_leave_slot_test
 run_one map_runtime_aoi_test
 run_one leave_pending_audit_test
 run_one stalled_conn_test

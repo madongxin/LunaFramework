@@ -50,6 +50,7 @@ void TestSlotAndTombstone() {
     slot[2] = 9;
     AoiMoveCoalesceLedger ledger;
     ledger.Offer(2, 9, 1000, 0);
+    Expect(ledger.MaxSilenceMs(160000) == 159000, "pending age before leave");
     std::vector<uint64_t> resync{2, 5};
     AoiOutboundBooks books;
     books.notified.insert(2);
@@ -59,6 +60,7 @@ void TestSlotAndTombstone() {
                        resync.erase(std::remove(resync.begin(), resync.end(), id), resync.end());
                    },
                    &books, 3, 2, 2000);
+    Expect(ledger.MaxSilenceMs(160000) == 0, "leave clears pending age");
     Expect(slot.count(2) == 0, "LEAVE erases the coalesced move");
     Expect(ledger.PendingSinceForTest(2) == 0, "LEAVE forgets the ledger entry");
     Expect(std::find(resync.begin(), resync.end(), 2) == resync.end(), "LEAVE erases resync");

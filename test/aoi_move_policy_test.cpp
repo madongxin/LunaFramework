@@ -29,6 +29,15 @@ int main() {
     if (aoi::PickByLayer(near, far, 1, 0).size() != 1)
         return 5;
 
+    near = {{1, 9000, 0, 1, true, 1200}};
+    far = {{2, 3000, 4, 0, true, 2800}};
+    const auto urgent = aoi::PickByLayer(near, far, 1, 80);
+    if (urgent.size() != 1 || urgent.front().id != 2)
+        return 7;
+    far.front().pending_ms = 1100;
+    if (aoi::PickByLayer(near, far, 1, 80).at(0).id != 1)
+        return 8;
+
     const auto held = aoi::SubscriptionCandidate(8, -3, 4, false, true);
     const auto fresh = aoi::SubscriptionCandidate(9, 1, 1, false, false);
     if (held.d2 != 25 || SelectVisible({fresh, held}, 2, 0) != std::vector<uint64_t>{8})
