@@ -35,6 +35,53 @@ def reason(row):
     return 'client_reports_success'
 
 
+def evidence(row):
+    # 一次导出是累积快照。只归类明确证据，多个原因并存时不猜唯一根因。
+    if not row:
+        return 'no_client_sample'
+    count = lambda key: int(row.get(key, 0))
+    if count('ok'):
+        return 'success'
+    if not count('hunt_steps'):
+        if count('disabled_steps'):
+            return 'hunt_disabled_observed'
+        if count('dead_steps'):
+            return 'dead_observed'
+        return 'no_hunt_step'
+    if not count('in_range'):
+        return reason(row)
+    if not count('attempts'):
+        if count('no_skill_steps') == count('in_range'):
+            return 'no_eligible_skill'
+        if count('throttled_steps') == count('in_range'):
+            return 'cooldown_or_in_flight'
+        return 'no_attempt'
+    if count('in_flight'):
+        return 'pending_at_export'
+    for key in ('rejected', 'no_body', 'errors', 'cancelled'):
+        if count(key) == count('attempts'):
+            return key
+    return 'mixed_or_incomplete'
+
+
+def read_bots(stream):
+    rows = csv.DictReader(stream)
+    required = {'bot_index', 'player_id', 'hunt_steps', 'in_range', 'no_target', 'attempts', 'ok'}
+    if not required.issubset(rows.fieldnames or []):
+        raise ValueError('expected combat-bots CSV')
+    roster, unbound, indices = {}, [], set()
+    for row in rows:
+        index, pid = int(row['bot_index']), int(row['player_id'])
+        if index in indices or pid in roster or pid < 0:
+            raise ValueError('duplicate bot or player, or negative player ID')
+        indices.add(index)
+        if not pid:
+            unbound.append(index)
+            continue
+        roster[pid] = row
+    return roster, sorted(unbound)
+
+
 def report(roster, lines, start, end):
     recv, ok, hits = set(), set(), set()
     for match, line in records(lines, start, end, CAST):
@@ -52,7 +99,13 @@ def report(roster, lines, start, end):
     reasons = defaultdict(list)
     for pid in sorted(missing):
         reasons[reason(roster[pid])].append(pid)
-    return dict(players=len(roster), received=len(recv), succeeded=len(ok),
+    groups = defaultdict(list)
+    for pid in sorted(roster):
+        if roster[pid]:
+            groups[evidence(roster[pid])].append(pid)
+    return dict(client_cumulative_groups=dict(groups),
+                server_success_pct=round(100 * len(ok) / len(roster), 2) if roster else None,
+                players=len(roster), received=len(recv), succeeded=len(ok),
                 immediate_damage=len(hits), no_cast_observed=sorted(missing),
                 client_evidence=dict(reasons), received_without_success=sorted(recv - ok),
                 success_without_receive=sorted(ok - recv),
@@ -66,28 +119,34 @@ def main():
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--bots', help='FirstFPS combat-bots-*.csv')
     group.add_argument('--gateway', help='fallback: players logging out during window')
-    parser.add_argument('--logic', default='log/gamelogic.log')
+    parser.add_argument('--logic', action='append',
+                        help='repeat for rotated logs, defaults to log/gamelogic.log')
     args = parser.parse_args()
     for value in (args.start, args.end):
         if datetime.datetime.strptime(value, '%Y%m%d %H:%M:%S').strftime('%Y%m%d %H:%M:%S') != value:
             parser.error('use fixed width timestamps')
     if args.start >= args.end:
         parser.error('empty window')
-    roster = {}
+    unbound = []
     if args.bots:
         with open(args.bots, encoding='utf-8-sig') as stream:
-            for row in csv.DictReader(stream):
-                pid = int(row['player_id'])
-                if pid <= 0 or pid in roster:
-                    parser.error('missing or duplicate player_id in client report')
-                roster[pid] = row
+            roster, unbound = read_bots(stream)
     else:
         with open(args.gateway, errors='replace') as stream:
             roster = {int(m[1]): None for m, _ in records(stream, args.start, args.end, LOGOUT)}
-    if not roster:
+    if not roster and not unbound:
         parser.error('empty roster')
-    with open(args.logic, errors='replace') as stream:
-        result = report(roster, stream, args.start, args.end)
+
+    def lines():
+        for path in args.logic or ['log/gamelogic.log']:
+            with open(path, errors='replace') as stream:
+                yield from stream
+
+    result = report(roster, lines(), args.start, args.end)
+    if args.bots:
+        result['unbound_bot_indices'] = unbound
+        result['bots_total'] = len(roster) + len(unbound)
+        result['success_pct_all_bots'] = round(100 * result['succeeded'] / result['bots_total'], 2)
     result['roster'] = 'client' if args.bots else 'logout_proxy'
     print(json.dumps(result, indent=2, sort_keys=True))
 
