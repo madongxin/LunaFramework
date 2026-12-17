@@ -12,6 +12,7 @@
 #include "MapRuntime.h"
 #include "MapStaticData.h"
 #include "OpsMetrics.h"
+#include "SafeWriteMetrics.h"
 #include "RpcWorkerPool.h"
 
 #include <algorithm>
@@ -111,8 +112,11 @@ void GameLogic::FlushLastSafe(uint64_t player_id, const char *reason) {
         uint64_t ver = 0;
         bool skipped = false;
         std::string err;
-        if (BrpcGameDbRepository::Instance().SaveLastSafePosition(pos, 0, &ver, &skipped, &err) &&
-            !skipped) {
+        safe_write::Attempt(reason);
+        const bool saved = BrpcGameDbRepository::Instance().SaveLastSafePosition(
+            pos, 0, &ver, &skipped, &err);
+        safe_write::Result(saved, skipped);
+        if (saved && !skipped) {
             std::lock_guard<std::mutex> lk(mu_);
             auto &slot = last_safe_[player_id];
             // RPC 期间可能已有新坐标；历史完成不能清掉新版本的 dirty。

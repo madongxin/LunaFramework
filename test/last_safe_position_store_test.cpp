@@ -45,16 +45,18 @@ int main() {
     row.z = 0;
     uint64_t ver = 0;
     bool skipped = false;
+    bool attempted = true;
     std::string err, code;
-    Expect(!LastSafePositionStore::Instance().Save(row, 0, &ver, &skipped, &err, &code) && skipped,
+    Expect(!LastSafePositionStore::Instance().Save(row, 0, &ver, &skipped, &err, &code, &attempted) &&
+               skipped && !attempted,
            "nan rejected");
 
     row.x = -28.5f;
     row.y = -0.244f;
     row.z = -7.25f;
     row.yaw = 1.f;
-    Expect(LastSafePositionStore::Instance().Save(row, 0, &ver, &skipped, &err, &code) && !skipped &&
-               ver == 1,
+    Expect(LastSafePositionStore::Instance().Save(row, 0, &ver, &skipped, &err, &code, &attempted) &&
+               !skipped && attempted && ver == 1,
            "first save");
     LastSafePositionRow loaded;
     Expect(LastSafePositionStore::Instance().Load(row.player_id, &loaded, &err) && loaded.exists,

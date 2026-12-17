@@ -181,6 +181,16 @@
 # HELP lunaserver_rpc_offload_pending
 # HELP lunaserver_safe_pos_defer_fail_total
 # HELP lunaserver_safe_pos_deferred_total
+# HELP lunaserver_safe_write_failed_total
+# HELP lunaserver_safe_write_force_total
+# HELP lunaserver_safe_write_leave_total
+# HELP lunaserver_safe_write_logout_total
+# HELP lunaserver_safe_write_ok_total
+# HELP lunaserver_safe_write_other_total
+# HELP lunaserver_safe_write_skipped_total
+# HELP lunaserver_safe_write_sql_failed_total
+# HELP lunaserver_safe_write_sql_ok_total
+# HELP lunaserver_safe_write_throttle_total
 # HELP lunaserver_session_acquire_ms
 # HELP lunaserver_session_fence_reject_total
 # HELP lunaserver_session_grace_expire_total
@@ -385,6 +395,16 @@
 # TYPE lunaserver_rpc_offload_pending
 # TYPE lunaserver_safe_pos_defer_fail_total
 # TYPE lunaserver_safe_pos_deferred_total
+# TYPE lunaserver_safe_write_failed_total
+# TYPE lunaserver_safe_write_force_total
+# TYPE lunaserver_safe_write_leave_total
+# TYPE lunaserver_safe_write_logout_total
+# TYPE lunaserver_safe_write_ok_total
+# TYPE lunaserver_safe_write_other_total
+# TYPE lunaserver_safe_write_skipped_total
+# TYPE lunaserver_safe_write_sql_failed_total
+# TYPE lunaserver_safe_write_sql_ok_total
+# TYPE lunaserver_safe_write_throttle_total
 # TYPE lunaserver_session_acquire_ms
 # TYPE lunaserver_session_fence_reject_total
 # TYPE lunaserver_session_grace_expire_total
@@ -598,6 +618,16 @@ lunaserver_rpc_offload_fast_pending
 lunaserver_rpc_offload_pending
 lunaserver_safe_pos_defer_fail_total
 lunaserver_safe_pos_deferred_total
+lunaserver_safe_write_failed_total
+lunaserver_safe_write_force_total
+lunaserver_safe_write_leave_total
+lunaserver_safe_write_logout_total
+lunaserver_safe_write_ok_total
+lunaserver_safe_write_other_total
+lunaserver_safe_write_skipped_total
+lunaserver_safe_write_sql_failed_total
+lunaserver_safe_write_sql_ok_total
+lunaserver_safe_write_throttle_total
 lunaserver_session_acquire_ms_bucket
 lunaserver_session_acquire_ms_count
 lunaserver_session_acquire_ms_sum

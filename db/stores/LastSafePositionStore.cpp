@@ -172,7 +172,9 @@ bool LastSafePositionStore::Load(uint64_t player_id, LastSafePositionRow *out, s
 
 bool LastSafePositionStore::Save(const LastSafePositionRow &row, uint64_t expected_version,
                                  uint64_t *out_version, bool *skipped, std::string *err,
-                                 std::string *err_code) {
+                                 std::string *err_code, bool *upsert_attempted) {
+    if (upsert_attempted)
+        *upsert_attempted = false;
     if (skipped)
         *skipped = false;
     std::string code, msg;
@@ -240,6 +242,8 @@ bool LastSafePositionStore::Save(const LastSafePositionRow &row, uint64_t expect
            "map_template_id=VALUES(map_template_id),last_safe_x=VALUES(last_safe_x),"
            "last_safe_y=VALUES(last_safe_y),last_safe_z=VALUES(last_safe_z),"
            "last_safe_yaw=VALUES(last_safe_yaw),position_version=VALUES(position_version)";
+    if (upsert_attempted)
+        *upsert_attempted = true;
     if (!conn->update(sql.str())) {
         if (err)
             *err = "save failed";

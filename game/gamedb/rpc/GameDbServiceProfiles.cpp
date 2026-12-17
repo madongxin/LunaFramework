@@ -2,6 +2,7 @@
 #include "GameDbServiceImpl.h"
 
 #include "LastSafePositionStore.h"
+#include "SafeWriteMetrics.h"
 #include "PlayerAccountStore.h"
 #include "PlayerProfileStore.h"
 
@@ -199,8 +200,14 @@ void GameDbServiceImpl::SaveLastSafePosition(::google::protobuf::RpcController *
     uint64_t ver = 0;
     bool skipped = false;
     std::string err, code;
-    if (!LastSafePositionStore::Instance().Save(row, request->expected_position_version(), &ver,
-                                                &skipped, &err, &code)) {
+    bool attempted = false;
+    const bool saved = LastSafePositionStore::Instance().Save(
+        row, request->expected_position_version(), &ver, &skipped, &err, &code, &attempted);
+    if (attempted) {
+        auto &counter = saved ? safe_write::sql_ok : safe_write::sql_failed;
+        counter.fetch_add(1, std::memory_order_relaxed);
+    }
+    if (!saved) {
         response->set_ok(false);
         response->set_skipped(skipped);
         response->set_error_code(code.empty() ? "SAVE_FAILED" : code);

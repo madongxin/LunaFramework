@@ -35,10 +35,12 @@ public:
 
     /**
      * 版本保护保存。expected_version==0 不校验。
+     * upsert_attempted 仅在执行位置写入时置为 true，查询及前置校验不计。
      * 非法坐标（非有限）拒绝且不落库。
      */
     bool Save(const LastSafePositionRow &row, uint64_t expected_version, uint64_t *out_version,
-              bool *skipped, std::string *err, std::string *err_code);
+              bool *skipped, std::string *err, std::string *err_code,
+              bool *upsert_attempted = nullptr);
 
     static bool ValidateFinite(const LastSafePositionRow &row, std::string *err_code,
                                std::string *err);

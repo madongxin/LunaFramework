@@ -4,6 +4,7 @@
  */
 #include "OpsMetrics.h"
 #include "CombatMetrics.h"
+#include "SafeWriteMetrics.h"
 #include "AoiPublishMetrics.h"
 #include "DispatchTiming.h"
 #include "SendPressure.h"
@@ -102,7 +103,25 @@ int main(int argc, char **argv) {
     combat_metrics::times[combat_metrics::Resolve].Add(20001);
     aoi_publish::Drain(45, true);
     aoi_publish::Drain(151, false);
+    safe_write::Attempt("throttle");
+    safe_write::Attempt("logout");
+    safe_write::Attempt(nullptr);
+    safe_write::Result(false, true);
+    safe_write::Result(false, false);
+    safe_write::Result(true, false);
     const std::string after = metrics.PrometheusText();
+    if (after.find("lunaserver_safe_write_throttle_total 1\n") == std::string::npos)
+        return 1;
+    if (after.find("lunaserver_safe_write_logout_total 1\n") == std::string::npos)
+        return 1;
+    if (after.find("lunaserver_safe_write_other_total 1\n") == std::string::npos)
+        return 1;
+    if (after.find("lunaserver_safe_write_skipped_total 1\n") == std::string::npos)
+        return 1;
+    if (after.find("lunaserver_safe_write_ok_total 1\n") == std::string::npos)
+        return 1;
+    if (after.find("lunaserver_safe_write_failed_total 1\n") == std::string::npos)
+        return 1;
     if (after.find("lunaserver_aoi_publish_drains_total 2\n") == std::string::npos)
         return 1;
     if (after.find("lunaserver_aoi_publish_pressure_total 1\n") == std::string::npos)

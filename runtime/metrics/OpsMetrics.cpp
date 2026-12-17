@@ -1,6 +1,7 @@
 /** 运维计数及连接、会话、推送指标。各分组仍按原有顺序写入同一个输出流。 */
 #include "OpsMetrics.h"
 #include "CombatMetrics.h"
+#include "SafeWriteMetrics.h"
 #include "AoiPublishMetrics.h"
 #include "DispatchTiming.h"
 #include "OpsMetricText.h"
@@ -247,6 +248,26 @@ void OpsMetrics::AppendOnlineAndQueues(std::ostringstream &os) const {
             combat_metrics::skill_damage_events.load(std::memory_order_relaxed));
     dispatch_timing::Export(os);
     combat_metrics::ExportBuff(os);
+    Counter(os, "lunaserver_safe_write_throttle_total", "Logic saves from deferred movement.",
+            safe_write::throttle.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_safe_write_force_total", "Logic saves via force including map snapshots.",
+            safe_write::force.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_safe_write_logout_total", "Logic saves on logout.",
+            safe_write::logout.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_safe_write_leave_total", "Logic saves on map leave.",
+            safe_write::leave.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_safe_write_other_total", "Other logic saves including drain callbacks.",
+            safe_write::other.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_safe_write_ok_total", "Logic saves acknowledged by GameDB.",
+            safe_write::ok.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_safe_write_skipped_total", "Logic saves skipped by GameDB.",
+            safe_write::skipped.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_safe_write_failed_total", "Logic saves without positive acknowledgement excluding skips.",
+            safe_write::failed.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_safe_write_sql_ok_total", "GameDB position upserts returning success.",
+            safe_write::sql_ok.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_safe_write_sql_failed_total", "GameDB position upserts returning failure.",
+            safe_write::sql_failed.load(std::memory_order_relaxed));
     Counter(os, "lunaserver_aoi_publish_move_input_total", "MOVE events entering a lane including released holds.",
             aoi_publish::move_input.load(std::memory_order_relaxed));
     Counter(os, "lunaserver_aoi_publish_merged_total", "MOVE events subsumed at ingress.",
