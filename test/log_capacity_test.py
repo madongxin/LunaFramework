@@ -18,4 +18,20 @@ with tempfile.TemporaryDirectory() as folder:
     assert audit(root, 0, 1, 86500)['candidate_bytes'] == 0
     assert audit(root, 0, 1, 86501)['candidate_bytes'] == 9
     assert len(list(root.iterdir())) == 6
+from log_capacity import io_snapshot, io_rates
+with tempfile.TemporaryDirectory() as folder:
+    root = Path(folder)
+    item = root / '123'
+    item.mkdir()
+    (item / 'comm').write_text('gateway\n')
+    (item / 'stat').write_text('123 (gateway) S ' + '0 ' * 18 + '1234')
+    (item / 'io').write_text('wchar: 200\nwrite_bytes: 80\nsyscw: 5\n')
+    first = io_snapshot(root)
+    assert first == {('gateway', '123', '1234'): (200, 80, 5)}
+    (item / 'io').write_text('wchar: 260\nwrite_bytes: 100\nsyscw: 11\n')
+    second = io_snapshot(root)
+    assert io_rates(first, second, 2)['gateway']['storage_Bps'] == 10
+    assert io_rates(second, first, 2) == {}
+    (item / 'stat').write_text('123 (gateway) S ' + '0 ' * 18 + '9999')
+    assert io_rates(first, io_snapshot(root), 2) == {}
 print('log_capacity_test PASS')
