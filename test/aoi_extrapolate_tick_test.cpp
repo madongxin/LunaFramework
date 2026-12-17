@@ -1,4 +1,5 @@
 #include "MoveSendConfig.h"
+#include "AoiVelocityPolicy.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -442,6 +443,21 @@ void TestC1fSteady20sWithMovesAndKeyframes() {
 }  // namespace
 
 int main() {
+    using V = aoi::VelocityTrigger;
+    auto turn = [](bool far, bool key, bool drift, int age, float error) {
+        return aoi::ClassifyVelocity(5, 0, 5, 0.1f, true, far, key, drift, age, error);
+    };
+    Expect(turn(true, false, false, 149, 10) == V::Candidate, "small distant turn");
+    Expect(turn(false, false, false, 50, 0) == V::ProtectedTurn, "near");
+    Expect(turn(true, true, false, 50, 0) == V::ProtectedTurn, "keyframe");
+    Expect(turn(true, false, true, 50, 0) == V::ProtectedTurn, "drift");
+    Expect(turn(true, false, false, 150, 0) == V::ProtectedTurn, "deadline");
+    Expect(turn(true, false, false, 0, 0) == V::ProtectedTurn, "clock");
+    Expect(turn(true, false, false, 50, 11) == V::ProtectedTurn, "prediction error");
+    Expect(aoi::ClassifyVelocity(0, 0, 1, 0, false, true, false, false, 50, 0) == V::Start, "start");
+    Expect(aoi::ClassifyVelocity(1, 0, 2, 0, true, true, false, false, 50, 0) == V::Speed, "speed");
+    Expect(aoi::ClassifyVelocity(.1f, 0, -.1f, 0, true, true, false, false, 50, 0) == V::Turn,
+           "slow reversal");
     TestH1LegacyAuthorityDriftSignature();
     TestC1PresentedNoDriftOnSteadyGlide();
     TestC1Steady20sEmitBudget();

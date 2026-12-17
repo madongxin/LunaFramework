@@ -4,6 +4,7 @@
  */
 #include "OpsMetrics.h"
 #include "CombatMetrics.h"
+#include "AoiVelocityMetrics.h"
 #include "SafeWriteMetrics.h"
 #include "AoiPublishMetrics.h"
 #include "DispatchTiming.h"
@@ -109,7 +110,12 @@ int main(int argc, char **argv) {
     safe_write::Result(false, true);
     safe_write::Result(false, false);
     safe_write::Result(true, false);
+    aoi_velocity::candidate.fetch_add(2, std::memory_order_relaxed);
     const std::string after = metrics.PrometheusText();
+    if (after.find("lunaserver_aoi_velocity_candidate_total 2\n") == std::string::npos)
+        return 1;
+    if (after.find("lunaserver_aoi_velocity_deferred_total 0\n") == std::string::npos)
+        return 1;
     if (after.find("lunaserver_safe_write_throttle_total 1\n") == std::string::npos)
         return 1;
     if (after.find("lunaserver_safe_write_logout_total 1\n") == std::string::npos)

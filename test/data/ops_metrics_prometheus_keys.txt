@@ -42,6 +42,12 @@
 # HELP lunaserver_aoi_tombstone_move_reject_total
 # HELP lunaserver_aoi_tombstone_reject_then_enter_total
 # HELP lunaserver_aoi_unexpected_leave_total
+# HELP lunaserver_aoi_velocity_candidate_total
+# HELP lunaserver_aoi_velocity_deferred_total
+# HELP lunaserver_aoi_velocity_protected_turn_total
+# HELP lunaserver_aoi_velocity_speed_total
+# HELP lunaserver_aoi_velocity_start_total
+# HELP lunaserver_aoi_velocity_turn_total
 # HELP lunaserver_aoi_visible_query_us_sum
 # HELP lunaserver_aoi_worker_inflight
 # HELP lunaserver_combat_buff_events_total
@@ -256,6 +262,12 @@
 # TYPE lunaserver_aoi_tombstone_move_reject_total
 # TYPE lunaserver_aoi_tombstone_reject_then_enter_total
 # TYPE lunaserver_aoi_unexpected_leave_total
+# TYPE lunaserver_aoi_velocity_candidate_total
+# TYPE lunaserver_aoi_velocity_deferred_total
+# TYPE lunaserver_aoi_velocity_protected_turn_total
+# TYPE lunaserver_aoi_velocity_speed_total
+# TYPE lunaserver_aoi_velocity_start_total
+# TYPE lunaserver_aoi_velocity_turn_total
 # TYPE lunaserver_aoi_visible_query_us_sum
 # TYPE lunaserver_aoi_worker_inflight
 # TYPE lunaserver_combat_buff_events_total
@@ -469,6 +481,12 @@ lunaserver_aoi_sub_leave_total
 lunaserver_aoi_tombstone_move_reject_total
 lunaserver_aoi_tombstone_reject_then_enter_total
 lunaserver_aoi_unexpected_leave_total
+lunaserver_aoi_velocity_candidate_total
+lunaserver_aoi_velocity_deferred_total
+lunaserver_aoi_velocity_protected_turn_total
+lunaserver_aoi_velocity_speed_total
+lunaserver_aoi_velocity_start_total
+lunaserver_aoi_velocity_turn_total
 lunaserver_aoi_visible_query_us_sum
 lunaserver_aoi_worker_inflight
 lunaserver_combat_buff_events_total

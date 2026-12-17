@@ -1,6 +1,7 @@
 /** 运维计数及连接、会话、推送指标。各分组仍按原有顺序写入同一个输出流。 */
 #include "OpsMetrics.h"
 #include "CombatMetrics.h"
+#include "AoiVelocityMetrics.h"
 #include "SafeWriteMetrics.h"
 #include "AoiPublishMetrics.h"
 #include "DispatchTiming.h"
@@ -248,6 +249,18 @@ void OpsMetrics::AppendOnlineAndQueues(std::ostringstream &os) const {
             combat_metrics::skill_damage_events.load(std::memory_order_relaxed));
     dispatch_timing::Export(os);
     combat_metrics::ExportBuff(os);
+    Counter(os, "lunaserver_aoi_velocity_start_total", "Velocity triggers from rest.",
+            aoi_velocity::start.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_velocity_speed_total", "Velocity triggers with speed change above 0.05 m/s.",
+            aoi_velocity::speed.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_velocity_turn_total", "Velocity triggers at stable speed outside the small turn envelope.",
+            aoi_velocity::turn.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_velocity_protected_turn_total", "Small turns protected by distance, time, prediction or keyframe.",
+            aoi_velocity::protected_turn.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_velocity_candidate_total", "Small distant turns eligible for deferral including shadow mode.",
+            aoi_velocity::candidate.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_velocity_deferred_total", "Small turns actually deferred by the experiment.",
+            aoi_velocity::deferred.load(std::memory_order_relaxed));
     Counter(os, "lunaserver_safe_write_throttle_total", "Logic saves from deferred movement.",
             safe_write::throttle.load(std::memory_order_relaxed));
     Counter(os, "lunaserver_safe_write_force_total", "Logic saves via force including map snapshots.",

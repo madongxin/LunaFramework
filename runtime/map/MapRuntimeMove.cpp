@@ -7,6 +7,8 @@
 #include "MapRuntimeInternal.h"
 
 #include "AoiEvidence.h"
+#include "AoiVelocityMetrics.h"
+#include "AoiVelocityPolicy.h"
 #include "AoiFanoutV2.h"
 #include "AoiLeaveReason.h"
 #include "AoiMembership.h"
@@ -115,6 +117,18 @@ bool MapRuntime::AllowMoveAoiByExtrapolation(InstanceState *st, const MapEntity 
         const int64_t age = now - rec.ms;
         const int64_t key_ms = far ? ExtrapFarKeyframeMs() : ExtrapKeyframeMs();
         keyframe = moving && age >= key_ms;
+        // 旧的 vel_changed 统计也包含被漂移或关键帧保护的更新，不能都算作可节省量。
+        if (vel_changed && moving) {
+            using aoi::VelocityTrigger;
+            const auto trigger = aoi::ClassifyVelocity(rec.vx, rec.vz, subject.vx, subject.vz,
+                                                       was_moving, far, keyframe, drifted, age, err_cm);
+            auto &count = trigger == VelocityTrigger::Start ? aoi_velocity::start :
+                          trigger == VelocityTrigger::Speed ? aoi_velocity::speed :
+                          trigger == VelocityTrigger::Turn ? aoi_velocity::turn :
+                          trigger == VelocityTrigger::ProtectedTurn ? aoi_velocity::protected_turn :
+                                                                     aoi_velocity::candidate;
+            count.fetch_add(1, std::memory_order_relaxed);
+        }
         if (!vel_changed && !drifted && !keyframe && !arrival_stop) {
             ServerStats::aoi_move_rate_limited.fetch_add(1, std::memory_order_relaxed);
             return false;
