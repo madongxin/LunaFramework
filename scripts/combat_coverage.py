@@ -82,6 +82,30 @@ def read_bots(stream):
     return roster, sorted(unbound)
 
 
+def bot_funnel(roster, unbound, server_ok):
+    """全程 CSV 与日志窗口分列。各阶段使用机器人数量，不以施法次数代替人数。"""
+    totals = defaultdict(int)
+    groups = defaultdict(list)
+    for pid, row in roster.items():
+        for key in ('hunt_steps', 'no_target', 'in_range', 'attempts', 'ok'):
+            totals[key] += int(row[key])
+        index = int(row['bot_index'])
+        if int(row['ok']):
+            groups['client_ok'].append(index)
+            if pid not in server_ok:
+                groups['client_ok_outside_or_missing_in_window'].append(index)
+        else:
+            groups[evidence(row)].append(index)
+            if pid in server_ok:
+                groups['server_ok_without_client_ok'].append(index)
+    total = len(roster) + len(unbound)
+    return dict(total=total, unbound=unbound, steps=dict(totals),
+                no_target_step_pct=round(100 * totals['no_target'] / totals['hunt_steps'], 2)
+                if totals['hunt_steps'] else None,
+                client_success_pct=round(100 * len(groups['client_ok']) / total, 2) if total else None,
+                indices={k: sorted(v) for k, v in groups.items()})
+
+
 def report(roster, lines, start, end):
     recv, ok, hits = set(), set(), set()
     for match, line in records(lines, start, end, CAST):
@@ -103,7 +127,7 @@ def report(roster, lines, start, end):
     for pid in sorted(roster):
         if roster[pid]:
             groups[evidence(roster[pid])].append(pid)
-    return dict(client_cumulative_groups=dict(groups),
+    return dict(server_ok_players=sorted(ok), client_cumulative_groups=dict(groups),
                 server_success_pct=round(100 * len(ok) / len(roster), 2) if roster else None,
                 players=len(roster), received=len(recv), succeeded=len(ok),
                 immediate_damage=len(hits), no_cast_observed=sorted(missing),
@@ -121,7 +145,11 @@ def main():
     group.add_argument('--gateway', help='fallback: players logging out during window')
     parser.add_argument('--logic', action='append',
                         help='repeat for rotated logs, defaults to log/gamelogic.log')
+    parser.add_argument('--require-pct', type=int, choices=range(101), metavar='0..100',
+                        help='optional minimum server success percentage across all bots')
     args = parser.parse_args()
+    if args.require_pct is not None and not args.bots:
+        parser.error('--require-pct needs the actual bot roster')
     for value in (args.start, args.end):
         if datetime.datetime.strptime(value, '%Y%m%d %H:%M:%S').strftime('%Y%m%d %H:%M:%S') != value:
             parser.error('use fixed width timestamps')
@@ -144,11 +172,18 @@ def main():
 
     result = report(roster, lines(), args.start, args.end)
     if args.bots:
+        result['bot_funnel'] = bot_funnel(roster, unbound, set(result['server_ok_players']))
+        threshold = args.require_pct
+        if threshold is not None:
+            result['required_server_pct'] = threshold
+            result['coverage_pass'] = 100 * result['succeeded'] >= threshold * (len(roster) + len(unbound))
         result['unbound_bot_indices'] = unbound
         result['bots_total'] = len(roster) + len(unbound)
         result['success_pct_all_bots'] = round(100 * result['succeeded'] / result['bots_total'], 2)
     result['roster'] = 'client' if args.bots else 'logout_proxy'
     print(json.dumps(result, indent=2, sort_keys=True))
+    if result.get('coverage_pass') is False:
+        raise SystemExit(2)
 
 
 if __name__ == '__main__':

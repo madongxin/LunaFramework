@@ -29,4 +29,31 @@ try:
     raise AssertionError('duplicate accepted')
 except ValueError:
     pass
+from combat_coverage import bot_funnel
+rows = {1: dict(roster[12], bot_index=3, ok=1, attempts=2),
+        2: dict(roster[12], bot_index=1, in_range=0, no_target=6),
+        3: dict(roster[12], bot_index=2, in_range=0, no_target=4)}
+funnel = bot_funnel(rows, [4], {3})
+assert funnel['client_success_pct'] == 25
+assert funnel['indices']['never_found_target'] == [1]
+assert funnel['indices']['never_in_range'] == [2]
+assert funnel['indices']['client_ok_outside_or_missing_in_window'] == [3]
+assert funnel['indices']['server_ok_without_client_ok'] == [2]
+assert bot_funnel({}, [1], set())['no_target_step_pct'] is None
+
+import json
+import subprocess
+import tempfile
+with tempfile.TemporaryDirectory() as folder:
+    csv_path, log_path = Path(folder) / 'roster.csv', Path(folder) / 'logic.log'
+    csv_path.write_text(header + valid + '1,0,0,0,0,0,0,0\n')
+    log_path.write_text(start + '.555 [release_skill] ok player_id=12 hits=1\n')
+    cmd = [sys.executable, '-B', str(Path(__file__).resolve().parents[1] / 'scripts' / 'combat_coverage.py'),
+           '--bots', str(csv_path), '--logic', str(log_path), '--start', start, '--end', end,
+           '--require-pct']
+    for pct, expected in [(50, 0), (51, 2)]:
+        proc = subprocess.run(cmd + [str(pct)], stdout=subprocess.PIPE)
+        assert proc.returncode == expected
+        result = json.loads(proc.stdout)
+        assert result['success_pct_all_bots'] == 50 and result['coverage_pass'] == (expected == 0)
 print('combat_coverage_test PASS')
