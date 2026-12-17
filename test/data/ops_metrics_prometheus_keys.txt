@@ -111,6 +111,8 @@
 # HELP lunaserver_gateway_tx_bytes_total
 # HELP lunaserver_gateway_tx_frames_total
 # HELP lunaserver_ghost_occupancy
+# HELP lunaserver_grouped_push_ns_total
+# HELP lunaserver_grouped_push_samples_total
 # HELP lunaserver_heartbeat_limited_total
 # HELP lunaserver_heartbeat_ok_total
 # HELP lunaserver_heartbeat_requests_total
@@ -331,6 +333,8 @@
 # TYPE lunaserver_gateway_tx_bytes_total
 # TYPE lunaserver_gateway_tx_frames_total
 # TYPE lunaserver_ghost_occupancy
+# TYPE lunaserver_grouped_push_ns_total
+# TYPE lunaserver_grouped_push_samples_total
 # TYPE lunaserver_heartbeat_limited_total
 # TYPE lunaserver_heartbeat_ok_total
 # TYPE lunaserver_heartbeat_requests_total
@@ -557,6 +561,8 @@ lunaserver_gateway_tcp_connections
 lunaserver_gateway_tx_bytes_total
 lunaserver_gateway_tx_frames_total
 lunaserver_ghost_occupancy
+lunaserver_grouped_push_ns_total
+lunaserver_grouped_push_samples_total
 lunaserver_heartbeat_limited_total
 lunaserver_heartbeat_ok_total
 lunaserver_heartbeat_requests_total

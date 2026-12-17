@@ -3,6 +3,7 @@
  * 数值不参与对比。另锁住 IncTcpConnect 让 lunaserver_tcp_connect_total 加 1。
  */
 #include "OpsMetrics.h"
+#include "GroupedPushTiming.h"
 #include "CombatMetrics.h"
 #include "AoiVelocityMetrics.h"
 #include "SafeWriteMetrics.h"
@@ -111,7 +112,11 @@ int main(int argc, char **argv) {
     safe_write::Result(false, false);
     safe_write::Result(true, false);
     aoi_velocity::candidate.fetch_add(2, std::memory_order_relaxed);
+    grouped_push::times[grouped_push::Publisher][grouped_push::Rpc].Note(784);
     const std::string after = metrics.PrometheusText();
+    if (after.find("grouped_push_ns_total{path=\"publisher\",stage=\"rpc\"} 784\n") == std::string::npos ||
+        after.find("grouped_push_samples_total{path=\"publisher\",stage=\"rpc\"} 1\n") == std::string::npos)
+        return 1;
     if (after.find("lunaserver_aoi_velocity_candidate_total 2\n") == std::string::npos)
         return 1;
     if (after.find("lunaserver_aoi_velocity_deferred_total 0\n") == std::string::npos)

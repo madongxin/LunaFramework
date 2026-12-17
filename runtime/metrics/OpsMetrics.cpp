@@ -1,5 +1,6 @@
 /** 运维计数及连接、会话、推送指标。各分组仍按原有顺序写入同一个输出流。 */
 #include "OpsMetrics.h"
+#include "GroupedPushTiming.h"
 #include "CombatMetrics.h"
 #include "AoiVelocityMetrics.h"
 #include "SafeWriteMetrics.h"
@@ -248,6 +249,7 @@ void OpsMetrics::AppendOnlineAndQueues(std::ostringstream &os) const {
             "Immediate damage events from successful player skills.",
             combat_metrics::skill_damage_events.load(std::memory_order_relaxed));
     dispatch_timing::Export(os);
+    grouped_push::Export(os);
     combat_metrics::ExportBuff(os);
     Counter(os, "lunaserver_aoi_velocity_start_total", "Velocity triggers from rest.",
             aoi_velocity::start.load(std::memory_order_relaxed));

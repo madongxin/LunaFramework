@@ -10,6 +10,7 @@
 #include "GatewayPushClient.h"
 #include "Logging.h"
 #include "OpsMetrics.h"
+#include "GroupedPushTiming.h"
 #include "PushAdmit.h"
 #include "PushReplayCache.h"
 
@@ -87,6 +88,10 @@ void StoreLocalReplay(const GatewayPushItem &item) {
 bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t, bool> *written) {
     if (items.empty())
         return true;
+    // 发布器回填逐人写结果。普通战斗消息按类型归类，怪物 AOI 等其余入口单列。
+    const bool combat = items.front().message_type.compare(0, 7, "combat.") == 0;
+    grouped_push::Timer timer(written ? grouped_push::Publisher :
+                              combat ? grouped_push::Combat : grouped_push::Other);
     std::unordered_map<std::string, std::vector<GatewayPushItem>> by_gw;
     uint32_t dropped = 0;
     for (auto &item : items) {
@@ -107,6 +112,7 @@ bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t
         // 会话还没绑上或推送被拒绝时，客户端会看到 server_seq 缺口。
         by_gw[item.gateway_instance_id].push_back(std::move(item));
     }
+    timer.Finish(grouped_push::Route);
     bool any_ok = dropped == 0;
     for (auto &kv : by_gw) {
         const std::string &gw = kv.first;
@@ -126,11 +132,13 @@ bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t
             m->set_generation(item.generation);
         }
         gwpush::PushBatchResponse rsp;
+        timer.Finish(grouped_push::Build);
         const auto push_t0 = std::chrono::steady_clock::now();
         const bool pushed = GatewayPushClient::Instance().PushBatch(gw, req, &rsp);
         const auto push_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
                                  std::chrono::steady_clock::now() - push_t0)
                                  .count();
+        timer.Finish(grouped_push::Rpc);
         OpsMetrics::Instance().NotePushBatch(push_ms);
         if (!pushed || !rsp.ok()) {
             const int reason = rsp.results_size() > 0
@@ -140,6 +148,7 @@ bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t
                 NoteReject(reason == 0 ? static_cast<int>(PushAdmitReason::SendFailed) : reason);
             LOG_WARN << "PushBatch failed target_gw=" << gw << " messages=" << bucket.size()
                      << " msg=" << (rsp.message().empty() ? "rpc" : rsp.message());
+            timer.Finish(grouped_push::Result);
             any_ok = false;
             continue;
         }
@@ -152,10 +161,12 @@ bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t
                 const int reason = static_cast<int>(row.reason());
                 if (row.queued()) {
                     OpsMetrics::Instance().IncPushAccepted();
-                    GatewayPushItem stored = item;
-                    stored.server_seq = row.server_seq();
-                    if (item.reliable)
+                    // 只有可靠消息需要复制载荷并补上 Gateway 分配的序号。
+                    if (item.reliable) {
+                        GatewayPushItem stored = item;
+                        stored.server_seq = row.server_seq();
                         StoreLocalReplay(stored);
+                    }
                     if (written)
                         (*written)[item.player_id] = true;
                     continue;
@@ -210,6 +221,7 @@ bool PushGrouped(std::vector<GatewayPushItem> items, std::unordered_map<uint64_t
         }
         if (rsp.accepted() == 0)
             any_ok = false;
+        timer.Finish(grouped_push::Result);
     }
     return any_ok && dropped == 0;
 }
