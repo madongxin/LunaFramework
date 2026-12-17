@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <ostream>
 #include <cstdint>
 
@@ -41,5 +42,44 @@ inline void ExportBuff(std::ostream &os) {
             }
         }
     }
+}
+// 以下阶段有嵌套关系。按各自样本数估算均值，不相加，不用玩家 ID 作标签。
+enum Stage { Request, Resolve, SkillOutput, TickOutput, GroupedPush, StageCount };
+inline constexpr const char *stages[] = {"request", "resolve", "skill_output", "tick_output", "grouped_push"};
+static_assert(sizeof(stages) / sizeof(*stages) == StageCount);
+struct Duration {
+    std::atomic<uint64_t> count{0}, us{0}, slow{0};
+    void Add(uint64_t value) {
+        count.fetch_add(1, std::memory_order_relaxed);
+        us.fetch_add(value, std::memory_order_relaxed);
+        if (value > 20000)
+            slow.fetch_add(1, std::memory_order_relaxed);
+    }
+};
+inline Duration times[StageCount]{};
+class Scope {
+    using Clock = std::chrono::steady_clock;
+    Stage stage_;
+    Clock::time_point start_;
+public:
+    explicit Scope(Stage stage) : stage_(stage), start_(Clock::now()) {}
+    Scope(const Scope &) = delete;
+    Scope &operator=(const Scope &) = delete;
+    ~Scope() {
+        times[stage_].Add(std::chrono::duration_cast<std::chrono::microseconds>(
+            Clock::now() - start_).count());
+    }
+};
+
+inline void ExportTiming(std::ostream &os) {
+    auto emit = [&](const char *key, const char *help, auto member) {
+        os << "# HELP " << key << " " << help << "\n# TYPE " << key << " counter\n";
+        for (int i = 0; i < StageCount; ++i)
+            os << key << "{stage=\"" << stages[i] << "\"} "
+               << (times[i].*member).load(std::memory_order_relaxed) << '\n';
+    };
+    emit("lunaserver_combat_stage_samples_total", "Completed stage samples.", &Duration::count);
+    emit("lunaserver_combat_stage_us_total", "Elapsed microseconds including nested stages.", &Duration::us);
+    emit("lunaserver_combat_stage_over_20ms_total", "Samples over 20 milliseconds.", &Duration::slow);
 }
 }  // namespace combat_metrics

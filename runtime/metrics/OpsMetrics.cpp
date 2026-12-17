@@ -246,6 +246,7 @@ void OpsMetrics::AppendOnlineAndQueues(std::ostringstream &os) const {
             combat_metrics::skill_damage_events.load(std::memory_order_relaxed));
     dispatch_timing::Export(os);
     combat_metrics::ExportBuff(os);
+    combat_metrics::ExportTiming(os);
     Counter(os, "lunaserver_combat_cast_recipients_total",
             "Intended cast recipients after visibility filtering, before delivery.",
             combat_metrics::cast_recipients.load(std::memory_order_relaxed));

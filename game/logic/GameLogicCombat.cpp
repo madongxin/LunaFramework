@@ -117,8 +117,10 @@ void DispatchPushToRecipients(const std::vector<MapRuntime::MapRecipient> &recip
         item.coalescable = coalescable;
         items.push_back(std::move(item));
     }
-    if (!items.empty())
+    if (!items.empty()) {
+        combat_metrics::Scope push_time(combat_metrics::GroupedPush);
         GameLogicPush::PushGrouped(std::move(items));
+    }
 }
 
 void DispatchMonsterAoiByRange(
@@ -177,8 +179,10 @@ void DispatchMonsterAoiByRange(
         item.coalescable = coalescable;
         items.push_back(std::move(item));
     }
-    if (!items.empty())
+    if (!items.empty()) {
+        combat_metrics::Scope push_time(combat_metrics::GroupedPush);
         GameLogicPush::PushGrouped(std::move(items));
+    }
 }
 
 }  // namespace
@@ -189,6 +193,7 @@ void GameLogic::SetCombatPushObserverForTest(CombatPushObserver cb) {
 }
 
 bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameResponse *rsp) {
+    combat_metrics::Scope request_time(combat_metrics::Request);
     {
         std::string load_err;
         (void)EnsurePlayerLoaded(req.player_id(), &load_err);
@@ -277,8 +282,13 @@ bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameR
             cast_in.now_ms = now;
 
             std::string cast_err;
-            if (!combat::CombatWorld::Instance().CastPlayerSkill(cast_in, &caster_stats, cfg,
-                                                                 &combat_out, &cast_err, &cd)) {
+            bool resolved;
+            {
+                combat_metrics::Scope resolution(combat_metrics::Resolve);
+                resolved = combat::CombatWorld::Instance().CastPlayerSkill(
+                    cast_in, &caster_stats, cfg, &combat_out, &cast_err, &cd);
+            }
+            if (!resolved) {
                 rsp->set_ok(false);
                 rsp->set_error_code(cast_err.empty() ? "ERR_SKILL_FAILED" : cast_err);
                 rsp->set_message(rsp->error_code());
@@ -319,6 +329,7 @@ bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameR
     }
 
     if (!combat_out.Empty()) {
+        combat_metrics::Scope output_time(combat_metrics::SkillOutput);
         EmitCombatOutput(combat_out);
     }
 
@@ -664,6 +675,7 @@ void GameLogic::TickCombat() {
     }
 
     for (const auto &out : outputs) {
+        combat_metrics::Scope output_time(combat_metrics::TickOutput);
         EmitCombatOutput(out);
     }
 

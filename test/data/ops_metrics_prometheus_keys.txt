@@ -42,6 +42,9 @@
 # HELP lunaserver_combat_skill_rejected_total
 # HELP lunaserver_combat_skill_requests_total
 # HELP lunaserver_combat_skill_success_total
+# HELP lunaserver_combat_stage_over_20ms_total
+# HELP lunaserver_combat_stage_samples_total
+# HELP lunaserver_combat_stage_us_total
 # HELP lunaserver_combat_tick_microseconds_total
 # HELP lunaserver_combat_ticks_total
 # HELP lunaserver_command_forbidden_total
@@ -233,6 +236,9 @@
 # TYPE lunaserver_combat_skill_rejected_total
 # TYPE lunaserver_combat_skill_requests_total
 # TYPE lunaserver_combat_skill_success_total
+# TYPE lunaserver_combat_stage_over_20ms_total
+# TYPE lunaserver_combat_stage_samples_total
+# TYPE lunaserver_combat_stage_us_total
 # TYPE lunaserver_combat_tick_microseconds_total
 # TYPE lunaserver_combat_ticks_total
 # TYPE lunaserver_command_forbidden_total
@@ -423,6 +429,9 @@ lunaserver_combat_skill_damage_events_total
 lunaserver_combat_skill_rejected_total
 lunaserver_combat_skill_requests_total
 lunaserver_combat_skill_success_total
+lunaserver_combat_stage_over_20ms_total
+lunaserver_combat_stage_samples_total
+lunaserver_combat_stage_us_total
 lunaserver_combat_tick_microseconds_total
 lunaserver_combat_ticks_total
 lunaserver_command_forbidden_total

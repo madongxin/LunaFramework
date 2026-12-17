@@ -97,7 +97,13 @@ int main(int argc, char **argv) {
     dispatch_timing::Dispatch(dispatch_timing::Skill, 20000);
     dispatch_timing::Begin(0, 1);
     dispatch_timing::Dispatch(dispatch_timing::Move, 20001);
+    combat_metrics::times[combat_metrics::Resolve].Add(20000);
+    combat_metrics::times[combat_metrics::Resolve].Add(20001);
     const std::string after = metrics.PrometheusText();
+    if (after.find("combat_stage_samples_total{stage=\"resolve\"} 2\n") == std::string::npos ||
+        after.find("combat_stage_us_total{stage=\"resolve\"} 40001\n") == std::string::npos ||
+        after.find("combat_stage_over_20ms_total{stage=\"resolve\"} 1\n") == std::string::npos)
+        return 1;
     if (after.find("dispatch_prior_total{kind=\"release_skill\"} 1\n") == std::string::npos ||
         after.find("dispatch_over_20ms_total{kind=\"release_skill\",stage=\"queue\"} 0\n") == std::string::npos ||
         after.find("dispatch_depth_peak{shard=\"0\"} 8\n") == std::string::npos)
