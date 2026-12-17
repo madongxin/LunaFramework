@@ -17,4 +17,9 @@ for invalid in [lambda: delta(b, a), lambda: estimate([b], 0),
         raise AssertionError('invalid input accepted')
     except ValueError:
         pass
+mixed = estimate([b, {('frames', 'reply'): 2000, ('bytes', 'reply'): 20000,
+                      ('frames', 'aoi'): 300, ('bytes', 'aoi'): 120000}], 2)['by_frame']
+assert mixed['reply'] == dict(frames=12000, bytes=360000, fps=6000, avg_frame_bytes=30,
+                              framed_mbps=1.44, share_pct=75, mbps_per_byte_saved=0.048)
+assert estimate([delta(a, a)], 4)['by_frame']['reply']['share_pct'] is None
 print('egress_scenarios_test PASS')
