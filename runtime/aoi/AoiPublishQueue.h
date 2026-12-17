@@ -27,6 +27,15 @@ inline bool AoiBatchIsMoveOnly(const AoiPushBatch &batch) {
     return true;
 }
 
+// 在 64 批硬上限之前留出 16 批调度余量。可靠事件不参与等待。
+inline bool AoiReadyToDrain(const std::deque<AoiPushBatch> &q, bool early) {
+    if (early && q.size() >= 48)
+        return true;
+    return std::any_of(q.begin(), q.end(), [](const AoiPushBatch &b) {
+        return !AoiBatchIsMoveOnly(b);
+    });
+}
+
 // 发布时仍按同一时间窗抽样。入队只合并纯 MOVE，可靠批、换线、会话和实体代际均为边界。
 inline constexpr int64_t kAoiMoveSampleMs = 200;
 

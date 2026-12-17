@@ -147,25 +147,19 @@ void AoiLaneMain(AoiLane *lane) {
             const int64_t queued_at = lane->q.front().enqueued_ms;
             const bool stop = lane->stop.load(std::memory_order_acquire) ||
                               g_aoi_stop.load(std::memory_order_acquire);
-            bool reliable = false;
-            for (const auto &b : lane->q) {
-                if (!AoiBatchIsMoveOnly(b)) {
-                    reliable = true;
-                    break;
-                }
-            }
-            if (!stop && !reliable && queued_at > 0) {
+            static const bool early = [] {
+                const char *v = std::getenv("LUNASERVER_AOI_EARLY_DRAIN");
+                return !v || v[0] != '0';
+            }();
+            if (!stop && queued_at > 0 && !AoiReadyToDrain(lane->q, early)) {
                 const auto ready = std::chrono::steady_clock::time_point(
                     std::chrono::milliseconds(queued_at + kAoiLaneHoldMs));
                 lane->cv.wait_until(lk, ready, [&] {
                     if (lane->stop.load(std::memory_order_acquire) ||
                         g_aoi_stop.load(std::memory_order_acquire) || lane->q.empty())
                         return true;
-                    for (const auto &b : lane->q) {
-                        if (!AoiBatchIsMoveOnly(b))
-                            return true;
-                    }
-                    return NowMs() >= queued_at + kAoiLaneHoldMs;
+                    return AoiReadyToDrain(lane->q, early) ||
+                           NowMs() >= queued_at + kAoiLaneHoldMs;
                 });
             }
             if (lane->q.empty())
