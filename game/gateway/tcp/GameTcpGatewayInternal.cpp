@@ -110,6 +110,7 @@ static void TraceOldestMove(int64_t now) {
     AoiMoveCoalesceLedger::PendingInfo oldest;
     uint64_t conn = 0, map = 0;
     bool scheduled = false, held = false, present = false;
+    MoveHoldTrace trace;
     for (const auto &kv : slots) {
         if (!kv.second)
             continue;
@@ -124,6 +125,7 @@ static void TraceOldestMove(int64_t now) {
         conn = kv.first;
         map = slot.map_instance_id;
         held = slot.hold_since_ms > 0;
+        trace = slot.trace;
         scheduled = slot.scheduled;
         present = slot.by_entity.count(item.id) != 0;
     }
@@ -133,6 +135,13 @@ static void TraceOldestMove(int64_t now) {
              << " seq=" << oldest.seq << " age_ms=" << oldest.age_ms << " layer=" << oldest.layer
              << " in_flight=" << oldest.in_flight << " attempts=" << oldest.attempts
              << " present=" << present << " scheduled=" << scheduled << " held=" << held
+             << " since_commit_ms=" << (trace.last_commit_ms ? now - trace.last_commit_ms : -1)
+             << " swaps=" << trace.swaps << " replacements=" << trace.replacements
+             << " sample_age_ms=" << (trace.sampled_ms ? now - trace.sampled_ms : -1)
+             << " frame_hold_ms=" << (trace.sampled_ms ? trace.frame_age_ms : -1)
+             << " partial=" << (trace.sampled_ms && trace.partial)
+             << " unsent=" << (trace.sampled_ms ? trace.unsent : -1)
+             << " app_bytes=" << (trace.sampled_ms ? trace.buffered : -1)
              << " reliable_depth=" << ReliableOutboxHub::Instance().Depth(conn)
              << " control_blocked=" << ControlResponseOutbox::Instance().BlocksMove(conn);
 }

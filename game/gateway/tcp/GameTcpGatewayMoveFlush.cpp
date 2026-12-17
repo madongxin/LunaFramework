@@ -84,6 +84,7 @@ void ApplyMoveCommit(const std::shared_ptr<MoveCoalesceSlot> &slot,
             stamp.state_seq = e.state_seq;
             stamps.push_back(stamp);
         }
+        slot->trace.Complete(now, committed, frame_bytes);
         if (committed) {
             slot->ledger.NoteKernelWrite(stamps, now, frame_bytes);
             slot->slow.NoteMoveWritten(now);
@@ -165,6 +166,18 @@ static std::vector<AoiMoveStamp> PickMovesLocked(MoveCoalesceSlot &slot, int64_t
 static bool DeferParkedMove(const std::shared_ptr<MoveCoalesceSlot> &slot,
                             const std::shared_ptr<TcpConnection> &live,
                             const std::weak_ptr<TcpConnection> &weak, uint64_t conn_id) {
+    if (live->holding_latest_move() || live->latest_move_awaiting_write()) {
+        const auto age = live->parked_move_age_ms();
+        const int unsent = live->unsent_bytes();
+        const int app = live->send_buf() ? live->send_buf()->readablebytes() : 0;
+        std::lock_guard<std::mutex> lk(slot->mu);
+        auto &trace = slot->trace;
+        trace.frame_age_ms = age;
+        trace.sampled_ms = SteadyMs();
+        trace.unsent = unsent;
+        trace.buffered = app;
+        trace.partial = live->latest_move_awaiting_write();
+    }
     // 半帧已经进了内核就等写完。还没写出第一个字节的停放帧可以换成更新的一批。
     if (live->latest_move_awaiting_write()) {
         {

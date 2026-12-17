@@ -7,6 +7,7 @@
 #include "AoiMoveCoalesceLedger.h"
 #include "AoiOutboundOrder.h"
 #include "SlowClientPolicy.h"
+#include "MoveHoldTrace.h"
 #include "game.pb.h"
 
 #include <cstdint>
@@ -37,6 +38,7 @@ struct MoveCoalesceSlot {
     SlowClientTracker slow;                  ///< 慢客户端状态机：逐级触发 Degrade → ClearSlot → Close
     std::vector<game::AoiEvent> resync;      ///< ClearSlot 清空待发槽时暂存的实体位置，后续按需补发快照重同步
     AoiOutboundBooks books;                  ///< 记录已通知实体集合与 LEAVE 墓碑（防止迟到 MOVE 在 LEAVE 后复活）
+    MoveHoldTrace trace;
     int64_t last_park_swap_ms = 0;           ///< 上一次因内核发送队列 >16KB 而置换停放移动帧的时间戳（1 秒节流）
 };
 

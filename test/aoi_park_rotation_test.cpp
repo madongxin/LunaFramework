@@ -6,6 +6,7 @@
 #include "AoiMoveCoalesceLedger.h"
 #include "MoveSendConfig.h"
 #include "ParkProbe.h"
+#include "../game/gateway/tcp/MoveHoldTrace.h"
 
 #include <cstdio>
 #include <vector>
@@ -138,6 +139,15 @@ void TestParkAgeIgnoresUnrelatedDrain() {
 }  // namespace
 
 int main() {
+    game_tcp_gateway_internal::MoveHoldTrace trace;
+    trace.sampled_ms = 5;
+    trace.Complete(10, false, -1);
+    trace.Complete(20, false, 0);
+    Expect(trace.swaps == 1 && trace.replacements == 1 && trace.sampled_ms == 0 &&
+               trace.last_commit_ms == 0, "swap and cancel are not commits");
+    trace.Complete(30, true, 40);
+    Expect(trace.swaps == 0 && trace.replacements == 0 && trace.last_commit_ms == 30,
+           "commit resets the episode");
     TestQueueStuckDoesNotFreezeSlot();
     TestBulkDeferLetsMoveOut();
     TestParkAgeIgnoresUnrelatedDrain();
