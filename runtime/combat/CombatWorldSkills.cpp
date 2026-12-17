@@ -42,6 +42,9 @@ void CombatWorld::HandleMonsterKilledLocked(MonsterRuntimeState *m, uint64_t kil
     for (const auto &b : m->buffs) {
         CombatBuffEvent be;
         be.target_id = m->monster_id;
+        be.monster_x = m->x;
+        be.monster_z = m->z;
+        be.caster_player = b.caster_kind == EntityKind::Player ? b.caster_id : 0;
         be.target_kind = EntityKind::Monster;
         be.buff_id = b.buff_id;
         be.active = false;
@@ -209,15 +212,18 @@ bool CombatWorld::CastPlayerSkill(const SkillCastInput &in, CombatStats *caster_
         if (dmg.final_damage <= 0)
             continue;
 
-        std::vector<uint32_t> depleted_shields;
+        std::vector<RemovedBuff> depleted_shields;
         const int32_t hp_loss =
             BuffRuntime::AbsorbShield(&m.buffs, dmg.final_damage, &dmg.shield_absorbed,
-                                      &depleted_shields);
-        for (uint32_t bid : depleted_shields) {
+                                      nullptr, &depleted_shields);
+        for (const auto &removed : depleted_shields) {
             CombatBuffEvent be;
             be.target_id = m.monster_id;
+            be.monster_x = m.x;
+            be.monster_z = m.z;
             be.target_kind = EntityKind::Monster;
-            be.buff_id = bid;
+            be.caster_player = removed.caster_player;
+            be.buff_id = removed.id;
             be.active = false;
             be.expire_at_ms = in.now_ms;
             be.server_time_ms = in.now_ms;
@@ -251,7 +257,10 @@ bool CombatWorld::CastPlayerSkill(const SkillCastInput &in, CombatStats *caster_
             be.refreshed = BuffRuntime::ApplyOrRefresh(&m.buffs, *skill_buff, in.player_id, EntityKind::Player,
                                         in.now_ms, &expire_at);
             be.target_id = m.monster_id;
+            be.monster_x = m.x;
+            be.monster_z = m.z;
             be.target_kind = EntityKind::Monster;
+            be.caster_player = in.player_id;
             be.buff_id = skill_buff->buff_id;
             be.active = true;
             be.expire_at_ms = expire_at;

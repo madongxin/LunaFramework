@@ -54,7 +54,8 @@ bool BuffRuntime::ApplyOrRefresh(std::vector<ActiveBuff> *buffs, const BuffTable
 
 int32_t BuffRuntime::AbsorbShield(std::vector<ActiveBuff> *buffs, int32_t incoming_damage,
                                   int32_t *absorbed_out,
-                                  std::vector<uint32_t> *depleted_buff_ids) {
+                                  std::vector<uint32_t> *depleted_buff_ids,
+                                  std::vector<RemovedBuff> *removed) {
     if (absorbed_out)
         *absorbed_out = 0;
     if (!buffs || incoming_damage <= 0)
@@ -73,6 +74,8 @@ int32_t BuffRuntime::AbsorbShield(std::vector<ActiveBuff> *buffs, int32_t incomi
         remain -= take;
         total_absorbed += take;
         if (it->shield_remaining <= 0.001f) {
+            if (removed)
+                removed->push_back({it->buff_id, it->caster_kind == EntityKind::Player ? it->caster_id : 0});
             if (depleted_buff_ids)
                 depleted_buff_ids->push_back(it->buff_id);
             it = buffs->erase(it);
@@ -96,7 +99,8 @@ float BuffRuntime::MoveSpeedMultiplier(const std::vector<ActiveBuff> &buffs) {
 
 void BuffRuntime::Tick(std::vector<ActiveBuff> *buffs, int64_t now_ms,
                        std::vector<BuffDotTick> *dot_ticks,
-                       std::vector<uint32_t> *expired_buff_ids) {
+                       std::vector<uint32_t> *expired_buff_ids,
+                                  std::vector<RemovedBuff> *removed) {
     if (!buffs)
         return;
     for (auto it = buffs->begin(); it != buffs->end();) {
@@ -115,6 +119,8 @@ void BuffRuntime::Tick(std::vector<ActiveBuff> *buffs, int64_t now_ms,
             }
         }
         if (now_ms >= it->expire_at_ms) {
+            if (removed)
+                removed->push_back({it->buff_id, it->caster_kind == EntityKind::Player ? it->caster_id : 0});
             if (expired_buff_ids)
                 expired_buff_ids->push_back(it->buff_id);
             it = buffs->erase(it);

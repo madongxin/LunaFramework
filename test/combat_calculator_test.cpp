@@ -154,7 +154,16 @@ void TestBuffRuntime() {
     assert(expired.empty());
 
     dots.clear();
-    BuffRuntime::Tick(&buffs, 6100, &dots, &expired);
+    std::vector<RemovedBuff> removed;
+    BuffRuntime::Tick(&buffs, 6100, &dots, &expired, &removed);
+    assert(removed.size() == 2 && removed.back().caster_player == 77);
+    CombatBuffEvent ev;
+    ev.monster_x = 100;
+    ev.monster_z = 50;
+    ev.caster_player = removed.back().caster_player;
+    assert(ev.VisibleTo(1, 103, 54, 25));
+    assert(!ev.VisibleTo(2, 104, 54, 25));
+    assert(ev.VisibleTo(77, 0, 0, 25));
     assert(dots.size() == 1);  // t=6000
     assert(expired.size() == 2);  // slow(5500) + burn(6000)
     assert(buffs.empty());

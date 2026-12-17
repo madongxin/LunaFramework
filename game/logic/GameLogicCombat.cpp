@@ -48,6 +48,14 @@ combat::CombatStats PlayerAttributesToCombatStats(const game::PlayerAttributes &
     return s;
 }
 
+bool MonsterBuffScopeEnabled() {
+    static const bool enabled = [] {
+        const char *v = std::getenv("LUNASERVER_MONSTER_BUFF_SCOPE");
+        return v && v[0] == '1' && v[1] == 0;
+    }();
+    return enabled;
+}
+
 float CombatAoiRadiusM() {
     static const float r = []() {
         if (const char *env = std::getenv("LUNASERVER_COMBAT_AOI_RADIUS_M")) {
@@ -494,7 +502,14 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
         const std::vector<MapRuntime::MapRecipient> *target_rec = &recipients;
         std::vector<MapRuntime::MapRecipient> scoped;
         auto it = (p1 != 0) ? player_pos.find(p1) : player_pos.end();
-        if (it != player_pos.end()) {
+        // 怪物不在玩家坐标表中。使用事件快照，空集合也不能回退到全图。
+        if (ev.target_kind == combat::EntityKind::Monster && MonsterBuffScopeEnabled()) {
+            for (const auto &r : recipients) {
+                if (ev.VisibleTo(r.player_id, r.x, r.z, combat_r2))
+                    scoped.push_back(r);
+            }
+            target_rec = &scoped;
+        } else if (it != player_pos.end()) {
             scoped = FilterRecipientsByRange(recipients, it->second.first, it->second.second,
                                              combat_r2, p1, 0);
             target_rec = &scoped;

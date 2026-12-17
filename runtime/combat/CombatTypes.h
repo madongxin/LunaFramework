@@ -144,6 +144,14 @@ struct CombatBuffEvent {
     int64_t expire_at_ms = 0;
     int64_t server_time_ms = 0;
     bool refreshed = false;  // 仅用于统计，不写入客户端协议。
+    // 锁内复制事件发生时的位置，派发时怪物可能已死亡或归位。
+    float monster_x = 0, monster_z = 0;
+    uint64_t caster_player = 0;
+
+    bool VisibleTo(uint64_t player, float x, float z, float range_sq) const {
+        const float dx = monster_x - x, dz = monster_z - z;
+        return (caster_player != 0 && player == caster_player) || dx * dx + dz * dz <= range_sq;
+    }
 };
 
 struct CombatTelegraphEvent {

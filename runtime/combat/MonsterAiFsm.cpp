@@ -76,6 +76,9 @@ void EnterReturnState(MonsterRuntimeState *m, int64_t now_ms, CombatTickOutput *
             continue;
         CombatBuffEvent be;
         be.target_id = m->monster_id;
+        be.monster_x = m->x;
+        be.monster_z = m->z;
+        be.caster_player = b.caster_kind == EntityKind::Player ? b.caster_id : 0;
         be.target_kind = EntityKind::Monster;
         be.buff_id = b.buff_id;
         be.active = false;

@@ -267,8 +267,8 @@ void CombatWorld::Tick(
             if (m.alive) {
                 if (!m.buffs.empty()) {
                     std::vector<BuffDotTick> dots;
-                    std::vector<uint32_t> expired;
-                    BuffRuntime::Tick(&m.buffs, now_ms, &dots, &expired);
+                    std::vector<RemovedBuff> expired;
+                    BuffRuntime::Tick(&m.buffs, now_ms, &dots, nullptr, &expired);
 
                     for (const auto &dt : dots) {
                         if (!m.alive)
@@ -276,14 +276,17 @@ void CombatWorld::Tick(
                         const int32_t raw_mit = CombatCalculator::ComputeFlatMitigatedDamage(
                             dt.raw_damage, dt.damage_type, MonsterCombatStats(m));
                         int32_t absorbed = 0;
-                        std::vector<uint32_t> depleted;
+                        std::vector<RemovedBuff> depleted;
                         const int32_t hp_loss =
-                            BuffRuntime::AbsorbShield(&m.buffs, raw_mit, &absorbed, &depleted);
-                        for (uint32_t bid : depleted) {
+                            BuffRuntime::AbsorbShield(&m.buffs, raw_mit, &absorbed, nullptr, &depleted);
+                        for (const auto &removed : depleted) {
                             CombatBuffEvent be;
                             be.target_id = m.monster_id;
+                            be.monster_x = m.x;
+                            be.monster_z = m.z;
                             be.target_kind = EntityKind::Monster;
-                            be.buff_id = bid;
+                            be.caster_player = removed.caster_player;
+                            be.buff_id = removed.id;
                             be.active = false;
                             be.expire_at_ms = now_ms;
                             be.server_time_ms = now_ms;
@@ -315,11 +318,14 @@ void CombatWorld::Tick(
                                 cfg, &out);
                         }
                     }
-                    for (uint32_t bid : expired) {
+                    for (const auto &removed : expired) {
                         CombatBuffEvent be;
                         be.target_id = m.monster_id;
+                        be.monster_x = m.x;
+                        be.monster_z = m.z;
                         be.target_kind = EntityKind::Monster;
-                        be.buff_id = bid;
+                        be.caster_player = removed.caster_player;
+                        be.buff_id = removed.id;
                         be.active = false;
                         be.expire_at_ms = now_ms;
                         be.server_time_ms = now_ms;

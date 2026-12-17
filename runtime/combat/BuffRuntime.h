@@ -22,6 +22,12 @@ struct BuffDotTick {
     std::string damage_type = "MAGICAL";
 };
 
+// 仅怪物 Buff 移除事件需要保留施法玩家。原有玩家路径仍可只收集 ID。
+struct RemovedBuff {
+    uint32_t id;
+    uint64_t caster_player;
+};
+
 class BuffRuntime {
 public:
     /** 施加或刷新同 ID Buff（不叠层，重置到期时间与护盾值）。仅刷新已有条目时返回 true。 */
@@ -35,7 +41,8 @@ public:
      */
     static int32_t AbsorbShield(std::vector<ActiveBuff> *buffs, int32_t incoming_damage,
                                 int32_t *absorbed_out,
-                                std::vector<uint32_t> *depleted_buff_ids = nullptr);
+                                std::vector<uint32_t> *depleted_buff_ids = nullptr,
+                                std::vector<RemovedBuff> *removed = nullptr);
 
     /** 计算所有 MOVE_SPEED_MOD Buff 叠加后的移速倍率（下限 0.2，上限 2.5）。 */
     static float MoveSpeedMultiplier(const std::vector<ActiveBuff> &buffs);
@@ -43,7 +50,8 @@ public:
     /** 推进 Buff 周期：触发到点的 DOT 并移除已过期 Buff。 */
     static void Tick(std::vector<ActiveBuff> *buffs, int64_t now_ms,
                      std::vector<BuffDotTick> *dot_ticks,
-                     std::vector<uint32_t> *expired_buff_ids);
+                     std::vector<uint32_t> *expired_buff_ids,
+                                std::vector<RemovedBuff> *removed = nullptr);
 };
 
 }  // namespace combat
