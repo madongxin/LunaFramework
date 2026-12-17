@@ -1175,6 +1175,10 @@ void TcpConnection::ArmParkedMoveRetry() {
 
 void TcpConnection::OnParkedMoveTimer() {
     move_retry_armed_ = false;
+    ResumeParkedMove();
+}
+
+void TcpConnection::ResumeParkedMove() {
     if (state_ != ConnectionState::Connected || in_close_ || !send_buf_ || !send_hold_move_)
         return;
     NoteParkSample();

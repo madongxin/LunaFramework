@@ -294,7 +294,7 @@ void TestLatestMoveHeldWhileKernelBusy() {
     ::close(lfd);
 }
 
-void TestParkedMoveRetriesAfterKernelDrains() {
+void TestParkedMoveRetriesAfterKernelDrains(bool early = false) {
     int lfd = ::socket(AF_INET, SOCK_STREAM, 0);
     Expect(lfd >= 0, "tcp listen retry");
     int yes = 1;
@@ -332,7 +332,19 @@ void TestParkedMoveRetriesAfterKernelDrains() {
     conn->set_message_callback([](const std::shared_ptr<TcpConnection> &) {});
     conn->ConnectionEstablished();
     const std::string frame(64, 'M');
-    Expect(conn->TrySendLatestMove(frame), "parked move accepted");
+    int committed = 0;
+    conn->set_latest_move_commit_callback(
+        [&](std::vector<TcpConnection::LatestMoveAck>, bool ok, int) {
+            if (ok) ++committed;
+        });
+    std::vector<TcpConnection::LatestMoveAck> stamps(1);
+    stamps.front().entity_id = 7;
+    stamps.front().state_seq = 15;
+    Expect(conn->TrySendLatestMove(frame, stamps), "parked move accepted");
+    if (early) {
+        conn->ResumeParkedMove();
+        Expect(conn->holding_latest_move() && !committed, "busy socket still defers MOVE");
+    }
     Expect(conn->holding_latest_move(), "move is held");
 
     std::thread drain([&]() {
@@ -349,9 +361,20 @@ void TestParkedMoveRetriesAfterKernelDrains() {
             break;
         }
     });
+    if (early) {
+        // 暂不启动 EventLoop，证明可写恢复无需等已挂定时器到期。
+        const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(900);
+        while (conn->holding_latest_move() && std::chrono::steady_clock::now() < until) {
+            if (!conn->move_parked_on_kernel_queue())
+                conn->ResumeParkedMove();
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        Expect(committed == 1, "recovery before timer commits once");
+    }
     loop.RunAfter(0.45, [&loop]() { loop.Quit(); });
     loop.Loop();
     drain.join();
+    Expect(committed == 1, "timer never commits a recovered frame twice");
     Expect(!conn->holding_latest_move(), "timer released the parked move");
     Expect(conn->send_buf()->readablebytes() == 0, "parked move left the app buffer");
 
@@ -887,6 +910,7 @@ int main(int argc, char **argv) {
     TestLatestMoveSendsWhenIdle();
     TestLatestMoveHeldWhileKernelBusy();
     TestParkedMoveRetriesAfterKernelDrains();
+    TestParkedMoveRetriesAfterKernelDrains(true);
     TestParkedMoveStaysUntilWritable();
     TestFullKernelDoesNotStickTheSameMove();
     TestReadBurstSyscallCount();

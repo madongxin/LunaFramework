@@ -3,6 +3,8 @@
  */
 
 #include "GameTcpGatewayInternal.h"
+#include "ControlResponseOutbox.h"
+#include "ReliableOutbox.h"
 #include "GatewayLoginRoute.h"
 #include "ReplySink.h"
 #include "TcpConnection.h"
@@ -60,9 +62,21 @@ int WriteFrameOnConn(const std::weak_ptr<TcpConnection> &weak_conn, const std::s
             MakeRoomForControl(live.get());
         if (urgent)
             ok = live->TrySendUrgent(frame);
-        else if (batchable)
+        else if (batchable) {
+            // 仅普通战斗推送尝试利用两次 200ms 定时器之间的可写窗口。
+            // 不调整准入水位，也不绕过可靠队列或仍在排队的控制回包。
+            static const bool resume = [] {
+                const char *v = EnvRaw("LUNASERVER_MOVE_BEFORE_COMBAT");
+                return v && v[0] == '1' && v[1] == 0;
+            }();
+            if (resume && live->holding_latest_move() && !live->latest_move_awaiting_write() &&
+                !live->ControlReplyBuffered() && !live->move_parked_on_kernel_queue() &&
+                ReliableOutboxHub::Instance().Depth(conn_id) == 0 &&
+                !ControlResponseOutbox::Instance().BlocksMove(conn_id)) {
+                live->ResumeParkedMove();
+            }
             ok = live->TrySendSmallPush(frame);
-        else
+        } else
             ok = live->TrySend(frame);
     }
     // ENTER/LEAVE 发不出去时丢掉排队的移动包再试一次。不改这一帧的内容。

@@ -182,6 +182,8 @@ public:
     int unsent_bytes() const;
     /** 最新移动帧正压在应用缓冲末尾，还没 write。只在所属 EventLoop 上调用。 */
     bool holding_latest_move() const { return send_hold_move_; }
+    // 只允许所属 EventLoop 调用。不取消已挂的重试定时器，不对半帧再次准入。
+    void ResumeParkedMove();
     /** 位置帧停在应用缓冲里，是因为内核未发送队列还高于 16KB。这时不能把帧丢掉重选。 */
     bool move_parked_on_kernel_queue() const;
     uint64_t id() const;
