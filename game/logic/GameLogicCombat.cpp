@@ -8,6 +8,7 @@
 #include "BrpcGameDbRepository.h"
 #include "CombatEventWriter.h"
 #include "CombatMetrics.h"
+#include "CombatPushBatch.h"
 #include "CombatTypes.h"
 #include "CombatWorld.h"
 #include "ConfigTableCenter.h"
@@ -89,10 +90,18 @@ std::vector<MapRuntime::MapRecipient> FilterRecipientsByRange(
     return out;
 }
 
+using gamelogic_internal::CombatPushBatch;
+
+void SendCombatItems(CombatPushBatch::Items items) {
+    combat_metrics::Scope push_time(combat_metrics::GroupedPush);
+    GameLogicPush::PushGrouped(std::move(items));
+}
+
 void DispatchPushToRecipients(const std::vector<MapRuntime::MapRecipient> &recipients,
                               const game::GameResponse &msg, const char *message_type,
                               bool reliable, bool coalescable,
-                              const GameLogic::CombatPushObserver &observer) {
+                              const GameLogic::CombatPushObserver &observer,
+                              CombatPushBatch *batch = nullptr) {
     if (recipients.empty())
         return;
     std::string payload;
@@ -117,10 +126,12 @@ void DispatchPushToRecipients(const std::vector<MapRuntime::MapRecipient> &recip
         item.coalescable = coalescable;
         items.push_back(std::move(item));
     }
-    if (!items.empty()) {
-        combat_metrics::Scope push_time(combat_metrics::GroupedPush);
-        GameLogicPush::PushGrouped(std::move(items));
-    }
+    if (items.empty())
+        return;
+    if (batch)
+        batch->Append(std::move(items));
+    else
+        SendCombatItems(std::move(items));
 }
 
 void DispatchMonsterAoiByRange(
@@ -467,6 +478,11 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
             player_pos.emplace(r.player_id, std::make_pair(r.x, r.z));
     }
 
+    static const bool combine = [] {
+        const char *v = std::getenv("LUNASERVER_COMBAT_BATCH_PUSH");
+        return v && std::string(v) == "1";
+    }();
+    CombatPushBatch batch(combine, SendCombatItems);
     for (const auto &ev : out.casts) {
         std::vector<MapRuntime::MapRecipient> scoped;
         if (ev.caster_kind == combat::EntityKind::Player) {
@@ -483,10 +499,13 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
         game::GameResponse msg;
         gamelogic_internal::WriteCombatEvent(ev, msg);
         combat_metrics::cast_recipients.fetch_add(scoped.size(), std::memory_order_relaxed);
-        DispatchPushToRecipients(scoped, msg, "combat.skill_cast.v1", false, false, obs);
+        DispatchPushToRecipients(scoped, msg, "combat.skill_cast.v1", false, false, obs, &batch);
     }
 
     for (const auto &ev : out.damages) {
+        // 即使击杀事件最后没有收件人，也不能跨可靠边界聚合。
+        if (ev.target_killed)
+            batch.Flush();
         const uint64_t p1 = ev.attacker_kind == combat::EntityKind::Player ? ev.attacker_id : 0;
         const uint64_t p2 = ev.target_kind == combat::EntityKind::Player ? ev.target_id : 0;
         const std::vector<MapRuntime::MapRecipient> *target_rec = &recipients;
@@ -505,7 +524,7 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
         gamelogic_internal::WriteCombatEvent(ev, msg);
         combat_metrics::damage_recipients.fetch_add(target_rec->size(), std::memory_order_relaxed);
         DispatchPushToRecipients(*target_rec, msg, "combat.damage.v1", ev.target_killed,
-                                 false, obs);
+                                 false, obs, ev.target_killed ? nullptr : &batch);
     }
 
     for (const auto &ev : out.buffs) {
@@ -531,9 +550,10 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
             continue;
         game::GameResponse msg;
         gamelogic_internal::WriteCombatEvent(ev, msg);
-        DispatchPushToRecipients(*target_rec, msg, "combat.buff.v1", false, false, obs);
+        DispatchPushToRecipients(*target_rec, msg, "combat.buff.v1", false, false, obs, &batch);
     }
 
+    batch.Flush();
     for (const auto &ev : out.telegraphs) {
         auto scoped = FilterRecipientsByRange(recipients, ev.center_x, ev.center_z,
                                               combat_r2);

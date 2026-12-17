@@ -4,6 +4,7 @@
  */
 
 #include "CombatWorld.h"
+#include "CombatPushBatch.h"
 #include "ConfigTableCenter.h"
 #include "ConnectionPool.h"
 #include "GameLogic.h"
@@ -279,7 +280,40 @@ void TestCombatEndToEndFlow() {
 
 }  // namespace
 
+void TestCombatBatch() {
+    using Batch = gamelogic_internal::CombatPushBatch;
+    std::vector<Batch::Items> sent;
+    auto sink = [&](Batch::Items items) { sent.push_back(std::move(items)); };
+    GameLogicPush::GatewayPushItem a, b, kill;
+    a.gateway_instance_id = "gw1";
+    b.gateway_instance_id = "gw2";
+    kill.reliable = true;
+    Batch off(false, sink);
+    off.Append({a});
+    off.Append({b});
+    assert(sent.size() == 2);
+    sent.clear();
+    Batch on(true, sink);
+    on.Append({a});
+    on.Append({b, a});
+    assert(sent.empty());
+    on.Append({kill});
+    assert(sent.size() == 2 && sent[1][0].reliable);
+    assert(sent[0].size() == 3 && sent[0][0].gateway_instance_id == "gw1" &&
+           sent[0][1].gateway_instance_id == "gw2" && sent[0][2].gateway_instance_id == "gw1");
+    on.Append(Batch::Items(63, a));
+    on.Append({b, b});
+    on.Flush();
+    assert(sent.size() == 4 && sent[2].size() == 63 && sent[3].size() == 2);
+    a.payload.resize(40000);
+    on.Append({a});
+    on.Append({a});
+    on.Flush();
+    assert(sent.size() == 6);
+}
+
 int main() {
+    TestCombatBatch();
     ConnectionPool::ForbidInit("combat_skill_flow_test unit isolation");
     TestCombatEndToEndFlow();
     std::cout << "combat_skill_flow_test PASS\n";
