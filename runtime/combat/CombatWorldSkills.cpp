@@ -179,9 +179,9 @@ bool CombatWorld::CastPlayerSkill(const SkillCastInput &in, CombatStats *caster_
     const bool is_self_shield_buff = (skill_buff != nullptr && skill_buff->kind == "SHIELD");
     if (is_self_shield_buff) {
         int64_t expire_at = 0;
-        BuffRuntime::ApplyOrRefresh(&player_buffs_[in.player_id], *skill_buff, in.player_id,
-                                    EntityKind::Player, in.now_ms, &expire_at);
         CombatBuffEvent be;
+        be.refreshed = BuffRuntime::ApplyOrRefresh(&player_buffs_[in.player_id], *skill_buff, in.player_id,
+                                    EntityKind::Player, in.now_ms, &expire_at);
         be.target_id = in.player_id;
         be.target_kind = EntityKind::Player;
         be.buff_id = skill_buff->buff_id;
@@ -247,9 +247,9 @@ bool CombatWorld::CastPlayerSkill(const SkillCastInput &in, CombatStats *caster_
 
         if (!killed && skill_buff != nullptr && !is_self_shield_buff) {
             int64_t expire_at = 0;
-            BuffRuntime::ApplyOrRefresh(&m.buffs, *skill_buff, in.player_id, EntityKind::Player,
-                                        in.now_ms, &expire_at);
             CombatBuffEvent be;
+            be.refreshed = BuffRuntime::ApplyOrRefresh(&m.buffs, *skill_buff, in.player_id, EntityKind::Player,
+                                        in.now_ms, &expire_at);
             be.target_id = m.monster_id;
             be.target_kind = EntityKind::Monster;
             be.buff_id = skill_buff->buff_id;

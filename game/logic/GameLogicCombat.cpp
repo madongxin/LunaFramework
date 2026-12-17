@@ -499,6 +499,8 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
                                              combat_r2, p1, 0);
             target_rec = &scoped;
         }
+        combat_metrics::NoteBuff(ev.target_kind == combat::EntityKind::Monster, ev.active,
+                                 ev.refreshed, target_rec->size());
         if (target_rec->empty())
             continue;
         game::GameResponse msg;

@@ -206,9 +206,9 @@ void ApplyMonsterDamageToPlayer(MonsterRuntimeState *m, PlayerCombatView *target
     if (!killed && skill.buff_id != 0 && ctx.cfg && ctx.player_buffs) {
         if (const BuffTableRow *btpl = ctx.cfg->FindBuff(skill.buff_id)) {
             int64_t exp = 0;
-            BuffRuntime::ApplyOrRefresh(&(*ctx.player_buffs)[target->player_id], *btpl,
-                                        m->monster_id, EntityKind::Monster, ctx.now_ms, &exp);
             CombatBuffEvent be;
+            be.refreshed = BuffRuntime::ApplyOrRefresh(&(*ctx.player_buffs)[target->player_id], *btpl,
+                                        m->monster_id, EntityKind::Monster, ctx.now_ms, &exp);
             be.target_id = target->player_id;
             be.target_kind = EntityKind::Player;
             be.buff_id = btpl->buff_id;

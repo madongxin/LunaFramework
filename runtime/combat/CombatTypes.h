@@ -143,6 +143,7 @@ struct CombatBuffEvent {
     bool active = true;
     int64_t expire_at_ms = 0;
     int64_t server_time_ms = 0;
+    bool refreshed = false;  // 仅用于统计，不写入客户端协议。
 };
 
 struct CombatTelegraphEvent {

@@ -114,9 +114,9 @@ void CombatWorld::ResolveDueTelegraphsLocked(
             if (!killed && sk->buff_id != 0) {
                 if (const BuffTableRow *btpl = cfg->FindBuff(sk->buff_id)) {
                     int64_t exp = 0;
-                    BuffRuntime::ApplyOrRefresh(&pbuffs, *btpl, caster.monster_id,
-                                                EntityKind::Monster, now_ms, &exp);
                     CombatBuffEvent be;
+                    be.refreshed = BuffRuntime::ApplyOrRefresh(&pbuffs, *btpl, caster.monster_id,
+                                                EntityKind::Monster, now_ms, &exp);
                     be.target_id = p.player_id;
                     be.target_kind = EntityKind::Player;
                     be.buff_id = btpl->buff_id;

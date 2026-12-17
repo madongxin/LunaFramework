@@ -10,11 +10,11 @@
 
 namespace combat {
 
-void BuffRuntime::ApplyOrRefresh(std::vector<ActiveBuff> *buffs, const BuffTableRow &tpl,
+bool BuffRuntime::ApplyOrRefresh(std::vector<ActiveBuff> *buffs, const BuffTableRow &tpl,
                                  uint64_t caster_id, EntityKind caster_kind, int64_t now_ms,
                                  int64_t *expire_at_out) {
     if (!buffs || tpl.buff_id == 0 || tpl.duration_ms <= 0)
-        return;
+        return false;
     const int64_t expire_at = now_ms + tpl.duration_ms;
     if (expire_at_out)
         *expire_at_out = expire_at;
@@ -32,7 +32,7 @@ void BuffRuntime::ApplyOrRefresh(std::vector<ActiveBuff> *buffs, const BuffTable
                 b.shield_remaining = std::max(0.0f, tpl.value);
             if (tpl.kind == "DOT" && tpl.tick_interval_ms > 0 && b.next_tick_ms <= now_ms)
                 b.next_tick_ms = now_ms + tpl.tick_interval_ms;
-            return;
+            return true;
         }
     }
 
@@ -49,6 +49,7 @@ void BuffRuntime::ApplyOrRefresh(std::vector<ActiveBuff> *buffs, const BuffTable
     b.caster_id = caster_id;
     b.caster_kind = caster_kind;
     buffs->push_back(std::move(b));
+    return false;
 }
 
 int32_t BuffRuntime::AbsorbShield(std::vector<ActiveBuff> *buffs, int32_t incoming_damage,

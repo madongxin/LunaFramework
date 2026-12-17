@@ -24,8 +24,8 @@ struct BuffDotTick {
 
 class BuffRuntime {
 public:
-    /** 施加或刷新同 ID Buff（不叠层，重置到期时间与护盾值）。 */
-    static void ApplyOrRefresh(std::vector<ActiveBuff> *buffs, const BuffTableRow &tpl,
+    /** 施加或刷新同 ID Buff（不叠层，重置到期时间与护盾值）。仅刷新已有条目时返回 true。 */
+    static bool ApplyOrRefresh(std::vector<ActiveBuff> *buffs, const BuffTableRow &tpl,
                                uint64_t caster_id, EntityKind caster_kind, int64_t now_ms,
                                int64_t *expire_at_out = nullptr);
 

@@ -90,7 +90,12 @@ int main(int argc, char **argv) {
     send_pressure::Reject(true, false);
     metrics.IncTcpConnect();
     combat_metrics::skill_requests.fetch_add(2, std::memory_order_relaxed);
+    combat_metrics::NoteBuff(true, true, true, 7);
+    combat_metrics::NoteBuff(false, false, false, 0);
     const std::string after = metrics.PrometheusText();
+    if (after.find("buff_recipients_total{target=\"monster\",action=\"refresh\"} 7\n") == std::string::npos ||
+        after.find("buff_events_total{target=\"player\",action=\"remove\"} 1\n") == std::string::npos)
+        return 1;
     if (after.find("socket_refused_total{reason=\"normal_cap\"} 1\n") == std::string::npos ||
         after.find("gateway_push_rejected_total{reliable=\"1\",aoi=\"0\"} 1\n") == std::string::npos)
         return 1;

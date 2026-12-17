@@ -34,6 +34,8 @@
 # HELP lunaserver_aoi_unexpected_leave_total
 # HELP lunaserver_aoi_visible_query_us_sum
 # HELP lunaserver_aoi_worker_inflight
+# HELP lunaserver_combat_buff_events_total
+# HELP lunaserver_combat_buff_recipients_total
 # HELP lunaserver_combat_cast_recipients_total
 # HELP lunaserver_combat_damage_recipients_total
 # HELP lunaserver_combat_skill_damage_events_total
@@ -218,6 +220,8 @@
 # TYPE lunaserver_aoi_unexpected_leave_total
 # TYPE lunaserver_aoi_visible_query_us_sum
 # TYPE lunaserver_aoi_worker_inflight
+# TYPE lunaserver_combat_buff_events_total
+# TYPE lunaserver_combat_buff_recipients_total
 # TYPE lunaserver_combat_cast_recipients_total
 # TYPE lunaserver_combat_damage_recipients_total
 # TYPE lunaserver_combat_skill_damage_events_total
@@ -401,6 +405,8 @@ lunaserver_aoi_tombstone_reject_then_enter_total
 lunaserver_aoi_unexpected_leave_total
 lunaserver_aoi_visible_query_us_sum
 lunaserver_aoi_worker_inflight
+lunaserver_combat_buff_events_total
+lunaserver_combat_buff_recipients_total
 lunaserver_combat_cast_recipients_total
 lunaserver_combat_damage_recipients_total
 lunaserver_combat_skill_damage_events_total
