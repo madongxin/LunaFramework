@@ -1,6 +1,7 @@
 /** 运维计数及连接、会话、推送指标。各分组仍按原有顺序写入同一个输出流。 */
 #include "OpsMetrics.h"
 #include "CombatMetrics.h"
+#include "AoiPublishMetrics.h"
 #include "DispatchTiming.h"
 #include "OpsMetricText.h"
 #include "ServerStats.h"
@@ -246,6 +247,26 @@ void OpsMetrics::AppendOnlineAndQueues(std::ostringstream &os) const {
             combat_metrics::skill_damage_events.load(std::memory_order_relaxed));
     dispatch_timing::Export(os);
     combat_metrics::ExportBuff(os);
+    Counter(os, "lunaserver_aoi_publish_move_input_total", "MOVE events entering a lane including released holds.",
+            aoi_publish::move_input.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_publish_merged_total", "MOVE events subsumed at ingress.",
+            aoi_publish::merged.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_publish_sampled_out_total", "MOVE events subsumed during publication.",
+            aoi_publish::sampled_out.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_publish_suppressed_total", "Events blocked by recipient gate.",
+            aoi_publish::suppressed.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_publish_drains_total", "Nonempty lane drains.",
+            aoi_publish::drains.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_publish_pressure_total", "Pure MOVE drains at threshold before deadline.",
+            aoi_publish::pressure.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_publish_oldest_ms_total", "Sum of oldest batch age per drain in ms.",
+            aoi_publish::oldest_ms.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_publish_worker_us_total", "Total drain work including grouped push in us.",
+            aoi_publish::worker_us.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_publish_push_calls_total", "Grouped push invocations.",
+            aoi_publish::push_calls.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_publish_push_us_total", "Wall time inside grouped push in us.",
+            aoi_publish::push_us.load(std::memory_order_relaxed));
     combat_metrics::ExportTiming(os);
     Counter(os, "lunaserver_combat_cast_recipients_total",
             "Intended cast recipients after visibility filtering, before delivery.",

@@ -6,6 +6,7 @@
 #include "GameLogicInternal.h"
 #include "AoiHoldGate.h"
 #include "AoiPublishQueue.h"
+#include "AoiPublishMetrics.h"
 #include "AoiRecipientGate.h"
 #include "GameLogicPush.h"
 #include "Logging.h"
@@ -168,6 +169,9 @@ void AoiLaneMain(AoiLane *lane) {
                 return;
             const int64_t oldest =
                 lane->q.front().enqueued_ms > 0 ? NowMs() - lane->q.front().enqueued_ms : 0;
+            aoi_publish::Drain(oldest, early && !lane->stop.load() && !g_aoi_stop.load() &&
+                               oldest < kAoiLaneHoldMs && AoiReadyToDrain(lane->q, true) &&
+                               !AoiReadyToDrain(lane->q, false));
             lane->pending.Clear();
             taken.reserve(lane->q.size());
             while (!lane->q.empty()) {
@@ -179,7 +183,9 @@ void AoiLaneMain(AoiLane *lane) {
             OpsMetrics::Instance().SetAoiWorkerInflight(static_cast<int64_t>(taken.size()));
             OpsMetrics::Instance().SetAoiBatchOldestAgeMs(oldest);
         }
+        const auto start = aoi_publish::Clock::now();
         PublishTaken(std::move(taken));
+        aoi_publish::Elapsed(aoi_publish::worker_us, start);
         OpsMetrics::Instance().SetAoiWorkerInflight(0);
         OpsMetrics::Instance().SetAoiBatchOldestAgeMs(0);
     }
@@ -210,13 +216,18 @@ void EnqueueAoi(AoiPushBatch batch) {
     const size_t lane_i =
         static_cast<size_t>(batch.map_instance_id % static_cast<uint64_t>(g_aoi_lanes.size()));
     AoiLane *lane = g_aoi_lanes[lane_i].get();
+    const auto moves = std::count_if(batch.events.begin(), batch.events.end(),
+                                     [](const auto &ev) { return ev.op == 2; });
+    aoi_publish::move_input.fetch_add(moves, std::memory_order_relaxed);
     {
         std::lock_guard<std::mutex> lk(lane->mu);
         batch.enqueued_ms = NowMs();
         const size_t before = lane->q.size();
-        if (MergeAtIngress())
-            lane->pending.Append(lane->q, std::move(batch), kAoiQueueCap);
-        else
+        if (MergeAtIngress()) {
+            const auto merged = lane->pending.Append(lane->q, std::move(batch), kAoiQueueCap);
+            if (merged)
+                aoi_publish::merged.fetch_add(merged, std::memory_order_relaxed);
+        } else
             lane->q.push_back(std::move(batch));
         const size_t shed = ShedAoiMoveBatches(&lane->q, kAoiQueueCap);
         if (shed != 0)
@@ -257,13 +268,18 @@ void PublishAoiBatch(AoiPushBatch live) {
     live.events.resize(keep);
     if (live.events.empty())
         return;
+    const size_t input = live.events.size();
     SampleMoveEvents(&live.events);
+    aoi_publish::sampled_out.fetch_add(input - live.events.size(), std::memory_order_relaxed);
+    size_t suppressed = 0;
     const int64_t emit_ms = NowMs();
     std::unordered_map<uint64_t, game::AoiDelta> by_player;
     std::unordered_map<uint64_t, std::pair<std::string, std::string>> route;
     for (const auto &ev : live.events) {
-        if (!AoiRecipientGate::Instance().Allowed(ev.recipient_id))
+        if (!AoiRecipientGate::Instance().Allowed(ev.recipient_id)) {
+            ++suppressed;
             continue;
+        }
         auto &delta = by_player[ev.recipient_id];
         delta.set_map_instance_id(live.map_instance_id);
         auto *pe = delta.add_events();
@@ -280,6 +296,8 @@ void PublishAoiBatch(AoiPushBatch live) {
     }
     std::vector<GameLogicPush::GatewayPushItem> items;
     items.reserve(by_player.size());
+    if (suppressed)
+        aoi_publish::suppressed.fetch_add(suppressed, std::memory_order_relaxed);
     struct ElNote {
         uint64_t viewer = 0;
         uint64_t subject = 0;
@@ -322,7 +340,10 @@ void PublishAoiBatch(AoiPushBatch live) {
     }
     if (!items.empty()) {
         std::unordered_map<uint64_t, bool> written;
+        aoi_publish::push_calls.fetch_add(1, std::memory_order_relaxed);
+        const auto start = aoi_publish::Clock::now();
         GameLogicPush::PushGrouped(std::move(items), &written);
+        aoi_publish::Elapsed(aoi_publish::push_us, start);
         for (const auto &note : el_notes) {
             bool ok = false;
             auto it = written.find(note.viewer);

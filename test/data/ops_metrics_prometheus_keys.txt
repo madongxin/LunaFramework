@@ -26,6 +26,16 @@
 # HELP lunaserver_aoi_move_pending_oldest_ms
 # HELP lunaserver_aoi_move_rate_limited_total
 # HELP lunaserver_aoi_move_shed_total
+# HELP lunaserver_aoi_publish_drains_total
+# HELP lunaserver_aoi_publish_merged_total
+# HELP lunaserver_aoi_publish_move_input_total
+# HELP lunaserver_aoi_publish_oldest_ms_total
+# HELP lunaserver_aoi_publish_pressure_total
+# HELP lunaserver_aoi_publish_push_calls_total
+# HELP lunaserver_aoi_publish_push_us_total
+# HELP lunaserver_aoi_publish_sampled_out_total
+# HELP lunaserver_aoi_publish_suppressed_total
+# HELP lunaserver_aoi_publish_worker_us_total
 # HELP lunaserver_aoi_push_backlog
 # HELP lunaserver_aoi_sub_enter_total
 # HELP lunaserver_aoi_sub_leave_total
@@ -220,6 +230,16 @@
 # TYPE lunaserver_aoi_move_pending_oldest_ms
 # TYPE lunaserver_aoi_move_rate_limited_total
 # TYPE lunaserver_aoi_move_shed_total
+# TYPE lunaserver_aoi_publish_drains_total
+# TYPE lunaserver_aoi_publish_merged_total
+# TYPE lunaserver_aoi_publish_move_input_total
+# TYPE lunaserver_aoi_publish_oldest_ms_total
+# TYPE lunaserver_aoi_publish_pressure_total
+# TYPE lunaserver_aoi_publish_push_calls_total
+# TYPE lunaserver_aoi_publish_push_us_total
+# TYPE lunaserver_aoi_publish_sampled_out_total
+# TYPE lunaserver_aoi_publish_suppressed_total
+# TYPE lunaserver_aoi_publish_worker_us_total
 # TYPE lunaserver_aoi_push_backlog
 # TYPE lunaserver_aoi_sub_enter_total
 # TYPE lunaserver_aoi_sub_leave_total
@@ -413,6 +433,16 @@ lunaserver_aoi_move_park_written_total
 lunaserver_aoi_move_pending_oldest_ms
 lunaserver_aoi_move_rate_limited_total
 lunaserver_aoi_move_shed_total
+lunaserver_aoi_publish_drains_total
+lunaserver_aoi_publish_merged_total
+lunaserver_aoi_publish_move_input_total
+lunaserver_aoi_publish_oldest_ms_total
+lunaserver_aoi_publish_pressure_total
+lunaserver_aoi_publish_push_calls_total
+lunaserver_aoi_publish_push_us_total
+lunaserver_aoi_publish_sampled_out_total
+lunaserver_aoi_publish_suppressed_total
+lunaserver_aoi_publish_worker_us_total
 lunaserver_aoi_push_backlog
 lunaserver_aoi_sub_enter_total
 lunaserver_aoi_sub_leave_total

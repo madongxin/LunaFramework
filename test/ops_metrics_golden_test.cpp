@@ -4,6 +4,7 @@
  */
 #include "OpsMetrics.h"
 #include "CombatMetrics.h"
+#include "AoiPublishMetrics.h"
 #include "DispatchTiming.h"
 #include "SendPressure.h"
 
@@ -99,7 +100,15 @@ int main(int argc, char **argv) {
     dispatch_timing::Dispatch(dispatch_timing::Move, 20001);
     combat_metrics::times[combat_metrics::Resolve].Add(20000);
     combat_metrics::times[combat_metrics::Resolve].Add(20001);
+    aoi_publish::Drain(45, true);
+    aoi_publish::Drain(151, false);
     const std::string after = metrics.PrometheusText();
+    if (after.find("lunaserver_aoi_publish_drains_total 2\n") == std::string::npos)
+        return 1;
+    if (after.find("lunaserver_aoi_publish_pressure_total 1\n") == std::string::npos)
+        return 1;
+    if (after.find("lunaserver_aoi_publish_oldest_ms_total 196\n") == std::string::npos)
+        return 1;
     if (after.find("combat_stage_samples_total{stage=\"resolve\"} 2\n") == std::string::npos ||
         after.find("combat_stage_us_total{stage=\"resolve\"} 40001\n") == std::string::npos ||
         after.find("combat_stage_over_20ms_total{stage=\"resolve\"} 1\n") == std::string::npos)
