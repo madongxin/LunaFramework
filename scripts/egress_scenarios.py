@@ -74,16 +74,58 @@ def estimate(windows, seconds):
                 by_frame=breakdown, simulation_only=True, scenarios=scenarios)
 
 
+def game_queue(lines):
+    # 仅取游戏子队列；根队列还包含 SSH、管理端和其他业务。
+    counters = []
+    game = False
+    for line in lines:
+        if line.startswith('qdisc '):
+            game = '1:10' in line.split() and 'parent' in line.split()
+        elif game and line.strip().startswith('Sent '):
+            m = re.search(r'Sent (\d+) bytes (\d+) pkt \(dropped (\d+),', line)
+            if not m:
+                raise ValueError('invalid game qdisc counters')
+            counters.append(tuple(map(int, m.groups())))
+            game = False
+    if len(counters) != 1:
+        raise ValueError('need one game qdisc with parent 1:10')
+    return counters[0]
+
+
+def calibrate(result, before, after):
+    sent, packets, drops = [b - a for a, b in zip(before, after)]
+    if min(sent, packets, drops) < 0:
+        raise ValueError('game qdisc reset; use another interval')
+    seconds = result['seconds']
+    frames = result['accepted_frames']
+    payload = sum(x['bytes'] for x in result['by_frame'].values())
+    # 含重传、合包、队列跨窗效应，不能把残差当作每帧 TCP 头长度。
+    return dict(sent_bytes=sent, packets=packets, dropped=drops,
+                sent_mbps=round(sent * 8 / seconds / 1e6, 5),
+                dropped_pct=round(100 * drops / (packets + drops), 4) if packets + drops else None,
+                residual_bytes_per_frame=round((sent - payload) / frames, 3) if frames else None,
+                estimate_minus_sent_bytes=payload + frames * 66 - sent)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--seconds', type=int, required=True)
     p.add_argument('--pair', nargs=2, action='append', required=True, metavar=('BEFORE', 'AFTER'))
+    p.add_argument('--qdisc', nargs=2, metavar=('BEFORE', 'AFTER'),
+                   help='matching host tc -s qdisc snapshots, all Gateways once')
     args = p.parse_args()
     windows = []
     for start, end in args.pair:
         with open(start, encoding='utf8') as a, open(end, encoding='utf8') as b:
             windows.append(delta(snapshot(a), snapshot(b)))
-    print(json.dumps(estimate(windows, args.seconds), indent=2))
+    result = estimate(windows, args.seconds)
+    count = result['by_frame'].get('move_reply', {}).get('frames', 0)
+    # 假设每个回包均带顶层 ok，实际失败帧不能省略错误信息。
+    result['move_reply_ok_upper_mbps'] = round(count * 4 * 8 / args.seconds / 1e6, 6)
+    if args.qdisc:
+        with open(args.qdisc[0], encoding='utf8') as a, open(args.qdisc[1], encoding='utf8') as b:
+            result['game_qdisc'] = calibrate(result, game_queue(a), game_queue(b))
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == '__main__':

@@ -8,7 +8,44 @@
 #include <cstdio>
 #include <string>
 
+// 用真实协议验证顶层文本的边际成本，同时覆盖 varint 长度边界。
+static bool CheckMoveReplySize() {
+    for (uint64_t seq : {127ULL, 128ULL, 16384ULL}) {
+        game::GameResponse rsp;
+        rsp.set_ok(true);
+        rsp.set_seq(seq);
+        rsp.set_message("ok");
+        rsp.set_trace_id("example-move");
+        rsp.set_server_time_ms(1760000000123LL);
+        auto *move = rsp.mutable_move();
+        move->set_ok(true);
+        move->mutable_position()->set_x(12.5f);
+        move->mutable_position()->set_z(-8.25f);
+        move->set_yaw(1.25f);
+        move->set_state_seq(seq);
+        move->set_server_time_ms(1760000000120LL);
+        std::string original, compact;
+        if (!gameproto::EncodeFrame(rsp.SerializeAsString(), &original))
+            return false;
+        const auto body = move->SerializeAsString();
+        rsp.clear_message();
+        if (!gameproto::EncodeFrame(rsp.SerializeAsString(), &compact) ||
+            original.size() != compact.size() + 4)
+            return false;
+        game::GameResponse decoded;
+        if (!decoded.ParseFromString(compact.substr(4)) || !decoded.ok() ||
+            decoded.seq() != seq || decoded.move().SerializeAsString() != body ||
+            decoded.trace_id() != rsp.trace_id() || decoded.server_time_ms() != rsp.server_time_ms())
+            return false;
+    }
+    return true;
+}
+
 int main() {
+    if (!CheckMoveReplySize()) {
+        std::printf("FAIL MOVE response byte accounting\n");
+        return 1;
+    }
     game::GameResponse notify;
     notify.set_ok(true);
     notify.set_message("aoi");
