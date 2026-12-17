@@ -82,6 +82,25 @@ def read_bots(stream):
     return roster, sorted(unbound)
 
 
+def expanded_hunt(roster):
+    # 老版 CSV 缺少实验字段，不能记成扩圈零命中。只统计已绑定的机器人。
+    steps = hits = participants = found = 0
+    if not roster:
+        return None
+    for row in roster.values():
+        if 'expanded_steps' not in row and 'expanded_hits' not in row:
+            return None
+        n, h = int(row.get('expanded_steps', -1)), int(row.get('expanded_hits', -1))
+        if not 0 <= h <= n:
+            raise ValueError('invalid expanded hunt counts')
+        participants += n > 0
+        found += h > 0
+        steps += n
+        hits += h
+    return dict(bots=participants, bots_with_hits=found, steps=steps, hits=hits,
+                hit_step_pct=round(100 * hits / steps, 2) if steps else None)
+
+
 def bot_funnel(roster, unbound, server_ok):
     """全程 CSV 与日志窗口分列。各阶段使用机器人数量，不以施法次数代替人数。"""
     totals = defaultdict(int)
@@ -100,6 +119,7 @@ def bot_funnel(roster, unbound, server_ok):
                 groups['server_ok_without_client_ok'].append(index)
     total = len(roster) + len(unbound)
     return dict(total=total, unbound=unbound, steps=dict(totals),
+                expanded_hunt=expanded_hunt(roster),
                 no_target_step_pct=round(100 * totals['no_target'] / totals['hunt_steps'], 2)
                 if totals['hunt_steps'] else None,
                 client_success_pct=round(100 * len(groups['client_ok']) / total, 2) if total else None,

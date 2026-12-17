@@ -150,3 +150,8 @@
 - `test.sh` 是分发器：`unit`、`integration`、`lowlevel` 三选一。`unit` 直接转到 `test_unit.sh`。
 - `test_all.sh` 固定串行 `test_reactor.sh`、`test_unit.sh`、`test_integration.sh`，没有 `lowlevel` 分支。
 - `test_final_e2e.sh` 才是场景编排：检查 `game_tcp_e2e_client`，可选 `--start-cluster`，并按 `SCENARIOS` 跑场景。
+
+### 压测机器人扩圈寻怪
+
+FirstFPS 压测端默认关闭。启动前设置 LUNA_LOADTEST_EXPAND_HUNT=1 后，连续五步无目标才将已知存活怪物的搜索半径从 110 扩到 165，施法距离不变。
+用 combat_coverage.py 的 --bots 读取 combat-bots CSV。bot_funnel.expanded_hunt 统计已绑定机器人的累计扩圈步数、命中步数和人数。旧表缺字段返回 null。命中只表示找到常规范围外的目标，同一只怪可重复计数。最终仍需比较同等时长下的服务端施法成功人数。

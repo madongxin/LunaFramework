@@ -56,4 +56,16 @@ with tempfile.TemporaryDirectory() as folder:
         assert proc.returncode == expected
         result = json.loads(proc.stdout)
         assert result['success_pct_all_bots'] == 50 and result['coverage_pass'] == (expected == 0)
+assert funnel['expanded_hunt'] is None
+from combat_coverage import expanded_hunt
+sample = header.strip() + ',expanded_steps,expanded_hits\n' + valid.strip() + ',4,1\n'
+bots, _ = read_bots(StringIO(sample))
+assert bot_funnel(bots, [], set())['expanded_hunt'] == dict(
+    bots=1, bots_with_hits=1, steps=4, hits=1, hit_step_pct=25)
+assert expanded_hunt({1: dict(expanded_steps=0, expanded_hits=0)})['hit_step_pct'] is None
+try:
+    expanded_hunt({1: dict(expanded_steps=1, expanded_hits=2)})
+    raise AssertionError('hits exceed attempts')
+except ValueError:
+    pass
 print('combat_coverage_test PASS')
