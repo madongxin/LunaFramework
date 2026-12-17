@@ -4,6 +4,7 @@
  */
 #include "OpsMetrics.h"
 #include "CombatMetrics.h"
+#include "DispatchTiming.h"
 #include "SendPressure.h"
 
 #include <cstdint>
@@ -92,7 +93,15 @@ int main(int argc, char **argv) {
     combat_metrics::skill_requests.fetch_add(2, std::memory_order_relaxed);
     combat_metrics::NoteBuff(true, true, true, 7);
     combat_metrics::NoteBuff(false, false, false, 0);
+    dispatch_timing::Begin(0, 8);
+    dispatch_timing::Dispatch(dispatch_timing::Skill, 20000);
+    dispatch_timing::Begin(0, 1);
+    dispatch_timing::Dispatch(dispatch_timing::Move, 20001);
     const std::string after = metrics.PrometheusText();
+    if (after.find("dispatch_prior_total{kind=\"release_skill\"} 1\n") == std::string::npos ||
+        after.find("dispatch_over_20ms_total{kind=\"release_skill\",stage=\"queue\"} 0\n") == std::string::npos ||
+        after.find("dispatch_depth_peak{shard=\"0\"} 8\n") == std::string::npos)
+        return 1;
     if (after.find("buff_recipients_total{target=\"monster\",action=\"refresh\"} 7\n") == std::string::npos ||
         after.find("buff_events_total{target=\"player\",action=\"remove\"} 1\n") == std::string::npos)
         return 1;

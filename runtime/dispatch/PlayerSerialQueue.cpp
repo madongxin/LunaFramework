@@ -6,6 +6,7 @@
 #include "PlayerSerialQueue.h"
 
 #include "Logging.h"
+#include "DispatchTiming.h"
 #include "OpsMetrics.h"
 
 #include <utility>
@@ -108,6 +109,7 @@ void PlayerSerialQueue::Start(int shard_count) {
     shards_.reserve(static_cast<size_t>(shard_count));
     for (int i = 0; i < shard_count; ++i) {
         auto shard = std::make_unique<Shard>();
+        shard->index = static_cast<unsigned>(i);
         Shard *raw = shard.get();
         shard->worker = std::thread([this, raw]() { WorkerLoop(raw); });
         shards_.push_back(std::move(shard));
@@ -226,6 +228,7 @@ PlayerSerialQueue::StopResult PlayerSerialQueue::Stop(std::chrono::milliseconds 
 void PlayerSerialQueue::WorkerLoop(Shard *shard) {
     for (;;) {
         TaskEntry entry;
+        size_t depth = 0;
         {
             std::unique_lock<std::mutex> lk(shard->mu);
             for (;;) {
@@ -258,16 +261,24 @@ void PlayerSerialQueue::WorkerLoop(Shard *shard) {
                         continue;
                     }
                 }
+                depth = shard->q.size() + 1;
                 ++shard->inflight;
                 break;
             }
         }
+        const bool player = this == &Instance();
+        if (player)
+            dispatch_timing::Begin(shard->index, depth);
+        const auto start = player ? dispatch_timing::Clock::now() : dispatch_timing::Clock::time_point{};
         try {
             if (entry.fn)
                 entry.fn();
         } catch (...) {
             LOG_ERROR << "PlayerSerialQueue: task threw";
         }
+        // 异步任务只统计本次占用线程的时长，不包含后续 RPC 等待。
+        if (player)
+            dispatch_timing::worker[dispatch_timing::current].Note(dispatch_timing::Elapsed(start));
         pending_global_.fetch_sub(1, std::memory_order_relaxed);
         OpsMetrics::Instance().SetMailboxPending(
             static_cast<int64_t>(pending_global_.load(std::memory_order_relaxed)));

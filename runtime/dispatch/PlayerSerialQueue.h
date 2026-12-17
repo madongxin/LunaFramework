@@ -126,6 +126,7 @@ private:
     };
 
     struct Shard {
+        unsigned index = 0;
         std::mutex mu;
         std::condition_variable cv;
         std::deque<TaskEntry> q;

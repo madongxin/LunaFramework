@@ -1,6 +1,7 @@
 /** 运维计数及连接、会话、推送指标。各分组仍按原有顺序写入同一个输出流。 */
 #include "OpsMetrics.h"
 #include "CombatMetrics.h"
+#include "DispatchTiming.h"
 #include "OpsMetricText.h"
 #include "ServerStats.h"
 #include "SendPressure.h"
@@ -243,6 +244,7 @@ void OpsMetrics::AppendOnlineAndQueues(std::ostringstream &os) const {
     Counter(os, "lunaserver_combat_skill_damage_events_total",
             "Immediate damage events from successful player skills.",
             combat_metrics::skill_damage_events.load(std::memory_order_relaxed));
+    dispatch_timing::Export(os);
     combat_metrics::ExportBuff(os);
     Counter(os, "lunaserver_combat_cast_recipients_total",
             "Intended cast recipients after visibility filtering, before delivery.",

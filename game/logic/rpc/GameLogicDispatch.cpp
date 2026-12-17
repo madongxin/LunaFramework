@@ -15,6 +15,7 @@
 #include "MapInstanceRegistry.h"
 #include "MapRuntime.h"
 #include "OpsMetrics.h"
+#include "DispatchTiming.h"
 #include "PlayerSerialQueue.h"
 #include "ServerStats.h"
 #include "TraceContext.h"
@@ -328,6 +329,16 @@ void GameLogicServiceImpl::Dispatch(::google::protobuf::RpcController *controlle
             // MailClaim：真异步 GameDB，不阻塞同 shard 其他玩家
             game::GameRequest greq;
             const bool parsed = greq.ParseFromString(cmd->payload());
+            auto kind = dispatch_timing::Other;
+            if (parsed) {
+                if (greq.has_move()) kind = dispatch_timing::Move;
+                else if (greq.has_release_skill()) kind = dispatch_timing::Skill;
+                else if (greq.has_mail_claim() || greq.has_mail_batch_claim()) kind = dispatch_timing::MailClaim;
+                else if (greq.has_world_snapshot()) kind = dispatch_timing::Snapshot;
+                else if (greq.has_enter_map()) kind = dispatch_timing::Enter;
+                else if (greq.has_leave_map()) kind = dispatch_timing::Leave;
+            }
+            dispatch_timing::Dispatch(kind, queued_us);
             if (parsed && greq.has_move())
                 AoiNoteMoveStage(AoiMoveStage::SerialQueue, queued_us, false, false);
             if (parsed && (greq.has_mail_claim() || greq.has_mail_batch_claim())) {
