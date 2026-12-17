@@ -16,6 +16,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <cstdlib>
 #include <iterator>
 #include <memory>
 #include <mutex>
@@ -36,6 +37,7 @@ struct AoiLane {
     std::mutex mu;
     std::condition_variable cv;
     std::deque<AoiPushBatch> q;
+    AoiPendingMoves pending;
     std::thread worker;
     std::atomic<bool> stop{false};
 
@@ -46,6 +48,7 @@ struct AoiLane {
             std::lock_guard<std::mutex> lk(mu);
             stop.store(true, std::memory_order_release);
             // 进程静态析构兜底：丢弃未发批次避免在退出期访问已析构单例，再回收线程。
+            pending.Clear();
             q.clear();
         }
         cv.notify_all();
@@ -64,11 +67,14 @@ void AoiLaneMain(AoiLane *lane);
 
 void PublishAoiBatch(const AoiPushBatch &batch);
 
-// 积压时对同一收件人+实体的 MOVE 按约 100ms 抽样（≥10 次/秒），保留递增 state_seq。
-// 100ms 内的密采样只留最新；跨窗的样本都发出，避免长时间合并成一次大跳。
-// ENTER/LEAVE 原样保留，并打断该实体的 MOVE 合并窗口。
-// 600 同线压测：100ms 仍易打满出站；200ms 合并 Move，ENTER/LEAVE 仍原样保留。
-constexpr int64_t kAoiMoveSampleMs = 200;
+// 显式设为 0 回退到仅在发布阶段合并的位置更新路径。
+bool MergeAtIngress() {
+    static const bool enabled = [] {
+        const char *value = std::getenv("LUNASERVER_AOI_INGRESS_MERGE");
+        return !value || value[0] != '0';
+    }();
+    return enabled;
+}
 
 void SampleMoveEvents(std::vector<AoiRecipientEvent> *events) {
     if (!events || events->size() < 2)
@@ -86,7 +92,8 @@ void SampleMoveEvents(std::vector<AoiRecipientEvent> *events) {
                 auto eit = rit->second.find(ent);
                 if (eit != rit->second.end()) {
                     const int64_t prev_t = eit->second.second;
-                    if (t > 0 && prev_t > 0 && (t - prev_t) < kAoiMoveSampleMs) {
+                    if (t > 0 && prev_t > 0 && (t - prev_t) < kAoiMoveSampleMs &&
+                        (!MergeAtIngress() || SameMoveStream(out[eit->second.first], ev))) {
                         // state_seq 变小的帧客户端会整条丢掉，人就停在上一帧。
                         if (ev.snapshot.state_seq >= out[eit->second.first].snapshot.state_seq) {
                             out[eit->second.first] = std::move(ev);
@@ -165,6 +172,7 @@ void AoiLaneMain(AoiLane *lane) {
                 return;
             const int64_t oldest =
                 lane->q.front().enqueued_ms > 0 ? NowMs() - lane->q.front().enqueued_ms : 0;
+            lane->pending.Clear();
             taken.reserve(lane->q.size());
             while (!lane->q.empty()) {
                 taken.push_back(std::move(lane->q.front()));
@@ -210,7 +218,10 @@ void EnqueueAoi(AoiPushBatch batch) {
         std::lock_guard<std::mutex> lk(lane->mu);
         batch.enqueued_ms = NowMs();
         const size_t before = lane->q.size();
-        lane->q.push_back(std::move(batch));
+        if (MergeAtIngress())
+            lane->pending.Append(lane->q, std::move(batch), kAoiQueueCap);
+        else
+            lane->q.push_back(std::move(batch));
         const size_t shed = ShedAoiMoveBatches(&lane->q, kAoiQueueCap);
         if (shed != 0)
             OpsMetrics::Instance().AddAoiMoveShed(static_cast<uint64_t>(shed));

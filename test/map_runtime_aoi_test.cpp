@@ -75,6 +75,50 @@ int CountOp(const AoiPushBatch &b, uint64_t recipient, int op) {
     return n;
 }
 
+void TestIngressMerge() {
+    std::deque<AoiPushBatch> q;
+    AoiPendingMoves index;
+    auto move = [](uint64_t seq, int64_t ms) {
+        AoiRecipientEvent e;
+        e.op = 2;
+        e.recipient_id = 10;
+        e.snapshot.player_id = 77;
+        e.snapshot.state_seq = seq;
+        e.snapshot.last_move_server_ms = ms;
+        return e;
+    };
+    auto put = [&](AoiRecipientEvent e, uint64_t map = 1) {
+        return index.Append(q, {map, 100, {e}}, 64);
+    };
+    put(move(1, 1));
+    auto other = move(1, 5);
+    other.recipient_id = 11;
+    Expect(index.Append(q, {1, 120, {move(3, 100), other, move(2, 99)}}, 64) == 2,
+           "merge only matching recipient and discard stale sequence");
+    Expect(q.size() == 2 && q[0].events[0].snapshot.state_seq == 3 &&
+           q[0].enqueued_ms == 100 && q[1].events[0].recipient_id == 11, "old deadline and newest state");
+    Expect(put(move(4, 300)) == 0, "sample boundary kept");
+    auto leave = move(4, 300);
+    leave.op = 3;
+    put(leave);
+    Expect(put(move(5, 301)) == 0, "leave breaks stream");
+    auto next = move(6, 302);
+    next.session_id = "new";
+    Expect(put(next) == 0, "session boundary");
+    next.snapshot.membership_epoch++;
+    Expect(put(next) == 0, "entity epoch boundary");
+    Expect(put(next, 2) == 0, "map boundary");
+    index.Clear();
+    q.clear();
+    for (int i = 0; i < 1000; ++i)
+        put(move(i, i + 1));
+    Expect(q.size() == 1 && q.front().events.front().snapshot.state_seq == 999,
+           "sustained updates use one pending entry");
+    index.Append(q, {1, 200, {other}}, 1);
+    Expect(ShedAoiMoveBatches(&q, 1) == 1 && put(move(1001, 1002)) == 0,
+           "shed invalidates prior entry");
+}
+
 void TestBatchShedding() {
     std::deque<AoiPushBatch> q;
     for (int i = 0; i < 4; ++i) {
@@ -483,6 +527,7 @@ int main() {
     Expect(rt.CollectFullView(1, &near) && near.ready, "32m full view ready");
     Expect(near.interest.size() == 1 && near.interest[0].player_id == 2, "32m neighbor included");
 
+    TestIngressMerge();
     TestBatchShedding();
     TestMoveSelection();
     rt.ClearForTest();
