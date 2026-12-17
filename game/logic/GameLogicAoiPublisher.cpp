@@ -29,6 +29,8 @@
 namespace gamelogic_internal {
 
 struct AoiHeldItem {
+    AoiHeldItem(uint64_t map, AoiRecipientEvent &&ev)
+        : map_instance_id(map), event(std::move(ev)) {}
     uint64_t map_instance_id = 0;
     AoiRecipientEvent event;
 };
@@ -65,7 +67,7 @@ constexpr int64_t kAoiLaneHoldMs = 150;
 
 void AoiLaneMain(AoiLane *lane);
 
-void PublishAoiBatch(const AoiPushBatch &batch);
+void PublishAoiBatch(AoiPushBatch live);
 
 // 显式设为 0 回退到仅在发布阶段合并的位置更新路径。
 bool MergeAtIngress() {
@@ -119,7 +121,7 @@ void PublishTaken(std::vector<AoiPushBatch> taken) {
     if (taken.empty())
         return;
     if (taken.size() == 1) {
-        PublishAoiBatch(taken[0]);
+        PublishAoiBatch(std::move(taken[0]));
         return;
     }
     std::unordered_map<uint64_t, AoiPushBatch> merged;
@@ -130,7 +132,7 @@ void PublishTaken(std::vector<AoiPushBatch> taken) {
                           std::make_move_iterator(b.events.end()));
     }
     for (auto &kv : merged)
-        PublishAoiBatch(kv.second);
+        PublishAoiBatch(std::move(kv.second));
 }
 
 void AoiLaneMain(AoiLane *lane) {
@@ -242,18 +244,17 @@ void StopAoiWorker() {
     }
 }
 
-void PublishAoiBatch(const AoiPushBatch &batch) {
-    if (batch.events.empty())
-        return;
-    AoiPushBatch live;
-    live.map_instance_id = batch.map_instance_id;
-    for (const auto &ev : batch.events) {
-        AoiHeldItem item;
-        item.map_instance_id = batch.map_instance_id;
-        item.event = ev;
-        if (!g_aoi_hold.Admit(ev.recipient_id, item))
-            live.events.push_back(ev);
+void PublishAoiBatch(AoiPushBatch live) {
+    // 复用出队的事件数组，按原顺序压紧。只有停放成功才移动到 hold 队列。
+    size_t keep = 0;
+    for (auto &ev : live.events) {
+        if (g_aoi_hold.TryEmplace(ev.recipient_id, live.map_instance_id, std::move(ev)))
+            continue;
+        if (&ev != &live.events[keep])
+            live.events[keep] = std::move(ev);
+        ++keep;
     }
+    live.events.resize(keep);
     if (live.events.empty())
         return;
     SampleMoveEvents(&live.events);

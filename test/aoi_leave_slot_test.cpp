@@ -118,6 +118,18 @@ void TestEnterFailDoesNotKeepTombstone() {
 }
 
 void TestHoldOrder() {
+    AoiHoldGate<std::vector<int>> parked;
+    std::vector<int> payload{1, 2};
+    Expect(!parked.TryEmplace(7, std::move(payload)) && payload.size() == 2,
+           "unheld event stays available for publication");
+    parked.Hold(7);
+    Expect(parked.TryEmplace(7, std::move(payload)), "held event is parked");
+    int received = 0;
+    parked.Release(7, [&](auto batch) {
+        received += batch.size();
+        Expect(batch.front() == std::vector<int>({1, 2}), "held content unchanged");
+    });
+    Expect(received == 1, "release emits once");
     for (int trial = 0; trial < 200; ++trial) {
         AoiHoldGate<int> gate;
         gate.Hold(7);

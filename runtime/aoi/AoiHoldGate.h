@@ -38,10 +38,15 @@ public:
 
     /** 人还被按住时收下事件并返回 true。否则返回 false，调用方自己入队。 */
     bool Admit(uint64_t id, const Event &ev) {
+        return TryEmplace(id, ev);
+    }
+
+    // 在同一临界区判断并停放。未 hold 时既不构造事件，也不消耗实参。
+    template <typename... Args> bool TryEmplace(uint64_t id, Args &&...args) {
         std::lock_guard<std::mutex> lk(mu_);
         if (held_.count(id) == 0)
             return false;
-        parked_[id].push_back(ev);
+        parked_[id].emplace_back(std::forward<Args>(args)...);
         return true;
     }
 
