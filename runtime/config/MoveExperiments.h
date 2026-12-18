@@ -14,4 +14,8 @@ inline bool FarTurn() {
     static const bool enabled = Enabled("LUNASERVER_AOI_FAR_TURN");
     return enabled;
 }
+inline bool NearPriority() {
+    static const bool enabled = Enabled("LUNASERVER_AOI_NEAR_PRIORITY");
+    return enabled;
+}
 }  // namespace move_experiment

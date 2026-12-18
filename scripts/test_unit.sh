@@ -25,6 +25,7 @@ run_one aoi_visibility_test
 run_one aoi_move_policy_test
 run_one aoi_move_frame_size_test
 run_one aoi_park_rotation_test
+LUNASERVER_AOI_NEAR_PRIORITY=1 run_one aoi_park_rotation_test
 run_one aoi_leave_slot_test
 run_one map_runtime_aoi_test
 run_one leave_pending_audit_test

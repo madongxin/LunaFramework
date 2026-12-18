@@ -166,6 +166,17 @@ int main() {
         Expect(near_move::picked.load() == picked + 1 &&
                near_move::slot_wait.load() == slots + 1, "near selection accounting");
     }
+    {
+        AoiMoveCoalesceLedger ledger;
+        ledger.SetEnforceByteBudget(true);
+        ledger.Offer(2, 1, 1000, 1);
+        ledger.Offer(1, 1, 1450, 1);
+        int64_t wait = 0;
+        Expect(ledger.Pick(1500, 1, 96, 1, &wait).empty(), "no slot beyond budget");
+        const auto picked = ledger.Pick(1500, 16384, 96, 1, &wait);
+        const auto expected = move_experiment::NearPriority() ? 2u : 1u;
+        Expect(picked.size() == 1 && picked[0].entity_id == expected, "only near order changes");
+    }
     TestQueueStuckDoesNotFreezeSlot();
     TestBulkDeferLetsMoveOut();
     TestParkAgeIgnoresUnrelatedDrain();

@@ -23,6 +23,7 @@ struct MoveCandidate {
 // 调用方已筛掉不满足发送间隔的对象。部分排序会改写候选顺序，名额必须为正。
 std::vector<MoveCandidate> PickLegacy(std::vector<MoveCandidate> &cands, int limit);
 std::vector<MoveCandidate> PickByLayer(std::vector<MoveCandidate> &near,
-                                       std::vector<MoveCandidate> &far, int limit, int near_percent);
+                                       std::vector<MoveCandidate> &far, int limit, int near_percent,
+                                       int64_t near_priority_ms = 0);
 
 }  // namespace aoi

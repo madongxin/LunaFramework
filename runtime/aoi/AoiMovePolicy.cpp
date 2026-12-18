@@ -55,7 +55,8 @@ std::vector<MoveCandidate> PickLegacy(std::vector<MoveCandidate> &cands, int lim
 }
 
 std::vector<MoveCandidate> PickByLayer(std::vector<MoveCandidate> &near,
-                                       std::vector<MoveCandidate> &far, int limit, int near_percent) {
+                                       std::vector<MoveCandidate> &far, int limit, int near_percent,
+                                       int64_t near_priority_ms) {
     // 近层先取，远层用不完的名额还给近层。层内依次比较尝试次数、静默时间和 id。
     std::vector<MoveCandidate> chosen;
     auto better = [](const MoveCandidate &a, const MoveCandidate &b) {
@@ -98,7 +99,15 @@ std::vector<MoveCandidate> PickByLayer(std::vector<MoveCandidate> &near,
         }
     }
     if (near_take > 0) {
-        std::partial_sort(near.begin(), near.begin() + near_take, near.end(), better);
+        // 层间配额和远层超时借位已确定。只重排近层的普通候选，硬超时仍最优先。
+        auto near_first = [&](const MoveCandidate &a, const MoveCandidate &b) {
+            if (near_priority_ms > 0 && !a.hard && !b.hard &&
+                (a.pending_ms >= near_priority_ms || b.pending_ms >= near_priority_ms) &&
+                a.pending_ms != b.pending_ms)
+                return a.pending_ms > b.pending_ms;
+            return better(a, b);
+        };
+        std::partial_sort(near.begin(), near.begin() + near_take, near.end(), near_first);
         chosen.insert(chosen.end(), near.begin(), near.begin() + near_take);
     }
     if (far_take > 0) {

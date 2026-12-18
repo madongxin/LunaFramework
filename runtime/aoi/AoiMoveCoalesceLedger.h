@@ -12,6 +12,7 @@
 #include "AoiEvidence.h"
 #include "AoiMovePolicy.h"
 #include "MoveSendConfig.h"
+#include "MoveExperiments.h"
 #include "NetIoEnvConfig.h"
 #include "NearMoveStats.h"
 #include "ServerStats.h"
@@ -215,7 +216,8 @@ public:
             chosen = aoi::PickLegacy(near, limit);
         } else {
             const int near_percent = near.empty() ? 0 : NearQuotaPercent();
-            chosen = aoi::PickByLayer(near, far, limit, near_percent);
+            const auto priority_ms = waiting && move_experiment::NearPriority() ? kNearWatchMs : 0;
+            chosen = aoi::PickByLayer(near, far, limit, near_percent, priority_ms);
             // 人已经在槽里时必须发出预算装得下的那些。凑不满默认 8 人不能再等：
             // 满员后每条连接每秒只够大约 6 人，旧条件会把这一帧退回，并每 50ms 空转一次。
             // 只在人还没到、而且预算装得下更大的一帧时，才等一个发送间隔。

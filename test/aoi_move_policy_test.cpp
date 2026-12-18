@@ -38,6 +38,26 @@ int main() {
     if (aoi::PickByLayer(near, far, 1, 80).at(0).id != 1)
         return 8;
 
+    // 原规则优先少尝试者。仅在达到 500ms 时，才把名额让给更早入槽的近层实体。
+    near = {{1, 1000, 0, 1, false, 50}, {2, 700, 3, 1, false, 499}};
+    far = {{3, 2000, 0, 0, false, 700}};
+    if (aoi::PickByLayer(near, far, 1, 75, 500).at(0).id != 1)
+        return 9;
+    for (auto &c : near)
+        if (c.id == 2)
+            c.pending_ms = 500;
+    if (aoi::PickByLayer(near, far, 1, 75).at(0).id != 1)
+        return 10;
+    const auto aged = aoi::PickByLayer(near, far, 2, 50, 500);
+    if (aged.size() != 2 || aged[0].id != 2 || aged[1].id != 3)
+        return 11;
+    far[0].hard = true;
+    if (aoi::PickByLayer(near, far, 1, 75, 500).at(0).id != 3)
+        return 12;
+    near.push_back({4, 4000, 9, 1, true, 4000});
+    if (aoi::PickByLayer(near, far, 1, 75, 500).at(0).id != 4)
+        return 13;
+
     const auto held = aoi::SubscriptionCandidate(8, -3, 4, false, true);
     const auto fresh = aoi::SubscriptionCandidate(9, 1, 1, false, false);
     if (held.d2 != 25 || SelectVisible({fresh, held}, 2, 0) != std::vector<uint64_t>{8})
