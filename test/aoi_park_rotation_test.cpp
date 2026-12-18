@@ -148,6 +148,24 @@ int main() {
     trace.Complete(30, true, 40);
     Expect(trace.swaps == 0 && trace.replacements == 0 && trace.last_commit_ms == 30,
            "commit resets the episode");
+    {
+        AoiMoveCoalesceLedger ledger;
+        ledger.SetEnforceByteBudget(true);
+        ledger.Offer(1, 1, 1000, 1);
+        ledger.Offer(2, 1, 1000, 1);
+        ledger.Offer(3, 1, 1000, 0);
+        const auto before = near_move::budget_wait.load();
+        const auto picked = near_move::picked.load();
+        const auto slots = near_move::slot_wait.load();
+        int64_t wait = 0;
+        ledger.Pick(1499, 1, 96, 1, &wait);
+        ledger.Pick(1500, 1, 96, 1, &wait);
+        Expect(near_move::budget_wait.load() == before + 2, "500ms near only");
+        const auto chosen = ledger.Pick(1501, 16384, 96, 1, &wait);
+        Expect(chosen.size() == 1 && chosen.front().entity_id == 1, "one normal slot");
+        Expect(near_move::picked.load() == picked + 1 &&
+               near_move::slot_wait.load() == slots + 1, "near selection accounting");
+    }
     TestQueueStuckDoesNotFreezeSlot();
     TestBulkDeferLetsMoveOut();
     TestParkAgeIgnoresUnrelatedDrain();

@@ -1,6 +1,7 @@
 /** AOI 可见性、移动投递与背压指标。只读取现有统计，不参与预算或订阅决策。 */
 #include "OpsMetrics.h"
 #include "OpsMetricText.h"
+#include "NearMoveStats.h"
 #include "ServerStats.h"
 #include <chrono>
 
@@ -105,6 +106,15 @@ void AppendMoveDelivery(std::ostringstream &os) {
                << ServerStats::aoi_move_emit_reason[i].load(std::memory_order_relaxed) << "\n";
         }
     }
+    Counter(os, "lunaserver_aoi_near_budget_wait_total",
+            "Near entities pending at least 500ms on zero-slot picks.",
+            near_move::budget_wait.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_near_slot_wait_total",
+            "Near entities pending at least 500ms not chosen on positive-slot picks.",
+            near_move::slot_wait.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_near_picked_total",
+            "Near entities pending at least 500ms selected before writing.",
+            near_move::picked.load(std::memory_order_relaxed));
     Counter(os, "lunaserver_aoi_move_capped_total",
         "AOI MOVE entities left in the coalesce slot because the frame cap was full.",
         ServerStats::aoi_move_capped.load(std::memory_order_relaxed));

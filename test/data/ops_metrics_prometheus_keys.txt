@@ -26,6 +26,9 @@
 # HELP lunaserver_aoi_move_pending_oldest_ms
 # HELP lunaserver_aoi_move_rate_limited_total
 # HELP lunaserver_aoi_move_shed_total
+# HELP lunaserver_aoi_near_budget_wait_total
+# HELP lunaserver_aoi_near_picked_total
+# HELP lunaserver_aoi_near_slot_wait_total
 # HELP lunaserver_aoi_publish_drains_total
 # HELP lunaserver_aoi_publish_merged_total
 # HELP lunaserver_aoi_publish_move_input_total
@@ -250,6 +253,9 @@
 # TYPE lunaserver_aoi_move_pending_oldest_ms
 # TYPE lunaserver_aoi_move_rate_limited_total
 # TYPE lunaserver_aoi_move_shed_total
+# TYPE lunaserver_aoi_near_budget_wait_total
+# TYPE lunaserver_aoi_near_picked_total
+# TYPE lunaserver_aoi_near_slot_wait_total
 # TYPE lunaserver_aoi_publish_drains_total
 # TYPE lunaserver_aoi_publish_merged_total
 # TYPE lunaserver_aoi_publish_move_input_total
@@ -473,6 +479,9 @@ lunaserver_aoi_move_park_written_total
 lunaserver_aoi_move_pending_oldest_ms
 lunaserver_aoi_move_rate_limited_total
 lunaserver_aoi_move_shed_total
+lunaserver_aoi_near_budget_wait_total
+lunaserver_aoi_near_picked_total
+lunaserver_aoi_near_slot_wait_total
 lunaserver_aoi_publish_drains_total
 lunaserver_aoi_publish_merged_total
 lunaserver_aoi_publish_move_input_total

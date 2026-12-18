@@ -13,6 +13,7 @@
 #include "AoiMovePolicy.h"
 #include "MoveSendConfig.h"
 #include "NetIoEnvConfig.h"
+#include "NearMoveStats.h"
 #include "ServerStats.h"
 
 #include <algorithm>
@@ -145,6 +146,9 @@ public:
             ent.pending_since_ms = now;
     }
 
+    // 诊断水位。与决定近远配额和硬静默的配置分离，不据此增加发送名额。
+    static constexpr int64_t kNearWatchMs = 500;
+
     std::vector<AoiMoveStamp> Pick(int64_t now, int per_conn_budget, int est_bytes, int max_n,
                                    int64_t *wait_ms) {
         if (wait_ms)
@@ -167,55 +171,55 @@ public:
             return {};
 
         using Cand = aoi::MoveCandidate;
-        std::vector<Cand> cands;
-        cands.reserve(entities_.size());
+        // 当前迭代项已经带有层级与入槽时间，避免逐实体再查一次哈希表。
+        std::vector<Cand> near, far;
+        near.reserve(entities_.size());
+        int have = 0;
+        size_t waiting = 0;
         for (const auto &kv : entities_) {
-            if (kv.second.in_flight || kv.second.pending_since_ms <= 0)
+            const auto &entry = kv.second;
+            if (entry.in_flight || entry.pending_since_ms <= 0)
                 continue;
+            ++have;  // 凑批仍统计过滤远层之前的候选总数。
             Cand c;
             c.id = kv.first;
-            c.gap = kv.second.last_written_ms <= 0 ? now + 1 : now - kv.second.last_written_ms;
-            c.attempts = kv.second.unwritten_attempts;
             if (legacy_) {
-                c.gap = now - kv.second.pending_since_ms;
-                c.attempts = 0;
+                c.gap = now - entry.pending_since_ms;
+                near.push_back(c);
+                continue;
             }
-            cands.push_back(c);
+            c.gap = entry.last_written_ms <= 0 ? now + 1 : now - entry.last_written_ms;
+            c.attempts = entry.unwritten_attempts;
+            const int layer = entry.layer;
+            c.layer = layer;
+            const int64_t age = now - entry.pending_since_ms;
+            c.pending_ms = age;
+            c.hard = layer == 1 ? age >= NearHardSilenceMs() : age >= FarHardSilenceMs();
+            if (layer == 1 && age >= kNearWatchMs)
+                ++waiting;
+            if (far_interval_scale_ > 1 && layer != 1 && !c.hard) {
+                const int64_t need =
+                    static_cast<int64_t>(AoiV2FarIntervalMs()) * far_interval_scale_;
+                if (c.gap < need)
+                    continue;
+            }
+            if (layer == 1)
+                near.push_back(c);
+            else
+                far.push_back(c);
         }
-        if (cands.empty())
+        if (!have)
             return {};
         std::vector<Cand> chosen;
         if (legacy_) {
-            chosen = aoi::PickLegacy(cands, limit);
+            chosen = aoi::PickLegacy(near, limit);
         } else {
-            std::vector<Cand> near;
-            std::vector<Cand> far;
-            for (auto &c : cands) {
-                auto it = entities_.find(c.id);
-                const int layer = it == entities_.end() ? -1 : it->second.layer;
-                const int64_t pend = it == entities_.end() ? 0 : it->second.pending_since_ms;
-                const int64_t age = pend > 0 ? now - pend : 0;
-                c.layer = layer;
-                c.pending_ms = age;
-                c.hard = layer == 1 ? age >= NearHardSilenceMs() : age >= FarHardSilenceMs();
-                if (far_interval_scale_ > 1 && layer != 1 && !c.hard) {
-                    const int64_t need =
-                        static_cast<int64_t>(AoiV2FarIntervalMs()) * far_interval_scale_;
-                    if (c.gap < need)
-                        continue;
-                }
-                if (layer == 1)
-                    near.push_back(c);
-                else
-                    far.push_back(c);
-            }
             const int near_percent = near.empty() ? 0 : NearQuotaPercent();
             chosen = aoi::PickByLayer(near, far, limit, near_percent);
             // 人已经在槽里时必须发出预算装得下的那些。凑不满默认 8 人不能再等：
             // 满员后每条连接每秒只够大约 6 人，旧条件会把这一帧退回，并每 50ms 空转一次。
             // 只在人还没到、而且预算装得下更大的一帧时，才等一个发送间隔。
             const int batch_min = MoveBatchMinEvents();
-            const int have = static_cast<int>(cands.size());
             // 预算强制时不凑批：名额本来就紧，再等 8 人会把单实体连接饿死。
             const bool batch_wait = !enforce_budget_ && !any_hard && have < batch_min &&
                                     have < limit && oldest < static_cast<int64_t>(interval);
@@ -228,6 +232,14 @@ public:
                 ServerStats::aoi_move_batch_hold.fetch_add(1, std::memory_order_relaxed);
                 return {};
             }
+        }
+        if (waiting) {
+            size_t picked = 0;
+            for (const auto &c : chosen)
+                if (c.layer == 1 && c.pending_ms >= kNearWatchMs)
+                    ++picked;
+            near_move::picked.fetch_add(picked, std::memory_order_relaxed);
+            near_move::slot_wait.fetch_add(waiting - picked, std::memory_order_relaxed);
         }
         const int take_n = static_cast<int>(chosen.size());
         std::vector<AoiMoveStamp> out;

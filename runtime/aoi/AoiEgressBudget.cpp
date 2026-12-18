@@ -45,11 +45,14 @@ int AoiMoveCoalesceLedger::DecideMoveBudgetLimit(int64_t now, int per_conn_budge
         if (quota_numerator_ > 0 && quota_numerator_ < 100)
             max_n = std::max(1, max_n * quota_numerator_ / 100);
         bool any_hard = false;
+        size_t waiting = 0;
         if (!legacy_) {
             for (const auto &kv : entities_) {
                 if (kv.second.in_flight || kv.second.pending_since_ms <= 0)
                     continue;
                 const int64_t age = now - kv.second.pending_since_ms;
+                if (kv.second.layer == 1 && age >= kNearWatchMs)
+                    ++waiting;
                 const int cap = kv.second.layer == 1 ? NearHardSilenceMs() : FarHardSilenceMs();
                 if (age >= cap)
                     any_hard = true;
@@ -91,6 +94,8 @@ int AoiMoveCoalesceLedger::DecideMoveBudgetLimit(int64_t now, int per_conn_budge
                 limit = due < max_n ? due : max_n;
         }
         if (limit <= 0) {
+            if (waiting)
+                near_move::budget_wait.fetch_add(waiting, std::memory_order_relaxed);
             if (wait_ms) {
                 *wait_ms = 1000 - (now - budget_window_ms_);
                 if (*wait_ms < 50)
