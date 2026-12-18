@@ -155,3 +155,14 @@
 
 FirstFPS 压测端默认关闭。启动前设置 LUNA_LOADTEST_EXPAND_HUNT=1 后，连续五步无目标才将已知存活怪物的搜索半径从 110 扩到 165，施法距离不变。
 用 combat_coverage.py 的 --bots 读取 combat-bots CSV。bot_funnel.expanded_hunt 统计已绑定机器人的累计扩圈步数、命中步数和人数。旧表缺字段返回 null。命中只表示找到常规范围外的目标，同一只怪可重复计数。最终仍需比较同等时长下的服务端施法成功人数。
+
+### 位置更新与出口复测
+
+- 在相同人数、同一地图、同一时长下采集两台 Gateway 和两台 GameLogic 的 /metrics，按进程做差后再求和。实例重启或计数回退时另选窗口。对比时同时列出移动请求数、技能成功数和在线人数。
+- 用相同时间点的 tc -s qdisc show dev eth0 文本与两台 Gateway 快照运行 python3 -B scripts/egress_scenarios.py --seconds 180 --pair gw0.start gw0.end --pair gw1.start gw1.end --qdisc tc.start tc.end。只读取 parent 1:10 的子队列，单台主机只传一次。move_reply_ok_upper_mbps 假定每帧都可节省顶层 ok 的 4 字节。residual_bytes_per_frame 包含重传、合包和跨窗口排队，不能直接拿来调预算。
+- GameLogic 速度计数 lunaserver_aoi_velocity_*_total 仅覆盖触发速度变化且当前移动的事件。起步、明显变速、大转向、受保护的小转向和候选依次分类，停车仍看原 arrival_stop。候选要求距离至少 16 米、间隔小于 150ms、误差至多 10cm、转角至多 3 度、速度向量差至多 0.25m/s、速率差至多 0.05m/s，同时排除关键帧和漂移。候选数不代表可节约的出口帧数。
+- Gateway 的 lunaserver_aoi_near_budget_wait_total 只在无名额时计数。near_slot_wait 和 near_picked 对应有名额时落选和入选的近距实体。只计等待至少 500ms 的实体，每轮选人都可能重复计数。旧 capped 指标包含账本中的非候选实体，不能等同于丢包。
+- 对 lunaserver_grouped_push_ns_total 和 samples_total 按 path、stage 分别计算增量之比。route 每组一次，build、rpc、result 按目标 Gateway。publisher 表示需要逐人回写的发布器，combat 表示 combat. 消息。rpc 含客户端调用内部序列化。玩家队列用 lunaserver_dispatch_overlap_us_total 和 overlap_samples_total 观察等待超 20ms 且与紧邻前序任务有正重叠的样本。同一段执行可与多个等待区间重叠，不能汇总为 CPU 时间。
+- 单测 map_runtime_aoi_test 对同一组 96 个 MOVE 枚举合并与提前唤醒的四种组合。combat_skill_flow_test 用两个 Gateway、九组事件和一道可靠边界比较聚合前后顺序与请求组数。合成输入不代表线上收益。线上消融需要各开关独立部署，其他参数保持不变。
+- python3 -B scripts/movement_observations.py --movement movement.json --stalls trace.jsonl 支持单独指定其一。可用 --trace-window 10 190 仅过滤 Unity 停滞记录的 t 字段，区间左闭右开。移动汇总仍为导出全程。报告中的 XZ 距离是停滞样本的模型与最近权威点间距，不可推断所有玩家的外推误差。
+- python3 -B scripts/log_capacity.py --keep 3 --days 7 --warn 85 --sample-seconds 30 只估算归档候选、各前缀体积和距水位的空间差。候选按逻辑字节计算，实际可释放空间受稀疏文件和打开句柄影响。增长倒计时假设当前净增速恒定，不含其他写入。返回 1 表示达到水位，不执行清理。

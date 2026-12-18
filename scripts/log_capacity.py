@@ -14,6 +14,7 @@ LOG = re.compile(r'(.+\.log)(?:\.([0-9]{8}-[0-9]{6}(?:\.[0-9]+)?))?')
 def audit(root, keep, days, now):
     archives = defaultdict(list)
     active = 0
+    active_by_role = defaultdict(int)
     for path in root.iterdir():
         match = LOG.fullmatch(path.name)
         if not match or path.is_symlink() or not path.is_file():
@@ -26,6 +27,7 @@ def audit(root, keep, days, now):
             archives[match[1]].append((int(st.st_mtime), path.name, st.st_size))
         else:
             active += st.st_size
+            active_by_role[match[1]] += st.st_size
     total = 0
     candidates = {}
     for rows in archives.values():
@@ -36,10 +38,18 @@ def audit(root, keep, days, now):
                 candidates[name] = size
             else:
                 kept += 1
+    # 轮转策略按文件前缀生效。只列归档候选，活动文件永远不进入候选列表。
+    breakdown = {}
+    for name in sorted(set(archives) | set(active_by_role)):
+        rows = archives[name]
+        breakdown[name] = dict(active=active_by_role[name], archives=len(rows),
+                               archived=sum(row[2] for row in rows),
+                               candidate=sum(row[2] for row in rows if row[1] in candidates))
     disk = os.statvfs(str(root))
     used = disk.f_blocks - disk.f_bfree
     pct = 100.0 * used / max(1, used + disk.f_bavail)
     return dict(active_bytes=active, archive_bytes=total, candidates=candidates,
+                by_prefix=breakdown, usable_bytes=(used + disk.f_bavail) * disk.f_frsize,
                 candidate_bytes=sum(candidates.values()), used_percent=round(pct, 2),
                 available_bytes=disk.f_bavail * disk.f_frsize, keep=keep, days=days)
 
@@ -87,6 +97,22 @@ def io_rates(before, after, elapsed):
             for k, (a, b, c, n) in roles.items()}
 
 
+def headroom(data, warn, growth=None, elapsed=None):
+    # 与 df 一致，排除保留块。即使候选全部清理也可能无法恢复到水位以下。
+    usable = data['usable_bytes']
+    used = usable - data['available_bytes']
+    margin = (usable * warn - used * 100) // 100
+    required = max(0, (used * 100 - usable * warn) // 100 + 1)
+    seconds = None
+    if required:
+        seconds = 0
+    elif growth and growth > 0 and elapsed and elapsed > 0:
+        seconds = round(margin * elapsed / growth, 1)
+    return dict(bytes_to_below_warning=required,
+                shortfall_after_candidates=max(0, required - data['candidate_bytes']),
+                log_growth_only_seconds_to_warning=seconds)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dir', type=Path, default=Path('log'))
@@ -113,6 +139,8 @@ def main():
         data['io_by_role'] = io_rates(before, after, elapsed)
         data['log_net_growth_bytes'] = sum(data[k] - first[k] for k in ('active_bytes', 'archive_bytes'))
         data['io_unmatched'] = len(before.keys() ^ after.keys())
+    data.update(headroom(data, args.warn, data.get('log_net_growth_bytes'),
+                         data.get('sample_seconds')))
     data['warning'] = data['used_percent'] >= args.warn
     print(json.dumps(data, sort_keys=True))
     return int(data['warning'])

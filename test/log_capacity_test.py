@@ -18,6 +18,15 @@ with tempfile.TemporaryDirectory() as folder:
     assert audit(root, 0, 1, 86500)['candidate_bytes'] == 0
     assert audit(root, 0, 1, 86501)['candidate_bytes'] == 9
     assert len(list(root.iterdir())) == 6
+    assert data['by_prefix']['a.log'] == dict(active=3, archives=2, archived=6, candidate=3)
+    assert data['by_prefix']['b.log']['active'] == 0
+    assert data['by_prefix']['b.log']['candidate'] == 0
+from log_capacity import headroom
+space = dict(usable_bytes=10000, available_bytes=2000, candidate_bytes=300)
+assert headroom(space, 85, 100, 2)['log_growth_only_seconds_to_warning'] == 10
+assert headroom(space, 85, -1, 2)['log_growth_only_seconds_to_warning'] is None
+assert headroom(space, 80)['bytes_to_below_warning'] == 1
+assert headroom(space, 75)['shortfall_after_candidates'] == 201
 from log_capacity import io_snapshot, io_rates
 with tempfile.TemporaryDirectory() as folder:
     root = Path(folder)
