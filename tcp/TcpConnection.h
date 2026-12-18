@@ -38,6 +38,12 @@ enum class ParkedMoveDecision {
 
 ParkedMoveDecision DecideParkedMove(bool retransmitting, int unsent_bytes, int64_t age_ms);
 
+/** 单连接发包优先级水位：MOVE 停放(16KB) < 战斗/普通推送(24KB) < 紧急帧(32KB) < 控制帧(64KB)。 */
+int LatestMoveKernelBudgetBytes();
+int NormalPushWatermarkBytes();
+int UrgentPushWatermarkBytes();
+bool ShouldAcceptSoftPush(int pending_bytes, int frame_len, bool urgent);
+
 class TcpConnection : public std::enable_shared_from_this<TcpConnection> {
 public:
     /** Disconected 的拼写沿用已有调用点。 */

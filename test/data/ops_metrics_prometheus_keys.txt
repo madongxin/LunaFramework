@@ -112,6 +112,8 @@
 # HELP lunaserver_friend_transaction_conflict_total
 # HELP lunaserver_gamedb_idempotent_hit_total
 # HELP lunaserver_gamedb_unknown_result_total
+# HELP lunaserver_gateway_combat_drop_move_rescue_total
+# HELP lunaserver_gateway_combat_push_write_fail_total
 # HELP lunaserver_gateway_push_rejected_total
 # HELP lunaserver_gateway_rx_bytes_total
 # HELP lunaserver_gateway_rx_frames_total
@@ -342,6 +344,8 @@
 # TYPE lunaserver_friend_transaction_conflict_total
 # TYPE lunaserver_gamedb_idempotent_hit_total
 # TYPE lunaserver_gamedb_unknown_result_total
+# TYPE lunaserver_gateway_combat_drop_move_rescue_total
+# TYPE lunaserver_gateway_combat_push_write_fail_total
 # TYPE lunaserver_gateway_push_rejected_total
 # TYPE lunaserver_gateway_rx_bytes_total
 # TYPE lunaserver_gateway_rx_frames_total
@@ -578,6 +582,8 @@ lunaserver_friend_request_total
 lunaserver_friend_transaction_conflict_total
 lunaserver_gamedb_idempotent_hit_total
 lunaserver_gamedb_unknown_result_total
+lunaserver_gateway_combat_drop_move_rescue_total
+lunaserver_gateway_combat_push_write_fail_total
 lunaserver_gateway_push_rejected_total
 lunaserver_gateway_rx_bytes_total
 lunaserver_gateway_rx_frames_total

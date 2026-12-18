@@ -920,6 +920,27 @@ int main(int argc, char **argv) {
     TestParkedMoveDecisionReleasesDuringRetransmit();
     TestPartialControlDoesNotBlockLaterReplies();
     TestSendFileWaitsInsteadOfSpinning();
+    {
+        // P0-04: 验证发包水位单调递增（MOVE 16KB < 普通战斗推送 24KB < 紧急推送 32KB），
+        // 消除 MOVE 填到 16KB 导致普通战斗推送被 8KB NormalCap 拒发的水位倒挂。
+        const int move_cap = LatestMoveKernelBudgetBytes();
+        const int normal_cap = NormalPushWatermarkBytes();
+        const int urgent_cap = UrgentPushWatermarkBytes();
+        Expect(move_cap == 16 * 1024 && normal_cap == 24 * 1024 && urgent_cap == 32 * 1024,
+               "monotonic send watermarks: move(16KB) < normal(24KB) < urgent(32KB)");
+        Expect(ShouldAcceptSoftPush(move_cap, 128, false),
+               "combat push accepted when kernel is at 16KB MOVE park budget");
+        Expect(ShouldAcceptSoftPush(normal_cap - 128, 128, false),
+               "combat push accepted at exact 24KB boundary");
+        Expect(!ShouldAcceptSoftPush(normal_cap, 128, false),
+               "combat push rejected above 24KB bounded cap");
+        Expect(ShouldAcceptSoftPush(normal_cap, 128, true),
+               "urgent push still accepted between 24KB and 32KB");
+        Expect(!ShouldAcceptSoftPush(urgent_cap, 128, true),
+               "urgent push rejected above 32KB bounded cap");
+        Expect(ShouldAcceptSoftPush(0, 65536, false),
+               "empty queue always accepts first frame");
+    }
     if (g_fail) {
         std::cerr << "reactor_integration_test failures=" << g_fail << "\n";
         return 1;

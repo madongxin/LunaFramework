@@ -18,6 +18,7 @@
 #include "NetIoEnvConfig.h"
 #include "OpsMetrics.h"
 #include "SendBufV2.h"
+#include "SendPressure.h"
 #include "TcpReplySink.h"
 
 #include <atomic>
@@ -79,7 +80,7 @@ int WriteFrameOnConn(const std::weak_ptr<TcpConnection> &weak_conn, const std::s
         } else
             ok = live->TrySend(frame);
     }
-    // ENTER/LEAVE 发不出去时丢掉排队的移动包再试一次。不改这一帧的内容。
+    // ENTER/LEAVE 或战斗表现推送发不出去时，优先淘汰同连接缓冲中排队的旧 MOVE 帧再重试一次。
     if (!ok && urgent) {
         const size_t dropped = DropQueuedAoiMoveFrames(live.get());
         bool retried = false;
@@ -95,8 +96,18 @@ int WriteFrameOnConn(const std::weak_ptr<TcpConnection> &weak_conn, const std::s
                      << " moves=" << dropped << " bytes=" << frame.size();
             ok = true;
         }
+    } else if (!ok && batchable) {
+        const size_t dropped = DropQueuedAoiMoveFrames(live.get());
+        if (dropped != 0 && live->TrySendSmallPush(frame)) {
+            send_pressure::NoteCombatDropMoveRescue(dropped);
+            LOG_INFO << "Gateway dropped move frames for combat push conn#" << live->id()
+                     << " moves=" << dropped << " bytes=" << frame.size();
+            ok = true;
+        }
     }
     if (!ok) {
+        if (batchable)
+            send_pressure::NoteCombatPushWriteFail();
         AoiNoteFrameWrite(live->id(), frame, false, AoiWriteFailReason::QueueFull, false);
         return 0;
     }

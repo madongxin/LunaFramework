@@ -43,9 +43,24 @@ namespace {
 // 和 ConnectionEstablished 里的 TCP_NOTSENT_LOWAT 是同一个上限。
 // 超过之后 write 会返回 EAGAIN。没到这个值就写出，不要把位置拦在应用缓冲里。
 constexpr int kLatestMoveKernelBudget = 16 * 1024;
+// 普通/战斗表现推送软水位必须严格高于 MOVE 内核停放阈值(16KB)，留出 8KB 专属余量，
+// 消除“MOVE 写到 16KB 反而把 8KB 水位的 Cast/Damage/Buff 挤掉”的水位倒挂。
+constexpr int kNormalPushWatermarkBytes = 24 * 1024;
+constexpr int kUrgentPushWatermarkBytes = 32 * 1024;
 
 int64_t HoldNowMs() { return SteadyNowMs(); }
 }  // namespace
+
+int LatestMoveKernelBudgetBytes() { return kLatestMoveKernelBudget; }
+int NormalPushWatermarkBytes() { return kNormalPushWatermarkBytes; }
+int UrgentPushWatermarkBytes() { return kUrgentPushWatermarkBytes; }
+
+bool ShouldAcceptSoftPush(int pending_bytes, int frame_len, bool urgent) {
+    if (pending_bytes <= 0)
+        return true;
+    const int cap = urgent ? kUrgentPushWatermarkBytes : kNormalPushWatermarkBytes;
+    return pending_bytes + frame_len <= cap;
+}
 
 ParkedMoveDecision DecideParkedMove(bool /*retransmitting*/, int unsent_bytes, int64_t /*age_ms*/) {
     // 重传计数在正常发送时也会大于 0，不能拿它当「先别写位置」。
@@ -902,8 +917,7 @@ bool TcpConnection::SendInternal(const char *msg, int len, bool soft_drop, bool 
                 return send_pressure::Refuse(send_pressure::MoveCap);
         } else {
             const int pending = UnsentBytes() + send_buf_->readablebytes();
-            const int cap = urgent ? (32 * 1024) : (8 * 1024);
-            if (pending > 0 && pending + len > cap)
+            if (!ShouldAcceptSoftPush(pending, len, urgent))
                 return send_pressure::Refuse(urgent ? send_pressure::UrgentCap : send_pressure::NormalCap);
         }
     }
