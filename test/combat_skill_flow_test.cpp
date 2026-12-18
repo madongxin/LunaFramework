@@ -280,6 +280,45 @@ void TestCombatEndToEndFlow() {
 
 }  // namespace
 
+// 同一次战斗输出，按真实分组键计算所需的 Gateway 请求数，不发网络包。
+void TestCombatAggregationReplay() {
+    using Batch = gamelogic_internal::CombatPushBatch;
+    std::vector<std::string> baseline;
+    for (bool enabled : {false, true}) {
+        unsigned calls = 0;
+        std::vector<std::string> stream;
+        Batch batch(enabled, [&](Batch::Items items) {
+            bool first = false, second = false;
+            for (const auto &item : items) {
+                first |= item.gateway_instance_id == "gw1";
+                second |= item.gateway_instance_id == "gw2";
+                if (item.reliable)
+                    assert(items.size() == 2 && items.front().reliable && items.back().reliable);
+                stream.push_back(item.gateway_instance_id + item.payload);
+            }
+            calls += first + second;
+        });
+        for (int i = 0; i < 9; ++i) {
+            Batch::Items items(2);
+            items[0].gateway_instance_id = "gw1";
+            items[1].gateway_instance_id = "gw2";
+            for (auto &item : items) {
+                item.payload = std::to_string(i);
+                item.reliable = i == 4;
+            }
+            batch.Append(std::move(items));
+        }
+        batch.Flush();
+        if (enabled)
+            assert(stream == baseline && calls == 6);
+        else {
+            baseline = stream;
+            assert(stream.size() == 18 && calls == 18);
+        }
+        std::cout << "combat replay enabled=" << enabled << " gateway_groups=" << calls << '\n';
+    }
+}
+
 void TestCombatBatch() {
     using Batch = gamelogic_internal::CombatPushBatch;
     std::vector<Batch::Items> sent;
@@ -314,6 +353,7 @@ void TestCombatBatch() {
 
 int main() {
     TestCombatBatch();
+    TestCombatAggregationReplay();
     ConnectionPool::ForbidInit("combat_skill_flow_test unit isolation");
     TestCombatEndToEndFlow();
     std::cout << "combat_skill_flow_test PASS\n";

@@ -75,6 +75,57 @@ int CountOp(const AoiPushBatch &b, uint64_t recipient, int op) {
     return n;
 }
 
+// 固定输入的四组消融。96 次连续入队在 150ms 以内，每个实体更新两次。
+// 出队即假设消费者可用，只比较队列动作，不把模型结果当作线上端到端延迟。
+void TestLaneAblation() {
+    for (bool merge : {false, true}) {
+        for (bool early : {false, true}) {
+            std::deque<AoiPushBatch> q;
+            AoiPendingMoves index;
+            size_t merged = 0, shed = 0, pressure = 0, delivered = 0;
+            auto drain = [&] {
+                index.Clear();
+                for (const auto &b : q) {
+                    for (const auto &event : b.events) {
+                        ++delivered;
+                        if (merge) {
+                            const bool split = early && delivered == 48;
+                            Expect(event.snapshot.state_seq == (split ? 1u : 2u), "latest before drain");
+                        }
+                    }
+                }
+                q.clear();
+            };
+            for (int i = 0; i < 96; ++i) {
+                AoiRecipientEvent e;
+                e.op = 2;
+                e.recipient_id = 5;
+                e.snapshot.player_id = 100 + i / 2;
+                e.snapshot.last_move_server_ms = 1000 + i;
+                e.snapshot.state_seq = 1 + i % 2;
+                AoiPushBatch b{1, 1000 + i, {e}};
+                if (merge)
+                    merged += index.Append(q, std::move(b), 64);
+                else
+                    q.push_back(std::move(b));
+                shed += ShedAoiMoveBatches(&q, 64);
+                if (AoiReadyToDrain(q, early)) {
+                    ++pressure;
+                    drain();
+                }
+            }
+            drain();
+            Expect(shed + merged + delivered == 96, "account every MOVE");
+            Expect(shed == (!merge && !early ? 32u : 0u), "capacity shedding");
+            // 第 48 个实体首次入队即触发早唤醒，后续更新留到下一轮。
+            Expect(merged == (merge ? (early ? 47u : 48u) : 0u), "merge window");
+            Expect(pressure == (early ? (merge ? 1u : 2u) : 0u), "pressure drains");
+            std::printf("lane merge=%d early=%d merged=%zu shed=%zu pressure=%zu emitted=%zu\n",
+                        merge, early, merged, shed, pressure, delivered);
+        }
+    }
+}
+
 void TestIngressMerge() {
     std::deque<AoiPushBatch> q;
     AoiPendingMoves index;
@@ -542,6 +593,7 @@ int main() {
         Expect(AoiReadyToDrain(q, true), "LEAVE bypasses wait");
     }
     TestIngressMerge();
+    TestLaneAblation();
     TestBatchShedding();
     TestMoveSelection();
     rt.ClearForTest();
