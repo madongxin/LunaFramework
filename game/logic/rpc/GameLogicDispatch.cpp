@@ -323,8 +323,9 @@ void GameLogicServiceImpl::Dispatch(::google::protobuf::RpcController *controlle
             luna::ScopedTrace tr(
                 !cmd->trace_id().empty() ? cmd->trace_id() : cmd->trace_context(), "gl",
                 cmd->player_id());
+            const auto dequeued_at = std::chrono::steady_clock::now();
             const auto queued_us = std::chrono::duration_cast<std::chrono::microseconds>(
-                                       std::chrono::steady_clock::now() - queued_at)
+                                       dequeued_at - queued_at)
                                        .count();
             // MailClaim：真异步 GameDB，不阻塞同 shard 其他玩家
             game::GameRequest greq;
@@ -339,6 +340,8 @@ void GameLogicServiceImpl::Dispatch(::google::protobuf::RpcController *controlle
                 else if (greq.has_leave_map()) kind = dispatch_timing::Leave;
             }
             dispatch_timing::Dispatch(kind, queued_us);
+            if (queued_us > 20000)
+                dispatch_timing::NoteOverlap(kind, queued_at, dequeued_at);
             if (parsed && greq.has_move())
                 AoiNoteMoveStage(AoiMoveStage::SerialQueue, queued_us, false, false);
             if (parsed && (greq.has_mail_claim() || greq.has_mail_batch_claim())) {

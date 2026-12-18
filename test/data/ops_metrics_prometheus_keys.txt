@@ -75,6 +75,8 @@
 # HELP lunaserver_disconnect_retried_total
 # HELP lunaserver_dispatch_depth_peak
 # HELP lunaserver_dispatch_over_20ms_total
+# HELP lunaserver_dispatch_overlap_samples_total
+# HELP lunaserver_dispatch_overlap_us_total
 # HELP lunaserver_dispatch_prior_total
 # HELP lunaserver_dispatch_samples_total
 # HELP lunaserver_dispatch_us_total
@@ -297,6 +299,8 @@
 # TYPE lunaserver_disconnect_retried_total
 # TYPE lunaserver_dispatch_depth_peak
 # TYPE lunaserver_dispatch_over_20ms_total
+# TYPE lunaserver_dispatch_overlap_samples_total
+# TYPE lunaserver_dispatch_overlap_us_total
 # TYPE lunaserver_dispatch_prior_total
 # TYPE lunaserver_dispatch_samples_total
 # TYPE lunaserver_dispatch_us_total
@@ -520,6 +524,8 @@ lunaserver_disconnect_failed_total
 lunaserver_disconnect_retried_total
 lunaserver_dispatch_depth_peak
 lunaserver_dispatch_over_20ms_total
+lunaserver_dispatch_overlap_samples_total
+lunaserver_dispatch_overlap_us_total
 lunaserver_dispatch_prior_total
 lunaserver_dispatch_samples_total
 lunaserver_dispatch_us_total

@@ -278,7 +278,7 @@ void PlayerSerialQueue::WorkerLoop(Shard *shard) {
         }
         // 异步任务只统计本次占用线程的时长，不包含后续 RPC 等待。
         if (player)
-            dispatch_timing::worker[dispatch_timing::current].Note(dispatch_timing::Elapsed(start));
+            dispatch_timing::Finish(start, dispatch_timing::Clock::now());
         pending_global_.fetch_sub(1, std::memory_order_relaxed);
         OpsMetrics::Instance().SetMailboxPending(
             static_cast<int64_t>(pending_global_.load(std::memory_order_relaxed)));

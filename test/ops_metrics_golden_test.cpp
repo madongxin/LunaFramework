@@ -101,6 +101,15 @@ int main(int argc, char **argv) {
     dispatch_timing::Dispatch(dispatch_timing::Skill, 20000);
     dispatch_timing::Begin(0, 1);
     dispatch_timing::Dispatch(dispatch_timing::Move, 20001);
+    const auto base_time = dispatch_timing::Clock::time_point{};
+    using Ms = std::chrono::milliseconds;
+    dispatch_timing::prior_start = base_time;
+    dispatch_timing::prior_end = base_time + Ms(40);
+    dispatch_timing::NoteOverlap(dispatch_timing::Move, base_time + Ms(15), base_time + Ms(50));
+    dispatch_timing::NoteOverlap(dispatch_timing::Move, base_time + Ms(40), base_time + Ms(80));
+    if (dispatch_timing::Intersection(base_time, base_time + Ms(40),
+                                      base_time + Ms(5), base_time + Ms(20)) != 15000)
+        return 1;
     combat_metrics::times[combat_metrics::Resolve].Add(20000);
     combat_metrics::times[combat_metrics::Resolve].Add(20001);
     aoi_publish::Drain(45, true);
@@ -114,6 +123,9 @@ int main(int argc, char **argv) {
     aoi_velocity::candidate.fetch_add(2, std::memory_order_relaxed);
     grouped_push::times[grouped_push::Publisher][grouped_push::Rpc].Note(784);
     const std::string after = metrics.PrometheusText();
+    if (after.find("overlap_us_total{prior=\"release_skill\",kind=\"move\"} 25000\n") == std::string::npos ||
+        after.find("overlap_samples_total{prior=\"release_skill\",kind=\"move\"} 1\n") == std::string::npos)
+        return 1;
     if (after.find("grouped_push_ns_total{path=\"publisher\",stage=\"rpc\"} 784\n") == std::string::npos ||
         after.find("grouped_push_samples_total{path=\"publisher\",stage=\"rpc\"} 1\n") == std::string::npos)
         return 1;
