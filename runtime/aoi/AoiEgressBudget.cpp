@@ -6,6 +6,8 @@
 #include "AoiEgressBudget.h"
 #include "AoiMoveCoalesceLedger.h"
 
+#include <cmath>
+
 int AoiMoveCoalesceLedger::EgressBudgetBytesPerSec() {
         int cached = Cache().load(std::memory_order_relaxed);
         if (cached > 0)
@@ -72,8 +74,14 @@ int AoiMoveCoalesceLedger::DecideMoveBudgetLimit(int64_t now, int per_conn_budge
             ceiling = any_hard ? budget : normal_budget;
         }
         const int floor_percent = enforce_budget_ ? EgressMoveFloorPercent() : 0;
-        const int remain = aoi::RemainingMoveBytes(ceiling, budget_bytes_, control_bytes_,
-                                                   budget, floor_percent, enforce_budget_);
+        const int floor_rate = floor_percent > 0 ? (budget * floor_percent / 100) : 0;
+        const int min_event_wire = est_bytes + kOnWireHeaderBytes;
+        SyncTokenBucket(now, ceiling, floor_rate, min_event_wire);
+
+        // 连续令牌桶可用额度：强制预算下取共享桶与 MOVE 保底桶的较大值；不突破总预算上限。
+        const double avail_tokens =
+            enforce_budget_ ? std::max(shared_tokens_, floor_tokens_) : shared_tokens_;
+        const int remain = avail_tokens > 0.0 ? static_cast<int>(avail_tokens) : 0;
         pick_wire_limit_ = enforce_budget_ && !legacy_ ? remain : -1;
         int limit = aoi::MoveEventLimit(remain, est_bytes, max_n, legacy_, oldest,
                                         kOnWireHeaderBytes);
@@ -96,11 +104,37 @@ int AoiMoveCoalesceLedger::DecideMoveBudgetLimit(int64_t now, int per_conn_budge
         if (limit <= 0) {
             if (waiting)
                 near_move::budget_wait.fetch_add(waiting, std::memory_order_relaxed);
-            if (wait_ms) {
-                *wait_ms = 1000 - (now - budget_window_ms_);
-                if (*wait_ms < 50)
-                    *wait_ms = 50;
+            // 按令牌补充速率精确计算下一次凑齐 1 个事件帧所需的等待时长，消除旧 1000ms 整窗休眠。
+            int64_t computed_wait = 500;
+            if (ceiling > 0) {
+                const double deficit = static_cast<double>(min_event_wire) - shared_tokens_;
+                const int64_t w_shared =
+                    deficit <= 0.0
+                        ? 50
+                        : static_cast<int64_t>(
+                              std::ceil(deficit * 1000.0 / static_cast<double>(ceiling)));
+                if (w_shared < computed_wait)
+                    computed_wait = w_shared;
             }
+            if (enforce_budget_ && floor_rate > 0) {
+                const double deficit = static_cast<double>(min_event_wire) - floor_tokens_;
+                const int64_t w_floor =
+                    deficit <= 0.0
+                        ? 50
+                        : static_cast<int64_t>(
+                              std::ceil(deficit * 1000.0 / static_cast<double>(floor_rate)));
+                if (w_floor < computed_wait)
+                    computed_wait = w_floor;
+            }
+            if (computed_wait < 50)
+                computed_wait = 50;
+            if (computed_wait > 500)
+                computed_wait = 500;
+            near_move::budget_wait_ms_sum.fetch_add(static_cast<uint64_t>(computed_wait),
+                                                    std::memory_order_relaxed);
+            near_move::budget_wait_ms_count.fetch_add(1, std::memory_order_relaxed);
+            if (wait_ms)
+                *wait_ms = computed_wait;
             ServerStats::aoi_move_budget_defer.fetch_add(1, std::memory_order_relaxed);
             if (enforce_budget_)
                 ServerStats::egress_budget_exhausted.fetch_add(1, std::memory_order_relaxed);

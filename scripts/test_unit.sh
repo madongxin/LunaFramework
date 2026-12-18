@@ -35,6 +35,7 @@ run_one stalled_conn_test
 run_one egress_frame_metrics_test
 run_one egress_enforce_test
 run_one aoi_viewer_layer_test
+run_one aoi_token_bucket_test
 run_one reply_classify_test
 run_one aoi_extrapolate_tick_test
 LUNASERVER_AOI_FAR_TURN=1 run_one aoi_extrapolate_tick_test

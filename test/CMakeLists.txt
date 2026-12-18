@@ -127,6 +127,7 @@ endforeach()
 foreach(_t IN ITEMS
     egress_enforce_test
     aoi_viewer_layer_test
+    aoi_token_bucket_test
     aoi_move_rotate_test
     aoi_park_rotation_test
     aoi_send_policy_test)

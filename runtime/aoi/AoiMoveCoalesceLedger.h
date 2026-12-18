@@ -99,6 +99,16 @@ public:
         }
         const int wire = payload_bytes + kOnWireHeaderBytes;
         control_bytes_ += wire;
+        // 连续令牌桶扣减控制帧开销，跨秒边界不归零，避免下一秒首帧 MOVE 抢跑超支。
+        if (!tokens_initialized_) {
+            pre_init_control_bytes_ += wire;
+            if (token_last_ms_ == 0)
+                token_last_ms_ = now;
+        } else {
+            RefillTokensSteady(now);
+            shared_tokens_ = std::max(-static_cast<double>(token_shared_burst_),
+                                      shared_tokens_ - static_cast<double>(wire));
+        }
         (void)frame;
         return true;
     }
@@ -254,15 +264,25 @@ public:
         std::vector<AoiMoveStamp> out;
         out.reserve(static_cast<size_t>(take_n));
         int repicked = 0;
+        uint64_t pick_age_sum = 0;
+        uint64_t pick_age_n = 0;
         for (int i = 0; i < take_n; ++i) {
             const uint64_t id = chosen[static_cast<size_t>(i)].id;
             auto &ent = entities_[id];
+            if (ent.pending_since_ms > 0 && now >= ent.pending_since_ms) {
+                pick_age_sum += static_cast<uint64_t>(now - ent.pending_since_ms);
+                ++pick_age_n;
+            }
             if (ent.unwritten_attempts > 0)
                 ++repicked;
             AoiMoveStamp stamp;
             stamp.entity_id = id;
             stamp.state_seq = ent.state_seq;
             out.push_back(stamp);
+        }
+        if (pick_age_n > 0) {
+            near_move::pick_age_ms_sum.fetch_add(pick_age_sum, std::memory_order_relaxed);
+            near_move::pick_age_count.fetch_add(pick_age_n, std::memory_order_relaxed);
         }
         ServerStats::aoi_move_repicked_unwritten.store(static_cast<uint64_t>(repicked),
                                                        std::memory_order_relaxed);
@@ -325,6 +345,13 @@ public:
             const int wire = frame_bytes + kOnWireHeaderBytes;
             budget_bytes_ += wire;
             charged_total_ += wire;
+            if (tokens_initialized_) {
+                RefillTokensSteady(now);
+                // MOVE 消耗同时从共享桶与保底桶扣减（保底桶最低为 0），保证保底是最低份额而非叠加增量。
+                shared_tokens_ = std::max(-static_cast<double>(token_shared_burst_),
+                                          shared_tokens_ - static_cast<double>(wire));
+                floor_tokens_ = std::max(0.0, floor_tokens_ - static_cast<double>(wire));
+            }
             ServerStats::egress_admitted_bytes.fetch_add(static_cast<uint64_t>(wire),
                                                          std::memory_order_relaxed);
             ServerStats::egress_move_wire_bytes.fetch_add(static_cast<uint64_t>(wire),
@@ -343,8 +370,19 @@ public:
             auto it = entities_.find(stamp.entity_id);
             if (it == entities_.end())
                 continue;
-            if (it->second.last_written_ms > 0 && now >= it->second.last_written_ms)
-                AoiNoteMoveSilenceMs(now - it->second.last_written_ms);
+            if (it->second.last_written_ms > 0 && now >= it->second.last_written_ms) {
+                const int64_t gap = now - it->second.last_written_ms;
+                AoiNoteMoveSilenceMs(gap);
+                if (it->second.layer == 1) {
+                    near_move::near_write_gap_ms_sum.fetch_add(static_cast<uint64_t>(gap),
+                                                               std::memory_order_relaxed);
+                    near_move::near_write_gap_count.fetch_add(1, std::memory_order_relaxed);
+                } else if (it->second.layer == 0) {
+                    near_move::far_write_gap_ms_sum.fetch_add(static_cast<uint64_t>(gap),
+                                                              std::memory_order_relaxed);
+                    near_move::far_write_gap_count.fetch_add(1, std::memory_order_relaxed);
+                }
+            }
             it->second.in_flight = false;
             it->second.last_written_ms = now;
             it->second.unwritten_attempts = 0;
@@ -420,6 +458,74 @@ public:
     static int LegacyBudgetBytesPerSecWholeHost();
 
 private:
+    static int ComputeBurstCap(int rate_bytes_per_sec, int min_event_wire) {
+        if (rate_bytes_per_sec <= 0)
+            return 0;
+        // 瞬时突发封顶为 350ms 配额，但当速率足以容纳单事件时至少保留 1 个事件帧空间避免饿死。
+        const int window_burst = std::max(1, rate_bytes_per_sec * 350 / 1000);
+        const int one_event = std::min(rate_bytes_per_sec, min_event_wire);
+        return std::min(rate_bytes_per_sec, std::max(window_burst, one_event));
+    }
+
+    void RefillTokensSteady(int64_t now) {
+        if (!tokens_initialized_ || now <= token_last_ms_)
+            return;
+        const double dt_sec =
+            std::min<double>(static_cast<double>(now - token_last_ms_) / 1000.0, 2.0);
+        if (token_ceiling_ > 0) {
+            shared_tokens_ = std::min<double>(
+                static_cast<double>(token_shared_burst_),
+                shared_tokens_ + static_cast<double>(token_ceiling_) * dt_sec);
+        }
+        if (token_floor_rate_ > 0) {
+            floor_tokens_ = std::min<double>(
+                static_cast<double>(token_floor_burst_),
+                floor_tokens_ + static_cast<double>(token_floor_rate_) * dt_sec);
+        } else {
+            floor_tokens_ = 0.0;
+        }
+        token_last_ms_ = now;
+    }
+
+    void SyncTokenBucket(int64_t now, int ceiling, int floor_rate, int min_event_wire) {
+        const int shared_burst = ComputeBurstCap(ceiling, min_event_wire);
+        const int floor_burst = ComputeBurstCap(floor_rate, min_event_wire);
+        if (!tokens_initialized_) {
+            tokens_initialized_ = true;
+            token_last_ms_ = now;
+            token_ceiling_ = ceiling;
+            token_floor_rate_ = floor_rate;
+            token_shared_burst_ = shared_burst;
+            token_floor_burst_ = floor_burst;
+            shared_tokens_ = std::max(-static_cast<double>(shared_burst),
+                                      static_cast<double>(shared_burst) -
+                                          static_cast<double>(pre_init_control_bytes_));
+            floor_tokens_ = static_cast<double>(floor_burst);
+            pre_init_control_bytes_ = 0;
+            return;
+        }
+        RefillTokensSteady(now);
+        // 连接数变动导致每连接配额上下调整时同步调整突发水位（稳态配额不变时差值为 0）。
+        if (shared_burst > token_shared_burst_) {
+            shared_tokens_ = std::min<double>(
+                static_cast<double>(shared_burst),
+                shared_tokens_ + static_cast<double>(shared_burst - token_shared_burst_));
+        } else if (shared_burst < token_shared_burst_) {
+            shared_tokens_ = std::min<double>(static_cast<double>(shared_burst), shared_tokens_);
+        }
+        if (floor_burst > token_floor_burst_) {
+            floor_tokens_ = std::min<double>(
+                static_cast<double>(floor_burst),
+                floor_tokens_ + static_cast<double>(floor_burst - token_floor_burst_));
+        } else if (floor_burst < token_floor_burst_) {
+            floor_tokens_ = std::min<double>(static_cast<double>(floor_burst), floor_tokens_);
+        }
+        token_ceiling_ = ceiling;
+        token_floor_rate_ = floor_rate;
+        token_shared_burst_ = shared_burst;
+        token_floor_burst_ = floor_burst;
+    }
+
     int DecideMoveBudgetLimit(int64_t now, int per_conn_budget, int est_bytes, int &max_n,
                                int64_t *wait_ms, int64_t oldest, bool *any_hard_out);
 
@@ -443,4 +549,14 @@ private:
     int64_t budget_window_ms_ = 0;
     int budget_bytes_ = 0;
     int control_bytes_ = 0;
+    // P0-02 连续平滑令牌桶状态（共享桶 + 独立 MOVE 保底桶）
+    bool tokens_initialized_ = false;
+    int64_t token_last_ms_ = 0;
+    int token_ceiling_ = 0;
+    int token_floor_rate_ = 0;
+    int token_shared_burst_ = 0;
+    int token_floor_burst_ = 0;
+    int pre_init_control_bytes_ = 0;
+    double shared_tokens_ = 0.0;
+    double floor_tokens_ = 0.0;
 };

@@ -1,5 +1,7 @@
 # HELP lunaserver_aoi_batch_oldest_age_ms
 # HELP lunaserver_aoi_candidate_sum
+# HELP lunaserver_aoi_far_write_gap_count
+# HELP lunaserver_aoi_far_write_gap_ms_sum
 # HELP lunaserver_aoi_layer_classify_total
 # HELP lunaserver_aoi_leave_cells
 # HELP lunaserver_aoi_leave_pending_drop_total
@@ -15,6 +17,8 @@
 # HELP lunaserver_aoi_lock_samples_total
 # HELP lunaserver_aoi_lock_wait_us_sum
 # HELP lunaserver_aoi_move_budget_defer_total
+# HELP lunaserver_aoi_move_budget_wait_ms_count
+# HELP lunaserver_aoi_move_budget_wait_ms_sum
 # HELP lunaserver_aoi_move_buffer_hold_total
 # HELP lunaserver_aoi_move_capped_total
 # HELP lunaserver_aoi_move_commit_callbacks_total
@@ -25,11 +29,15 @@
 # HELP lunaserver_aoi_move_park_replaced_total
 # HELP lunaserver_aoi_move_park_written_total
 # HELP lunaserver_aoi_move_pending_oldest_ms
+# HELP lunaserver_aoi_move_pick_age_count
+# HELP lunaserver_aoi_move_pick_age_ms_sum
 # HELP lunaserver_aoi_move_rate_limited_total
 # HELP lunaserver_aoi_move_shed_total
 # HELP lunaserver_aoi_near_budget_wait_total
 # HELP lunaserver_aoi_near_picked_total
 # HELP lunaserver_aoi_near_slot_wait_total
+# HELP lunaserver_aoi_near_write_gap_count
+# HELP lunaserver_aoi_near_write_gap_ms_sum
 # HELP lunaserver_aoi_publish_drains_total
 # HELP lunaserver_aoi_publish_merged_total
 # HELP lunaserver_aoi_publish_move_input_total
@@ -232,6 +240,8 @@
 # HELP lunaserver_write_fail_total
 # TYPE lunaserver_aoi_batch_oldest_age_ms
 # TYPE lunaserver_aoi_candidate_sum
+# TYPE lunaserver_aoi_far_write_gap_count
+# TYPE lunaserver_aoi_far_write_gap_ms_sum
 # TYPE lunaserver_aoi_layer_classify_total
 # TYPE lunaserver_aoi_leave_cells
 # TYPE lunaserver_aoi_leave_pending_drop_total
@@ -247,6 +257,8 @@
 # TYPE lunaserver_aoi_lock_samples_total
 # TYPE lunaserver_aoi_lock_wait_us_sum
 # TYPE lunaserver_aoi_move_budget_defer_total
+# TYPE lunaserver_aoi_move_budget_wait_ms_count
+# TYPE lunaserver_aoi_move_budget_wait_ms_sum
 # TYPE lunaserver_aoi_move_buffer_hold_total
 # TYPE lunaserver_aoi_move_capped_total
 # TYPE lunaserver_aoi_move_commit_callbacks_total
@@ -257,11 +269,15 @@
 # TYPE lunaserver_aoi_move_park_replaced_total
 # TYPE lunaserver_aoi_move_park_written_total
 # TYPE lunaserver_aoi_move_pending_oldest_ms
+# TYPE lunaserver_aoi_move_pick_age_count
+# TYPE lunaserver_aoi_move_pick_age_ms_sum
 # TYPE lunaserver_aoi_move_rate_limited_total
 # TYPE lunaserver_aoi_move_shed_total
 # TYPE lunaserver_aoi_near_budget_wait_total
 # TYPE lunaserver_aoi_near_picked_total
 # TYPE lunaserver_aoi_near_slot_wait_total
+# TYPE lunaserver_aoi_near_write_gap_count
+# TYPE lunaserver_aoi_near_write_gap_ms_sum
 # TYPE lunaserver_aoi_publish_drains_total
 # TYPE lunaserver_aoi_publish_merged_total
 # TYPE lunaserver_aoi_publish_move_input_total
@@ -464,6 +480,8 @@
 # TYPE lunaserver_write_fail_total
 lunaserver_aoi_batch_oldest_age_ms
 lunaserver_aoi_candidate_sum
+lunaserver_aoi_far_write_gap_count
+lunaserver_aoi_far_write_gap_ms_sum
 lunaserver_aoi_layer_classify_total
 lunaserver_aoi_leave_pending_drop_total
 lunaserver_aoi_leave_pending_inconsistent
@@ -478,6 +496,8 @@ lunaserver_aoi_lock_hold_us_sum
 lunaserver_aoi_lock_samples_total
 lunaserver_aoi_lock_wait_us_sum
 lunaserver_aoi_move_budget_defer_total
+lunaserver_aoi_move_budget_wait_ms_count
+lunaserver_aoi_move_budget_wait_ms_sum
 lunaserver_aoi_move_buffer_hold_total
 lunaserver_aoi_move_capped_total
 lunaserver_aoi_move_commit_callbacks_total
@@ -488,11 +508,15 @@ lunaserver_aoi_move_overwritten_total
 lunaserver_aoi_move_park_replaced_total
 lunaserver_aoi_move_park_written_total
 lunaserver_aoi_move_pending_oldest_ms
+lunaserver_aoi_move_pick_age_count
+lunaserver_aoi_move_pick_age_ms_sum
 lunaserver_aoi_move_rate_limited_total
 lunaserver_aoi_move_shed_total
 lunaserver_aoi_near_budget_wait_total
 lunaserver_aoi_near_picked_total
 lunaserver_aoi_near_slot_wait_total
+lunaserver_aoi_near_write_gap_count
+lunaserver_aoi_near_write_gap_ms_sum
 lunaserver_aoi_publish_drains_total
 lunaserver_aoi_publish_merged_total
 lunaserver_aoi_publish_move_input_total

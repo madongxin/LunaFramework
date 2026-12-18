@@ -115,6 +115,30 @@ void AppendMoveDelivery(std::ostringstream &os) {
     Counter(os, "lunaserver_aoi_near_picked_total",
             "Near entities pending at least 500ms selected before writing.",
             near_move::picked.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_move_pick_age_ms_sum",
+            "Total offer-to-pick wait age in ms across picked AOI MOVE entities.",
+            near_move::pick_age_ms_sum.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_move_pick_age_count",
+            "Number of picked AOI MOVE entities sampled for offer-to-pick wait age.",
+            near_move::pick_age_count.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_move_budget_wait_ms_sum",
+            "Total computed budget wait ms when AOI MOVE token bucket deferred a pick.",
+            near_move::budget_wait_ms_sum.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_move_budget_wait_ms_count",
+            "Number of budget-wait deferrals computed by AOI MOVE token bucket.",
+            near_move::budget_wait_ms_count.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_near_write_gap_ms_sum",
+            "Total write-to-write interval in ms for near-layer AOI MOVE entities.",
+            near_move::near_write_gap_ms_sum.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_near_write_gap_count",
+            "Count of write-to-write intervals recorded for near-layer AOI MOVE entities.",
+            near_move::near_write_gap_count.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_far_write_gap_ms_sum",
+            "Total write-to-write interval in ms for far-layer AOI MOVE entities.",
+            near_move::far_write_gap_ms_sum.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_aoi_far_write_gap_count",
+            "Count of write-to-write intervals recorded for far-layer AOI MOVE entities.",
+            near_move::far_write_gap_count.load(std::memory_order_relaxed));
     Counter(os, "lunaserver_aoi_move_capped_total",
         "AOI MOVE entities left in the coalesce slot because the frame cap was full.",
         ServerStats::aoi_move_capped.load(std::memory_order_relaxed));
