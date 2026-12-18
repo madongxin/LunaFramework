@@ -27,9 +27,11 @@ inline bool AoiBatchIsMoveOnly(const AoiPushBatch &batch) {
     return true;
 }
 
-// 在 64 批硬上限之前留出 16 批调度余量。可靠事件不参与等待。
-inline bool AoiReadyToDrain(const std::deque<AoiPushBatch> &q, bool early) {
-    if (early && q.size() >= 48)
+// 在 64 批硬上限之前留出提前排空调度余量（默认阈值 48 保持既有测试兼容，发布线程可配置更低阈值降低批年龄）。
+// 可靠事件（ENTER/LEAVE）始终立即唤醒，不参与等待。
+inline bool AoiReadyToDrain(const std::deque<AoiPushBatch> &q, bool early,
+                            size_t early_threshold = 48) {
+    if (early && early_threshold > 0 && q.size() >= early_threshold)
         return true;
     return std::any_of(q.begin(), q.end(), [](const AoiPushBatch &b) {
         return !AoiBatchIsMoveOnly(b);

@@ -583,6 +583,7 @@ int main() {
         move.op = 2;
         std::deque<AoiPushBatch> q(47, AoiPushBatch{1, 1, {move}});
         Expect(!AoiReadyToDrain(q, true), "47 pure batches wait for deadline");
+        Expect(AoiReadyToDrain(q, true, 24), "24 wake");
         q.push_back(q.front());
         Expect(AoiReadyToDrain(q, true), "48 batches wake immediately");
         Expect(!AoiReadyToDrain(q, false), "rollback keeps original deadline");

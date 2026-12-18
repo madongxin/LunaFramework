@@ -64,7 +64,33 @@ std::atomic<int64_t> g_aoi_queued{0};
 std::once_flag g_aoi_start_once;
 std::vector<std::unique_ptr<AoiLane>> g_aoi_lanes;
 constexpr size_t kAoiQueueCap = 64;
-constexpr int64_t kAoiLaneHoldMs = 150;
+
+// P1-03: 缩短纯 MOVE 批次攒批等待（150ms -> 40ms）与提前排空阈值（48 -> 24 批），
+// 保留 LUNASERVER_AOI_INGRESS_MERGE 与 LUNASERVER_AOI_EARLY_DRAIN，不增加发布线程数，
+// 直接降低单热点地图的最老批等待年龄（目标 < 30ms），同时允许通过环境变量回退或微调。
+int64_t AoiLaneHoldMs() {
+    static const int64_t ms = [] {
+        if (const char *v = std::getenv("LUNASERVER_AOI_LANE_HOLD_MS")) {
+            const long parsed = std::strtol(v, nullptr, 10);
+            if (parsed >= 10 && parsed <= 200)
+                return static_cast<int64_t>(parsed);
+        }
+        return static_cast<int64_t>(40);
+    }();
+    return ms;
+}
+
+size_t AoiEarlyDrainBatches() {
+    static const size_t batches = [] {
+        if (const char *v = std::getenv("LUNASERVER_AOI_EARLY_DRAIN_BATCHES")) {
+            const long parsed = std::strtol(v, nullptr, 10);
+            if (parsed >= 8 && parsed <= 56)
+                return static_cast<size_t>(parsed);
+        }
+        return static_cast<size_t>(24);
+    }();
+    return batches;
+}
 
 void AoiLaneMain(AoiLane *lane);
 
@@ -154,24 +180,28 @@ void AoiLaneMain(AoiLane *lane) {
                 const char *v = std::getenv("LUNASERVER_AOI_EARLY_DRAIN");
                 return !v || v[0] != '0';
             }();
-            if (!stop && queued_at > 0 && !AoiReadyToDrain(lane->q, early)) {
+            const int64_t hold_ms = AoiLaneHoldMs();
+            const size_t early_threshold = AoiEarlyDrainBatches();
+            if (!stop && queued_at > 0 && !AoiReadyToDrain(lane->q, early, early_threshold)) {
                 const auto ready = std::chrono::steady_clock::time_point(
-                    std::chrono::milliseconds(queued_at + kAoiLaneHoldMs));
+                    std::chrono::milliseconds(queued_at + hold_ms));
                 lane->cv.wait_until(lk, ready, [&] {
                     if (lane->stop.load(std::memory_order_acquire) ||
                         g_aoi_stop.load(std::memory_order_acquire) || lane->q.empty())
                         return true;
-                    return AoiReadyToDrain(lane->q, early) ||
-                           NowMs() >= queued_at + kAoiLaneHoldMs;
+                    return AoiReadyToDrain(lane->q, early, early_threshold) ||
+                           NowMs() >= queued_at + hold_ms;
                 });
             }
             if (lane->q.empty())
                 return;
             const int64_t oldest =
                 lane->q.front().enqueued_ms > 0 ? NowMs() - lane->q.front().enqueued_ms : 0;
-            aoi_publish::Drain(oldest, early && !lane->stop.load() && !g_aoi_stop.load() &&
-                               oldest < kAoiLaneHoldMs && AoiReadyToDrain(lane->q, true) &&
-                               !AoiReadyToDrain(lane->q, false));
+            aoi_publish::Drain(oldest,
+                               early && !lane->stop.load() && !g_aoi_stop.load() &&
+                                   oldest < hold_ms &&
+                                   AoiReadyToDrain(lane->q, true, early_threshold) &&
+                                   !AoiReadyToDrain(lane->q, false, early_threshold));
             lane->pending.Clear();
             taken.reserve(lane->q.size());
             while (!lane->q.empty()) {
