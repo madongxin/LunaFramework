@@ -1,5 +1,6 @@
 # HELP lunaserver_aoi_batch_oldest_age_ms
 # HELP lunaserver_aoi_candidate_sum
+# HELP lunaserver_aoi_layer_classify_total
 # HELP lunaserver_aoi_leave_cells
 # HELP lunaserver_aoi_leave_pending_drop_total
 # HELP lunaserver_aoi_leave_pending_inconsistent
@@ -51,6 +52,8 @@
 # HELP lunaserver_aoi_velocity_speed_total
 # HELP lunaserver_aoi_velocity_start_total
 # HELP lunaserver_aoi_velocity_turn_total
+# HELP lunaserver_aoi_viewer_pose_rejected_total
+# HELP lunaserver_aoi_viewer_pose_updates_total
 # HELP lunaserver_aoi_visible_query_us_sum
 # HELP lunaserver_aoi_worker_inflight
 # HELP lunaserver_combat_buff_events_total
@@ -227,6 +230,7 @@
 # HELP lunaserver_write_fail_total
 # TYPE lunaserver_aoi_batch_oldest_age_ms
 # TYPE lunaserver_aoi_candidate_sum
+# TYPE lunaserver_aoi_layer_classify_total
 # TYPE lunaserver_aoi_leave_cells
 # TYPE lunaserver_aoi_leave_pending_drop_total
 # TYPE lunaserver_aoi_leave_pending_inconsistent
@@ -278,6 +282,8 @@
 # TYPE lunaserver_aoi_velocity_speed_total
 # TYPE lunaserver_aoi_velocity_start_total
 # TYPE lunaserver_aoi_velocity_turn_total
+# TYPE lunaserver_aoi_viewer_pose_rejected_total
+# TYPE lunaserver_aoi_viewer_pose_updates_total
 # TYPE lunaserver_aoi_visible_query_us_sum
 # TYPE lunaserver_aoi_worker_inflight
 # TYPE lunaserver_combat_buff_events_total
@@ -454,6 +460,7 @@
 # TYPE lunaserver_write_fail_total
 lunaserver_aoi_batch_oldest_age_ms
 lunaserver_aoi_candidate_sum
+lunaserver_aoi_layer_classify_total
 lunaserver_aoi_leave_pending_drop_total
 lunaserver_aoi_leave_pending_inconsistent
 lunaserver_aoi_leave_retry_expired_total
@@ -504,6 +511,8 @@ lunaserver_aoi_velocity_protected_turn_total
 lunaserver_aoi_velocity_speed_total
 lunaserver_aoi_velocity_start_total
 lunaserver_aoi_velocity_turn_total
+lunaserver_aoi_viewer_pose_rejected_total
+lunaserver_aoi_viewer_pose_updates_total
 lunaserver_aoi_visible_query_us_sum
 lunaserver_aoi_worker_inflight
 lunaserver_combat_buff_events_total

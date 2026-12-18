@@ -175,6 +175,7 @@ bool BeginBoundMapOrchestration(const std::shared_ptr<TcpConnection> &conn,
                          GatewayConnRegistry::Instance().ApplyRoute(
                              conn_id, route.gamelogic_instance_id, route.map_instance_id,
                              route.owner_epoch, route.route_version);
+                         OnConnMapRouteChanged(conn_id, route.map_instance_id, route.route_version);
                      }
                      (void)ok;
                      if (!out.empty() && sink)

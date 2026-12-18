@@ -7,6 +7,7 @@
  * CloseConnection 投递到连接所属 EventLoop；Push 应用 tcp_connection() 弱引用。
  */
 
+#include "AoiViewerPose.h"
 #include "ReplySink.h"
 
 #include <memory>
@@ -41,6 +42,10 @@ void MakeRoomForControl(TcpConnection *conn);
  */
 int SubmitControlOnLoop(const std::shared_ptr<TcpConnection> &conn, uint64_t seq, const char *kind,
                         const std::string &frame);
+
+/** Gateway 注册的权威坐标观察回调（在连接所属 EventLoop 线程触发，避免反向依赖 gateway）。 */
+using AuthorityPoseObserverFn = void (*)(uint64_t conn_id, const AoiViewerPoseUpdate &update);
+void SetAuthorityPoseObserver(AuthorityPoseObserverFn fn);
 
 /** 将 Send 回投到连接所属 EventLoop，保证只在 IO 线程改 TcpConnection */
 class TcpReplySink : public ReplySink {

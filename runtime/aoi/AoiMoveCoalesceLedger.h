@@ -128,6 +128,13 @@ public:
         entities_.erase(id);
     }
 
+    /** 观察者坐标刷新后重算某实体的近/远层，不重置等待起点与 state_seq。 */
+    void UpdateEntityLayer(uint64_t id, int layer) {
+        auto it = entities_.find(id);
+        if (it != entities_.end())
+            it->second.layer = layer;
+    }
+
     void Offer(uint64_t id, uint64_t seq, int64_t now, int layer, float x = 0, float z = 0,
                bool has_pos = false) {
         if (id == 0)

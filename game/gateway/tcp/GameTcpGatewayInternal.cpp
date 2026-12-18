@@ -187,23 +187,39 @@ void ObservePendingMoves(const MoveCoalesceSlot &slot, uint64_t conn_id, int64_t
  * 当事件实体就是观察者本人时，顺便刷新 viewer_x/viewer_z 基准坐标；
  * 开启 AoiV2Layers 后，超出 AoiV2NearMeters（默认 32m）的远端实体归入远层 0。
  */
+void ReclassifySlotEntitiesLocked(MoveCoalesceSlot *slot, uint64_t viewer) {
+    if (!slot || slot->by_entity.empty())
+        return;
+    const bool layers_on = AoiV2Layers();
+    const float near_m = static_cast<float>(AoiV2NearMeters());
+    for (const auto &kv : slot->by_entity) {
+        const auto &ent = kv.second.entity();
+        const int layer = slot->viewer_pose.ClassifyEntityLayer(
+            viewer, kv.first, ent.has_position(), ent.position().x(), ent.position().z(),
+            layers_on, near_m, nullptr);
+        slot->ledger.UpdateEntityLayer(kv.first, layer);
+    }
+}
+
 int MoveLayer(MoveCoalesceSlot *slot, uint64_t viewer, const game::AoiEvent &ev) {
     const auto &ent = ev.entity();
-    if (viewer != 0 && ent.player_id() == viewer) {
-        slot->viewer_known = true;
-        slot->viewer_x = ent.position().x();
-        slot->viewer_z = ent.position().z();
+    if (viewer != 0 && ent.player_id() == viewer && ent.has_position()) {
+        AoiViewerPoseUpdate self_u;
+        self_u.source = AoiViewerPoseSource::SelfAoi;
+        self_u.state_seq = ent.state_seq();
+        self_u.x = ent.position().x();
+        self_u.z = ent.position().z();
+        if (slot->viewer_pose.ApplyAuthoritativePose(self_u, slot->viewer_pose.generation))
+            aoi_layer_metrics::NotePoseUpdate(AoiViewerPoseSource::SelfAoi);
+        aoi_layer_metrics::NoteClassify(AoiLayerDecision::Self);
         return 1;
     }
-    // 兴趣内的人同一档。分层打开时，32 米外是远层。
-    if (AoiV2Layers() && viewer != 0 && slot->viewer_known && ent.has_position()) {
-        const float dx = ent.position().x() - slot->viewer_x;
-        const float dz = ent.position().z() - slot->viewer_z;
-        const float near_m = static_cast<float>(AoiV2NearMeters());
-        if (dx * dx + dz * dz > near_m * near_m)
-            return 0;
-    }
-    return 1;
+    AoiLayerDecision decision = AoiLayerDecision::Near;
+    const int layer = slot->viewer_pose.ClassifyEntityLayer(
+        viewer, ent.player_id(), ent.has_position(), ent.position().x(), ent.position().z(),
+        AoiV2Layers(), static_cast<float>(AoiV2NearMeters()), &decision);
+    aoi_layer_metrics::NoteClassify(decision);
+    return layer;
 }
 
 /** 判断响应帧是否只包含 AOI MOVE 事件（op==2）；含 ENTER(1)/LEAVE(3) 的帧不可走延迟合帧。 */
@@ -306,11 +322,70 @@ void NoteControlBudget(uint64_t conn_id, AoiWriteFrame frame, int payload_bytes)
     slot->ledger.NoteControlWire(frame, payload_bytes, SteadyMs());
 }
 
-/// 静态初始化注册器：向 outbox / aoi 模块反向注入丢弃回调与控制帧预算记账回调。
+/** 接收 TcpReplySink 提取的服务端权威坐标回包，更新观察者位置并按需重算待发实体的近/远层。 */
+void ApplyAuthorityPoseUpdate(uint64_t conn_id, const AoiViewerPoseUpdate &update) {
+    if (conn_id == 0)
+        return;
+    uint64_t viewer = 0;
+    uint64_t generation = 0;
+    {
+        std::shared_lock<std::shared_mutex> blk(g_bind_mu);
+        auto bit = g_conn_bind.find(conn_id);
+        if (bit == g_conn_bind.end() || bit->second.player_id == 0)
+            return;
+        viewer = bit->second.player_id;
+        generation = bit->second.generation;
+    }
+    std::shared_ptr<MoveCoalesceSlot> slot =
+        update.clear_only ? FindMoveSlot(conn_id) : GetOrCreateMoveSlot(conn_id);
+    if (!slot)
+        return;
+    std::lock_guard<std::mutex> lk(slot->mu);
+    float moved_d2 = 0.0f;
+    if (!slot->viewer_pose.ApplyAuthoritativePose(update, generation, &moved_d2)) {
+        aoi_layer_metrics::NotePoseRejected();
+        return;
+    }
+    aoi_layer_metrics::NotePoseUpdate(update.source);
+    // 首次建立坐标、清除坐标或观察者移动 >= 1m 时刷新当前槽内待发实体的近/远分层。
+    if (update.clear_only || moved_d2 < 0.0f || moved_d2 >= 1.0f)
+        ReclassifySlotEntitiesLocked(slot.get(), viewer);
+}
+
+void OnConnMapRouteChanged(uint64_t conn_id, uint64_t map_instance_id, uint64_t route_version) {
+    if (conn_id == 0 || map_instance_id == 0)
+        return;
+    uint64_t viewer = 0;
+    {
+        std::shared_lock<std::shared_mutex> blk(g_bind_mu);
+        auto bit = g_conn_bind.find(conn_id);
+        if (bit != g_conn_bind.end())
+            viewer = bit->second.player_id;
+    }
+    std::shared_ptr<MoveCoalesceSlot> slot = FindMoveSlot(conn_id);
+    if (!slot)
+        return;
+    std::lock_guard<std::mutex> lk(slot->mu);
+    if (slot->viewer_pose.ApplyRouteSwitch(map_instance_id, route_version)) {
+        aoi_layer_metrics::NotePoseUpdate(AoiViewerPoseSource::RouteSwitch);
+        ReclassifySlotEntitiesLocked(slot.get(), viewer);
+    }
+}
+
+void ResetMoveSlotForBind(uint64_t conn_id, uint64_t generation) {
+    std::shared_ptr<MoveCoalesceSlot> slot = FindMoveSlot(conn_id);
+    if (!slot)
+        return;
+    std::lock_guard<std::mutex> lk(slot->mu);
+    slot->viewer_pose.ResetForConnection(generation);
+}
+
+/// 静态初始化注册器：向 outbox / aoi / dispatch 模块反向注入丢弃、预算与权威坐标观察回调。
 struct RegisterMoveDiscard {
     RegisterMoveDiscard() {
         ControlResponseOutbox::SetPendingMoveDiscard(&DiscardCoalescedAoiMoves);
         AoiSetControlBudgetFn(&NoteControlBudget);
+        SetAuthorityPoseObserver(&ApplyAuthorityPoseUpdate);
     }
 };
 RegisterMoveDiscard g_register_move_discard;

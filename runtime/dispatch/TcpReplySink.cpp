@@ -27,6 +27,120 @@
 
 namespace {
 
+std::atomic<AuthorityPoseObserverFn> g_authority_pose_observer{nullptr};
+
+/** 从服务端权威响应提取观察者自身坐标更新（绝不从未经校验的请求提取）。 */
+bool ExtractAuthorityPose(const game::GameResponse &gr, AoiViewerPoseUpdate *out) {
+    if (!out)
+        return false;
+    if (gr.has_enter_map() && gr.enter_map().ok()) {
+        const auto &em = gr.enter_map();
+        if (em.has_self() && em.self().has_position()) {
+            out->source = AoiViewerPoseSource::EnterMap;
+            out->reset_seq = true;
+            out->map_instance_id = em.map_instance_id();
+            out->state_seq = em.self().state_seq();
+            out->route_version = em.route_version();
+            out->x = em.self().position().x();
+            out->z = em.self().position().z();
+            return true;
+        }
+        if (em.has_spawn_position()) {
+            out->source = AoiViewerPoseSource::EnterMap;
+            out->reset_seq = true;
+            out->map_instance_id = em.map_instance_id();
+            out->state_seq = 0;
+            out->route_version = em.route_version();
+            out->x = em.spawn_position().x();
+            out->z = em.spawn_position().z();
+            return true;
+        }
+        return false;
+    }
+    if (gr.has_move() && gr.move().has_position()) {
+        // 接受与拒绝回包均携带服务端权威坐标，用于保持观察者位置准确
+        const auto &mv = gr.move();
+        out->source = AoiViewerPoseSource::Move;
+        out->reset_seq = false;
+        out->map_instance_id = 0;
+        out->state_seq = mv.state_seq();
+        out->route_version = 0;
+        out->x = mv.position().x();
+        out->z = mv.position().z();
+        return true;
+    }
+    if (gr.has_full_snapshot() && gr.full_snapshot().ok() && gr.full_snapshot().has_self() &&
+        gr.full_snapshot().self().has_position()) {
+        const auto &fs = gr.full_snapshot();
+        out->source = AoiViewerPoseSource::Snapshot;
+        out->reset_seq = true;
+        out->map_instance_id = fs.map_instance_id();
+        out->state_seq = fs.self().state_seq();
+        out->route_version = fs.route_version();
+        out->x = fs.self().position().x();
+        out->z = fs.self().position().z();
+        return true;
+    }
+    if (gr.has_respawn() && gr.respawn().ok() && gr.respawn().has_self() &&
+        gr.respawn().self().has_position()) {
+        const auto &rs = gr.respawn();
+        out->source = AoiViewerPoseSource::Respawn;
+        out->reset_seq = false;
+        out->map_instance_id = 0;
+        out->state_seq = rs.self().state_seq();
+        out->route_version = 0;
+        out->x = rs.self().position().x();
+        out->z = rs.self().position().z();
+        return true;
+    }
+    if (gr.has_leave_map() && gr.leave_map().ok()) {
+        out->source = AoiViewerPoseSource::LeaveMap;
+        out->clear_only = true;
+        return true;
+    }
+    if (gr.has_switch_line() && gr.switch_line().ok()) {
+        const auto &sl = gr.switch_line();
+        out->source = AoiViewerPoseSource::RouteSwitch;
+        out->reset_seq = true;
+        out->map_instance_id = sl.map_instance_id();
+        out->route_version = sl.route_version();
+        if (sl.has_self() && sl.self().has_position()) {
+            out->state_seq = sl.self().state_seq();
+            out->x = sl.self().position().x();
+            out->z = sl.self().position().z();
+            return true;
+        }
+        if (sl.has_spawn_position()) {
+            out->state_seq = 0;
+            out->x = sl.spawn_position().x();
+            out->z = sl.spawn_position().z();
+            return true;
+        }
+        return false;
+    }
+    if (gr.has_interact_portal() && gr.interact_portal().ok()) {
+        const auto &ip = gr.interact_portal();
+        out->source = AoiViewerPoseSource::RouteSwitch;
+        out->reset_seq = true;
+        out->map_instance_id = ip.map_instance_id();
+        out->route_version = ip.route_version();
+        if (ip.has_self() && ip.self().has_position()) {
+            out->state_seq = ip.self().state_seq();
+            out->x = ip.self().position().x();
+            out->z = ip.self().position().z();
+            return true;
+        }
+        if (ip.has_spawn_position()) {
+            out->state_seq = 0;
+            out->x = ip.spawn_position().x();
+            out->z = ip.spawn_position().z();
+            return true;
+        }
+        return false;
+    }
+    return false;
+}
+
 const char *KindOfResponse(const game::GameResponse &gr) {
     if (gr.has_server_hello())
         return "hello";
@@ -227,6 +341,10 @@ int SubmitControlOnLoop(const std::shared_ptr<TcpConnection> &conn, uint64_t seq
                                                     std::move(env));
 }
 
+void SetAuthorityPoseObserver(AuthorityPoseObserverFn fn) {
+    g_authority_pose_observer.store(fn, std::memory_order_release);
+}
+
 TcpReplySink::TcpReplySink(const std::shared_ptr<TcpConnection> &conn)
     : conn_(conn)
     , loop_(conn ? conn->loop() : nullptr) {}
@@ -235,6 +353,8 @@ void TcpReplySink::SendFrame(const std::string &response_frame) {
     uint64_t seq = 0;
     const char *kind = "other";
     auto business = reply_traffic::Other;
+    AoiViewerPoseUpdate pose_update;
+    bool has_pose_update = false;
     {
         std::string buf = response_frame;
         std::string payload;
@@ -244,6 +364,7 @@ void TcpReplySink::SendFrame(const std::string &response_frame) {
             kind = KindOfResponse(gr);
             business = reply_traffic::Classify(gr);
             seq = gr.seq();
+            has_pose_update = ExtractAuthorityPose(gr, &pose_update);
         }
     }
     ReplyStage::Inc(kind, ReplyStage::GatewayCallbackReceived);
@@ -257,13 +378,18 @@ void TcpReplySink::SendFrame(const std::string &response_frame) {
     auto weak = conn_;
     const int64_t enqueued_ms = SteadyMs();
     const bool snapshot = FrameHasFullSnapshot(response_frame);
-    loop_->QueueOneFunc([weak, response_frame, enqueued_ms, seq, kind, snapshot, business]() {
+    loop_->QueueOneFunc([weak, response_frame, enqueued_ms, seq, kind, snapshot, business,
+                         has_pose_update, pose_update]() {
         auto c = weak.lock();
         if (!c || c->state() != TcpConnection::Connected) {
             ReplyStage::Inc(kind, ReplyStage::ConnectionClosedBeforeReply);
             LOG_WARN << "TcpReplySink conn gone bytes=" << response_frame.size() << " kind=" << kind
                      << " seq=" << seq;
             return;
+        }
+        if (has_pose_update) {
+            if (auto obs = g_authority_pose_observer.load(std::memory_order_acquire))
+                obs(c->id(), pose_update);
         }
         const int64_t wait_ms = SteadyMs() - enqueued_ms;
         uint64_t player = 0;

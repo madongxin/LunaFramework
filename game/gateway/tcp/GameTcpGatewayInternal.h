@@ -75,6 +75,10 @@ void OnBoundConnDrained(const std::weak_ptr<TcpConnection> &weak_conn, uint64_t 
 bool OfferCoalescedMove(const std::shared_ptr<TcpConnection> &c, const std::string &frame,
                         bool *batchable = nullptr);
 void ForgetUrgentAoiFrame(const std::shared_ptr<TcpConnection> &live, const std::string &frame);
+/** 切线/传送门切换地图实例后清理旧地图观察者坐标，防跨图误分层。 */
+void OnConnMapRouteChanged(uint64_t conn_id, uint64_t map_instance_id, uint64_t route_version);
+/** 重连或同 conn_id 绑定新会话时重置观察者坐标与代次（调用方不得持有 slot->mu）。 */
+void ResetMoveSlotForBind(uint64_t conn_id, uint64_t generation);
 
 /**
  * @brief 登录或重连成功后登记本机双绑定表，并为 Registry 挂接发送/关闭/定时器回调。

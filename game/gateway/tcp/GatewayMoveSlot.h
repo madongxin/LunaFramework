@@ -6,6 +6,7 @@
 
 #include "AoiMoveCoalesceLedger.h"
 #include "AoiOutboundOrder.h"
+#include "AoiViewerPose.h"
 #include "SlowClientPolicy.h"
 #include "MoveHoldTrace.h"
 #include "game.pb.h"
@@ -32,9 +33,7 @@ struct MoveCoalesceSlot {
     int64_t hold_since_ms = 0;               ///< 当前移动帧因缓冲拥塞被停放（held）的起始时间戳，0 表示未停放
     bool scheduled = false;                  ///< 是否已在连接的 EventLoop 上挂了 FlushMoveSlot，防重复排定时器
     bool commit_hooked = false;              ///< 是否已向 TcpConnection 注册过 latest_move_commit_callback（仅挂一次）
-    bool viewer_known = false;               ///< 是否已观测到本连接观察者自身的最新坐标（用于近/远分层计算）
-    float viewer_x = 0;                      ///< 观察者自身最近 X 坐标
-    float viewer_z = 0;                      ///< 观察者自身最近 Z 坐标
+    AoiViewerPose viewer_pose;               ///< 观察者权威坐标及代次/地图/序号保护状态（用于近/远分层计算）
     SlowClientTracker slow;                  ///< 慢客户端状态机：逐级触发 Degrade → ClearSlot → Close
     std::vector<game::AoiEvent> resync;      ///< ClearSlot 清空待发槽时暂存的实体位置，后续按需补发快照重同步
     AoiOutboundBooks books;                  ///< 记录已通知实体集合与 LEAVE 墓碑（防止迟到 MOVE 在 LEAVE 后复活）

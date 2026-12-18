@@ -309,6 +309,7 @@ void RememberBind(uint64_t conn_id, uint64_t player_id, const std::string &token
         gb.queue_on_loop = std::bind(QueueOnConn, weak_conn, std::placeholders::_1);
     }
     GatewayConnRegistry::Instance().Remember(conn_id, std::move(gb));
+    ResetMoveSlotForBind(conn_id, generation);
     OpsMetrics::Instance().SetOnlinePlayers(GatewayConnRegistry::Instance().BoundPlayerCount());
 }
 
