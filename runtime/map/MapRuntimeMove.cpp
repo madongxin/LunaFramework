@@ -14,6 +14,7 @@
 #include "AoiMembership.h"
 #include "Logging.h"
 #include "MoveSendConfig.h"
+#include "MoveExperiments.h"
 #include "OpsMetrics.h"
 #include "ServerStats.h"
 
@@ -128,6 +129,13 @@ bool MapRuntime::AllowMoveAoiByExtrapolation(InstanceState *st, const MapEntity 
                           trigger == VelocityTrigger::ProtectedTurn ? aoi_velocity::protected_turn :
                                                                      aoi_velocity::candidate;
             count.fetch_add(1, std::memory_order_relaxed);
+            // 不前移 rec 的时间和速度基准。下一拍仍对比上次真正发布的速度，
+            // 连续微调不能刷新 150ms 窗口。权威移动与发给移动者的确认照旧。
+            if (trigger == VelocityTrigger::Candidate &&
+                aoi::DeferFarTurn(trigger, dist2, AoiV2NearMeters(), move_experiment::FarTurn())) {
+                aoi_velocity::deferred.fetch_add(1, std::memory_order_relaxed);
+                return false;
+            }
         }
         if (!vel_changed && !drifted && !keyframe && !arrival_stop) {
             ServerStats::aoi_move_rate_limited.fetch_add(1, std::memory_order_relaxed);

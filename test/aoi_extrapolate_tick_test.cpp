@@ -1,5 +1,6 @@
 #include "MoveSendConfig.h"
 #include "AoiVelocityPolicy.h"
+#include "MoveExperiments.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -444,6 +445,15 @@ void TestC1fSteady20sWithMovesAndKeyframes() {
 
 int main() {
     using V = aoi::VelocityTrigger;
+    const bool enabled = move_experiment::FarTurn();
+    const char *mode = std::getenv("LUNASERVER_AOI_FAR_TURN");
+    Expect(enabled == (mode && std::strcmp(mode, "1") == 0), "explicit opt-in");
+    Expect(aoi::DeferFarTurn(V::Candidate, 33 * 33, 32, enabled) == enabled, "far turn switch");
+    Expect(!aoi::DeferFarTurn(V::Candidate, 32 * 32, 32, true), "protect layer boundary");
+    Expect(!aoi::DeferFarTurn(V::Candidate, 20 * 20, 32, true), "protect near layer");
+    Expect(!aoi::DeferFarTurn(V::Candidate, 40 * 40, 48, true), "configured near layer");
+    for (auto reason : {V::Start, V::Speed, V::Turn, V::ProtectedTurn})
+        Expect(!aoi::DeferFarTurn(reason, 40 * 40, 32, true), "preserve protected trigger");
     auto turn = [](bool far, bool key, bool drift, int age, float error) {
         return aoi::ClassifyVelocity(5, 0, 5, 0.1f, true, far, key, drift, age, error);
     };

@@ -27,4 +27,10 @@ inline VelocityTrigger ClassifyVelocity(float x, float z, float nx, float nz,
     return VelocityTrigger::Candidate;
 }
 
+// 外推与分层的距离边界不同。即使外推已判定为远距，也不能压掉近层的更新。
+inline bool DeferFarTurn(VelocityTrigger trigger, float distance2, float near_m, bool enabled) {
+    return enabled && trigger == VelocityTrigger::Candidate && std::isfinite(distance2) &&
+           distance2 > near_m * near_m;
+}
+
 }  // namespace aoi
