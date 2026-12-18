@@ -18,4 +18,8 @@ inline bool NearPriority() {
     static const bool enabled = Enabled("LUNASERVER_AOI_NEAR_PRIORITY");
     return enabled;
 }
+inline bool CompactReply() {
+    static const bool enabled = Enabled("LUNASERVER_MOVE_COMPACT_REPLY");
+    return enabled;
+}
 }  // namespace move_experiment

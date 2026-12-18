@@ -12,6 +12,7 @@
 #include "MapCatalog.h"
 #include "MapInstanceRegistry.h"
 #include "MapRuntime.h"
+#include "MoveReplyText.h"
 #include "PacketTiming.h"
 #include "PlacementAuthority.h"
 #include "PublicError.h"
@@ -321,6 +322,7 @@ bool GameLogic::HandleMove(const game::MoveReq &req, game::GameResponse *rsp) {
     body->set_server_time_ms(NowMs());
     rsp->set_ok(true);
     rsp->set_message("ok");
+    gamelogic_internal::CompactMoveReply(*rsp);
     const float adx = confirmed.x - req.position().x();
     const float ady = confirmed.y - req.position().y();
     const float adz = confirmed.z - req.position().z();

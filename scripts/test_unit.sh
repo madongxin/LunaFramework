@@ -24,6 +24,8 @@ run_one map_static_data_test
 run_one aoi_visibility_test
 run_one aoi_move_policy_test
 run_one aoi_move_frame_size_test
+LUNASERVER_MOVE_COMPACT_REPLY=1 run_one aoi_move_frame_size_test
+LUNASERVER_MOVE_COMPACT_REPLY=10 run_one aoi_move_frame_size_test
 run_one aoi_park_rotation_test
 LUNASERVER_AOI_NEAR_PRIORITY=1 run_one aoi_park_rotation_test
 run_one aoi_leave_slot_test

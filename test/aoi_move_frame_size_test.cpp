@@ -3,6 +3,7 @@
  * 字段和网关 FlushMoveSlot 一样，只用移动快照（没有名字和血量）。
  */
 #include "ProtoFraming.h"
+#include "MoveReplyText.h"
 #include "game.pb.h"
 
 #include <cstdio>
@@ -28,9 +29,31 @@ static bool CheckMoveReplySize() {
         if (!gameproto::EncodeFrame(rsp.SerializeAsString(), &original))
             return false;
         const auto body = move->SerializeAsString();
+        // 清除文本以外的任何字段差异都会改变整条序列化结果。
+        auto actual = rsp;
+        gamelogic_internal::CompactMoveReply(actual);
+        const auto *flag = std::getenv("LUNASERVER_MOVE_COMPACT_REPLY");
+        const bool compact_mode = flag && std::string(flag) == "1";
+        for (int i = 0; i < 6; ++i) {
+            auto other = rsp;
+            if (i == 0) other.set_ok(false);
+            if (i == 1) other.mutable_move()->set_ok(false);
+            if (i == 2) other.set_error_code("ERR_MOVE");
+            if (i == 3) other.mutable_move()->set_error_code("ERR_MOVE");
+            if (i == 4) other.set_message("keep detail");
+            if (i == 5) other.clear_move();
+            const auto before = other.SerializeAsString();
+            gamelogic_internal::CompactMoveReply(other);
+            if (before != other.SerializeAsString())
+                return false;
+        }
         rsp.clear_message();
         if (!gameproto::EncodeFrame(rsp.SerializeAsString(), &compact) ||
             original.size() != compact.size() + 4)
+            return false;
+        std::string frame;
+        if (!gameproto::EncodeFrame(actual.SerializeAsString(), &frame) ||
+            frame != (compact_mode ? compact : original))
             return false;
         game::GameResponse decoded;
         if (!decoded.ParseFromString(compact.substr(4)) || !decoded.ok() ||

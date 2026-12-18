@@ -166,3 +166,13 @@ FirstFPS 压测端默认关闭。启动前设置 LUNA_LOADTEST_EXPAND_HUNT=1 后
 - 单测 map_runtime_aoi_test 对同一组 96 个 MOVE 枚举合并与提前唤醒的四种组合。combat_skill_flow_test 用两个 Gateway、九组事件和一道可靠边界比较聚合前后顺序与请求组数。合成输入不代表线上收益。线上消融需要各开关独立部署，其他参数保持不变。
 - python3 -B scripts/movement_observations.py --movement movement.json --stalls trace.jsonl 支持单独指定其一。可用 --trace-window 10 190 仅过滤 Unity 停滞记录的 t 字段，区间左闭右开。移动汇总仍为导出全程。报告中的 XZ 距离是停滞样本的模型与最近权威点间距，不可推断所有玩家的外推误差。
 - python3 -B scripts/log_capacity.py --keep 3 --days 7 --warn 85 --sample-seconds 30 只估算归档候选、各前缀体积和距水位的空间差。候选按逻辑字节计算，实际可释放空间受稀疏文件和打开句柄影响。增长倒计时假设当前净增速恒定，不含其他写入。返回 1 表示达到水位，不执行清理。
+
+### 三个移动实验（进程启动时独立设置，默认关闭）
+
+| 变量 | 进程 | 仅设置为 1 时的行为 |
+|---|---|---|
+| LUNASERVER_AOI_FAR_TURN | GameLogic | 仅对上述候选、且处于配置近层半径以外的实体跳过本次 MOVE。沿用上次发送的速度、时间基准，观察 aoi_velocity_deferred_total；不额外启动补发定时器 |
+| LUNASERVER_AOI_NEAR_PRIORITY | Gateway | 在已有近层名额中，让已等待至少 500ms 的普通近距实体优先。保留硬静默、远层借位、原有字节上限和可靠消息处理 |
+| LUNASERVER_MOVE_COMPACT_REPLY | GameLogic | 仅省略成功 MOVE 的顶层 ok 文本，保留双层成功标志、位置、序号、时间、追踪字段和错误详情。客户端应检查成功标志 |
+
+逐项开启并与全关基线比较，保持人数、地图、时间、怪物 Buff 过滤、原有 AOI 队列开关和带宽一致。同步记录近远层静默、校正距离、发送与超时、队列丢包及重传。回退时移除对应变量或设为 0 后重启相应进程。
