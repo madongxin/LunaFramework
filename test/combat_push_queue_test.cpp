@@ -38,7 +38,7 @@ void Test1_PerMapFifoAndShutdownDrain() {
     std::vector<uint64_t> received;
     received.reserve(200);
 
-    q.Start(2, 64, [&](std::vector<DummyItem> items) {
+    q.Start(2, 256, [&](std::vector<DummyItem> items) {
         std::lock_guard<std::mutex> lk(mu);
         for (const auto &it : items)
             received.push_back(it.seq);
