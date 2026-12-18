@@ -40,15 +40,23 @@ void GameLogic::MaybePersistLastSafe(uint64_t player_id, const MapEntity &e,
         slot.map_instance_id = map_instance_id;
         if (tpl != 0)
             slot.map_template_id = tpl;
-        const float dx = e.x - slot.x, dy = e.y - slot.y, dz = e.z - slot.z;
-        const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+        float dist_from_persisted = 0.0f;
+        const bool changed = SafePositionThrottle::HasChangedSincePersist(
+            slot.has_persisted, slot.persisted_map_template_id, slot.persisted_x, slot.persisted_y,
+            slot.persisted_z, slot.map_template_id, e.x, e.y, e.z, 0.05f, &dist_from_persisted);
         slot.x = e.x;
         slot.y = e.y;
         slot.z = e.z;
         slot.yaw = e.yaw;
+        // 非强制保存且相对上次成功落库位置无实质位移（< 5cm）时，不标脏、不写库。
+        if (!force && !changed) {
+            safe_write::stationary_skipped.fetch_add(1, std::memory_order_relaxed);
+            return;
+        }
         slot.dirty = true;
         ++slot.throttle.revision;
-        if (!force && !slot.throttle.Reserve(NowMs(), flush_ms, minimum, dist >= flush_dist))
+        if (!force &&
+            !slot.throttle.Reserve(NowMs(), flush_ms, minimum, dist_from_persisted >= flush_dist))
             return;
     }
     // 权威坐标已经写进 MapRuntime。节流落库走 RPC 工作线程池，避免同步 GameDB 占住这条线的 MoveRsp。
@@ -119,6 +127,11 @@ void GameLogic::FlushLastSafe(uint64_t player_id, const char *reason) {
         if (saved && !skipped) {
             std::lock_guard<std::mutex> lk(mu_);
             auto &slot = last_safe_[player_id];
+            slot.has_persisted = true;
+            slot.persisted_map_template_id = mem.map_template_id;
+            slot.persisted_x = mem.x;
+            slot.persisted_y = mem.y;
+            slot.persisted_z = mem.z;
             // RPC 期间可能已有新坐标；历史完成不能清掉新版本的 dirty。
             if (slot.throttle.CanClear(mem.throttle.revision)) {
                 slot.position_version = ver;

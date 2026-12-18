@@ -221,6 +221,7 @@
 # HELP lunaserver_safe_write_skipped_total
 # HELP lunaserver_safe_write_sql_failed_total
 # HELP lunaserver_safe_write_sql_ok_total
+# HELP lunaserver_safe_write_stationary_skipped_total
 # HELP lunaserver_safe_write_throttle_total
 # HELP lunaserver_session_acquire_ms
 # HELP lunaserver_session_fence_reject_total
@@ -466,6 +467,7 @@
 # TYPE lunaserver_safe_write_skipped_total
 # TYPE lunaserver_safe_write_sql_failed_total
 # TYPE lunaserver_safe_write_sql_ok_total
+# TYPE lunaserver_safe_write_stationary_skipped_total
 # TYPE lunaserver_safe_write_throttle_total
 # TYPE lunaserver_session_acquire_ms
 # TYPE lunaserver_session_fence_reject_total
@@ -720,6 +722,7 @@ lunaserver_safe_write_other_total
 lunaserver_safe_write_skipped_total
 lunaserver_safe_write_sql_failed_total
 lunaserver_safe_write_sql_ok_total
+lunaserver_safe_write_stationary_skipped_total
 lunaserver_safe_write_throttle_total
 lunaserver_session_acquire_ms_bucket
 lunaserver_session_acquire_ms_count

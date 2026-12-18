@@ -202,6 +202,39 @@ bool LastSafePositionStore::Save(const LastSafePositionRow &row, uint64_t expect
             *err_code = "ERR_DEPENDENCY_UNAVAILABLE";
         return false;
     }
+    // P1-04: 无乐观版本校验（expected_version == 0，占正常安全坐标保存 100%）时，
+    // 用单条原子 UPSERT + LAST_INSERT_ID(position_version + 1) 直接递增并返回新版本号，
+    // 省去每次落库前的冗余 SELECT 往返（MySQL 语句数直接减半）。
+    if (expected_version == 0) {
+        std::ostringstream sql;
+        sql.setf(std::ios::fixed);
+        sql.precision(6);
+        sql << "INSERT INTO player_last_safe_position (player_id,realm_id,map_template_id,"
+               "last_safe_x,last_safe_y,last_safe_z,last_safe_yaw,position_version) VALUES ("
+            << row.player_id << "," << row.realm_id << "," << row.map_template_id << "," << row.x
+            << "," << row.y << "," << row.z << "," << row.yaw << ",LAST_INSERT_ID(1))"
+            << " ON DUPLICATE KEY UPDATE realm_id=VALUES(realm_id),"
+               "map_template_id=VALUES(map_template_id),last_safe_x=VALUES(last_safe_x),"
+               "last_safe_y=VALUES(last_safe_y),last_safe_z=VALUES(last_safe_z),"
+               "last_safe_yaw=VALUES(last_safe_yaw),"
+               "position_version=LAST_INSERT_ID(position_version+1)";
+        if (upsert_attempted)
+            *upsert_attempted = true;
+        if (!conn->update(sql.str())) {
+            if (err)
+                *err = "save failed";
+            if (err_code)
+                *err_code = "ERR_DEPENDENCY_UNAVAILABLE";
+            return false;
+        }
+        if (out_version) {
+            const uint64_t new_ver =
+                conn->raw() ? static_cast<uint64_t>(mysql_insert_id(conn->raw())) : 0;
+            *out_version = new_ver > 0 ? new_ver : 1;
+        }
+        return true;
+    }
+
     uint64_t cur_ver = 0;
     bool exists = false;
     {
@@ -223,7 +256,7 @@ bool LastSafePositionStore::Save(const LastSafePositionRow &row, uint64_t expect
         }
         mysql_free_result(res);
     }
-    if (exists && expected_version != 0 && cur_ver != expected_version) {
+    if (exists && cur_ver != expected_version) {
         if (err_code)
             *err_code = "ERR_STALE_SEQ";
         if (err)

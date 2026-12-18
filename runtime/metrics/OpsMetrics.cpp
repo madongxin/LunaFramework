@@ -283,6 +283,9 @@ void OpsMetrics::AppendOnlineAndQueues(std::ostringstream &os) const {
             safe_write::sql_ok.load(std::memory_order_relaxed));
     Counter(os, "lunaserver_safe_write_sql_failed_total", "GameDB position upserts returning failure.",
             safe_write::sql_failed.load(std::memory_order_relaxed));
+    Counter(os, "lunaserver_safe_write_stationary_skipped_total",
+            "Non-force safe position updates skipped because coordinates had not changed since last DB persist.",
+            safe_write::stationary_skipped.load(std::memory_order_relaxed));
     Counter(os, "lunaserver_aoi_publish_move_input_total", "MOVE events entering a lane including released holds.",
             aoi_publish::move_input.load(std::memory_order_relaxed));
     Counter(os, "lunaserver_aoi_publish_merged_total", "MOVE events subsumed at ingress.",

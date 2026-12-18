@@ -16,6 +16,7 @@ inline std::atomic<uint64_t> skipped{0};
 inline std::atomic<uint64_t> failed{0};
 inline std::atomic<uint64_t> sql_ok{0};
 inline std::atomic<uint64_t> sql_failed{0};
+inline std::atomic<uint64_t> stationary_skipped{0};
 
 // 原因来自多个入口，固定分类避免把动态文本导出为指标标签。
 inline void Attempt(const char *reason) {

@@ -256,6 +256,12 @@ private:
         // 只有同一玩家的数据库写入互斥。等待期间不持有全局玩法锁。
         std::shared_ptr<std::mutex> writer;
         bool dirty = false;
+        // 上次已成功落库的权威位置（用于精确计算累计位移与跳过原地静止重复写库）
+        bool has_persisted = false;
+        uint64_t persisted_map_template_id = 0;
+        float persisted_x = 0;
+        float persisted_y = 0;
+        float persisted_z = 0;
         std::string respawn_op;
     };
     std::map<uint64_t, LastSafeMem> last_safe_;
