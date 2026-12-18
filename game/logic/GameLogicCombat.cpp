@@ -9,6 +9,7 @@
 #include "CombatEventWriter.h"
 #include "CombatMetrics.h"
 #include "CombatPushBatch.h"
+#include "CombatPushQueue.h"
 #include "CombatTypes.h"
 #include "CombatWorld.h"
 #include "ConfigTableCenter.h"
@@ -92,12 +93,13 @@ std::vector<MapRuntime::MapRecipient> FilterRecipientsByRange(
 
 using gamelogic_internal::CombatPushBatch;
 
-void SendCombatItems(CombatPushBatch::Items items) {
-    combat_metrics::Scope push_time(combat_metrics::GroupedPush);
-    GameLogicPush::PushGrouped(std::move(items));
+void SendCombatItems(uint64_t map_instance_id, CombatPushBatch::Items items, bool force_sync) {
+    gamelogic_internal::CombatPushQueue::Instance().Submit(map_instance_id, std::move(items),
+                                                           force_sync);
 }
 
-void DispatchPushToRecipients(const std::vector<MapRuntime::MapRecipient> &recipients,
+void DispatchPushToRecipients(uint64_t map_instance_id,
+                              const std::vector<MapRuntime::MapRecipient> &recipients,
                               const game::GameResponse &msg, const char *message_type,
                               bool reliable, bool coalescable,
                               const GameLogic::CombatPushObserver &observer,
@@ -131,7 +133,7 @@ void DispatchPushToRecipients(const std::vector<MapRuntime::MapRecipient> &recip
     if (batch)
         batch->Append(std::move(items));
     else
-        SendCombatItems(std::move(items));
+        SendCombatItems(map_instance_id, std::move(items), static_cast<bool>(observer));
 }
 
 void DispatchMonsterAoiByRange(
@@ -191,8 +193,7 @@ void DispatchMonsterAoiByRange(
         items.push_back(std::move(item));
     }
     if (!items.empty()) {
-        combat_metrics::Scope push_time(combat_metrics::GroupedPush);
-        GameLogicPush::PushGrouped(std::move(items));
+        SendCombatItems(map_instance_id, std::move(items), static_cast<bool>(observer));
     }
 }
 
@@ -482,7 +483,11 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
         const char *v = std::getenv("LUNASERVER_COMBAT_BATCH_PUSH");
         return v && std::string(v) == "1";
     }();
-    CombatPushBatch batch(combine, SendCombatItems);
+    const uint64_t map_id = out.map_instance_id;
+    const bool force_sync = static_cast<bool>(obs);
+    CombatPushBatch batch(combine, [map_id, force_sync](CombatPushBatch::Items items) {
+        SendCombatItems(map_id, std::move(items), force_sync);
+    });
     for (const auto &ev : out.casts) {
         std::vector<MapRuntime::MapRecipient> scoped;
         if (ev.caster_kind == combat::EntityKind::Player) {
@@ -499,7 +504,8 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
         game::GameResponse msg;
         gamelogic_internal::WriteCombatEvent(ev, msg);
         combat_metrics::cast_recipients.fetch_add(scoped.size(), std::memory_order_relaxed);
-        DispatchPushToRecipients(scoped, msg, "combat.skill_cast.v1", false, false, obs, &batch);
+        DispatchPushToRecipients(map_id, scoped, msg, "combat.skill_cast.v1", false, false, obs,
+                                 &batch);
     }
 
     for (const auto &ev : out.damages) {
@@ -523,7 +529,7 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
         game::GameResponse msg;
         gamelogic_internal::WriteCombatEvent(ev, msg);
         combat_metrics::damage_recipients.fetch_add(target_rec->size(), std::memory_order_relaxed);
-        DispatchPushToRecipients(*target_rec, msg, "combat.damage.v1", ev.target_killed,
+        DispatchPushToRecipients(map_id, *target_rec, msg, "combat.damage.v1", ev.target_killed,
                                  false, obs, ev.target_killed ? nullptr : &batch);
     }
 
@@ -550,7 +556,8 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
             continue;
         game::GameResponse msg;
         gamelogic_internal::WriteCombatEvent(ev, msg);
-        DispatchPushToRecipients(*target_rec, msg, "combat.buff.v1", false, false, obs, &batch);
+        DispatchPushToRecipients(map_id, *target_rec, msg, "combat.buff.v1", false, false, obs,
+                                 &batch);
     }
 
     batch.Flush();
@@ -561,7 +568,7 @@ void GameLogic::EmitCombatOutput(const combat::CombatTickOutput &out) {
             continue;
         game::GameResponse msg;
         gamelogic_internal::WriteCombatEvent(ev, msg);
-        DispatchPushToRecipients(scoped, msg, "combat.telegraph.v1", true, false, obs);
+        DispatchPushToRecipients(map_id, scoped, msg, "combat.telegraph.v1", true, false, obs);
     }
 
     if (!out.monster_aoi.empty()) {
@@ -765,7 +772,7 @@ void GameLogic::TickAutoRespawn(int64_t now_ms) {
                 }
             }
             if (!target.empty()) {
-                DispatchPushToRecipients(target, snap_rsp, "world.snapshot.v1", true, false, obs);
+                DispatchPushToRecipients(mid, target, snap_rsp, "world.snapshot.v1", true, false, obs);
             }
         }
     }

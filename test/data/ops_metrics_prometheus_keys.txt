@@ -68,6 +68,11 @@
 # HELP lunaserver_combat_buff_recipients_total
 # HELP lunaserver_combat_cast_recipients_total
 # HELP lunaserver_combat_damage_recipients_total
+# HELP lunaserver_combat_push_queue_depth
+# HELP lunaserver_combat_push_queue_dropped_total
+# HELP lunaserver_combat_push_queue_enqueued_total
+# HELP lunaserver_combat_push_queue_sent_total
+# HELP lunaserver_combat_push_queue_wait_us_total
 # HELP lunaserver_combat_skill_damage_events_total
 # HELP lunaserver_combat_skill_rejected_total
 # HELP lunaserver_combat_skill_requests_total
@@ -308,6 +313,11 @@
 # TYPE lunaserver_combat_buff_recipients_total
 # TYPE lunaserver_combat_cast_recipients_total
 # TYPE lunaserver_combat_damage_recipients_total
+# TYPE lunaserver_combat_push_queue_depth
+# TYPE lunaserver_combat_push_queue_dropped_total
+# TYPE lunaserver_combat_push_queue_enqueued_total
+# TYPE lunaserver_combat_push_queue_sent_total
+# TYPE lunaserver_combat_push_queue_wait_us_total
 # TYPE lunaserver_combat_skill_damage_events_total
 # TYPE lunaserver_combat_skill_rejected_total
 # TYPE lunaserver_combat_skill_requests_total
@@ -547,6 +557,11 @@ lunaserver_combat_buff_events_total
 lunaserver_combat_buff_recipients_total
 lunaserver_combat_cast_recipients_total
 lunaserver_combat_damage_recipients_total
+lunaserver_combat_push_queue_depth
+lunaserver_combat_push_queue_dropped_total
+lunaserver_combat_push_queue_enqueued_total
+lunaserver_combat_push_queue_sent_total
+lunaserver_combat_push_queue_wait_us_total
 lunaserver_combat_skill_damage_events_total
 lunaserver_combat_skill_rejected_total
 lunaserver_combat_skill_requests_total

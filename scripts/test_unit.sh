@@ -61,6 +61,7 @@ run_one trusted_player_id_test
 run_one placement_authority_test
 run_one placement_formal_fence_test
 run_one entity_snapshot_writer_test
+run_one combat_push_queue_test
 run_one combat_event_writer_test
 run_one command_policy_test
 run_one command_route_table_test

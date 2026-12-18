@@ -15,6 +15,12 @@ inline std::atomic<uint64_t> cast_recipients{0};
 inline std::atomic<uint64_t> damage_recipients{0};
 inline std::atomic<uint64_t> ticks{0};
 inline std::atomic<uint64_t> tick_microseconds{0};
+// P1-02 战斗输出异步队列指标：入队/发出/满队丢弃（仅非可靠）/当前深度/队列等待耗时
+inline std::atomic<uint64_t> push_queue_enqueued{0};
+inline std::atomic<uint64_t> push_queue_sent{0};
+inline std::atomic<uint64_t> push_queue_dropped{0};
+inline std::atomic<int64_t> push_queue_depth{0};
+inline std::atomic<uint64_t> push_queue_wait_us{0};
 // 按目标与动作分组，分母是事件数，分子是选中的收件人数，不代表网关已写出。
 struct BuffStats {
     std::atomic<uint64_t> events{0};
@@ -81,5 +87,25 @@ inline void ExportTiming(std::ostream &os) {
     emit("lunaserver_combat_stage_samples_total", "Completed stage samples.", &Duration::count);
     emit("lunaserver_combat_stage_us_total", "Elapsed microseconds including nested stages.", &Duration::us);
     emit("lunaserver_combat_stage_over_20ms_total", "Samples over 20 milliseconds.", &Duration::slow);
+    os << "# HELP lunaserver_combat_push_queue_enqueued_total Combat output batches enqueued to ordered async queue.\n"
+          "# TYPE lunaserver_combat_push_queue_enqueued_total counter\n"
+       << "lunaserver_combat_push_queue_enqueued_total "
+       << push_queue_enqueued.load(std::memory_order_relaxed) << "\n"
+       << "# HELP lunaserver_combat_push_queue_sent_total Combat output batches sent by ordered async queue.\n"
+          "# TYPE lunaserver_combat_push_queue_sent_total counter\n"
+       << "lunaserver_combat_push_queue_sent_total "
+       << push_queue_sent.load(std::memory_order_relaxed) << "\n"
+       << "# HELP lunaserver_combat_push_queue_dropped_total Unreliable combat batches dropped when async queue was full.\n"
+          "# TYPE lunaserver_combat_push_queue_dropped_total counter\n"
+       << "lunaserver_combat_push_queue_dropped_total "
+       << push_queue_dropped.load(std::memory_order_relaxed) << "\n"
+       << "# HELP lunaserver_combat_push_queue_depth Current queued batches in ordered combat output queue.\n"
+          "# TYPE lunaserver_combat_push_queue_depth gauge\n"
+       << "lunaserver_combat_push_queue_depth "
+       << push_queue_depth.load(std::memory_order_relaxed) << "\n"
+       << "# HELP lunaserver_combat_push_queue_wait_us_total Total queue wait microseconds before combat push RPC.\n"
+          "# TYPE lunaserver_combat_push_queue_wait_us_total counter\n"
+       << "lunaserver_combat_push_queue_wait_us_total "
+       << push_queue_wait_us.load(std::memory_order_relaxed) << "\n";
 }
 }  // namespace combat_metrics

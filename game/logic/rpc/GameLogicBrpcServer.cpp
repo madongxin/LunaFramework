@@ -9,6 +9,7 @@
 #include "BindAddressPolicy.h"
 #include "BrpcSslUtil.h"
 #include "FormalMode.h"
+#include "CombatPushQueue.h"
 #include "GameLogicServiceImpl.h"
 #include "LunaServerPaths.h"
 #include "Logging.h"
@@ -153,13 +154,23 @@ bool GameLogicBrpcServer::Start(const std::string &listen_addr, int idle_timeout
     if (running_)
         return true;
 
-    PlayerSerialQueue::Instance().Start(0);
     unsigned hc = std::thread::hardware_concurrency();
     if (hc == 0)
         hc = 4;
+    // P1-01: 默认分片数从 hc/2 提升到 max(4, hc)（可经 LUNASERVER_PLAYER_SERIAL_SHARDS 覆盖），
+    // 仍严格按 player_id % shards 保持单玩家串行，降低 200 机器人并发下的同分片队头阻塞。
+    int serial_shards = static_cast<int>(std::max(4u, hc));
+    if (const char *env = std::getenv("LUNASERVER_PLAYER_SERIAL_SHARDS")) {
+        const int v = std::atoi(env);
+        if (v >= 2 && v <= 64)
+            serial_shards = v;
+    }
+    PlayerSerialQueue::Instance().Start(serial_shards);
     const int map_shards = static_cast<int>(std::max(4u, hc));
     // 同一 map_instance_id 固定落在 id % n。序号相邻的分线摊到不同分片。
     PlayerSerialQueue::MapMailbox().Start(map_shards);
+    // P1-02: 启动有界按地图保序的战斗输出异步发送队列，将 Gateway bRPC 耗时与 MapMailbox 解耦。
+    gamelogic_internal::CombatPushQueue::Instance().Start();
 
     server_ = std::make_unique<brpc::Server>();
     gl_service_ = std::make_unique<GameLogicServiceImpl>();
@@ -198,6 +209,7 @@ void GameLogicBrpcServer::Stop() {
     server_->Join();
     PlayerSerialQueue::Instance().Stop();
     PlayerSerialQueue::MapMailbox().Stop();
+    gamelogic_internal::CombatPushQueue::Instance().Stop();
     server_.reset();
     gl_service_.reset();
     running_ = false;
