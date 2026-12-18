@@ -39,6 +39,7 @@ run_one login_admission_test
 run_one bot_login_wave_test
 python3 -B test/log_capacity_test.py
 python3 -B test/combat_coverage_test.py
+python3 -B test/movement_observations_test.py
 python3 -B test/egress_scenarios_test.py
 run_one safe_position_throttle_test
 run_one player_serial_queue_test
