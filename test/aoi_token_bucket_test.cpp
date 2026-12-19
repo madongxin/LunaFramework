@@ -72,9 +72,9 @@ void Test1_ConservationAndBurstCap() {
     // 60s 总线上字节必须严格守恒在 ceiling * 60 + 单次突发上限内
     const int64_t max_expected = static_cast<int64_t>(ceiling) * 60 + ceiling;
     Expect(total_wire <= max_expected, "60s total wire conserves ceiling budget");
-    // 单帧突发不得接近整秒 1311B（平滑令牌桶应控制在 ~350ms 突发上限内）
-    Expect(max_single_frame_wire <= ceiling * 45 / 100,
-           "single-frame burst capped well below 1s window");
+    // 单帧突发不得接近整秒 1311B（平滑令牌桶应控制在 ~500ms 突发上限内）
+    Expect(max_single_frame_wire <= ceiling * 58 / 100,
+           "single-frame burst capped near 500ms half-window");
     // 精确 wait_ms 不得再出现旧 1000ms 窗口的 800ms 长休眠
     Expect(max_wait_ms <= 500, "computed wait_ms never stalls for 800ms tumbling remainder");
 }
@@ -184,10 +184,46 @@ void Test3_PreciseWaitAndNearFarFairness() {
 
 }  // namespace
 
+// 4. P0-02 Phase 2: 战斗突发控制帧合并记账 + 避免 1 人/帧微滴发包
+void Test4_ControlBurstCoalescingAndMultiEntityBatching() {
+    ClearEnv();
+    setenv("LUNASERVER_EGRESS_ENFORCE", "1", 1);
+    setenv("LUNASERVER_EGRESS_RETRANS_RESERVE_PERCENT", "5", 1);
+    setenv("LUNASERVER_EGRESS_MOVE_FLOOR_PERCENT", "20", 1);
+
+    AoiMoveCoalesceLedger ledger;
+    ledger.SetEnforceByteBudget(true);
+    const int B = 1381;  // 线上 200 机器人单连接口径
+    const int64_t t0 = 500000;
+    int frames = 0;
+    int events = 0;
+    // 模拟每 200ms 一次战斗三连推（Cast/Damage/Buff 各 74B，间隔 1ms 合并成同段）+ 15 个近距实体移动
+    for (int step = 0; step < 100; ++step) {
+        const int64_t now = t0 + step * 200;
+        ledger.NoteControlWire(AoiWriteFrame::Reply, 74, now);
+        ledger.NoteControlWire(AoiWriteFrame::Reply, 74, now + 1);
+        ledger.NoteControlWire(AoiWriteFrame::Reply, 74, now + 2);
+        for (uint64_t id = 1; id <= 15; ++id)
+            ledger.Offer(id, static_cast<uint64_t>(step + 1), now, 1);
+        int64_t wait_ms = 0;
+        auto p = ledger.Pick(now + 5, B, kAoiMoveExtrapEventBytes, 40, &wait_ms);
+        if (!p.empty()) {
+            ++frames;
+            events += static_cast<int>(p.size());
+            ledger.NoteParked(p);
+            ledger.NoteKernelWrite(p, now + 5, static_cast<int>(p.size()) * kAoiMoveExtrapEventBytes);
+        }
+    }
+    const double avg_per_frame = frames > 0 ? static_cast<double>(events) / frames : 0.0;
+    Expect(frames > 0 && avg_per_frame >= 2.5,
+           "multi-entity batching avoids 1.17 events/frame micro-dripping");
+}
+
 int main() {
     Test1_ConservationAndBurstCap();
     Test2_CrossWindowControlAccounting();
     Test3_PreciseWaitAndNearFarFairness();
+    Test4_ControlBurstCoalescingAndMultiEntityBatching();
     if (g_fails != 0) {
         std::cerr << g_fails << " failed\n";
         return 1;

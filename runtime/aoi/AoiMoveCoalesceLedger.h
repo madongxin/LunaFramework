@@ -97,7 +97,18 @@ public:
             control_bytes_ = 0;
             over_reported_ = 0;
         }
-        const int wire = payload_bytes + kOnWireHeaderBytes;
+        // P0-02 Phase 2: 同连接 10ms 内连续发出的战斗/回包小帧在 Linux TCP 层会合并成同段，
+        // 仅新段首帧计一次 66B 头部（单段上限 1400B MSS），消除对战斗三连推重复加收 100% 幽灵头部。
+        int wire = payload_bytes + kOnWireHeaderBytes;
+        if (last_ctrl_burst_ms_ > 0 && now >= last_ctrl_burst_ms_ &&
+            (now - last_ctrl_burst_ms_) <= 10 &&
+            ctrl_burst_payload_ + payload_bytes <= 1400) {
+            wire = payload_bytes;
+            ctrl_burst_payload_ += payload_bytes;
+        } else {
+            last_ctrl_burst_ms_ = now;
+            ctrl_burst_payload_ = payload_bytes;
+        }
         control_bytes_ += wire;
         // 连续令牌桶扣减控制帧开销，跨秒边界不归零，避免下一秒首帧 MOVE 抢跑超支。
         if (!tokens_initialized_) {
@@ -458,11 +469,10 @@ public:
     static int LegacyBudgetBytesPerSecWholeHost();
 
 private:
-    static int ComputeBurstCap(int rate_bytes_per_sec, int min_event_wire) {
+    static int ComputeBurstCap(int rate_bytes_per_sec, int min_event_wire, int burst_ms) {
         if (rate_bytes_per_sec <= 0)
             return 0;
-        // 瞬时突发封顶为 350ms 配额，但当速率足以容纳单事件时至少保留 1 个事件帧空间避免饿死。
-        const int window_burst = std::max(1, rate_bytes_per_sec * 350 / 1000);
+        const int window_burst = std::max(1, rate_bytes_per_sec * burst_ms / 1000);
         const int one_event = std::min(rate_bytes_per_sec, min_event_wire);
         return std::min(rate_bytes_per_sec, std::max(window_burst, one_event));
     }
@@ -488,8 +498,10 @@ private:
     }
 
     void SyncTokenBucket(int64_t now, int ceiling, int floor_rate, int min_event_wire) {
-        const int shared_burst = ComputeBurstCap(ceiling, min_event_wire);
-        const int floor_burst = ComputeBurstCap(floor_rate, min_event_wire);
+        // 共享桶突发封顶 500ms 配额（较旧 1000ms 整窗更平滑）；保底桶允许累积至 1000ms（约 3~4 实体/帧），
+        // 避免保底桶被锁死在 124B 导致永远只能发 1 实体/帧浪费 53% 头部开销。
+        const int shared_burst = ComputeBurstCap(ceiling, min_event_wire, 500);
+        const int floor_burst = ComputeBurstCap(floor_rate, min_event_wire, 1000);
         if (!tokens_initialized_) {
             tokens_initialized_ = true;
             token_last_ms_ = now;
@@ -559,4 +571,6 @@ private:
     int pre_init_control_bytes_ = 0;
     double shared_tokens_ = 0.0;
     double floor_tokens_ = 0.0;
+    int64_t last_ctrl_burst_ms_ = 0;
+    int ctrl_burst_payload_ = 0;
 };
