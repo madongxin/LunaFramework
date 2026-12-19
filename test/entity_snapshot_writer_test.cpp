@@ -21,6 +21,8 @@ int main() {
     e.vx = 7;
     e.vz = -2;
     e.move_start_ms = 123;
+    e.hero_id = 2;
+    e.profession_id = 2;
 
     for (auto write : {gamelogic_internal::FillEntitySnapshot, gamelogic_internal::FillMoveSnapshot}) {
         if (setenv("LUNASERVER_AOI_EXTRAPOLATE", "1", 1) != 0)
@@ -47,6 +49,16 @@ int main() {
         write(e, &out);
         if (out.player_id() != 42 || out.vx() != 0 || out.vz() != 0 || out.move_start_ms() != 0)
             return 5;
+    }
+    {
+        game::EntitySnapshot enter_snap;
+        gamelogic_internal::FillEntitySnapshot(e, &enter_snap);
+        if (enter_snap.hero_id() != 2 || enter_snap.profession_id() != 2)
+            return 6;
+        game::EntitySnapshot move_snap;
+        gamelogic_internal::FillMoveSnapshot(e, &move_snap);
+        if (move_snap.hero_id() != 0 || move_snap.profession_id() != 0)
+            return 7;
     }
     std::puts("entity_snapshot_writer_test PASS");
     return 0;

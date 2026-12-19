@@ -862,6 +862,9 @@ message PlayerAttributes {
   float attack_speed = 14;  // 次/秒
   uint64 stats_version = 15;
   string life_state = 16;  // ALIVE | DEAD | RESPAWNING；缺省视为 ALIVE
+  uint32 hero_id = 17;        // 0=男勇者, 1=女勇者, 2=弓箭手（历史默认 0）
+  uint32 profession_id = 18;  // 0/1=Warrior, 2=Archer（历史默认 1）
+  uint32 gender = 19;         // 0=Male, 1=Female
 }
 
 message EntitySnapshot {
@@ -886,6 +889,24 @@ message EntitySnapshot {
   int32 max_mp = 14;
   // ALIVE | DEAD | RESPAWNING（缺省视为 ALIVE）
   string life_state = 15;
+  // 仅 ENTER / 全量快照填充；op=2 MOVE 保持默认 0，零移动带宽增量
+  uint32 hero_id = 16;
+  uint32 profession_id = 17;
+}
+
+/** 权威选角 / 合法切职请求（服务端校验 hero_id、存活、脱战、冷却并持久化） */
+message SelectHeroReq {
+  uint64 player_id = 1;
+  uint32 hero_id = 2;
+  string operation_id = 3;
+}
+
+message SelectHeroRsp {
+  bool ok = 1;
+  string message = 2;
+  string error_code = 3;
+  PlayerAttributes profile = 4;
+  uint32 cooldown_ms = 5;
 }
 
 message GetSelfProfileReq {
@@ -1206,6 +1227,7 @@ message GameRequest {
     FriendBlockReq friend_block = 87;
     FriendUnblockReq friend_unblock = 88;
     FriendBlockListReq friend_block_list = 89;
+    SelectHeroReq select_hero = 90;
   }
 }
 
@@ -1281,5 +1303,6 @@ message GameResponse {
     CombatTelegraphPush combat_telegraph = 97;
     CombatBuffPush combat_buff = 98;
     CombatLootPush combat_loot = 99;
+    SelectHeroRsp select_hero = 100;
   }
 }

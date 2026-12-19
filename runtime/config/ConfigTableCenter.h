@@ -16,6 +16,14 @@
 #include <unordered_map>
 #include <vector>
 
+struct HeroTableRow {
+    uint32_t hero_id = 0;
+    uint32_t profession_id = 1;  // 1=Warrior, 2=Archer
+    uint32_t gender = 0;         // 0=Male, 1=Female
+    uint32_t skill_set_id = 1;
+    std::string name;
+};
+
 struct ItemTableRow {
     uint32_t item_id = 0;
     std::string name;
@@ -105,6 +113,7 @@ struct ConfigTableSnapshot {
     int64_t loaded_unix_ms = 0;
     std::string tables_dir;
     std::string bundle_sha256;
+    std::unordered_map<uint32_t, HeroTableRow> heroes;
     std::unordered_map<uint32_t, ItemTableRow> items;
     std::unordered_map<uint32_t, SkillTableRow> skills;
     std::unordered_map<uint32_t, BuffTableRow> buffs;
@@ -112,6 +121,10 @@ struct ConfigTableSnapshot {
     std::vector<SpawnPointRow> spawns;
     ServerTuningTable tuning;
 
+    const HeroTableRow *FindHero(uint32_t hero_id) const {
+        auto it = heroes.find(hero_id);
+        return it == heroes.end() ? nullptr : &it->second;
+    }
     const ItemTableRow *FindItem(uint32_t item_id) const {
         auto it = items.find(item_id);
         return it == items.end() ? nullptr : &it->second;

@@ -65,6 +65,8 @@ public:
                        std::string *err);
     bool LoadPlayerProfile(uint64_t player_id, bool ensure_default, game::PlayerAttributes *out,
                            std::string *err);
+    bool SavePlayerProfile(const game::PlayerAttributes &attrs, uint64_t expected_stats_version,
+                           uint64_t *out_version, std::string *err_code, std::string *err);
     bool LoadPlayerBrief(uint64_t player_id, const std::string &player_name, game::PlayerBrief *out,
                          std::string *err_code, std::string *err);
     struct LastSafePos {

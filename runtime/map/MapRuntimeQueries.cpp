@@ -366,3 +366,51 @@ void MapRuntime::ListEntityWatchers(uint64_t map_instance_id, uint64_t entity_id
         }
     }
 }
+
+bool MapRuntime::UpdateEntityIdentity(uint64_t player_id, uint32_t hero_id, uint32_t profession_id,
+                                      AoiPushBatch *pushes) {
+    if (player_id == 0)
+        return false;
+    uint64_t mid = 0;
+    std::shared_ptr<InstanceState> st;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        auto pit = player_map_.find(player_id);
+        if (pit == player_map_.end())
+            return false;
+        mid = pit->second;
+        auto mit = maps_.find(mid);
+        if (mit == maps_.end() || !mit->second)
+            return false;
+        st = mit->second;
+    }
+    auto inst = LockInst(st);
+    auto eit = st->entities.find(player_id);
+    if (eit == st->entities.end())
+        return false;
+    MapEntity &subject = eit->second;
+    subject.hero_id = hero_id;
+    subject.profession_id = profession_id != 0 ? profession_id : 1u;
+    ++subject.state_seq;
+    if (pushes) {
+        pushes->map_instance_id = mid;
+        auto wit = st->watchers.find(player_id);
+        if (wit != st->watchers.end()) {
+            for (uint64_t viewer_id : wit->second) {
+                if (viewer_id == player_id)
+                    continue;
+                auto vit = st->entities.find(viewer_id);
+                if (vit == st->entities.end() || !vit->second.connected)
+                    continue;
+                AoiRecipientEvent ev;
+                ev.recipient_id = viewer_id;
+                ev.gateway_instance_id = vit->second.gateway_instance_id;
+                ev.session_id = vit->second.session_id;
+                ev.op = 1;  // ENTER：仅在低频切职时刷新观察者的角色外观/职业
+                ev.snapshot = subject;
+                pushes->events.push_back(std::move(ev));
+            }
+        }
+    }
+    return true;
+}

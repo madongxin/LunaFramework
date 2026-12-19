@@ -59,6 +59,7 @@ const CommandSpec kTable[] = {
     {game::GameRequest::kFriendBlock, true, false, false, true, false, true},
     {game::GameRequest::kFriendUnblock, true, false, false, true, false, true},
     {game::GameRequest::kFriendBlockList, true, false, false, true, false, true},
+    {game::GameRequest::kSelectHero, false, false, false, true, false, true},
 };
 
 }  // namespace

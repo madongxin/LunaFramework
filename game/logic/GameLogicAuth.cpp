@@ -14,6 +14,7 @@
 #include "AoiHoldGate.h"
 #include "AoiPublishQueue.h"
 #include "CommandSpec.h"
+#include "ConfigTableCenter.h"
 #include "FormalMode.h"
 #include "ForwardMetaContext.h"
 #include "FriendService.h"
@@ -158,6 +159,8 @@ uint64_t SessionTokenPlayerId(const game::GameRequest &req) {
         return req.query_online_state().player_id();
     case game::GameRequest::kGetSelfProfile:
         return req.get_self_profile().player_id();
+    case game::GameRequest::kSelectHero:
+        return req.select_hero().player_id();
     case game::GameRequest::kMove:
         return req.move().player_id();
     case game::GameRequest::kWorldSnapshot:
@@ -285,6 +288,9 @@ void RowToAttributes(const PlayerProfileRow &row, game::PlayerAttributes *out) {
     out->set_move_speed(row.move_speed);
     out->set_attack_speed(row.attack_speed);
     out->set_stats_version(row.stats_version);
+    out->set_hero_id(row.hero_id);
+    out->set_profession_id(row.profession_id != 0 ? row.profession_id : (row.hero_id == 2 ? 2u : 1u));
+    out->set_gender(row.gender);
 }
 
 void FillCompiledDefaultProfile(uint64_t player_id, game::PlayerAttributes *out) {
@@ -306,6 +312,9 @@ void FillCompiledDefaultProfile(uint64_t player_id, game::PlayerAttributes *out)
     out->set_move_speed(10.0f);
     out->set_attack_speed(1.0f);
     out->set_stats_version(1);
+    out->set_hero_id(0);
+    out->set_profession_id(1);
+    out->set_gender(0);
 }
 
 }  // namespace
@@ -485,6 +494,7 @@ bool GameLogic::HandleLogout(const game::LogoutReq &req, game::GameResponse *rsp
         std::lock_guard<std::mutex> lk(mu_);
         inventory_.erase(req.player_id());
         skill_cd_until_ms_.erase(req.player_id());
+        hero_switch_cd_until_ms_.erase(req.player_id());
         profiles_.erase(req.player_id());
     }
     return body->ok();
@@ -524,5 +534,160 @@ bool GameLogic::HandleGetSelfProfile(const game::GetSelfProfileReq &req, game::G
     *body->mutable_profile() = attrs;
     rsp->set_ok(true);
     rsp->set_message("ok");
+    return true;
+}
+
+bool GameLogic::HandleSelectHero(const game::SelectHeroReq &req, game::GameResponse *rsp) {
+    auto *body = rsp->mutable_select_hero();
+    auto fail = [&](const char *code, const std::string &msg, uint32_t cd_ms = 0) {
+        body->set_ok(false);
+        body->set_error_code(code);
+        body->set_message(msg);
+        body->set_cooldown_ms(cd_ms);
+        rsp->set_ok(false);
+        rsp->set_error_code(code);
+        rsp->set_message(msg);
+        return false;
+    };
+    if (req.player_id() == 0)
+        return fail("ERR_INVALID_ARGUMENT", "player_id required");
+
+    const auto cfg = ConfigTableCenter::Instance().Current();
+    const HeroTableRow *hero = cfg ? cfg->FindHero(req.hero_id()) : nullptr;
+    if (!hero)
+        return fail("ERR_INVALID_HERO", "unknown hero_id");
+
+    {
+        std::string load_err;
+        (void)EnsurePlayerLoaded(req.player_id(), &load_err);
+    }
+
+    const int64_t now = gamelogic_internal::NowMs();
+    constexpr int64_t kCombatLockMs = 5000;
+    constexpr int64_t kSwitchCooldownMs = 10000;
+
+    game::PlayerAttributes candidate;
+    uint64_t expected_ver = 0;
+    bool already_same = false;
+    bool on_map = MapRuntime::Instance().PlayerMap(req.player_id()) != 0;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        EnsurePlayer(req.player_id());
+        auto &cur = profiles_[req.player_id()];
+        if (cur.player_id() == 0)
+            FillCompiledDefaultProfile(req.player_id(), &cur);
+        const uint32_t cur_prof =
+            cur.profession_id() != 0 ? cur.profession_id() : (cur.hero_id() == 2 ? 2u : 1u);
+        if (cur.hero_id() == hero->hero_id && cur_prof == hero->profession_id) {
+            already_same = true;
+            candidate = cur;
+            candidate.set_profession_id(cur_prof);
+        } else {
+            if (LifeStateOf(req.player_id()) == "DEAD" ||
+                LifeStateOf(req.player_id()) == "RESPAWNING" || cur.hp() <= 0) {
+                return fail("ERR_PLAYER_DEAD", "cannot switch hero while dead");
+            }
+            if (on_map) {
+                const auto cit = last_combat_ms_.find(req.player_id());
+                if (cit != last_combat_ms_.end() && now - cit->second < kCombatLockMs) {
+                    const uint32_t left =
+                        static_cast<uint32_t>(kCombatLockMs - (now - cit->second));
+                    return fail("ERR_IN_COMBAT", "cannot switch hero in combat", left);
+                }
+                const auto cd_it = hero_switch_cd_until_ms_.find(req.player_id());
+                if (cd_it != hero_switch_cd_until_ms_.end() && cd_it->second > now) {
+                    const uint32_t left = static_cast<uint32_t>(cd_it->second - now);
+                    return fail("ERR_HERO_SWITCH_COOLDOWN", "hero switch on cooldown", left);
+                }
+            }
+            candidate = cur;
+            expected_ver = cur.stats_version();
+            candidate.set_hero_id(hero->hero_id);
+            candidate.set_profession_id(hero->profession_id);
+            candidate.set_gender(hero->gender);
+        }
+    }
+
+    if (already_same) {
+        body->set_ok(true);
+        body->set_error_code("OK");
+        body->set_message("idempotent");
+        *body->mutable_profile() = candidate;
+        rsp->set_ok(true);
+        rsp->set_error_code("OK");
+        rsp->set_message("ok");
+        return true;
+    }
+
+    // 锁外持久化到 GameDB / MySQL（Formal 下失败 fail-closed，绝不让内存与库分叉）
+    uint64_t new_ver = expected_ver + 1;
+    if (BrpcGameDbRepository::Instance().started()) {
+        std::string gcode, gerr;
+        if (!BrpcGameDbRepository::Instance().SavePlayerProfile(candidate, expected_ver, &new_ver,
+                                                                &gcode, &gerr)) {
+            return fail(gcode.empty() ? "ERR_PROFILE_SAVE_FAILED" : gcode.c_str(),
+                        gerr.empty() ? "save hero failed" : gerr);
+        }
+    } else if (PlayerProfileStore::Instance().Available() ||
+               PlayerProfileStore::Instance().EnsureTable()) {
+        PlayerProfileRow row;
+        row.player_id = candidate.player_id();
+        row.player_name = candidate.player_name().empty() ? "player" : candidate.player_name();
+        row.hp = candidate.hp();
+        row.max_hp = candidate.max_hp() > 0 ? candidate.max_hp() : 100;
+        row.mp = candidate.mp();
+        row.max_mp = candidate.max_mp() > 0 ? candidate.max_mp() : 100;
+        row.attack = candidate.attack();
+        row.spell_power = candidate.spell_power();
+        row.defense = candidate.defense();
+        row.magic_resistance = candidate.magic_resistance();
+        row.crit_chance = candidate.crit_chance();
+        row.crit_damage = candidate.crit_damage() >= 1.0f ? candidate.crit_damage() : 1.5f;
+        row.move_speed = candidate.move_speed() > 0.0f ? candidate.move_speed() : 10.0f;
+        row.attack_speed = candidate.attack_speed() > 0.0f ? candidate.attack_speed() : 1.0f;
+        row.stats_version = expected_ver;
+        row.hero_id = candidate.hero_id();
+        row.profession_id = candidate.profession_id();
+        row.gender = candidate.gender();
+        row.exists = true;
+        std::string serr, scode;
+        if (!PlayerProfileStore::Instance().Save(row, expected_ver, &new_ver, &serr, &scode)) {
+            return fail(scode.empty() ? "ERR_PROFILE_SAVE_FAILED" : scode.c_str(),
+                        serr.empty() ? "save hero failed" : serr);
+        }
+    } else if (FormalModeEnabled()) {
+        return fail("ERR_DEPENDENCY_UNAVAILABLE", "gamedb unavailable");
+    }
+
+    candidate.set_stats_version(new_ver);
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        profiles_[req.player_id()] = candidate;
+        skill_cd_until_ms_.erase(req.player_id());
+        if (on_map)
+            hero_switch_cd_until_ms_[req.player_id()] = now + kSwitchCooldownMs;
+    }
+
+    if (on_map) {
+        AoiPushBatch pushes;
+        if (MapRuntime::Instance().UpdateEntityIdentity(req.player_id(), candidate.hero_id(),
+                                                        candidate.profession_id(), &pushes) &&
+            !pushes.events.empty()) {
+            EmitAoi(pushes);
+        }
+    }
+
+    body->set_ok(true);
+    body->set_error_code("OK");
+    body->set_message("ok");
+    body->set_cooldown_ms(on_map ? static_cast<uint32_t>(kSwitchCooldownMs) : 0u);
+    *body->mutable_profile() = candidate;
+    rsp->set_ok(true);
+    rsp->set_error_code("OK");
+    rsp->set_message("ok");
+    LOG_INFO << "[select_hero] ok player_id=" << req.player_id()
+             << " hero_id=" << candidate.hero_id()
+             << " profession_id=" << candidate.profession_id()
+             << " stats_ver=" << candidate.stats_version();
     return true;
 }

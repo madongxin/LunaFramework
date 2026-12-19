@@ -163,6 +163,9 @@ message PlayerProfile {
   float move_speed = 13;
   float attack_speed = 14;
   uint64 stats_version = 15;
+  uint32 hero_id = 16;
+  uint32 profession_id = 17;
+  uint32 gender = 18;
 }
 
 message LoadPlayerProfileReq {

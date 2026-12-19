@@ -149,6 +149,8 @@ bool GameLogic::DispatchPlayerCommand(const game::GameRequest &req, game::GameRe
         return HandleQueryOnlineState(req.query_online_state(), rsp);
     case game::GameRequest::kGetSelfProfile:
         return HandleGetSelfProfile(req.get_self_profile(), rsp);
+    case game::GameRequest::kSelectHero:
+        return HandleSelectHero(req.select_hero(), rsp);
     case game::GameRequest::kMove:
         return HandleMove(req.move(), rsp);
     case game::GameRequest::kWorldSnapshot:

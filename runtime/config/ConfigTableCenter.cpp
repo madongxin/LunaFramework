@@ -62,6 +62,60 @@ bool IsValidBuffKind(const std::string &k) {
     return k == "MOVE_SPEED_MOD" || k == "DOT" || k == "SHIELD";
 }
 
+void PopulateDefaultHeroes(std::unordered_map<uint32_t, HeroTableRow> *out) {
+    if (!out)
+        return;
+    out->clear();
+    (*out)[0] = HeroTableRow{0, 1, 0, 1, "Male Warrior"};
+    (*out)[1] = HeroTableRow{1, 1, 1, 1, "Female Warrior"};
+    (*out)[2] = HeroTableRow{2, 2, 1, 2, "Forest Archer"};
+}
+
+bool LoadHeroesTable(const std::string &path, std::unordered_map<uint32_t, HeroTableRow> *out,
+                     std::string *err) {
+    Json::Value root;
+    if (!ParseJsonFile(path, &root, err))
+        return false;
+    const Json::Value &arr = root.isMember("heroes") ? root["heroes"] : root;
+    if (!arr.isArray()) {
+        if (err)
+            *err = "heroes.json must contain a 'heroes' array";
+        return false;
+    }
+    out->clear();
+    for (Json::ArrayIndex i = 0; i < arr.size(); ++i) {
+        const auto &j = arr[i];
+        if (!j.isObject() || !j.isMember("hero_id")) {
+            if (err)
+                *err = "heroes.json entry #" + std::to_string(i) + " missing hero_id";
+            return false;
+        }
+        HeroTableRow row;
+        row.hero_id = j["hero_id"].asUInt();
+        row.profession_id = j.get("profession_id", 1).asUInt();
+        row.gender = j.get("gender", 0).asUInt();
+        row.skill_set_id = j.get("skill_set_id", row.profession_id).asUInt();
+        row.name = j.get("name", "").asString();
+        if (row.profession_id == 0 || row.gender > 2 || row.name.empty()) {
+            if (err)
+                *err = "heroes.json invalid row hero_id=" + std::to_string(row.hero_id);
+            return false;
+        }
+        if (out->count(row.hero_id)) {
+            if (err)
+                *err = "heroes.json duplicate hero_id=" + std::to_string(row.hero_id);
+            return false;
+        }
+        (*out)[row.hero_id] = std::move(row);
+    }
+    if (out->empty()) {
+        if (err)
+            *err = "heroes.json must not be empty";
+        return false;
+    }
+    return true;
+}
+
 bool LoadItemsTable(const std::string &path, std::unordered_map<uint32_t, ItemTableRow> *out,
                     std::string *err) {
     Json::Value root;
@@ -420,8 +474,11 @@ ConfigTableCenter &ConfigTableCenter::Instance() {
     return inst;
 }
 
-ConfigTableCenter::ConfigTableCenter()
-    : active_(std::make_shared<ConfigTableSnapshot>()) {}
+ConfigTableCenter::ConfigTableCenter() {
+    auto init = std::make_shared<ConfigTableSnapshot>();
+    PopulateDefaultHeroes(&init->heroes);
+    active_ = std::move(init);
+}
 
 bool ConfigTableCenter::LoadFromDir(const std::string &tables_dir, std::string *err) {
     std::lock_guard<std::mutex> lk(reload_mu_);
@@ -454,6 +511,7 @@ bool ConfigTableCenter::LoadAndPublishLocked(const std::string &dir, std::string
     const std::string buffs_path = dir + "/buffs.json";
     const std::string monsters_path = dir + "/monsters.json";
     const std::string spawns_path = dir + "/spawns.json";
+    const std::string heroes_path = dir + "/heroes.json";
 
     auto next = std::make_shared<ConfigTableSnapshot>();
     std::string local_err;
@@ -467,12 +525,19 @@ bool ConfigTableCenter::LoadAndPublishLocked(const std::string &dir, std::string
     const bool has_buffs = FileExists(buffs_path);
     const bool has_monsters = FileExists(monsters_path);
     const bool has_spawns = FileExists(spawns_path);
+    const bool has_heroes = FileExists(heroes_path);
     if (has_buffs && !LoadBuffsTable(buffs_path, &next->buffs, &local_err))
         return fail(local_err);
     if (has_monsters && !LoadMonstersTable(monsters_path, &next->monsters, &local_err))
         return fail(local_err);
     if (has_spawns && !LoadSpawnsTable(spawns_path, &next->spawns, &local_err))
         return fail(local_err);
+    if (has_heroes) {
+        if (!LoadHeroesTable(heroes_path, &next->heroes, &local_err))
+            return fail(local_err);
+    } else {
+        PopulateDefaultHeroes(&next->heroes);
+    }
 
     if (!ValidateCrossReferences(*next, &local_err))
         return fail(local_err);
@@ -554,8 +619,9 @@ ConfigTableStatus ConfigTableCenter::Status() const {
 
 void ConfigTableCenter::ResetForTest() {
     std::lock_guard<std::mutex> lk(reload_mu_);
-    std::atomic_store(&active_, std::shared_ptr<const ConfigTableSnapshot>(
-                                    std::make_shared<ConfigTableSnapshot>()));
+    auto blank = std::make_shared<ConfigTableSnapshot>();
+    PopulateDefaultHeroes(&blank->heroes);
+    std::atomic_store(&active_, std::shared_ptr<const ConfigTableSnapshot>(blank));
     tables_dir_.clear();
     next_version_ = 1;
     reload_ok_count_ = 0;

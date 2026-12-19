@@ -1,0 +1,25 @@
+{
+  "heroes": [
+    {
+      "hero_id": 0,
+      "profession_id": 1,
+      "gender": 0,
+      "skill_set_id": 1,
+      "name": "Male Warrior"
+    },
+    {
+      "hero_id": 1,
+      "profession_id": 1,
+      "gender": 1,
+      "skill_set_id": 1,
+      "name": "Female Warrior"
+    },
+    {
+      "hero_id": 2,
+      "profession_id": 2,
+      "gender": 1,
+      "skill_set_id": 2,
+      "name": "Forest Archer"
+    }
+  ]
+}

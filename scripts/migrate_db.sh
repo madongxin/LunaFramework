@@ -80,7 +80,8 @@ for line in raw.splitlines():
     applied[int(parts[0])] = (parts[1], parts[2])
 
 required_profile_cols = [
-    "player_id", "player_name", "hp", "max_hp", "mp", "max_mp", "attack", "spell_power",
+    "player_id", "player_name", "hero_id", "profession_id", "gender",
+    "hp", "max_hp", "mp", "max_mp", "attack", "spell_power",
     "defense", "magic_resistance", "crit_chance", "crit_damage", "move_speed",
     "attack_speed", "stats_version",
 ]

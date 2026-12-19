@@ -64,12 +64,17 @@ bool FetchRow(MYSQL_RES *res, PlayerProfileRow *out) {
     out->move_speed = row[12] ? static_cast<float>(std::atof(row[12])) : 0.0f;
     out->attack_speed = row[13] ? static_cast<float>(std::atof(row[13])) : 0.0f;
     out->stats_version = static_cast<uint64_t>(std::strtoull(row[14] ? row[14] : "1", nullptr, 10));
+    out->hero_id = row[15] ? static_cast<uint32_t>(std::strtoul(row[15], nullptr, 10)) : 0u;
+    out->profession_id = row[16] ? static_cast<uint32_t>(std::strtoul(row[16], nullptr, 10)) : 1u;
+    if (out->profession_id == 0)
+        out->profession_id = (out->hero_id == 2) ? 2u : 1u;
+    out->gender = row[17] ? static_cast<uint32_t>(std::strtoul(row[17], nullptr, 10)) : 0u;
     return true;
 }
 
 const char *kSelectCols =
     "player_id,player_name,hp,max_hp,mp,max_mp,attack,spell_power,defense,magic_resistance,"
-    "crit_chance,crit_damage,move_speed,attack_speed,stats_version";
+    "crit_chance,crit_damage,move_speed,attack_speed,stats_version,hero_id,profession_id,gender";
 
 }  // namespace
 
@@ -101,6 +106,9 @@ void PlayerProfileStore::FillDefaults(uint64_t player_id, const std::string &pla
     out->move_speed = d.move_speed;
     out->attack_speed = d.attack_speed;
     out->stats_version = 1;
+    out->hero_id = 0;
+    out->profession_id = 1;
+    out->gender = 0;
     out->exists = true;
 }
 
@@ -142,6 +150,8 @@ bool PlayerProfileStore::Validate(const PlayerProfileRow &row, std::string *err_
         return fail("ERR_PROFILE_RANGE", "move_speed out of range");
     if (!Finite(row.attack_speed) || row.attack_speed < 0.1f || row.attack_speed > 10.0f)
         return fail("ERR_PROFILE_RANGE", "attack_speed out of range");
+    if (row.hero_id > 255 || row.profession_id > 255 || row.gender > 2)
+        return fail("ERR_PROFILE_RANGE", "hero/profession/gender out of range");
     return true;
 }
 
@@ -151,6 +161,9 @@ const char kPlayerProfileDdl[] =
     "CREATE TABLE IF NOT EXISTS player_profile ("
     "player_id BIGINT NOT NULL PRIMARY KEY,"
     "player_name VARCHAR(64) NOT NULL DEFAULT 'player',"
+    "hero_id TINYINT UNSIGNED NOT NULL DEFAULT 0,"
+    "profession_id TINYINT UNSIGNED NOT NULL DEFAULT 1,"
+    "gender TINYINT UNSIGNED NOT NULL DEFAULT 0,"
     "hp INT NOT NULL,"
     "max_hp INT NOT NULL,"
     "mp INT NOT NULL,"
@@ -169,10 +182,11 @@ const char kPlayerProfileDdl[] =
     "KEY idx_player_profile_name (player_name)"
     ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 
-const char *kPlayerProfileCols[] = {"player_id",  "player_name",      "hp",           "max_hp",
-                                    "mp",         "max_mp",           "attack",       "spell_power",
-                                    "defense",    "magic_resistance", "crit_chance",  "crit_damage",
-                                    "move_speed", "attack_speed",     "stats_version"};
+const char *kPlayerProfileCols[] = {"player_id",  "player_name",      "hero_id",      "profession_id",
+                                    "gender",     "hp",               "max_hp",       "mp",
+                                    "max_mp",     "attack",           "spell_power",  "defense",
+                                    "magic_resistance", "crit_chance", "crit_damage", "move_speed",
+                                    "attack_speed", "stats_version"};
 
 void DrainResult(MYSQL_RES *res) {
     if (!res)
@@ -258,11 +272,12 @@ bool PlayerProfileStore::InsertDefaultOnConnection(Connection *conn, uint64_t pl
     if (!Validate(row, &code, err))
         return false;
     std::ostringstream sql;
-    sql << "INSERT IGNORE INTO player_profile (player_id,player_name,hp,max_hp,mp,max_mp,attack,"
-           "spell_power,defense,magic_resistance,crit_chance,crit_damage,move_speed,attack_speed,"
-           "stats_version) VALUES ("
-        << player_id << ",'" << SqlLit(conn, row.player_name) << "'," << row.hp << "," << row.max_hp
-        << "," << row.mp << "," << row.max_mp << "," << row.attack << "," << row.spell_power << ","
+    sql << "INSERT IGNORE INTO player_profile (player_id,player_name,hero_id,profession_id,gender,"
+           "hp,max_hp,mp,max_mp,attack,spell_power,defense,magic_resistance,crit_chance,"
+           "crit_damage,move_speed,attack_speed,stats_version) VALUES ("
+        << player_id << ",'" << SqlLit(conn, row.player_name) << "'," << row.hero_id << ","
+        << row.profession_id << "," << row.gender << "," << row.hp << "," << row.max_hp << ","
+        << row.mp << "," << row.max_mp << "," << row.attack << "," << row.spell_power << ","
         << row.defense << "," << row.magic_resistance << "," << row.crit_chance << ","
         << row.crit_damage << "," << row.move_speed << "," << row.attack_speed << ","
         << row.stats_version << ")";
@@ -451,8 +466,9 @@ bool PlayerProfileStore::Save(const PlayerProfileRow &row, uint64_t expected_sta
     const uint64_t next = cur + 1;
     std::ostringstream upd;
     upd << "UPDATE player_profile SET player_name='" << SqlLit(conn.get(), row.player_name)
-        << "',hp=" << row.hp << ",max_hp=" << row.max_hp << ",mp=" << row.mp
-        << ",max_mp=" << row.max_mp << ",attack=" << row.attack
+        << "',hero_id=" << row.hero_id << ",profession_id=" << row.profession_id
+        << ",gender=" << row.gender << ",hp=" << row.hp << ",max_hp=" << row.max_hp
+        << ",mp=" << row.mp << ",max_mp=" << row.max_mp << ",attack=" << row.attack
         << ",spell_power=" << row.spell_power << ",defense=" << row.defense
         << ",magic_resistance=" << row.magic_resistance << ",crit_chance=" << row.crit_chance
         << ",crit_damage=" << row.crit_damage << ",move_speed=" << row.move_speed

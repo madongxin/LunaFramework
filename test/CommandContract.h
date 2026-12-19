@@ -29,6 +29,7 @@ inline constexpr Contract kCommands[] = {
     {Request::kMove, Route::Local, Access::Bound, Token::Player},
     {Request::kWorldSnapshot, Route::Local, Access::Bound, Token::Player},
     {Request::kRespawn, Route::Local, Access::Bound, Token::Player},
+    {Request::kSelectHero, Route::Local, Access::Bound, Token::Player},
 
     {Request::kGrantItem, Route::Local, Access::Debug, Token::Player},
 

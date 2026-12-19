@@ -208,6 +208,9 @@ bool GameLogic::EnterMapApplySpawn(const game::EnterMapReq &req, const MapPlacem
     me.yaw = syaw;
     me.hp = attrs.hp();
     me.max_hp = attrs.max_hp();
+    me.hero_id = attrs.hero_id();
+    me.profession_id = attrs.profession_id() != 0 ? attrs.profession_id()
+                                                  : (attrs.hero_id() == 2 ? 2u : 1u);
     me.move_speed = attrs.move_speed() > 0.f ? attrs.move_speed() : 10.f;
     GameLogicGetBoundMeta(req.player_id(), &me.gateway_instance_id, &me.session_id, nullptr,
                           nullptr);

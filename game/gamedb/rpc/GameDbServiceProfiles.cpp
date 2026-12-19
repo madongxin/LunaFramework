@@ -28,6 +28,9 @@ void RowToGdb(const PlayerProfileRow &row, gdb::PlayerProfile *out) {
     out->set_move_speed(row.move_speed);
     out->set_attack_speed(row.attack_speed);
     out->set_stats_version(row.stats_version);
+    out->set_hero_id(row.hero_id);
+    out->set_profession_id(row.profession_id != 0 ? row.profession_id : 1u);
+    out->set_gender(row.gender);
 }
 
 PlayerProfileRow GdbToRow(const gdb::PlayerProfile &in) {
@@ -47,6 +50,9 @@ PlayerProfileRow GdbToRow(const gdb::PlayerProfile &in) {
     row.move_speed = in.move_speed();
     row.attack_speed = in.attack_speed();
     row.stats_version = in.stats_version();
+    row.hero_id = in.hero_id();
+    row.profession_id = in.profession_id() != 0 ? in.profession_id() : (in.hero_id() == 2 ? 2u : 1u);
+    row.gender = in.gender();
     row.exists = true;
     return row;
 }

@@ -108,6 +108,8 @@ uint64_t ExtractPlayerIdFromRequestPayload(const std::string &request_payload) {
         return req.enqueue_map().player_id();
     case game::GameRequest::kInteractPortal:
         return req.interact_portal().player_id();
+    case game::GameRequest::kSelectHero:
+        return req.select_hero().player_id();
     default:
         return 0;
     }

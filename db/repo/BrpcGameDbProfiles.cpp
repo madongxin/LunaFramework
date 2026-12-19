@@ -23,6 +23,32 @@ void GdbProfileToGame(const gdb::PlayerProfile &in, game::PlayerAttributes *out)
     out->set_move_speed(in.move_speed());
     out->set_attack_speed(in.attack_speed());
     out->set_stats_version(in.stats_version());
+    out->set_hero_id(in.hero_id());
+    out->set_profession_id(in.profession_id() != 0 ? in.profession_id() : (in.hero_id() == 2 ? 2u : 1u));
+    out->set_gender(in.gender());
+}
+
+void GameProfileToGdb(const game::PlayerAttributes &in, gdb::PlayerProfile *out) {
+    if (!out)
+        return;
+    out->set_player_id(in.player_id());
+    out->set_player_name(in.player_name());
+    out->set_hp(in.hp());
+    out->set_max_hp(in.max_hp());
+    out->set_mp(in.mp());
+    out->set_max_mp(in.max_mp());
+    out->set_attack(in.attack());
+    out->set_spell_power(in.spell_power());
+    out->set_defense(in.defense());
+    out->set_magic_resistance(in.magic_resistance());
+    out->set_crit_chance(in.crit_chance());
+    out->set_crit_damage(in.crit_damage());
+    out->set_move_speed(in.move_speed());
+    out->set_attack_speed(in.attack_speed());
+    out->set_stats_version(in.stats_version());
+    out->set_hero_id(in.hero_id());
+    out->set_profession_id(in.profession_id() != 0 ? in.profession_id() : (in.hero_id() == 2 ? 2u : 1u));
+    out->set_gender(in.gender());
 }
 
 }  // namespace
@@ -61,6 +87,52 @@ bool BrpcGameDbRepository::LoadPlayerProfile(uint64_t player_id, bool ensure_def
         GdbProfileToGame(rsp.profile(), out);
         return true;
     }
+    if (err && err->empty())
+        *err = "gamedb unavailable";
+    return false;
+}
+
+bool BrpcGameDbRepository::SavePlayerProfile(const game::PlayerAttributes &attrs,
+                                             uint64_t expected_stats_version, uint64_t *out_version,
+                                             std::string *err_code, std::string *err) {
+    const uint64_t player_id = attrs.player_id();
+    if (player_id == 0) {
+        if (err_code)
+            *err_code = "INVALID_ARG";
+        if (err)
+            *err = "player_id required";
+        return false;
+    }
+    const size_t n = channel_count();
+    for (size_t i = 0; i < n; ++i) {
+        auto ch = ChannelAt((static_cast<size_t>(player_id) + i) % n);
+        if (!ch)
+            continue;
+        gdb::SavePlayerProfileReq req;
+        gdb::SavePlayerProfileRsp rsp;
+        brpc::Controller cntl;
+        GameProfileToGdb(attrs, req.mutable_profile());
+        req.set_expected_stats_version(expected_stats_version);
+        gdb::GameDbService_Stub stub(ch.get());
+        stub.SavePlayerProfile(&cntl, &req, &rsp, nullptr);
+        if (cntl.Failed()) {
+            if (err)
+                *err = cntl.ErrorText();
+            continue;
+        }
+        if (!rsp.ok()) {
+            if (err_code)
+                *err_code = rsp.error_code();
+            if (err)
+                *err = rsp.message().empty() ? rsp.error_code() : rsp.message();
+            return false;
+        }
+        if (out_version)
+            *out_version = rsp.stats_version();
+        return true;
+    }
+    if (err_code && err_code->empty())
+        *err_code = "ERR_DEPENDENCY_UNAVAILABLE";
     if (err && err->empty())
         *err = "gamedb unavailable";
     return false;

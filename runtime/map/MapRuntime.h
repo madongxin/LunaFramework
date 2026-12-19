@@ -45,6 +45,8 @@ struct MapEntity {
     float yaw = 0;
     int32_t hp = 0;
     int32_t max_hp = 0;
+    uint32_t hero_id = 0;
+    uint32_t profession_id = 1;
     uint64_t state_seq = 0;
     bool connected = true;
     std::string gateway_instance_id;
@@ -211,6 +213,9 @@ public:
     /** 仅返回当前 AOI 可见集合中包含 entity_id 的在线观察者（可选包含自身），避免不可见施法者广播幽灵特效。 */
     void ListEntityWatchers(uint64_t map_instance_id, uint64_t entity_id,
                             std::vector<MapRecipient> *out, bool include_self = true) const;
+    /** 玩家在图期间切换角色外观/职业：更新 MapEntity 并向当前可见观察者生成一次 ENTER 刷新。 */
+    bool UpdateEntityIdentity(uint64_t player_id, uint32_t hero_id, uint32_t profession_id,
+                              AoiPushBatch *pushes);
     uint64_t PlayerMap(uint64_t player_id) const override;
     bool SnapshotView(uint64_t player_id, MapEntity *self_out, std::vector<MapEntity> *aoi_snapshot,
                       uint64_t *map_instance_id) const override;

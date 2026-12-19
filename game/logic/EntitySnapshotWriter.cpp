@@ -6,9 +6,9 @@
 
 namespace gamelogic_internal {
 
-void FillEntitySnapshot(const MapEntity &e, game::EntitySnapshot *out) {
-    if (!out)
-        return;
+namespace {
+
+void FillCommonSnapshotFields(const MapEntity &e, game::EntitySnapshot *out) {
     out->set_player_id(e.player_id);
     out->set_player_name(e.player_name);
     out->mutable_position()->set_x(e.x);
@@ -25,9 +25,22 @@ void FillEntitySnapshot(const MapEntity &e, game::EntitySnapshot *out) {
     }
 }
 
+}  // namespace
+
+void FillEntitySnapshot(const MapEntity &e, game::EntitySnapshot *out) {
+    if (!out)
+        return;
+    FillCommonSnapshotFields(e, out);
+    // 职业与外观仅在低频 ENTER / 全量快照中下发，禁止污染高频 MOVE 带宽。
+    out->set_hero_id(e.hero_id);
+    out->set_profession_id(e.profession_id != 0 ? e.profession_id : 1u);
+}
+
 void FillMoveSnapshot(const MapEntity &e, game::EntitySnapshot *out) {
-    // 移动与完整实体使用相同字段，保留两个入口以明确调用场景。
-    FillEntitySnapshot(e, out);
+    if (!out)
+        return;
+    // op=2 MOVE 明确不写入 hero_id / profession_id（proto3 默认 0 不编码，零字节增量）。
+    FillCommonSnapshotFields(e, out);
 }
 
 }  // namespace gamelogic_internal

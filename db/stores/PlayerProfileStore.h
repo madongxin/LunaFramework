@@ -26,6 +26,9 @@ struct PlayerProfileRow {
     float move_speed = 10.0f;
     float attack_speed = 1.0f;
     uint64_t stats_version = 1;
+    uint32_t hero_id = 0;
+    uint32_t profession_id = 1;
+    uint32_t gender = 0;
     bool exists = false;
 };
 

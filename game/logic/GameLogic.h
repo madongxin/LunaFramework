@@ -217,6 +217,7 @@ private:
     bool HandleChatSend(const game::ChatSendReq &req, game::GameResponse *rsp);
     bool DispatchPlayerCommand(const game::GameRequest &req, game::GameResponse *rsp, bool token_ok);
     bool HandleGetSelfProfile(const game::GetSelfProfileReq &req, game::GameResponse *rsp);
+    bool HandleSelectHero(const game::SelectHeroReq &req, game::GameResponse *rsp);
     bool HandleGetPlayerBrief(const game::GetPlayerBriefReq &req, game::GameResponse *rsp);
     bool HandleQueryOnlineState(const game::QueryOnlineStateReq &req, game::GameResponse *rsp);
     bool HandleMove(const game::MoveReq &req, game::GameResponse *rsp);
@@ -274,6 +275,7 @@ private:
     void TickAutoRespawn(int64_t now_ms);
     std::map<uint64_t, int64_t> last_combat_ms_;
     std::map<uint64_t, int64_t> dead_since_ms_;
+    std::map<uint64_t, int64_t> hero_switch_cd_until_ms_;
     int64_t last_regen_tick_ms_ = 0;
     CombatPushObserver combat_push_observer_for_test_;
     bool friend_commands_enabled_ = true;
