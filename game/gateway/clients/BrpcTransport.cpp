@@ -3,6 +3,7 @@
  * @brief BrpcTransport 实现
  */
 #include "BrpcTransport.h"
+#include "GatewayLeaveRoute.h"
 
 #include "BrpcChannelManager.h"
 #include "ReplySink.h"
@@ -388,6 +389,8 @@ void BrpcTransport::PostPlayerRequest(const SessionHandle &handle, std::string r
                 }
                 return;
             }
+            if (parsed.has_leave_map() && !placement.owner_gamelogic_id.empty())
+                gateway::PreserveLeaveRouteVersion(handle, route);
         }
     }
 

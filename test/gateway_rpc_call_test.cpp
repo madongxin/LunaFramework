@@ -1,4 +1,5 @@
 #include "GatewayRpcCall.h"
+#include "GatewayLeaveRoute.h"
 #include "GatewayLogicClient.h"
 
 #include <cstdio>
@@ -24,6 +25,28 @@ struct FakeStub {
 }  // namespace
 
 int main() {
+    SessionHandle bound;
+    bound.map_instance_id = 1002;
+    bound.owner_epoch = 3;
+    bound.gamelogic_instance_id = "gl-1";
+    bound.route_version = 7;
+    auto leave_version = [&](uint64_t map, uint64_t epoch, const char *owner, uint64_t version) {
+        SessionHandle resolved;
+        resolved.map_instance_id = map;
+        resolved.owner_epoch = epoch;
+        resolved.gamelogic_instance_id = owner;
+        resolved.route_version = version;
+        gateway::PreserveLeaveRouteVersion(bound, resolved);
+        return resolved.route_version;
+    };
+    if (leave_version(1002, 3, "gl-1", 2) != 7 ||
+        leave_version(1002, 3, "gl-1", 8) != 8 ||
+        leave_version(1003, 3, "gl-1", 2) != 2 ||
+        leave_version(1002, 4, "gl-1", 2) != 2 ||
+        leave_version(1002, 3, "gl-0", 2) != 2 ||
+        leave_version(1002, 3, "", 2) != 2)
+        return 10;
+
     brpc::Channel channel;
     Probe rsp;
     using gateway_rpc::CallOnce;
