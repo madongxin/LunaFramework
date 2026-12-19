@@ -162,6 +162,7 @@ void BuildAuthLoginRequest(const game::LoginReq &login, auth::LoginRequest *areq
     areq->set_device_id(login.device_id());
     areq->set_server_id(login.server_id());
     areq->set_credential(login.credential());
+    areq->set_account_ticket(login.account_ticket());
 }
 
 /** 构造发往 SessionService.AcquireSession 的请求（使用 Auth 返回的权威 account_id / player_id）。 */
@@ -423,7 +424,16 @@ bool Login(const std::string &gateway_instance_id, uint64_t connection_id,
 bool Register(const std::string &request_payload, std::string *response_frame) {
     game::GameRequest req;
     game::GameResponse rsp;
-    if (!req.ParseFromString(request_payload) || !req.has_register_()) {
+    if (req.ParseFromString(request_payload) && !req.has_register_()) {
+        if (!GatewayAuthClient::Instance().Characters(req, &rsp)) {
+            rsp.Clear();
+            rsp.set_error_code("AUTH_UNAVAILABLE");
+            rsp.set_message("auth unavailable");
+        }
+        rsp.set_seq(req.seq());
+        return EncodeGatewayAuthResponse(rsp, response_frame);
+    }
+    if (!req.has_register_()) {
         rsp.set_ok(false);
         rsp.set_message("invalid register payload");
         return EncodeGatewayAuthResponse(rsp, response_frame);

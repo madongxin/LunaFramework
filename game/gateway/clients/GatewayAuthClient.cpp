@@ -24,7 +24,7 @@ bool GatewayAuthClient::Login(const auth::LoginRequest &req, auth::LoginResponse
     if (!s || !s->session || !rsp)
         return false;
     const int timeout_ms = GatewayRpcChannels::Instance().timeout_ms();
-    const size_t tries = std::max<size_t>(1, s->session_peer_count);
+    const size_t tries = req.account_ticket().empty() ? std::max<size_t>(1, s->session_peer_count) : 1;
     for (size_t i = 0; i < tries; ++i) {
         auth::AuthService_Stub stub(s->session.get());
         brpc::Controller cntl;
@@ -56,4 +56,41 @@ bool GatewayAuthClient::Register(const auth::RegisterRequest &req, auth::Registe
             LOG_WARN << "GatewayAuthClient Register retry peer_fail=" << cntl.ErrorText();
     }
     return false;
+}
+
+// 与注册共用接入队列；账号操作只发一次，不重放单次票据。
+bool GatewayAuthClient::Characters(const game::GameRequest &req, game::GameResponse *rsp) {
+    auto s = GatewayRpcChannels::Instance().CurrentSnapshot();
+    if (!s || !s->session || !rsp)
+        return false;
+    auth::AuthService_Stub stub(s->session.get());
+    brpc::Controller cntl;
+    cntl.set_timeout_ms(GatewayRpcChannels::Instance().timeout_ms());
+    game::CharacterRoster *body = nullptr;
+    switch (req.body_case()) {
+    case game::GameRequest::kAccountLogin:
+        body = rsp->mutable_account_login();
+        stub.AccountLogin(&cntl, &req.account_login(), body, nullptr);
+        break;
+    case game::GameRequest::kListCharacters:
+        body = rsp->mutable_list_characters();
+        stub.ListCharacters(&cntl, &req.list_characters(), body, nullptr);
+        break;
+    case game::GameRequest::kCreateCharacter:
+        body = rsp->mutable_create_character();
+        stub.CreateCharacter(&cntl, &req.create_character(), body, nullptr);
+        break;
+    case game::GameRequest::kDeleteCharacter:
+        body = rsp->mutable_delete_character();
+        stub.DeleteCharacter(&cntl, &req.delete_character(), body, nullptr);
+        break;
+    default:
+        return false;
+    }
+    if (cntl.Failed())
+        return false;
+    rsp->set_ok(body->ok());
+    rsp->set_error_code(body->error_code());
+    rsp->set_message(body->ok() ? "ok" : body->error_code());
+    return true;
 }

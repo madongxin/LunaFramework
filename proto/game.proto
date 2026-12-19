@@ -4,6 +4,45 @@ package game;
 
 option csharp_namespace = "LunaServer.Protocol";
 
+// 账号票据只在 Gateway 与 Auth 之间流转。选角不会创建在线会话。
+message CharacterBrief {
+  uint64 player_id = 1;
+  uint32 slot_no = 2;
+  string name = 3;
+  uint32 hero_id = 4;
+  uint32 profession_id = 5;
+  uint32 level = 6; // 0 表示暂无权威等级
+  int64 last_login_at = 7;
+}
+message AccountLoginReq {
+  uint64 account_id = 1;
+  string credential = 2;
+  string device_id = 3;
+}
+message ListCharactersReq { uint64 account_id = 1; string account_ticket = 2; }
+message CreateCharacterReq {
+  uint64 account_id = 1;
+  string account_ticket = 2;
+  string name = 3;
+  uint32 hero_id = 4;
+  string idempotency_key = 5;
+}
+message DeleteCharacterReq {
+  uint64 account_id = 1;
+  string account_ticket = 2;
+  uint64 character_id = 3;
+  string confirm_name = 4;
+}
+message CharacterRoster {
+  uint64 account_id = 1;
+  string account_ticket = 2;
+  uint32 max_slots = 3;
+  repeated CharacterBrief characters = 4;
+  uint64 affected_player_id = 5;
+  string error_code = 6;
+  bool ok = 7;
+}
+
 message LoginReq {
   uint64 player_id = 1;
   string device_id = 2;
@@ -12,6 +51,7 @@ message LoginReq {
   bool kick_other_device = 5;
   // 密码/凭证：仅 Gateway→Auth 消费，不入 GameLogic
   string credential = 6;
+  string account_ticket = 7; // 与旧密码互斥
 }
 
 message LoginRsp {
@@ -1228,6 +1268,10 @@ message GameRequest {
     FriendUnblockReq friend_unblock = 88;
     FriendBlockListReq friend_block_list = 89;
     SelectHeroReq select_hero = 90;
+    AccountLoginReq account_login = 91;
+    ListCharactersReq list_characters = 92;
+    CreateCharacterReq create_character = 93;
+    DeleteCharacterReq delete_character = 94;
   }
 }
 
@@ -1304,5 +1348,9 @@ message GameResponse {
     CombatBuffPush combat_buff = 98;
     CombatLootPush combat_loot = 99;
     SelectHeroRsp select_hero = 100;
+    CharacterRoster account_login = 101;
+    CharacterRoster list_characters = 102;
+    CharacterRoster create_character = 103;
+    CharacterRoster delete_character = 104;
   }
 }

@@ -23,6 +23,8 @@ public:
     /** 账号注册（经 AuthService 落 GameDB；不创建在线 Session；支持多 peer 应用层重试）。 */
     bool Register(const auth::RegisterRequest &req, auth::RegisterResponse *rsp);
 
+    bool Characters(const game::GameRequest &req, game::GameResponse *rsp);
+
 private:
     GatewayAuthClient() = default;
 };

@@ -35,6 +35,10 @@ inline constexpr Contract kCommands[] = {
 
     {Request::kLogin, Route::Local, Access::PreAuth, Token::None},
     {Request::kReconnect, Route::Local, Access::PreAuth, Token::None},
+    {Request::kAccountLogin, Route::Local, Access::PreAuth, Token::None},
+    {Request::kListCharacters, Route::Local, Access::PreAuth, Token::None},
+    {Request::kCreateCharacter, Route::Local, Access::PreAuth, Token::None},
+    {Request::kDeleteCharacter, Route::Local, Access::PreAuth, Token::None},
     {Request::kRegister, Route::Local, Access::PreAuth, Token::None},
     {Request::kClientHello, Route::Local, Access::PreAuth, Token::None},
 

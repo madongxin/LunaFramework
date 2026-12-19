@@ -103,7 +103,7 @@ const char *ClassifyPktKind(const game::GameRequest &peek) {
         return "reconnect";
     if (peek.has_login())
         return "login";
-    if (peek.has_register_())
+    if ((peek.has_register_() || peek.has_account_login() || peek.has_list_characters() || peek.has_create_character() || peek.has_delete_character()))
         return "register";
     if (peek.has_enter_map())
         return "enter_map";
@@ -443,7 +443,7 @@ FrameStep DispatchOneFrame(const std::shared_ptr<TcpConnection> &conn, InboundFr
 
     // 7. 正式环境要求先 Hello，才接受 Login / Register / Reconnect。
     if (ClientHelloRequired() && !GatewayConnGuard::Instance().HelloOk(conn->id()) &&
-        (peek.has_login() || peek.has_register_() || peek.has_reconnect())) {
+        (peek.has_login() || (peek.has_register_() || peek.has_account_login() || peek.has_list_characters() || peek.has_create_character() || peek.has_delete_character()) || peek.has_reconnect())) {
         SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrUnauthenticated,
                       "hello required");
         return FrameStep::Next;

@@ -180,14 +180,14 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
     game::GameRequest peek;
     peek.ParseFromString(frame);
     // 摘流：拒绝新 Login/Register；Reconnect/Logout 仍放行以便迁移
-    if (ServiceHealth::Instance().draining() && (peek.has_login() || peek.has_register_())) {
+    if (ServiceHealth::Instance().draining() && (peek.has_login() || (peek.has_register_() || peek.has_account_login() || peek.has_list_characters() || peek.has_create_character() || peek.has_delete_character()))) {
         OpsMetrics::Instance().IncDrainReject();
         SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrOverloaded,
                       "gateway draining");
         return true;
     }
     const std::string auth_lim = GatewayConnGuard::Instance().CheckAuthCommandRate(conn->id());
-    if (!auth_lim.empty() && (peek.has_login() || peek.has_register_())) {
+    if (!auth_lim.empty() && (peek.has_login() || (peek.has_register_() || peek.has_account_login() || peek.has_list_characters() || peek.has_create_character() || peek.has_delete_character()))) {
         SendPublicErr(tcp_sink, conn->id(), peek.seq(), gameproto::kErrRateLimited,
                       "auth rate limited");
         return true;
@@ -218,7 +218,7 @@ bool HandleGatewayAuthPayload(const std::shared_ptr<TcpConnection> &conn,
                 FinishGatewayAuth(GatewayAuthKind::Login, ok, std::move(out), std::move(route),
                                   sink, conn_id, flow_gen, needs_flow);
             });
-    } else if (peek.has_register_()) {
+    } else if ((peek.has_register_() || peek.has_account_login() || peek.has_list_characters() || peek.has_create_character() || peek.has_delete_character())) {
         started = gateway::RegisterAsync(
             payload, shard_key,
             [sink, conn_id, flow_gen, needs_flow](bool ok, std::string out,

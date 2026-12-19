@@ -20,7 +20,8 @@ bool IsGatewayOwnedAuthPayload(const std::string &payload) {
     game::GameRequest req;
     if (!req.ParseFromString(payload))
         return false;
-    return req.body_case() == game::GameRequest::kLogin ||
+    return req.has_account_login() || req.has_list_characters() || req.has_create_character() ||
+           req.has_delete_character() || req.body_case() == game::GameRequest::kLogin ||
            req.body_case() == game::GameRequest::kLogout ||
            req.body_case() == game::GameRequest::kReconnect ||
            req.body_case() == game::GameRequest::kRegister;
@@ -36,6 +37,10 @@ bool IsPreAuthWhitelistPayload(const std::string &payload) {
         return false;
     switch (req.body_case()) {
     case game::GameRequest::kLogin:
+    case game::GameRequest::kAccountLogin:
+    case game::GameRequest::kListCharacters:
+    case game::GameRequest::kCreateCharacter:
+    case game::GameRequest::kDeleteCharacter:
     case game::GameRequest::kRegister:
     case game::GameRequest::kReconnect:
     case game::GameRequest::kClientHello:

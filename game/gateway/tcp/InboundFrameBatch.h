@@ -22,7 +22,7 @@ struct InboundFrame {
 inline int InboundRank(const game::GameRequest &req) {
     if (req.has_heartbeat() || req.has_client_hello())
         return 0;
-    if (req.has_reconnect() || req.has_login() || req.has_register_() || req.has_logout())
+    if (req.has_reconnect() || req.has_login() || (req.has_register_() || req.has_account_login() || req.has_list_characters() || req.has_create_character() || req.has_delete_character()) || req.has_logout())
         return 1;
     return 2;
 }

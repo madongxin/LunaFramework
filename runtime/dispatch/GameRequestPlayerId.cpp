@@ -30,6 +30,10 @@ uint64_t ExtractPlayerIdFromRequestPayload(const std::string &request_payload) {
         return req.logout().player_id();
     case game::GameRequest::kReconnect:
         return req.reconnect().player_id();
+    case game::GameRequest::kAccountLogin:
+    case game::GameRequest::kListCharacters:
+    case game::GameRequest::kCreateCharacter:
+    case game::GameRequest::kDeleteCharacter:
     case game::GameRequest::kRegister:
         return 0;  // 注册尚未有 player_id，串行键用 0 池
     case game::GameRequest::kFlushBag:

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package auth;
 
+import "game.proto";
+
 option cc_generic_services = true;
 
 // Login/Auth：账号认证与 Token 校验；不创建在线 Session，不分配 GameLogic 路由。
@@ -14,6 +16,7 @@ message LoginRequest {
   string client_version = 4;
   // 预留：密码/第三方凭证仅在 Auth 侧消费，永不转发 GameLogic
   string credential = 5;
+  string account_ticket = 6;
 }
 
 message LoginResponse {
@@ -69,6 +72,11 @@ message RegisterResponse {
 }
 
 service AuthService {
+  rpc AccountLogin(game.AccountLoginReq) returns (game.CharacterRoster);
+  rpc ListCharacters(game.ListCharactersReq) returns (game.CharacterRoster);
+  rpc CreateCharacter(game.CreateCharacterReq) returns (game.CharacterRoster);
+  rpc DeleteCharacter(game.DeleteCharacterReq) returns (game.CharacterRoster);
+
   rpc Login(LoginRequest) returns (LoginResponse);
   rpc Register(RegisterRequest) returns (RegisterResponse);
   rpc VerifyToken(VerifyTokenRequest) returns (VerifyTokenResponse);

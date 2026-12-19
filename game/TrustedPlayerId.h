@@ -67,6 +67,10 @@ inline bool GameRequestBodyHasPlayerId(game::GameRequest::BodyCase c) {
     case game::GameRequest::kInteractPortal:
     case game::GameRequest::kSelectHero:
         return true;
+    case game::GameRequest::kAccountLogin:
+    case game::GameRequest::kListCharacters:
+    case game::GameRequest::kCreateCharacter:
+    case game::GameRequest::kDeleteCharacter:
     case game::GameRequest::kRegister:
     case game::GameRequest::BODY_NOT_SET:
     default:
@@ -319,6 +323,10 @@ inline bool IsPostAuthGameBody(game::GameRequest::BodyCase c) {
     switch (c) {
     case game::GameRequest::kLogin:
     case game::GameRequest::kReconnect:
+    case game::GameRequest::kAccountLogin:
+    case game::GameRequest::kListCharacters:
+    case game::GameRequest::kCreateCharacter:
+    case game::GameRequest::kDeleteCharacter:
     case game::GameRequest::kRegister:
         return false;
     default:

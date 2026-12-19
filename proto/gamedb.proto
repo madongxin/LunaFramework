@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package gdb;
 
+import "game.proto";
+
 option cc_generic_services = true;
 
 message GrantedItem {
@@ -213,7 +215,19 @@ message QueryOperationResultRsp {
   string status = 10;
 }
 
+// 内部请求不携带账号密码或票据。account_id 由 Auth 核验后填写。
+message CharacterCommand {
+  uint64 account_id = 1;
+  uint64 player_id = 2;
+  string name = 3;
+  uint32 hero_id = 4;
+  string idempotency_key = 5;
+}
 service GameDbService {
+  rpc ListAccountCharacters(CharacterCommand) returns (game.CharacterRoster);
+  rpc CreateAccountCharacter(CharacterCommand) returns (game.CharacterRoster);
+  rpc SoftDeleteAccountCharacter(CharacterCommand) returns (game.CharacterRoster);
+  rpc AuthorizeCharacter(CharacterCommand) returns (game.CharacterRoster);
   rpc ClaimMailAttachments(ClaimMailReq) returns (ClaimMailRsp);
   /** Auth 账号查询（持久化层；不经 GameLogic） */
   rpc LookupAccount(LookupAccountReq) returns (LookupAccountRsp);
