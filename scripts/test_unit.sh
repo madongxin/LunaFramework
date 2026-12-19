@@ -127,6 +127,7 @@ run_one combat_calculator_test
 run_one combat_skill_flow_test
 LUNASERVER_MONSTER_BUFF_SCOPE=1 run_one combat_skill_flow_test
 LUNASERVER_MONSTER_BUFF_SCOPE=1 LUNASERVER_COMBAT_BATCH_PUSH=1 run_one combat_skill_flow_test
+run_one archer_profession_test
 run_one monster_ai_fsm_test
 run_one economy_ledger_test
 run_one node_drain_and_failover_test

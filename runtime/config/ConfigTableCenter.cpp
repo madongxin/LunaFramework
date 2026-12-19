@@ -55,11 +55,13 @@ bool IsValidDamageType(const std::string &t) {
 }
 
 bool IsValidSkillTargetType(const std::string &t) {
-    return t == "SECTOR" || t == "CIRCLE" || t == "PROJECTILE" || t == "SELF_AOE" || t == "SINGLE";
+    return t == "SECTOR" || t == "CIRCLE" || t == "PROJECTILE" || t == "SELF_AOE" ||
+           t == "SINGLE" || t == "LINE" || t == "SELF_BUFF";
 }
 
 bool IsValidBuffKind(const std::string &k) {
-    return k == "MOVE_SPEED_MOD" || k == "DOT" || k == "SHIELD";
+    return k == "MOVE_SPEED_MOD" || k == "DOT" || k == "SHIELD" || k == "STAT_BUFF" ||
+           k == "STUN";
 }
 
 void PopulateDefaultHeroes(std::unordered_map<uint32_t, HeroTableRow> *out) {
@@ -178,6 +180,7 @@ bool LoadSkillsTable(const std::string &path, std::unordered_map<uint32_t, Skill
         SkillTableRow row;
         row.skill_id = j["skill_id"].asUInt();
         row.name = j.get("name", "").asString();
+        row.profession_id = j.get("profession_id", 0).asUInt();
         row.cooldown_ms = j.get("cooldown_ms", 0).asInt();
         row.range = j.get("range", 0.0f).asFloat();
         row.mp_cost = j.get("mp_cost", 0).asInt();
@@ -186,6 +189,7 @@ bool LoadSkillsTable(const std::string &path, std::unordered_map<uint32_t, Skill
         row.target_type = j.get("target_type", "SECTOR").asString();
         row.radius = j.get("radius", row.range).asFloat();
         row.angle_deg = j.get("angle_deg", 120.0f).asFloat();
+        row.target_limit = j.get("target_limit", 0).asInt();
         row.base_damage = j.isMember("base_damage") ? j["base_damage"].asInt() : row.damage;
         if (!j.isMember("damage"))
             row.damage = row.base_damage;
@@ -196,6 +200,7 @@ bool LoadSkillsTable(const std::string &path, std::unordered_map<uint32_t, Skill
 
         if (row.skill_id == 0 || row.name.empty() || row.cooldown_ms < 0 || row.range < 0.0f ||
             row.radius < 0.0f || row.angle_deg < 0.0f || row.angle_deg > 360.0f ||
+            row.target_limit < 0 ||
             row.mp_cost < 0 || row.damage < 0 || row.base_damage < 0 || row.power_scale < 0.0f ||
             row.telegraph_ms < 0 || row.projectile_speed < 0.0f ||
             !IsValidDamageType(row.damage_type) || !IsValidSkillTargetType(row.target_type)) {
@@ -239,6 +244,8 @@ bool LoadBuffsTable(const std::string &path, std::unordered_map<uint32_t, BuffTa
         row.duration_ms = j.get("duration_ms", 0).asInt();
         row.tick_interval_ms = j.get("tick_interval_ms", 0).asInt();
         row.value = j.get("value", 0.0f).asFloat();
+        row.crit_chance_add = j.get("crit_chance_add", 0.0f).asFloat();
+        row.attack_pct = j.get("attack_pct", 0.0f).asFloat();
         row.damage_type = j.get("damage_type", "MAGICAL").asString();
 
         if (row.buff_id == 0 || row.name.empty() || !IsValidBuffKind(row.kind) ||

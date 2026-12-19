@@ -263,6 +263,13 @@ void CombatWorld::OnPlayerRespawn(uint64_t map_instance_id, uint64_t player_id) 
     }
 }
 
+void CombatWorld::ClearPlayerBuffs(uint64_t player_id) {
+    if (player_id == 0)
+        return;
+    std::lock_guard<std::mutex> lk(mu_);
+    player_buffs_.erase(player_id);
+}
+
 void CombatWorld::OnPlayerLeaveMap(uint64_t map_instance_id, uint64_t player_id) {
     if (player_id == 0)
         return;

@@ -13,6 +13,7 @@
 #include "AoiEvidence.h"
 #include "AoiHoldGate.h"
 #include "AoiPublishQueue.h"
+#include "CombatWorld.h"
 #include "CommandSpec.h"
 #include "ConfigTableCenter.h"
 #include "FormalMode.h"
@@ -667,6 +668,7 @@ bool GameLogic::HandleSelectHero(const game::SelectHeroReq &req, game::GameRespo
         if (on_map)
             hero_switch_cd_until_ms_[req.player_id()] = now + kSwitchCooldownMs;
     }
+    combat::CombatWorld::Instance().ClearPlayerBuffs(req.player_id());
 
     if (on_map) {
         AoiPushBatch pushes;

@@ -231,6 +231,7 @@ set(_LUNASERVER_CORE_TESTS
   control_outbox_test
   discovery_ha_test
   combat_skill_flow_test
+  archer_profession_test
   monster_ai_fsm_test
 
   # Redis / Session / Placement / Push Replay 集成测试与工具

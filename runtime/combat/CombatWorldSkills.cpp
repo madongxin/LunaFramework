@@ -130,12 +130,19 @@ bool CombatWorld::CastPlayerSkill(const SkillCastInput &in, CombatStats *caster_
         return false;
     }
 
+    std::lock_guard<std::mutex> lk(mu_);
+    auto pbit = player_buffs_.find(in.player_id);
+    if (pbit != player_buffs_.end() && BuffRuntime::HasStun(pbit->second)) {
+        if (err_code)
+            *err_code = "ERR_PLAYER_CONTROLLED";
+        return false;
+    }
+
     caster_stats->mp -= skill->mp_cost;
     if (out_cd_ms)
         *out_cd_ms = skill->cooldown_ms;
     out->map_instance_id = in.map_instance_id;
 
-    std::lock_guard<std::mutex> lk(mu_);
     auto mit = maps_.find(in.map_instance_id);
 
     float tx = in.target_x;
@@ -176,11 +183,14 @@ bool CombatWorld::CastPlayerSkill(const SkillCastInput &in, CombatStats *caster_
     cast_ev.server_time_ms = in.now_ms;
     out->casts.push_back(cast_ev);
 
-    // 护盾类 Buff（如 1003 HolyShield）施加于施法者自身，而不是命中怪物
+    // 自增益 Buff（1003 护盾、1004 鹰眼 STAT_BUFF 及 SELF_BUFF 技能）施加于施法者自身
     const BuffTableRow *skill_buff =
         (skill->buff_id != 0 && cfg) ? cfg->FindBuff(skill->buff_id) : nullptr;
-    const bool is_self_shield_buff = (skill_buff != nullptr && skill_buff->kind == "SHIELD");
-    if (is_self_shield_buff) {
+    const bool is_self_buff =
+        (skill_buff != nullptr &&
+         (skill->target_type == "SELF_BUFF" || skill_buff->kind == "SHIELD" ||
+          skill_buff->kind == "STAT_BUFF"));
+    if (is_self_buff) {
         int64_t expire_at = 0;
         CombatBuffEvent be;
         be.refreshed = BuffRuntime::ApplyOrRefresh(&player_buffs_[in.player_id], *skill_buff, in.player_id,
@@ -194,9 +204,24 @@ bool CombatWorld::CastPlayerSkill(const SkillCastInput &in, CombatStats *caster_
         out->buffs.push_back(std::move(be));
     }
 
-    if (mit == maps_.end() || (skill->base_damage <= 0 && skill->power_scale <= 0.0f))
+    if (mit == maps_.end() || skill->target_type == "SELF_BUFF" ||
+        (skill->base_damage <= 0 && skill->power_scale <= 0.0f))
         return true;
 
+    // 施法者生效中的 STAT_BUFF（如鹰眼）叠加到本次伤害计算属性副本
+    CombatStats effective_caster = *caster_stats;
+    auto pb_now = player_buffs_.find(in.player_id);
+    if (pb_now != player_buffs_.end()) {
+        BuffRuntime::ApplyCombatStatBuffs(pb_now->second, &effective_caster);
+    }
+
+    // 收集命中候选怪物，按锁定目标优先 + 距施法者距离升序排序，并遵循 target_limit
+    struct HitCand {
+        MonsterRuntimeState *m = nullptr;
+        bool is_locked = false;
+        float dist_sq = 0.0f;
+    };
+    std::vector<HitCand> hits;
     for (auto &kv : mit->second.monsters) {
         MonsterRuntimeState &m = kv.second;
         if (!m.alive || m.ai_state == MonsterAiState::Return)
@@ -205,10 +230,31 @@ bool CombatWorld::CastPlayerSkill(const SkillCastInput &in, CombatStats *caster_
                                                in.target_entity_id, m.monster_id, m.x, m.z)) {
             continue;
         }
+        HitCand hc;
+        hc.m = &m;
+        hc.is_locked = (in.target_entity_id != 0 && m.monster_id == in.target_entity_id);
+        hc.dist_sq = CombatCalculator::DistSqXz(in.origin_x, in.origin_z, m.x, m.z);
+        hits.push_back(hc);
+    }
+    if (hits.size() > 1) {
+        std::sort(hits.begin(), hits.end(), [](const HitCand &a, const HitCand &b) {
+            if (a.is_locked != b.is_locked)
+                return a.is_locked > b.is_locked;
+            if (a.dist_sq != b.dist_sq)
+                return a.dist_sq < b.dist_sq;
+            return a.m->monster_id < b.m->monster_id;
+        });
+    }
+    if (skill->target_limit > 0 &&
+        hits.size() > static_cast<size_t>(skill->target_limit)) {
+        hits.resize(static_cast<size_t>(skill->target_limit));
+    }
 
+    for (const auto &hc : hits) {
+        MonsterRuntimeState &m = *hc.m;
         const CombatStats target_stats = MonsterCombatStats(m);
         DamageCalcResult dmg =
-            CombatCalculator::ComputeDamage(*caster_stats, target_stats, *skill, NextRand01Locked());
+            CombatCalculator::ComputeDamage(effective_caster, target_stats, *skill, NextRand01Locked());
         if (dmg.final_damage <= 0)
             continue;
 
@@ -251,7 +297,7 @@ bool CombatWorld::CastPlayerSkill(const SkillCastInput &in, CombatStats *caster_
         dev.server_time_ms = in.now_ms;
         out->damages.push_back(dev);
 
-        if (!killed && skill_buff != nullptr && !is_self_shield_buff) {
+        if (!killed && skill_buff != nullptr && !is_self_buff) {
             int64_t expire_at = 0;
             CombatBuffEvent be;
             be.refreshed = BuffRuntime::ApplyOrRefresh(&m.buffs, *skill_buff, in.player_id, EntityKind::Player,

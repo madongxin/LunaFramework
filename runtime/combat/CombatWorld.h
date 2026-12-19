@@ -112,6 +112,8 @@ public:
     /** 玩家复活或离开地图时清理其 Buff 与怪物仇恨。 */
     void OnPlayerRespawn(uint64_t map_instance_id, uint64_t player_id);
     void OnPlayerLeaveMap(uint64_t map_instance_id, uint64_t player_id);
+    /** 切职时清理玩家身上的职业自增益 Buff（不影响怪物仇恨）。 */
+    void ClearPlayerBuffs(uint64_t player_id);
 
     /**
      * 权威玩家技能施放与命中结算：

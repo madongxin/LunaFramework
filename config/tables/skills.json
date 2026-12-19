@@ -15,7 +15,8 @@
       "power_scale": 0.85,
       "telegraph_ms": 0,
       "projectile_speed": 28.0,
-      "buff_id": 0
+      "buff_id": 0,
+      "profession_id": 1
     },
     {
       "skill_id": 102,
@@ -32,7 +33,8 @@
       "power_scale": 0.95,
       "telegraph_ms": 0,
       "projectile_speed": 30.0,
-      "buff_id": 1001
+      "buff_id": 1001,
+      "profession_id": 1
     },
     {
       "skill_id": 103,
@@ -49,7 +51,8 @@
       "power_scale": 1.0,
       "telegraph_ms": 0,
       "projectile_speed": 0.0,
-      "buff_id": 1001
+      "buff_id": 1001,
+      "profession_id": 1
     },
     {
       "skill_id": 104,
@@ -66,7 +69,8 @@
       "power_scale": 1.05,
       "telegraph_ms": 0,
       "projectile_speed": 36.0,
-      "buff_id": 1002
+      "buff_id": 1002,
+      "profession_id": 1
     },
     {
       "skill_id": 105,
@@ -83,7 +87,8 @@
       "power_scale": 1.0,
       "telegraph_ms": 0,
       "projectile_speed": 0.0,
-      "buff_id": 1001
+      "buff_id": 1001,
+      "profession_id": 1
     },
     {
       "skill_id": 106,
@@ -100,7 +105,8 @@
       "power_scale": 1.05,
       "telegraph_ms": 0,
       "projectile_speed": 0.0,
-      "buff_id": 1002
+      "buff_id": 1002,
+      "profession_id": 1
     },
     {
       "skill_id": 107,
@@ -117,7 +123,8 @@
       "power_scale": 1.1,
       "telegraph_ms": 0,
       "projectile_speed": 0.0,
-      "buff_id": 1003
+      "buff_id": 1003,
+      "profession_id": 1
     },
     {
       "skill_id": 2001,
@@ -134,7 +141,8 @@
       "power_scale": 1.0,
       "telegraph_ms": 1500,
       "projectile_speed": 0.0,
-      "buff_id": 1002
+      "buff_id": 1002,
+      "profession_id": 0
     },
     {
       "skill_id": 2101,
@@ -151,7 +159,8 @@
       "power_scale": 1.0,
       "telegraph_ms": 0,
       "projectile_speed": 0.0,
-      "buff_id": 0
+      "buff_id": 0,
+      "profession_id": 0
     },
     {
       "skill_id": 2102,
@@ -168,7 +177,141 @@
       "power_scale": 1.0,
       "telegraph_ms": 0,
       "projectile_speed": 20.0,
+      "buff_id": 0,
+      "profession_id": 0
+    },
+    {
+      "skill_id": 301,
+      "name": "Quick Shot",
+      "profession_id": 2,
+      "damage_type": "PHYSICAL",
+      "target_type": "SINGLE",
+      "cooldown_ms": 650,
+      "range": 22.0,
+      "radius": 1.2,
+      "angle_deg": 60.0,
+      "target_limit": 1,
+      "mp_cost": 0,
+      "damage": 7,
+      "base_damage": 7,
+      "power_scale": 0.8,
+      "telegraph_ms": 0,
+      "projectile_speed": 42.0,
       "buff_id": 0
+    },
+    {
+      "skill_id": 302,
+      "name": "Piercing Arrow",
+      "profession_id": 2,
+      "damage_type": "PHYSICAL",
+      "target_type": "LINE",
+      "cooldown_ms": 3000,
+      "range": 26.0,
+      "radius": 1.8,
+      "angle_deg": 0.0,
+      "target_limit": 5,
+      "mp_cost": 14,
+      "damage": 13,
+      "base_damage": 13,
+      "power_scale": 0.95,
+      "telegraph_ms": 0,
+      "projectile_speed": 46.0,
+      "buff_id": 0
+    },
+    {
+      "skill_id": 303,
+      "name": "Multi-Shot",
+      "profession_id": 2,
+      "damage_type": "PHYSICAL",
+      "target_type": "SECTOR",
+      "cooldown_ms": 4000,
+      "range": 20.0,
+      "radius": 20.0,
+      "angle_deg": 55.0,
+      "target_limit": 5,
+      "mp_cost": 18,
+      "damage": 12,
+      "base_damage": 12,
+      "power_scale": 0.85,
+      "telegraph_ms": 0,
+      "projectile_speed": 40.0,
+      "buff_id": 0
+    },
+    {
+      "skill_id": 304,
+      "name": "Arrow Volley",
+      "profession_id": 2,
+      "damage_type": "PHYSICAL",
+      "target_type": "CIRCLE",
+      "cooldown_ms": 5000,
+      "range": 24.0,
+      "radius": 6.0,
+      "angle_deg": 360.0,
+      "target_limit": 8,
+      "mp_cost": 22,
+      "damage": 16,
+      "base_damage": 16,
+      "power_scale": 1.0,
+      "telegraph_ms": 0,
+      "projectile_speed": 36.0,
+      "buff_id": 0
+    },
+    {
+      "skill_id": 305,
+      "name": "Frost Arrow",
+      "profession_id": 2,
+      "damage_type": "PHYSICAL",
+      "target_type": "SINGLE",
+      "cooldown_ms": 3500,
+      "range": 24.0,
+      "radius": 1.4,
+      "angle_deg": 60.0,
+      "target_limit": 1,
+      "mp_cost": 15,
+      "damage": 11,
+      "base_damage": 11,
+      "power_scale": 0.85,
+      "telegraph_ms": 0,
+      "projectile_speed": 40.0,
+      "buff_id": 1001
+    },
+    {
+      "skill_id": 306,
+      "name": "Power Shot",
+      "profession_id": 2,
+      "damage_type": "PHYSICAL",
+      "target_type": "LINE",
+      "cooldown_ms": 5500,
+      "range": 28.0,
+      "radius": 1.6,
+      "angle_deg": 0.0,
+      "target_limit": 3,
+      "mp_cost": 20,
+      "damage": 22,
+      "base_damage": 22,
+      "power_scale": 1.25,
+      "telegraph_ms": 0,
+      "projectile_speed": 52.0,
+      "buff_id": 0
+    },
+    {
+      "skill_id": 307,
+      "name": "Eagle Eye",
+      "profession_id": 2,
+      "damage_type": "PHYSICAL",
+      "target_type": "SELF_BUFF",
+      "cooldown_ms": 12000,
+      "range": 0.0,
+      "radius": 0.0,
+      "angle_deg": 360.0,
+      "target_limit": 0,
+      "mp_cost": 18,
+      "damage": 0,
+      "base_damage": 0,
+      "power_scale": 0.0,
+      "telegraph_ms": 0,
+      "projectile_speed": 0.0,
+      "buff_id": 1004
     }
   ]
 }

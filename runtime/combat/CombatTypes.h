@@ -77,6 +77,8 @@ struct ActiveBuff {
     std::string kind;           // MOVE_SPEED_MOD | DOT | SHIELD
     std::string damage_type;    // PHYSICAL | MAGICAL
     float value = 0.0f;
+    float crit_chance_add = 0.0f;
+    float attack_pct = 0.0f;
     float shield_remaining = 0.0f;
     int64_t expire_at_ms = 0;
     int32_t tick_interval_ms = 0;

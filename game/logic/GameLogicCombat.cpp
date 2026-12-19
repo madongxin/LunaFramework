@@ -257,6 +257,37 @@ bool GameLogic::HandleReleaseSkill(const game::ReleaseSkillReq &req, game::GameR
             return false;
         }
 
+        // 服务端权威职业技能合法性校验：禁止跨职业释放未授权技能，禁止在线地图释放未配置技能
+        const SkillTableRow *skill_cfg = cfg ? cfg->FindSkill(req.skill_id()) : nullptr;
+        const uint32_t player_prof =
+            profile.profession_id() != 0 ? profile.profession_id()
+                                         : (profile.hero_id() == 2 ? 2u : 1u);
+        if (on_map && cfg && !cfg->skills.empty() && !skill_cfg) {
+            rsp->set_ok(false);
+            rsp->set_error_code("ERR_UNKNOWN_SKILL");
+            rsp->set_message("ERR_UNKNOWN_SKILL");
+            auto *body = rsp->mutable_release_skill();
+            body->set_ok(false);
+            body->set_error_code("ERR_UNKNOWN_SKILL");
+            body->set_message("unknown skill");
+            body->set_remain_mp(profile.mp());
+            combat_metrics::skill_rejected.fetch_add(1, std::memory_order_relaxed);
+            return false;
+        }
+        if (skill_cfg && skill_cfg->profession_id != 0 &&
+            skill_cfg->profession_id != player_prof) {
+            rsp->set_ok(false);
+            rsp->set_error_code("ERR_SKILL_PROFESSION_MISMATCH");
+            rsp->set_message("ERR_SKILL_PROFESSION_MISMATCH");
+            auto *body = rsp->mutable_release_skill();
+            body->set_ok(false);
+            body->set_error_code("ERR_SKILL_PROFESSION_MISMATCH");
+            body->set_message("skill not allowed for profession");
+            body->set_remain_mp(profile.mp());
+            combat_metrics::skill_rejected.fetch_add(1, std::memory_order_relaxed);
+            return false;
+        }
+
         auto &cds = skill_cd_until_ms_[req.player_id()];
         if (cds[req.skill_id()] > now) {
             const uint32_t left = static_cast<uint32_t>(cds[req.skill_id()] - now);

@@ -24,6 +24,8 @@ bool BuffRuntime::ApplyOrRefresh(std::vector<ActiveBuff> *buffs, const BuffTable
             b.kind = tpl.kind;
             b.damage_type = tpl.damage_type;
             b.value = tpl.value;
+            b.crit_chance_add = tpl.crit_chance_add;
+            b.attack_pct = tpl.attack_pct;
             b.expire_at_ms = expire_at;
             b.tick_interval_ms = tpl.tick_interval_ms;
             b.caster_id = caster_id;
@@ -41,6 +43,8 @@ bool BuffRuntime::ApplyOrRefresh(std::vector<ActiveBuff> *buffs, const BuffTable
     b.kind = tpl.kind;
     b.damage_type = tpl.damage_type;
     b.value = tpl.value;
+    b.crit_chance_add = tpl.crit_chance_add;
+    b.attack_pct = tpl.attack_pct;
     b.shield_remaining = (tpl.kind == "SHIELD") ? std::max(0.0f, tpl.value) : 0.0f;
     b.expire_at_ms = expire_at;
     b.tick_interval_ms = tpl.tick_interval_ms;
@@ -95,6 +99,34 @@ float BuffRuntime::MoveSpeedMultiplier(const std::vector<ActiveBuff> &buffs) {
             mult += b.value;
     }
     return std::max(0.2f, std::min(2.5f, mult));
+}
+
+void BuffRuntime::ApplyCombatStatBuffs(const std::vector<ActiveBuff> &buffs, CombatStats *stats) {
+    if (!stats)
+        return;
+    float crit_bonus = 0.0f;
+    float atk_pct = 0.0f;
+    for (const auto &b : buffs) {
+        if (b.kind != "STAT_BUFF")
+            continue;
+        crit_bonus += b.crit_chance_add;
+        atk_pct += b.attack_pct;
+    }
+    if (crit_bonus != 0.0f) {
+        stats->crit_chance = std::max(0.0f, std::min(1.0f, stats->crit_chance + crit_bonus));
+    }
+    if (atk_pct != 0.0f) {
+        const float mult = std::max(0.1f, 1.0f + atk_pct);
+        stats->attack = std::max(1, static_cast<int32_t>(std::lround(stats->attack * mult)));
+    }
+}
+
+bool BuffRuntime::HasStun(const std::vector<ActiveBuff> &buffs) {
+    for (const auto &b : buffs) {
+        if (b.kind == "STUN")
+            return true;
+    }
+    return false;
 }
 
 void BuffRuntime::Tick(std::vector<ActiveBuff> *buffs, int64_t now_ms,

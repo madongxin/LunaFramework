@@ -35,14 +35,16 @@ struct ItemTableRow {
 struct SkillTableRow {
     uint32_t skill_id = 0;
     std::string name;
+    uint32_t profession_id = 0;             // 0=通用/怪物，1=Warrior，2=Archer
     int32_t cooldown_ms = 0;
     float range = 0.0f;
     int32_t mp_cost = 0;
     int32_t damage = 0;                     // 兼容旧字段；若未填 base_damage 则回退取 damage
     std::string damage_type = "PHYSICAL";   // PHYSICAL | MAGICAL
-    std::string target_type = "SECTOR";     // SECTOR | CIRCLE | PROJECTILE | SELF_AOE | SINGLE
+    std::string target_type = "SECTOR";     // SECTOR | CIRCLE | PROJECTILE | SELF_AOE | SINGLE | LINE | SELF_BUFF
     float radius = 0.0f;
     float angle_deg = 120.0f;
+    int32_t target_limit = 0;               // 0=不限；>0 限制单次命中目标数
     int32_t base_damage = 0;
     float power_scale = 1.0f;
     int32_t telegraph_ms = 0;
@@ -53,10 +55,12 @@ struct SkillTableRow {
 struct BuffTableRow {
     uint32_t buff_id = 0;
     std::string name;
-    std::string kind;                       // MOVE_SPEED_MOD | DOT | SHIELD
+    std::string kind;                       // MOVE_SPEED_MOD | DOT | SHIELD | STAT_BUFF | STUN
     int32_t duration_ms = 0;
     int32_t tick_interval_ms = 0;
     float value = 0.0f;
+    float crit_chance_add = 0.0f;           // STAT_BUFF 暴击率加成（0..1）
+    float attack_pct = 0.0f;                // STAT_BUFF 物理攻击倍率加成（如 0.20 = +20%）
     std::string damage_type = "MAGICAL";    // PHYSICAL | MAGICAL（DOT 生效）
 };
 

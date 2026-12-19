@@ -47,6 +47,12 @@ public:
     /** 计算所有 MOVE_SPEED_MOD Buff 叠加后的移速倍率（下限 0.2，上限 2.5）。 */
     static float MoveSpeedMultiplier(const std::vector<ActiveBuff> &buffs);
 
+    /** 将生效中的 STAT_BUFF（如 1004 鹰眼）叠加到局部战斗属性副本，不污染持久档。 */
+    static void ApplyCombatStatBuffs(const std::vector<ActiveBuff> &buffs, CombatStats *stats);
+
+    /** 是否处于 STUN 控制态（禁止施法）。 */
+    static bool HasStun(const std::vector<ActiveBuff> &buffs);
+
     /** 推进 Buff 周期：触发到点的 DOT 并移除已过期 Buff。 */
     static void Tick(std::vector<ActiveBuff> *buffs, int64_t now_ms,
                      std::vector<BuffDotTick> *dot_ticks,

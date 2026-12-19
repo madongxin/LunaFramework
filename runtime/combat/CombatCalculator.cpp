@@ -138,6 +138,9 @@ bool CombatCalculator::SkillHitsTarget(const SkillTableRow &skill, float ox, flo
     const float range = skill.range > 0.0f ? skill.range : 3.5f;
     const float radius = skill.radius > 0.0f ? skill.radius : range;
 
+    if (skill.target_type == "SELF_BUFF") {
+        return false;
+    }
     if (skill.target_type == "SELF_AOE") {
         return InCircleXz(ox, oz, radius, cand_x, cand_z);
     }
@@ -146,9 +149,41 @@ bool CombatCalculator::SkillHitsTarget(const SkillTableRow &skill, float ox, flo
         return InSectorXz(ox, oz, yaw_deg, radius, angle, cand_x, cand_z);
     }
     if (skill.target_type == "SINGLE") {
-        if (target_entity_id != 0 && cand_id != target_entity_id)
-            return false;
-        return InCircleXz(ox, oz, range + 0.5f, cand_x, cand_z);
+        if (target_entity_id != 0) {
+            if (cand_id != target_entity_id)
+                return false;
+            return InCircleXz(ox, oz, range + 0.5f, cand_x, cand_z);
+        }
+        const float angle = skill.angle_deg > 0.0f ? skill.angle_deg : 90.0f;
+        return InSectorXz(ox, oz, yaw_deg, range + 0.5f, angle, cand_x, cand_z);
+    }
+    if (skill.target_type == "LINE") {
+        // 穿透箭直线胶囊：沿发射方向固定延伸全射程 range，宽度半径为 hit_r
+        float dx = tx - ox;
+        float dz = tz - oz;
+        float len = std::sqrt(dx * dx + dz * dz);
+        if (len <= 1e-4f) {
+            const float rad = NormalizeYawDeg(yaw_deg) * kDegToRad;
+            dx = std::sin(rad);
+            dz = std::cos(rad);
+            len = 1.0f;
+        }
+        const float ux = dx / len;
+        const float uz = dz / len;
+        const float ex = ox + ux * range;
+        const float ez = oz + uz * range;
+        const float vx = ex - ox;
+        const float vz = ez - oz;
+        const float seg_len_sq = vx * vx + vz * vz;
+        const float hit_r = skill.radius > 0.0f ? skill.radius : 1.5f;
+        if (seg_len_sq <= 1e-6f)
+            return InCircleXz(ox, oz, hit_r, cand_x, cand_z);
+        float t = ((cand_x - ox) * vx + (cand_z - oz) * vz) / seg_len_sq;
+        if (t < 0.0f)
+            t = 0.0f;
+        else if (t > 1.0f)
+            t = 1.0f;
+        return InCircleXz(ox + t * vx, oz + t * vz, hit_r, cand_x, cand_z);
     }
     // PROJECTILE：沿发射点 (ox,oz) 到截断落点 (cx,cz) 的飞行线段检测命中（防止弹道穿怪不中）
     // CIRCLE：以受射程约束的落点 (cx,cz) 为圆心结算范围爆炸命中

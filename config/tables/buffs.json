@@ -6,7 +6,7 @@
       "kind": "MOVE_SPEED_MOD",
       "duration_ms": 3000,
       "tick_interval_ms": 0,
-      "value": -0.30,
+      "value": -0.3,
       "damage_type": "MAGICAL"
     },
     {
@@ -26,6 +26,17 @@
       "tick_interval_ms": 0,
       "value": 35.0,
       "damage_type": "MAGICAL"
+    },
+    {
+      "buff_id": 1004,
+      "name": "EagleEye",
+      "kind": "STAT_BUFF",
+      "duration_ms": 8000,
+      "tick_interval_ms": 0,
+      "value": 0.2,
+      "crit_chance_add": 0.2,
+      "attack_pct": 0.2,
+      "damage_type": "PHYSICAL"
     }
   ]
 }
