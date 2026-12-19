@@ -110,6 +110,10 @@ public:
     bool ReloadAuthoritativeAssets(uint64_t player_id) override;
     // 仅供测试使用
     /** 单测：阻断从 GameDB 重载，模拟权威不可达。 */
+    void AllowHeroSelectionForTest(bool v) { allow_hero_selection_for_test_ = v; }
+private:
+    bool allow_hero_selection_for_test_ = false;
+public:
     void SetAssetReloadBlockedForTest(bool v);
     /** 单测：阻断 ApplyItemReward 写内存。 */
     void SetAssetApplyBlockedForTest(bool v);

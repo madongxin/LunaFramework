@@ -10,6 +10,15 @@
 
 class GameDbServiceImpl : public gdb::GameDbService {
 public:
+    void ListAccountCharacters(::google::protobuf::RpcController *, const gdb::CharacterCommand *,
+        game::CharacterRoster *, ::google::protobuf::Closure *) override;
+    void CreateAccountCharacter(::google::protobuf::RpcController *, const gdb::CharacterCommand *,
+        game::CharacterRoster *, ::google::protobuf::Closure *) override;
+    void SoftDeleteAccountCharacter(::google::protobuf::RpcController *, const gdb::CharacterCommand *,
+        game::CharacterRoster *, ::google::protobuf::Closure *) override;
+    void AuthorizeCharacter(::google::protobuf::RpcController *, const gdb::CharacterCommand *,
+        game::CharacterRoster *, ::google::protobuf::Closure *) override;
+
     void ClaimMailAttachments(::google::protobuf::RpcController *controller,
                               const ::gdb::ClaimMailReq *request, ::gdb::ClaimMailRsp *response,
                               ::google::protobuf::Closure *done) override;

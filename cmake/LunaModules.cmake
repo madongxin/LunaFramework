@@ -158,6 +158,7 @@ add_library(lunaserver_profile_store STATIC
   db/stores/PlayerProfileDefaults.cpp
   db/stores/PlayerProfileStore.cpp
   db/stores/PlayerAccountStore.cpp
+  db/stores/AccountCharacters.cpp
   db/stores/LastSafePositionStore.cpp)
 lunaserver_apply_compile_options(lunaserver_profile_store)
 target_link_libraries(lunaserver_profile_store PUBLIC lunaserver_mysql_pool)

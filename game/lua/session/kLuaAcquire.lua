@@ -1,5 +1,9 @@
 
 local key = KEYS[1]
+-- 与删角互斥：检查与创建 Session 在同一个 Redis 原子区间内。
+if redis.call('EXISTS', key .. ':deleting') ~= 0 then
+  return {'0', 'ERR_CHARACTER_DELETING', 'character deletion in progress'}
+end
 local kick = tonumber(ARGV[1])
 local device = ARGV[2]
 local token = ARGV[3]

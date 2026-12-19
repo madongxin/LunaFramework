@@ -380,6 +380,7 @@ if(ENABLE_BRPC)
     runtime/aoi/AoiRecipientGate.cpp
     runtime/map/MapLineSync.cpp
     game/gamedb/rpc/GameDbServiceImpl.cpp
+    game/gamedb/rpc/GameDbServiceCharacters.cpp
     game/gamedb/rpc/GameDbServiceAssets.cpp
     game/gamedb/rpc/GameDbServiceProfiles.cpp
     game/gamedb/rpc/GameDbBrpcServer.cpp
@@ -552,6 +553,7 @@ if(ENABLE_BRPC)
     game/logic/rpc/GameLogicPush.cpp
     runtime/map/MapLineSync.cpp
     game/gamedb/rpc/GameDbBrpcServer.cpp game/gamedb/rpc/GameDbServiceImpl.cpp
+    game/gamedb/rpc/GameDbServiceCharacters.cpp
     game/gamedb/rpc/GameDbServiceAssets.cpp
     game/gamedb/rpc/GameDbServiceProfiles.cpp
     db/repo/BrpcGameDbRepository.cpp

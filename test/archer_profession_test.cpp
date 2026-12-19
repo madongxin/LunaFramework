@@ -76,6 +76,9 @@ void TestHeroTableAndSelectValidation() {
     }
     assert(cfg->FindBuff(1004) != nullptr && cfg->FindBuff(1004)->kind == "STAT_BUFF");
 
+    auto blocked = SelectHero(770001, 2, 0);
+    assert(!blocked.ok() && blocked.select_hero().error_code() == "ERR_PROFESSION_LOCKED");
+    GameLogic::Instance().AllowHeroSelectionForTest(true);
     // 非法 hero_id 必须拒绝
     auto bad = SelectHero(770001, 99, 1);
     assert(!bad.ok() && bad.select_hero().error_code() == "ERR_INVALID_HERO");

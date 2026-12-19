@@ -67,6 +67,15 @@ bool PlayerAccountStore::EnsureTable() {
         "ALTER TABLE player_account ADD COLUMN idempotency_key VARCHAR(128) NOT NULL DEFAULT ''");
     conn->update(
         "ALTER TABLE player_account ADD UNIQUE KEY uk_player_account_idem (idempotency_key)");
+    // 兼容先建表的开发库；正式环境由 0008 完成回填。
+    std::vector<std::vector<std::string>> columns;
+    if (!conn->QueryPrepared("SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() "
+                             "AND table_name='player_account' AND column_name='owner_account_id'",
+                             {}, &columns))
+        return false;
+    if (columns.empty() && !conn->update(
+            "ALTER TABLE player_account ADD COLUMN owner_account_id BIGINT NOT NULL DEFAULT 0"))
+        return false;
     table_ready_ = true;
     LOG_INFO << "PlayerAccountStore: table player_account ready";
     return true;
@@ -313,23 +322,25 @@ bool PlayerAccountStore::LoadAuth(uint64_t player_id, AccountAuthRow *out) {
         return false;
     std::vector<std::vector<std::string>> rows;
     if (!conn->QueryPrepared("SELECT player_id,IFNULL(password_hash,''),IFNULL(password_salt,''),"
-                             "IFNULL(password_iters,0),IFNULL(banned,0),IFNULL(display_name,'') "
+                             "IFNULL(password_iters,0),IFNULL(banned,0),IFNULL(display_name,''),owner_account_id,device_id "
                              "FROM player_account WHERE player_id=? LIMIT 1",
                              {std::to_string(player_id)}, &rows))
         return false;
-    if (rows.empty() || rows[0].size() < 6) {
+    if (rows.empty() || rows[0].size() < 8) {
         out->exists = false;
         return true;
     }
     const auto &row = rows[0];
     out->exists = true;
     out->player_id = static_cast<uint64_t>(std::strtoull(row[0].c_str(), nullptr, 10));
-    out->account_id = out->player_id;
+    const uint64_t owner = std::strtoull(row[6].c_str(), nullptr, 10);
+    out->account_id = owner ? owner : out->player_id;
     out->password_hash = row[1];
     out->password_salt = row[2];
     out->password_iters = std::atoi(row[3].c_str());
     out->banned = std::atoi(row[4].c_str()) != 0;
     out->display_name = row[5];
+    out->device_id = row[7];
     out->has_password =
         !out->password_hash.empty() && !out->password_salt.empty() && out->password_iters > 0;
     return true;

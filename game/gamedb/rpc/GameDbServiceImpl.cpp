@@ -69,7 +69,7 @@ void GameDbServiceImpl::LookupAccount(::google::protobuf::RpcController *control
         response->set_message("player_id required");
         return;
     }
-    (void)request->device_id();
+
     if (!PlayerAccountStore::Instance().Available())
         PlayerAccountStore::Instance().EnsureTable();
     AccountAuthRow row;
@@ -88,6 +88,8 @@ void GameDbServiceImpl::LookupAccount(::google::protobuf::RpcController *control
     response->set_password_salt(row.password_salt);
     response->set_password_iters(row.password_iters);
     response->set_has_password(row.has_password);
+    response->set_device_matches(!row.device_id.empty() && row.device_id != "unity-dev" &&
+                                 row.device_id == request->device_id());
     response->set_message(row.exists ? "ok" : "not found");
     if (!row.exists)
         response->set_error_code("ACCOUNT_NOT_FOUND");

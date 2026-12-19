@@ -231,6 +231,8 @@ set(_LUNASERVER_CORE_TESTS
   control_outbox_test
   discovery_ha_test
   combat_skill_flow_test
+  account_characters_integration
+  account_characters_test
   archer_profession_test
   monster_ai_fsm_test
 

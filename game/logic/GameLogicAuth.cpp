@@ -554,6 +554,9 @@ bool GameLogic::HandleSelectHero(const game::SelectHeroReq &req, game::GameRespo
         return fail("ERR_INVALID_ARGUMENT", "player_id required");
 
     const auto cfg = ConfigTableCenter::Instance().Current();
+    // 线上角色身份由创建事务确定。旧切职实现仅供离线职业回归测试。
+    if (!allow_hero_selection_for_test_)
+        return fail("ERR_PROFESSION_LOCKED", "profession fixed at creation");
     const HeroTableRow *hero = cfg ? cfg->FindHero(req.hero_id()) : nullptr;
     if (!hero)
         return fail("ERR_INVALID_HERO", "unknown hero_id");

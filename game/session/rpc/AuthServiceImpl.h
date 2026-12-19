@@ -10,6 +10,15 @@
 
 class AuthServiceImpl : public auth::AuthService {
 public:
+    void AccountLogin(::google::protobuf::RpcController *, const game::AccountLoginReq *,
+        game::CharacterRoster *, ::google::protobuf::Closure *) override;
+    void ListCharacters(::google::protobuf::RpcController *, const game::ListCharactersReq *,
+        game::CharacterRoster *, ::google::protobuf::Closure *) override;
+    void CreateCharacter(::google::protobuf::RpcController *, const game::CreateCharacterReq *,
+        game::CharacterRoster *, ::google::protobuf::Closure *) override;
+    void DeleteCharacter(::google::protobuf::RpcController *, const game::DeleteCharacterReq *,
+        game::CharacterRoster *, ::google::protobuf::Closure *) override;
+
     /** 校验账号口令并发 access token；不创建 Session（交由 Gateway→Session）。 */
     void Login(::google::protobuf::RpcController *controller, const ::auth::LoginRequest *request,
                ::auth::LoginResponse *response, ::google::protobuf::Closure *done) override;

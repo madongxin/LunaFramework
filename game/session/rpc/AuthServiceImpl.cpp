@@ -7,6 +7,9 @@
 #include "AuthServiceImpl.h"
 
 #include "AuthTokenStore.h"
+#include "RedisPool.h"
+#include "SecureRandom.h"
+#include "SessionStore.h"
 #include "AuthLoginRateLimit.h"
 #include "BrpcNamingUtil.h"
 #include "FormalMode.h"
@@ -22,6 +25,7 @@
 #include "gamedb.pb.h"
 
 #include <atomic>
+#include <cstdlib>
 #include <chrono>
 #include <condition_variable>
 #include <deque>
@@ -125,6 +129,7 @@ struct AuthLookup {
     std::string password_salt;
     int password_iters = 0;
     bool has_password = false;
+    bool device_matches = false;
     std::string err;
 };
 
@@ -154,6 +159,7 @@ bool LookupViaGameDb(uint64_t player_id, const std::string &device_id, AuthLooku
     out->password_salt = rsp.password_salt();
     out->password_iters = rsp.password_iters();
     out->has_password = rsp.has_password();
+    out->device_matches = rsp.device_matches();
     return true;
 }
 
@@ -198,7 +204,84 @@ void RecordLoginFail(uint64_t player_id) { AuthLoginRateLimit::Instance().Record
 
 void ClearLoginFail(uint64_t player_id) { AuthLoginRateLimit::Instance().Clear(player_id); }
 
-// PBKDF2 一次大约几百毫秒。放在 brpc 工作线程上会把同进程的进图、改路由全部排在后面。
+// 票据与在线 access / refresh token 使用独立命名空间，只存摘要。
+std::string TicketKey(const std::string &ticket) {
+    std::string digest;
+    if (ticket.empty() || ticket.size() > 128 || !PasswordHash::Sha256Hex(ticket, &digest))
+        return {};
+    return SessionStore::Instance().key_prefix() + "account:ticket:" + digest;
+}
+
+bool IssueTicket(uint64_t account, std::string *ticket) {
+    if (!SessionStore::Instance().Available() || !SecureRandom::Hex(32, ticket))
+        return false;
+    const auto key = TicketKey(*ticket);
+    auto lease = RedisPool::Instance().Acquire();
+    std::vector<std::string> reply;
+    return !key.empty() && lease && lease->Eval(
+        "if redis.call('SET',KEYS[1],ARGV[1],'NX','EX',600) then return {'1'} end return {'0'}",
+        {key}, {std::to_string(account)}, &reply) && reply.size() == 1 && reply[0] == "1";
+}
+
+uint64_t TicketOwner(const std::string &ticket, bool consume) {
+    if (!SessionStore::Instance().Available())
+        return 0;
+    const auto key = TicketKey(ticket);
+    auto lease = RedisPool::Instance().Acquire();
+    std::vector<std::string> reply;
+    if (key.empty() || !lease || !lease->Eval(
+            "local id=redis.call('GET',KEYS[1]); if not id then return {} end "
+            "if ARGV[1]=='1' then redis.call('DEL',KEYS[1]) end return {id}",
+            {key}, {consume ? "1" : "0"}, &reply) || reply.size() != 1)
+        return 0;
+    return std::strtoull(reply[0].c_str(), nullptr, 10);
+}
+
+using DbMethod = void (gdb::GameDbService_Stub::*)(google::protobuf::RpcController *,
+    const gdb::CharacterCommand *, game::CharacterRoster *, google::protobuf::Closure *);
+
+bool RunCharacter(DbMethod method, const gdb::CharacterCommand &cmd, game::CharacterRoster *rsp) {
+    rsp->Clear();
+    auto *ch = CachedGameDbChannel();
+    if (ch) {
+        brpc::Controller cntl;
+        gdb::GameDbService_Stub stub(ch);
+        (stub.*method)(&cntl, &cmd, rsp, nullptr);
+        if (!cntl.Failed())
+            return rsp->ok();
+    }
+    rsp->Clear();
+    rsp->set_error_code("GAMEDB_UNAVAILABLE");
+    return false;
+}
+
+bool Authorized(uint64_t owner, uint64_t player, bool legacy, auth::LoginResponse *rsp) {
+    gdb::CharacterCommand cmd;
+    cmd.set_account_id(owner);
+    cmd.set_player_id(player);
+    if (legacy)
+        cmd.set_idempotency_key("legacy");
+    game::CharacterRoster result;
+    if (RunCharacter(&gdb::GameDbService_Stub::AuthorizeCharacter, cmd, &result) &&
+        result.affected_player_id() == player && result.account_id() == owner)
+        return true;
+    rsp->set_error_code(result.error_code().empty() ? "ERR_CHARACTER_NOT_FOUND" : result.error_code());
+    rsp->set_message("character unavailable");
+    return false;
+}
+
+template <class Req>
+bool RosterOwner(const Req &req, gdb::CharacterCommand *cmd, game::CharacterRoster *rsp) {
+    rsp->Clear();
+    if (!req.account_id() || TicketOwner(req.account_ticket(), false) != req.account_id()) {
+        rsp->set_error_code("ERR_ACCOUNT_TICKET");
+        return false;
+    }
+    cmd->set_account_id(req.account_id());
+    return true;
+}
+
+// 密码校验仍由 PasswordExec 卸载。
 void FinishLoginOk(uint64_t player_id, uint64_t account_id, ::auth::LoginResponse *response) {
     std::string access;
     std::string refresh;
@@ -264,6 +347,17 @@ void AuthServiceImpl::Login(::google::protobuf::RpcController *controller,
     if (!AuthTokenStore::Instance().Available())
         AuthTokenStore::Instance().InitFromConfig();
 
+    if (!request->account_ticket().empty()) {
+        const auto owner = request->credential().empty() ? TicketOwner(request->account_ticket(), true) : 0;
+        if (!owner) {
+            response->set_error_code("ERR_ACCOUNT_TICKET");
+            response->set_message("invalid or expired account ticket");
+            return;
+        }
+        if (Authorized(owner, request->player_id(), false, response))
+            FinishLoginOk(request->player_id(), owner, response);
+        return;
+    }
     AuthLookup lu;
     if (!LookupAccount(request->player_id(), request->device_id(), &lu)) {
         response->set_ok(false);
@@ -271,7 +365,7 @@ void AuthServiceImpl::Login(::google::protobuf::RpcController *controller,
         response->set_message(lu.err.empty() ? "account lookup failed" : lu.err);
         return;
     }
-    if (!lu.exists) {
+    if (!lu.exists || lu.account_id != request->player_id()) {
         response->set_ok(false);
         response->set_error_code("ACCOUNT_NOT_FOUND");
         response->set_message("account not registered");
@@ -314,7 +408,7 @@ void AuthServiceImpl::Login(::google::protobuf::RpcController *controller,
                 RecordLoginFail(player_id);
                 LOG_INFO << "AuthService Login fail player_id=" << player_id
                          << " reason=bad_credential";
-            } else {
+            } else if (Authorized(account_id, player_id, true, rsp)) {
                 FinishLoginOk(player_id, account_id, rsp);
             }
             if (done)
@@ -330,7 +424,8 @@ void AuthServiceImpl::Login(::google::protobuf::RpcController *controller,
         response->set_message("account has no password; re-register in formal mode");
         return;
     }
-    FinishLoginOk(request->player_id(), lu.account_id, response);
+    if (Authorized(lu.account_id, request->player_id(), true, response))
+        FinishLoginOk(request->player_id(), lu.account_id, response);
 }
 
 void AuthServiceImpl::Register(::google::protobuf::RpcController *controller,
@@ -478,4 +573,105 @@ void AuthServiceImpl::RefreshToken(::google::protobuf::RpcController *controller
     response->set_ok(true);
     response->set_access_token(neu_access);
     response->set_refresh_token(neu_refresh);
+}
+
+void AuthServiceImpl::AccountLogin(google::protobuf::RpcController *,
+        const game::AccountLoginReq *req, game::CharacterRoster *rsp, google::protobuf::Closure *done) {
+    brpc::ClosureGuard guard(done);
+    rsp->Clear();
+    const auto id = req->account_id();
+    if (!id || req->credential().empty() || req->credential().size() > 256 || LoginRateLimited(id)) {
+        rsp->set_error_code("ERR_ACCOUNT_LOGIN");
+        return;
+    }
+    AuthLookup row;
+    if (!LookupViaGameDb(id, req->device_id(), &row)) {
+        rsp->set_error_code("GAMEDB_UNAVAILABLE");
+        return;
+    }
+    if (!row.exists || row.account_id != id || row.banned || !row.has_password ||
+        (req->credential() == "luna123" && !row.device_matches)) {
+        RecordLoginFail(id);
+        rsp->set_error_code("ERR_ACCOUNT_LOGIN");
+        return;
+    }
+    guard.release();
+    auto verify = [id, row, password = req->credential(), rsp, done]() {
+        brpc::ClosureGuard completion(done);
+        if (!PasswordHash::VerifyPassword(password,row.password_salt,row.password_iters,row.password_hash)) {
+            RecordLoginFail(id);
+            rsp->set_error_code("ERR_ACCOUNT_LOGIN");
+            return;
+        }
+        ClearLoginFail(id);
+        gdb::CharacterCommand cmd;
+        cmd.set_account_id(id);
+        if (!RunCharacter(&gdb::GameDbService_Stub::ListAccountCharacters,cmd,rsp))
+            return;
+        std::string ticket;
+        if (!IssueTicket(id,&ticket)) {
+            rsp->Clear();
+            rsp->set_error_code("ERR_ACCOUNT_TICKET");
+            return;
+        }
+        rsp->set_account_ticket(ticket);
+    };
+    if (!PasswordExec::Instance().Post(verify))
+        verify();
+}
+
+void AuthServiceImpl::ListCharacters(google::protobuf::RpcController *,
+        const game::ListCharactersReq *req, game::CharacterRoster *rsp, google::protobuf::Closure *done) {
+    brpc::ClosureGuard guard(done);
+    gdb::CharacterCommand cmd;
+    if (RosterOwner(*req,&cmd,rsp))
+        RunCharacter(&gdb::GameDbService_Stub::ListAccountCharacters,cmd,rsp);
+}
+
+void AuthServiceImpl::CreateCharacter(google::protobuf::RpcController *,
+        const game::CreateCharacterReq *req, game::CharacterRoster *rsp, google::protobuf::Closure *done) {
+    brpc::ClosureGuard guard(done);
+    gdb::CharacterCommand cmd;
+    if (!RosterOwner(*req,&cmd,rsp))
+        return;
+    cmd.set_name(req->name());
+    cmd.set_hero_id(req->hero_id());
+    cmd.set_idempotency_key(req->idempotency_key());
+    RunCharacter(&gdb::GameDbService_Stub::CreateAccountCharacter,cmd,rsp);
+}
+
+void AuthServiceImpl::DeleteCharacter(google::protobuf::RpcController *,
+        const game::DeleteCharacterReq *req, game::CharacterRoster *rsp, google::protobuf::Closure *done) {
+    brpc::ClosureGuard guard(done);
+    gdb::CharacterCommand cmd;
+    if (!RosterOwner(*req,&cmd,rsp) ||
+        !RunCharacter(&gdb::GameDbService_Stub::ListAccountCharacters,cmd,rsp))
+        return;
+    bool matched = false;
+    for (const auto &ch : rsp->characters())
+        if (ch.player_id() == req->character_id() && ch.name() == req->confirm_name())
+            matched = true;
+    rsp->Clear();
+    if (!matched) {
+        rsp->set_error_code("ERR_CONFIRM_NAME");
+        return;
+    }
+    // 先验归属再设短期删除栅栏。保留宽限期会话，Redis 不可用时拒绝。
+    // 已认证但尚未 Acquire 的请求也受同一栅栏保护。超时后不主动解锁，避免误判提交失败。
+    const auto key = SessionStore::Instance().key_prefix() + "session:" + std::to_string(req->character_id());
+    {
+        auto lease = RedisPool::Instance().Acquire();
+        std::vector<std::string> reply;
+        if (!lease || !lease->Eval(
+            "if redis.call('EXISTS',KEYS[1])==1 then return {'online'} end "
+            "if redis.call('SET',KEYS[2],1,'NX','EX',600) then return {'ok'} end return {'busy'}",
+            {key,key + ":deleting"}, {}, &reply) || reply.size() != 1 || reply[0] != "ok") {
+            rsp->set_error_code(!reply.empty() && reply[0] == "online" ?
+                "ERR_CHARACTER_ONLINE" : "ERR_CHARACTER_BUSY");
+            return;
+        }
+    }
+    cmd.set_player_id(req->character_id());
+    cmd.set_name(req->confirm_name());
+    RunCharacter(&gdb::GameDbService_Stub::SoftDeleteAccountCharacter,cmd,rsp);
 }

@@ -58,6 +58,7 @@ message LookupAccountRsp {
   string password_salt = 9;
   int32 password_iters = 10;
   bool has_password = 11;
+  bool device_matches = 12; // 仅供 Auth 对旧游客验证原设备，不返回设备标识
 }
 
 message RegisterAccountReq {

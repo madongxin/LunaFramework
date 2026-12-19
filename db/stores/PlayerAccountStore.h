@@ -18,6 +18,7 @@ struct AccountAuthRow {
     int password_iters = 0;
     bool has_password = false;
     std::string display_name;
+    std::string device_id;
 };
 
 class PlayerAccountStore {
